@@ -255,17 +255,41 @@
     .sb-table tr.me { background: rgba(255, 190, 59, 0.14); font-weight: 800; }
     .sb-table tr.dead { opacity: 0.48; }
 
-    /* ==================== MODALS ==================== */
+    /* ==================== MODALS & CS2 MAIN MENU ==================== */
     .overlay {
-      position: fixed; inset: 0; background: rgba(5, 9, 15, 0.85);
+      position: fixed; inset: 0; background: rgba(5, 9, 15, 0.84);
       backdrop-filter: blur(7px); display: flex; align-items: center; justify-content: center;
       padding: 16px; z-index: 30;
+    }
+    .overlay.cs2-menu {
+      background: linear-gradient(90deg, rgba(6, 10, 18, 0.88) 0%, rgba(6, 10, 18, 0.64) 46%, rgba(6, 10, 18, 0.06) 72%, transparent 100%);
+      backdrop-filter: none;
+      justify-content: flex-start;
+      padding: 16px 24px;
     }
     .modal {
       width: min(780px, 100%); max-height: 92vh; overflow-y: auto;
       background: linear-gradient(180deg, #161d29 0%, #0c111a 100%);
       border: 1px solid rgba(255, 190, 59, 0.3); border-radius: 16px;
       padding: 22px 24px; box-shadow: 0 28px 70px rgba(0,0,0,0.75);
+    }
+    .overlay.cs2-menu .modal {
+      width: min(600px, 100%);
+      background: linear-gradient(180deg, rgba(16, 23, 35, 0.90) 0%, rgba(10, 14, 22, 0.92) 100%);
+      backdrop-filter: blur(10px);
+      padding: 18px 20px;
+    }
+    #menu-hero-tag {
+      position: fixed; right: 26px; bottom: 22px; z-index: 31; pointer-events: none;
+      background: rgba(8, 13, 22, 0.80); border: 1px solid rgba(255, 190, 59, 0.45);
+      border-radius: 12px; padding: 9px 16px; text-align: right; backdrop-filter: blur(6px);
+      box-shadow: 0 12px 32px rgba(0,0,0,0.55);
+    }
+    #menu-hero-tag .ht-team { font-size: 15px; font-weight: 950; letter-spacing: 0.5px; }
+    #menu-hero-tag .ht-sub  { font-size: 11.5px; color: #cbd5e1; margin-top: 2px; font-weight: 700; }
+    @media (max-width: 980px) {
+      .overlay.cs2-menu { justify-content: center; background: rgba(5, 9, 15, 0.82); }
+      #menu-hero-tag { display: none !important; }
     }
     .modal.narrow { width: min(520px, 100%); text-align: center; }
     .m-top {
@@ -424,7 +448,7 @@
     </div>
 
     <div id="hud-hints">
-      <b>WASD</b> бег • <b>Shift</b> шаг • <b>ЛКМ</b> огонь • <b>ПКМ</b> прицел • <b>R</b> перезарядка • <b>F</b> осмотр • <b>H</b> рука • <b>B</b> магазин • <b>1-4</b> слоты • <b>E</b> действие • <b>T</b> чат • <b>TAB</b> счёт
+      <b>WASD</b> бег • <b>Ctrl/C</b> присед • <b>Shift</b> шаг • <b>ЛКМ</b> огонь • <b>ПКМ</b> прицел • <b>R</b> перезарядка • <b>F</b> осмотр • <b>H</b> рука • <b>B</b> магазин • <b>E</b> действие
     </div>
 
     <div id="hud-bottom-right">
@@ -464,6 +488,10 @@
   <!-- OVERLAY MODAL -->
   <div id="overlay" class="overlay">
     <div class="modal" id="modal-box"></div>
+  </div>
+  <div id="menu-hero-tag" class="hidden">
+    <div class="ht-team" id="ht-team">🛡️ СПЕЦНАЗ</div>
+    <div class="ht-sub" id="ht-sub">de_dust2 • M4A1-S</div>
   </div>
 
   <script type="module">
@@ -1495,6 +1523,12 @@
         beep() { this.playSample('c4_beep', 0.68); }
         c4Plant() { this.playSample('c4_plant', 0.8); }
         c4Defuse() { this.playSample('c4_defuse', 0.8); }
+        chicken() {
+          // Iconic comical CS Inferno chicken squawk!
+          this.tone(920, 1550, 0.08, 'sawtooth', 0.14, 0);
+          this.tone(1480, 620, 0.14, 'triangle', 0.16, 0.07);
+          this.tone(1120, 740, 0.11, 'sawtooth', 0.10, 0.19);
+        }
         roundWin() { [523, 659, 784].forEach((f, i) => this.tone(f, f, 0.2, 'triangle', 0.10, i * 0.09)); }
         roundLose() { [330, 262, 196].forEach((f, i) => this.tone(f, f, 0.22, 'sawtooth', 0.07, i * 0.1)); }
       }
@@ -1945,7 +1979,7 @@
       try {
         composer = new EffectComposer(renderer);
         composer.addPass(new RenderPass(scene, camera));
-        bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.24, 0.42, 0.88);
+        bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.28, 0.44, 0.84);
         composer.addPass(bloomPass);
         composer.addPass(new OutputPass());
       } catch (e) {
@@ -1958,6 +1992,10 @@
       scene.add(actorsGroup);
       const hostagesGroup = new THREE.Group();
       scene.add(hostagesGroup);
+      const chickensGroup = new THREE.Group();
+      scene.add(chickensGroup);
+      const menuHeroGroup = new THREE.Group();
+      scene.add(menuHeroGroup);
       const decalsGroup = new THREE.Group();
       scene.add(decalsGroup);
       const fxGroup = new THREE.Group();
@@ -2089,6 +2127,8 @@
               }
               if (key === 'v_' + getCurrentWeaponId()) buildViewmodel(getCurrentWeaponId());
               if (key === 'cs_c4') upgradeBombMeshToGLB();
+            } else if (state.phase === 'menu' && (key.startsWith('ct_') || key === 't_phoenix' || key === 'w_ak47' || key === 'w_m4a1')) {
+              updateMenuHero();
             }
           },
           undefined,
@@ -3350,6 +3390,7 @@
         dir.shadow.camera.top = 54; dir.shadow.camera.bottom = -54;
         dir.shadow.bias = -0.00035;
         dir.shadow.normalBias = 0.035;
+        dir.shadow.radius = 2.2;
         // Cool sky bounce fill from opposite azimuth so shadowed building walls look deeply sculpted
         const fill = new THREE.DirectionalLight(mapId === 'inferno' ? 0x9bb8e8 : 0x8ec5fc, 0.42);
         fill.position.set(-40, 28, -36);
@@ -3761,13 +3802,21 @@
           belt.castShadow = true;
           worldGroup.add(belt);
 
-          // Extruded 3D second-story windows + shutters on N/S facades
+          // Extruded 3D second-story windows + shutters + warm sunlit/interior glowing panes!
+          const litWinMat = new THREE.MeshStandardMaterial({
+            color: mapId === 'office' ? 0xe0f2fe : 0xffe4a8,
+            emissive: new THREE.Color(mapId === 'office' ? 0x38bdf8 : 0xf59e0b),
+            emissiveIntensity: mapId === 'inferno' ? 0.55 : 0.32,
+            roughness: 0.12, metalness: 0.5
+          });
           const winY = topY + upH * 0.52;
           const winStep = 4.6;
+          let winIdx = 0;
           for (let wx = -stepW / 2 + 2.4; wx <= stepW / 2 - 2.4; wx += winStep) {
             [-1, 1].forEach((sz) => {
+              winIdx++;
               const wz = rm.z + stepOffZ + sz * (stepD / 2 + 0.08);
-              const pane = new THREE.Mesh(new THREE.BoxGeometry(1.55, 1.75, 0.12), glassMat2);
+              const pane = new THREE.Mesh(new THREE.BoxGeometry(1.55, 1.75, 0.12), (winIdx + idx) % 3 === 0 ? litWinMat : glassMat2);
               pane.position.set(rm.x + stepOffX + wx, winY, wz);
               const sill = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.16, 0.36), curbMat);
               sill.position.set(rm.x + stepOffX + wx, winY - 0.92, wz + sz * 0.08);
@@ -4395,6 +4444,19 @@
               new THREE.LineBasicMaterial({ color: 0x111827 })
             );
             worldGroup.add(cLine);
+            // Colorful Italian festive street bunting pennants along Inferno cables!
+            if (mapId === 'inferno') {
+              const fCols = [0xdc2626, 0xf8fafc, 0x16a34a, 0xf59e0b];
+              for (let fi = 2; fi < pts.length - 1; fi += 2) {
+                const fl = new THREE.Mesh(
+                  new THREE.ConeGeometry(0.24, 0.48, 3),
+                  new THREE.MeshStandardMaterial({ color: fCols[fi % fCols.length], roughness: 0.75, side: THREE.DoubleSide })
+                );
+                fl.rotation.x = Math.PI;
+                fl.position.set(pts[fi].x, pts[fi].y - 0.25, pts[fi].z);
+                worldGroup.add(fl);
+              }
+            }
           }
         }
 
@@ -4562,6 +4624,26 @@
         bombMesh.visible = false;
         worldGroup.add(bombMesh);
         if (loadedModels.cs_c4) upgradeBombMeshToGLB();
+
+        // Reflective wet asphalt/cobble street puddles on Inferno & Nuke for next-gen specular reflections!
+        if (mapId === 'inferno' || mapId === 'nuke') {
+          const puddleMat = new THREE.MeshStandardMaterial({
+            color: mapId === 'inferno' ? 0x3b4859 : 0x1e293b,
+            roughness: 0.04, metalness: 0.72, envMapIntensity: 2.2,
+            transparent: true, opacity: 0.62, depthWrite: false
+          });
+          const pSpots = mapId === 'inferno'
+            ? [[-6, 2], [10, 0], [-14, 22], [18, 28], [-4, -26]]
+            : [[24, 6], [30, -22], [6, 20], [-20, -28], [-18, 12]];
+          pSpots.forEach(([px, pz], pi) => {
+            const pud = new THREE.Mesh(new THREE.CircleGeometry(1.6 + (pi % 3) * 0.65, 16), puddleMat);
+            pud.rotation.x = -Math.PI / 2;
+            pud.scale.set(1.3, 0.8, 1);
+            pud.position.set(px, 0.032, pz);
+            worldGroup.add(pud);
+          });
+        }
+        spawnChickens(mapId);
       }
 
       // ==================== COLLISIONS & RAYCASTING ====================
@@ -4849,6 +4931,8 @@
           scoped: false,
           aiming: false,
           aimBlend: 0,
+          crouching: false,
+          crouchBlend: 0,
           inspecting: false,
           inspectT: 0,
           recoilKick: 0,
@@ -4982,6 +5066,161 @@
         }
       }
 
+      // ==================== ICONIC DE_INFERNO 3D CHICKENS ====================
+      const chickens = [];
+      const chickenFeathers = [];
+      const INFERNO_CHICKEN_SPOTS = [
+        [-10, 0], [4, 2], [-14, 25], [-6, 30], [18, 28], [-10, -26], [10, -28], [-24, 6]
+      ];
+
+      function createChickenMesh() {
+        const g = new THREE.Group();
+        const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf7f2e8, roughness: 0.88 });
+        const wingMat  = new THREE.MeshStandardMaterial({ color: 0xe6dcc8, roughness: 0.90 });
+        const redMat   = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.55 });
+        const beakMat  = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.5 });
+        const eyeMat   = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 10), whiteMat);
+        body.scale.set(0.88, 0.82, 1.25); body.position.set(0, 0.25, 0); body.castShadow = true;
+
+        const neckPivot = new THREE.Group();
+        neckPivot.position.set(0, 0.32, -0.16);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 8), whiteMat);
+        head.position.set(0, 0.11, -0.04); head.castShadow = true;
+        const comb = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.065, 0.09), redMat);
+        comb.position.set(0, 0.20, -0.04);
+        const wattle = new THREE.Mesh(new THREE.SphereGeometry(0.025, 6, 6), redMat);
+        wattle.position.set(0, 0.05, -0.10);
+        const beak = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.085, 6), beakMat);
+        beak.rotation.x = -Math.PI / 2; beak.position.set(0, 0.10, -0.14);
+        const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.015, 6, 6), eyeMat);
+        eyeL.position.set(-0.075, 0.13, -0.08);
+        const eyeR = eyeL.clone(); eyeR.position.x = 0.075;
+        neckPivot.add(head, comb, wattle, beak, eyeL, eyeR);
+
+        const tail = new THREE.Mesh(new THREE.ConeGeometry(0.10, 0.18, 5), whiteMat);
+        tail.rotation.x = 0.65; tail.position.set(0, 0.34, 0.23);
+
+        const wingL = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), wingMat);
+        wingL.scale.set(0.32, 0.72, 1.2); wingL.position.set(-0.16, 0.26, 0.01);
+        const wingR = wingL.clone(); wingR.position.x = 0.16;
+
+        const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.16, 6), beakMat);
+        legL.position.set(-0.06, 0.08, 0);
+        const legR = legL.clone(); legR.position.x = 0.06;
+
+        g.add(body, neckPivot, tail, wingL, wingR, legL, legR);
+        g.userData = { neckPivot, wingL, wingR, legL, legR };
+        return g;
+      }
+
+      function clearChickens() {
+        while (chickensGroup.children.length) chickensGroup.remove(chickensGroup.children[0]);
+        chickens.length = 0;
+      }
+
+      function spawnChickens(mapId) {
+        clearChickens();
+        if (mapId !== 'inferno') return;
+        INFERNO_CHICKEN_SPOTS.forEach(([cx, cz]) => {
+          const mesh = createChickenMesh();
+          mesh.position.set(cx, 0, cz);
+          chickensGroup.add(mesh);
+          chickens.push({
+            x: cx, z: cz, yaw: Math.random() * Math.PI * 2,
+            alive: true, speed: 0.9, panicT: 0, peckT: Math.random() * 3,
+            stateT: 1 + Math.random() * 2.5, walking: true, walkAnim: Math.random() * 6, mesh
+          });
+        });
+      }
+
+      function killChicken(ch) {
+        if (!ch || !ch.alive) return;
+        ch.alive = false;
+        if (ch.mesh) ch.mesh.visible = false;
+        sfx.chicken();
+        const fMat = new THREE.MeshBasicMaterial({ color: 0xfff8eb, side: THREE.DoubleSide });
+        for (let i = 0; i < 20; i++) {
+          const f = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 0.05), fMat);
+          f.position.set(ch.x, 0.25 + Math.random() * 0.2, ch.z);
+          fxGroup.add(f);
+          chickenFeathers.push({
+            mesh: f,
+            vx: (Math.random() - 0.5) * 3.8,
+            vy: 1.6 + Math.random() * 2.6,
+            vz: (Math.random() - 0.5) * 3.8,
+            t: 0, dur: 1.8 + Math.random() * 0.7
+          });
+        }
+      }
+
+      function updateChickens(dt) {
+        if (!chickens.length) return;
+        const lp = getLocalPlayer();
+        chickens.forEach((ch) => {
+          if (!ch.alive) return;
+          ch.panicT = Math.max(0, ch.panicT - dt);
+          ch.stateT -= dt;
+
+          // Startle chicken if local player runs very close!
+          if (lp && lp.alive) {
+            const dMe = Math.hypot(ch.x - lp.x, ch.z - lp.z);
+            if (dMe < 3.0 && ch.panicT <= 0.1) {
+              ch.panicT = 2.4;
+              ch.yaw = Math.atan2(-(ch.x - lp.x), -(ch.z - lp.z));
+              ch.walking = true;
+            }
+          }
+
+          if (ch.panicT <= 0 && ch.stateT <= 0) {
+            ch.walking = Math.random() < 0.68;
+            ch.stateT = 1.4 + Math.random() * 2.6;
+            if (ch.walking) ch.yaw += (Math.random() - 0.5) * 2.4;
+          }
+
+          const ud = ch.mesh.userData;
+          if (ch.walking || ch.panicT > 0) {
+            const spd = ch.panicT > 0 ? 3.8 : 1.05;
+            const nx = ch.x - Math.sin(ch.yaw) * spd * dt;
+            const nz = ch.z - Math.cos(ch.yaw) * spd * dt;
+            const np = new THREE.Vector3(nx, 0, nz);
+            resolveCollisions(np, 0.34);
+            if (Math.hypot(np.x - ch.x, np.z - ch.z) < spd * dt * 0.35) {
+              ch.yaw += 1.6 + Math.random();
+            } else {
+              ch.x = np.x; ch.z = np.z;
+            }
+            ch.walkAnim += dt * (ch.panicT > 0 ? 22 : 10);
+            ud.legL.rotation.x = Math.sin(ch.walkAnim) * 0.65;
+            ud.legR.rotation.x = -Math.sin(ch.walkAnim) * 0.65;
+            const flap = ch.panicT > 0 ? Math.abs(Math.sin(ch.walkAnim * 1.4)) * 0.95 : 0.08;
+            ud.wingL.rotation.z = flap;
+            ud.wingR.rotation.z = -flap;
+            ud.neckPivot.rotation.x = Math.sin(ch.walkAnim) * 0.14;
+          } else {
+            ch.peckT += dt * 7;
+            ud.legL.rotation.x = 0; ud.legR.rotation.x = 0;
+            ud.wingL.rotation.z = 0; ud.wingR.rotation.z = 0;
+            ud.neckPivot.rotation.x = Math.max(0, Math.sin(ch.peckT)) * 0.85;
+          }
+          ch.mesh.position.set(ch.x, 0, ch.z);
+          ch.mesh.rotation.y = ch.yaw;
+        });
+
+        for (let i = chickenFeathers.length - 1; i >= 0; i--) {
+          const f = chickenFeathers[i];
+          f.t += dt;
+          if (f.t >= f.dur) { fxGroup.remove(f.mesh); chickenFeathers.splice(i, 1); continue; }
+          f.vy = Math.max(-0.9, f.vy - 3.2 * dt); // feathers float softly down!
+          f.vx *= 0.96; f.vz *= 0.96;
+          f.mesh.position.x += (f.vx + Math.sin(f.t * 6 + i) * 0.35) * dt;
+          f.mesh.position.y = Math.max(0.03, f.mesh.position.y + f.vy * dt);
+          f.mesh.position.z += f.vz * dt;
+          f.mesh.rotation.x += 5 * dt; f.mesh.rotation.y += 4 * dt;
+        }
+      }
+
       // ==================== HOSTAGE 3D ENTITIES (cs_office HOSTAGE RESCUE MODE) ====================
       function createHostageMesh(labelText) {
         const g = new THREE.Group();
@@ -5055,6 +5294,49 @@
         updateHUD();
       }
 
+      // ==================== CS2-STYLE MAIN MENU 3D HERO SHOWCASE ====================
+      const MENU_HERO_SPOTS = {
+        dust:    { hx: 0,  hz: 19, cx: -1.1, cy: 1.58, cz: 22.8 },
+        inferno: { hx: -5.5, hz: 22.5, cx: -2.6, cy: 1.56, cz: 19.2 },
+        office:  { hx: 2,  hz: 33, cx: 0.9,  cy: 1.56, cz: 36.8 },
+        nuke:    { hx: 22, hz: 2,  cx: 25.4, cy: 1.56, cz: 3.4 }
+      };
+      let menuHeroMesh = null;
+      const menuHeroTag = document.getElementById('menu-hero-tag');
+
+      function updateMenuHero() {
+        while (menuHeroGroup.children.length) menuHeroGroup.remove(menuHeroGroup.children[0]);
+        menuHeroMesh = null;
+        const mapId = save.mapId || 'dust';
+        const team = save.team || 'ct';
+        const spot = MENU_HERO_SPOTS[mapId] || MENU_HERO_SPOTS.dust;
+        const wId = team === 'ct' ? 'm4a1s' : 'ak47';
+
+        const hero = createActorMesh(team, '', wId);
+        if (hero.userData.label) hero.userData.label.visible = false;
+        if (hero.userData.gunHolder) applySkinToObject(hero.userData.gunHolder, save.activeSkin);
+        hero.position.set(spot.hx, 0, spot.hz);
+        // Face toward the CS2 lobby camera with a heroic 3/4 stance!
+        hero.rotation.y = Math.atan2(spot.cx - spot.hx, spot.cz - spot.hz) + Math.PI + 0.16;
+
+        // Subtle CS2 hero studio rim light + warm key light on the character
+        const rimLight = new THREE.PointLight(team === 'ct' ? 0xbae6fd : 0xfde68a, 1.4, 8);
+        rimLight.position.set(spot.cx * 0.4 + spot.hx * 0.6, 2.25, spot.cz * 0.4 + spot.hz * 0.6);
+        menuHeroGroup.add(hero, rimLight);
+        menuHeroMesh = hero;
+
+        const htTeam = document.getElementById('ht-team');
+        const htSub = document.getElementById('ht-sub');
+        if (htTeam && htSub) {
+          const unit = team === 'ct' ? `🛡️ СПЕЦНАЗ (${MAP_CT_LABEL[mapId] || 'SAS'})` : '🔥 ТЕРРОРИСТ (Phoenix)';
+          htTeam.textContent = unit;
+          htTeam.style.color = team === 'ct' ? '#38bdf8' : '#f59e0b';
+          const skObj = SKINS.find((s) => s.id === save.activeSkin);
+          const skTxt = skObj && skObj.id !== 'default' ? ` • 🎨 ${skObj.name}` : '';
+          htSub.textContent = `${MAPS[mapId]?.name.split(' ')[0] || mapId} • ${WEAPONS[wId].name}${skTxt}`;
+        }
+      }
+
       // ==================== ROUNDS ====================
       function startMatch(mapId, myTeam, mode, gameModeOverride = null) {
         state.mode = mode;
@@ -5066,6 +5348,11 @@
         state.scoreT = 0;
         state.matchWinCounted = false;
         state.phase = 'playing';
+
+        menuHeroGroup.visible = false;
+        overlay.classList.remove('cs2-menu');
+        if (menuHeroTag) menuHeroTag.classList.add('hidden');
+        camera.fov = 75; camera.updateProjectionMatrix();
 
         buildMap(mapId);
         if (mode === 'offline') {
@@ -5113,6 +5400,7 @@
         });
         glassShards.forEach((s) => fxGroup.remove(s.mesh));
         glassShards.length = 0;
+        spawnChickens(state.mapId);
 
         activeNades.forEach((n) => fxGroup.remove(n.mesh));
         activeNades.length = 0;
@@ -5374,7 +5662,8 @@
         }
 
         state.local.fireCd = 60 / w.rpm;
-        const aimRecoilMul = state.local.aiming && !w.scoped ? 0.55 : 1.0;
+        const crouchRecMul = state.local.crouching ? 0.70 : 1.0;
+        const aimRecoilMul = (state.local.aiming && !w.scoped ? 0.55 : 1.0) * crouchRecMul;
         state.local.recoilKick = (w.id === 'awp' ? 0.19 : (w.cat === 'pistol' ? 0.08 : 0.055)) * aimRecoilMul;
         state.local.pitch = Math.min(1.45, state.local.pitch + (w.id === 'awp' ? 0.06 : 0.012 * aimRecoilMul));
         state.local.spreadAdd = Math.min(0.055, state.local.spreadAdd + 0.008 * aimRecoilMul);
@@ -5392,13 +5681,15 @@
         }
         sfx.shoot(wId, 0);
 
-        const ox = state.local.pos.x, oy = state.local.pos.y + 1.62, oz = state.local.pos.z;
+        const eyeH = 1.62 - state.local.crouchBlend * 0.56;
+        const ox = state.local.pos.x, oy = state.local.pos.y + eyeH, oz = state.local.pos.z;
         const pellets = w.pellets || 1;
-        const moveSpread = Math.hypot(state.local.vel.x, state.local.vel.z) > 1.2 ? 0.018 : 0;
+        const moveSpread = Math.hypot(state.local.vel.x, state.local.vel.z) > 1.2 ? (state.local.crouching ? 0.006 : 0.018) : 0;
         const eqAtt = getEquippedAttach(wId);
         const laserMul = eqAtt.laser === 'laser_green' ? 0.55 : (eqAtt.laser === 'laser_red' ? 0.65 : 1.0);
         const sightMul = eqAtt.sight === 'sight_acog' ? 0.65 : (eqAtt.sight === 'sight_holo' ? 0.75 : 1.0);
-        const rawSpread = (w.spread + state.local.spreadAdd + moveSpread) * laserMul;
+        const crouchSpreadMul = state.local.crouching ? 0.62 : 1.0;
+        const rawSpread = (w.spread + state.local.spreadAdd + moveSpread) * laserMul * crouchSpreadMul;
         const spread = state.local.scoped
           ? 0.001
           : (state.local.aiming ? rawSpread * 0.34 * sightMul : rawSpread);
@@ -5424,6 +5715,15 @@
             const bodyBox = { minX: t.x - 0.40, maxX: t.x + 0.40, minY: t.y + 0.05, maxY: t.y + 1.50, minZ: t.z - 0.40, maxZ: t.z + 0.40 };
             const tb = rayBoxHit(ox, oy, oz, dir.x, dir.y, dir.z, bodyBox, hitDist);
             if (tb && tb.t < hitDist) { hitDist = tb.t; hitActor = t; isHead = false; }
+          });
+
+          // Check Inferno Chickens! (plus startle nearby chickens on gunshot)
+          chickens.forEach((ch) => {
+            if (!ch.alive) return;
+            const cBox = { minX: ch.x - 0.28, maxX: ch.x + 0.28, minY: 0, maxY: 0.52, minZ: ch.z - 0.28, maxZ: ch.z + 0.28 };
+            const chHit = rayBoxHit(ox, oy, oz, dir.x, dir.y, dir.z, cBox, hitDist);
+            if (chHit && chHit.t < hitDist) { killChicken(ch); }
+            else if (Math.hypot(ch.x - ox, ch.z - oz) < 18) { ch.panicT = 2.6; ch.walking = true; }
           });
 
           const ex = ox + dir.x * hitDist;
@@ -6050,7 +6350,9 @@
         fill('t', 'sb-t-body');
       }
 
-      function showModal(html, narrow = false) {
+      function showModal(html, narrow = false, cs2Main = false) {
+        overlay.classList.toggle('cs2-menu', cs2Main);
+        if (menuHeroTag) menuHeroTag.classList.toggle('hidden', !cs2Main);
         modalBox.className = 'modal' + (narrow ? ' narrow' : '');
         modalBox.innerHTML = html;
         overlay.classList.remove('hidden');
@@ -6063,6 +6365,7 @@
         scoreboard.classList.add('hidden');
         laserBeamLine.visible = false;
         laserDotMesh.visible = false;
+        menuHeroGroup.visible = true;
         if (document.pointerLockElement) document.exitPointerLock();
 
         const wins = save.wins || 0;
@@ -6171,7 +6474,7 @@
               <button type="button" class="btn-main sec" id="btn-join-room">Войти</button>
             </div>
           </div>
-        `);
+        `, false, true);
 
         const syncNick = () => {
           const v = document.getElementById('inp-nick').value.trim();
@@ -6207,6 +6510,7 @@
             const ctB = modalBox.querySelector('[data-team="ct"] b');
             if (ctB) ctB.textContent = `🛡️ Спецназ (${MAP_CT_LABEL[save.mapId] || 'SAS'})`;
             buildMap(save.mapId);
+            updateMenuHero();
           };
         });
         document.getElementById('btn-open-attach').onclick = () => { syncNick(); openAttachmentsModal('ak47', 'menu'); };
@@ -6216,6 +6520,7 @@
           b.onclick = () => {
             save.team = b.dataset.team; persistSave();
             modalBox.querySelectorAll('[data-team]').forEach((x) => x.classList.toggle('active', x === b));
+            updateMenuHero();
           };
         });
         modalBox.querySelectorAll('[data-diff]').forEach((b) => {
@@ -6245,6 +6550,7 @@
           if (code.length >= 3) openRoomLobby(code, false);
         };
         updateModelLoadUI();
+        updateMenuHero();
       }
 
       function openShopModal() {
@@ -6791,8 +7097,12 @@
           // Local player physics
           if (lp && lp.alive && state.phase === 'playing') {
             const w = WEAPONS[getCurrentWeaponId()] || WEAPONS.usp;
-            const quiet = Boolean(keys['ShiftLeft']);
-            const moveSpd = (quiet ? 3.8 : 6.9) * (w.speed || 1) * (state.admin.superSpeed ? 1.65 : 1.0);
+            const crouchKey = Boolean(!state.shopOpen && !state.chatOpen && (keys['ControlLeft'] || keys['ControlRight'] || keys['KeyC']));
+            state.local.crouching = crouchKey;
+            state.local.crouchBlend += ((crouchKey ? 1 : 0) - state.local.crouchBlend) * Math.min(1, dt * 13);
+            const quiet = Boolean(keys['ShiftLeft'] || crouchKey);
+            const baseSpd = crouchKey ? 3.5 : (quiet ? 3.8 : 6.9);
+            const moveSpd = baseSpd * (w.speed || 1) * (state.admin.superSpeed ? 1.65 : 1.0);
             let fwd = 0, strafe = 0;
             if (!state.shopOpen && !state.chatOpen) {
               if (keys['KeyW']) fwd += 1;
@@ -6914,10 +7224,11 @@
               actionPrompt.classList.remove('hidden');
             } else actionPrompt.classList.add('hidden');
 
-            // Camera FPS (ALWAYS reset roll z = 0 so menu/spectator lookAt NEVER tilts the player!)
+            // Camera FPS (smooth crouch eye-height 1.62m -> 1.06m + ALWAYS reset roll z = 0!)
             specCam.initialized = false;
+            const eyeHNow = 1.62 - state.local.crouchBlend * 0.56;
             camera.up.set(0, 1, 0);
-            camera.position.set(state.local.pos.x, state.local.pos.y + 1.62, state.local.pos.z);
+            camera.position.set(state.local.pos.x, state.local.pos.y + eyeHNow, state.local.pos.z);
             camera.rotation.set(state.local.pitch, state.local.yaw, 0, 'YXZ');
 
             // Smooth Universal ADS (with Optic Sight zoom/speed/reticle!) + Weapon Inspect (F) + Live 3D Laser Beam!
@@ -6991,7 +7302,7 @@
 
               vmPivot.position.set(
                 Math.cos(state.local.bobT) * 0.008 * bobScale + inspX,
-                -Math.abs(Math.sin(state.local.bobT)) * 0.010 * bobScale - fallbackReloadDrop + inspY,
+                -Math.abs(Math.sin(state.local.bobT)) * 0.010 * bobScale - fallbackReloadDrop - state.local.crouchBlend * 0.016 + inspY,
                 recoilVisual + inspZ
               );
               vmPivot.rotation.set(recoilVisual * 1.4 - fallbackReloadTilt + inspRX, inspRY, inspRZ);
@@ -7027,7 +7338,8 @@
               laserDotMesh.visible = false;
             }
 
-            const gap = Math.round(((state.local.spreadAdd * 185) + (vl > 0.5 ? 4 : 0)) * (1 - state.local.aimBlend * 0.78));
+            const crouchTight = 1 - state.local.crouchBlend * 0.35;
+            const gap = Math.round(((state.local.spreadAdd * 185) + (vl > 0.5 ? 4 : 0)) * (1 - state.local.aimBlend * 0.78) * crouchTight);
             document.querySelector('.ch-t').style.transform = `translateY(${-gap}px)`;
             document.querySelector('.ch-b').style.transform = `translateY(${gap}px)`;
             document.querySelector('.ch-l').style.transform = `translateX(${-gap}px)`;
@@ -7081,6 +7393,7 @@
           }
 
           updateBots(dt);
+          updateChickens(dt);
 
           // Update Hostages (follow CT rescuer, auto-pickup by CT bots, check Rescue Zone!)
           if (state.gameMode === 'hostage' && state.hostages.length) {
@@ -7307,9 +7620,36 @@
           drawRadar();
           updateHUD();
         } else if (state.phase === 'menu' || state.phase === 'lobby') {
-          const ang = now * 0.00014;
-          camera.position.set(Math.sin(ang) * 44, 24, Math.cos(ang) * 44);
-          camera.lookAt(0, 3, 0);
+          updateChickens(dt);
+          const spot = MENU_HERO_SPOTS[save.mapId || 'dust'] || MENU_HERO_SPOTS.dust;
+          if (menuHeroMesh && menuHeroMesh.userData) {
+            const ud = menuHeroMesh.userData;
+            if (ud.isRealSoldier && ud.mixer) {
+              ud.mixer.update(dt);
+              if (ud.gunHolder && ud.rHandBone) {
+                const hp = new THREE.Vector3();
+                ud.rHandBone.getWorldPosition(hp);
+                ud.bodyPivot.worldToLocal(hp);
+                ud.gunHolder.position.set(hp.x, hp.y + 0.04, hp.z - 0.16);
+              }
+            }
+          }
+          // CS2 Main Menu Cinematic Camera framing the Hero on the right side over the live 3D map!
+          if (Math.abs(camera.fov - 54) > 0.2) {
+            camera.fov = 54;
+            camera.updateProjectionMatrix();
+          }
+          const sway = Math.sin(now * 0.00055) * 0.18;
+          const bobY = Math.cos(now * 0.0008) * 0.04;
+          const heroPos = new THREE.Vector3(spot.hx, 1.12, spot.hz);
+          const camPos = new THREE.Vector3(spot.cx + sway, spot.cy + bobY, spot.cz);
+          const fwd = new THREE.Vector3().subVectors(heroPos, camPos).normalize();
+          const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize();
+          // Shift camera aim slightly left so Hero stands proudly in the open right half of the CS2 Main Menu!
+          const lookAtPt = heroPos.clone().addScaledVector(right, -0.92);
+          camera.up.set(0, 1, 0);
+          camera.position.copy(camPos);
+          camera.lookAt(lookAtPt);
         }
 
         // Animate atmospheric particles (falling snow on Office, desert sand, embers, industrial mist!)
