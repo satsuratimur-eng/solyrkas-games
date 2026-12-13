@@ -4,14 +4,14 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import {
   SURVIVOR_SKINS, ARMOR_SLOT_DEFS, ITEMS, CRAFT_TABS, CRAFT_LIST,
-  BUILD_PIECES, BUILD_TIERS, MONUMENTS, rollCrateLoot,
-  getItemSvg, getArmorSlotPlaceholderSvg
-} from './items.js?v=4';
+  BUILD_PIECES, BUILD_TIERS, MONUMENTS, OUTPOST_ZONE, OUTPOST_SHOPS, OUTPOST_SELL_OFFERS,
+  rollCrateLoot, getItemSvg, getArmorSlotPlaceholderSvg
+} from './items.js?v=5';
 import {
   ISLAND_SIZE, WATER_Y, getTerrainHeight, getBiomeAt,
   createTextureLibrary, createSkyEnvironment, createSkyDome, buildIslandWorld,
-  buildArmorAttachments, buildFirstPersonItemMesh, createCharPreview3D
-} from './graphics.js?v=4';
+  mountArmorOnCharacter, buildFirstPersonItemMesh, createCharPreview3D
+} from './graphics.js?v=5';
 
 (function () {
   // ==================== CONSTANTS & SINGLE GLOBAL SERVER (MAX 15 REAL PLAYERS, ZERO BOTS!) ====================
@@ -53,17 +53,22 @@ import {
   };
 
   class RustAudio {
-    constructor() { this.ctx = null; this.master = null; this.bufs = {}; this.on = true; this.stepT = false; }
+    constructor() { this.ctx = null; this.master = null; this.bufs = {}; this.noiseBuf = null; this.on = true; this.stepT = false; }
     init() {
       if (!this.ctx) {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return;
         this.ctx = new AC();
         this.master = this.ctx.createGain();
-        this.master.gain.value = 0.65;
+        this.master.gain.value = 0.72;
         this.master.connect(this.ctx.destination);
+        const sr = this.ctx.sampleRate;
+        const nb = this.ctx.createBuffer(1, Math.floor(sr * 1.2), sr);
+        const ch = nb.getChannelData(0);
+        for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
+        this.noiseBuf = nb;
         Object.entries(SOUND_URLS).forEach(([k, u]) => {
-          fetch(u).then((r) => r.arrayBuffer()).then((ab) => this.ctx.decodeAudioData(ab)).then((b) => { this.bufs[k] = b; }).catch(() => {});
+          fetch(u).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject())).then((ab) => this.ctx.decodeAudioData(ab)).then((b) => { this.bufs[k] = b; }).catch(() => {});
         });
       }
       if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
@@ -82,29 +87,134 @@ import {
       try {
         const now = this.ctx.currentTime + delay;
         const o = this.ctx.createOscillator(), g = this.ctx.createGain();
-        o.type = type; o.frequency.setValueAtTime(f0, now);
-        o.frequency.exponentialRampToValueAtTime(Math.max(30, f1), now + dur);
-        g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        o.type = type; o.frequency.setValueAtTime(Math.max(25, f0), now);
+        o.frequency.exponentialRampToValueAtTime(Math.max(25, f1), now + dur);
+        g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
         o.connect(g); g.connect(this.master); o.start(now); o.stop(now + dur + 0.02);
       } catch (e) {}
     }
-    shoot(key, dist = 0) {
-      const att = dist <= 1 ? 1.0 : Math.max(0.06, 1 / (1 + dist * 0.045));
-      if (key && this.bufs[key]) this.play(key, 0.85 * att, 0.96 + Math.random() * 0.08);
-      else this.tone(280, 95, 0.14, 'sawtooth', 0.18 * att);
+    noise(dur, filterType = 'bandpass', f0 = 1000, f1 = 600, q = 1.4, vol = 0.25, delay = 0) {
+      if (!this.on || !this.ctx || !this.noiseBuf) return;
+      try {
+        const now = this.ctx.currentTime + delay;
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuf;
+        const flt = this.ctx.createBiquadFilter();
+        flt.type = filterType; flt.Q.value = q;
+        flt.frequency.setValueAtTime(Math.max(40, f0), now);
+        flt.frequency.exponentialRampToValueAtTime(Math.max(40, f1), now + dur);
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(vol, now);
+        g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+        src.connect(flt); flt.connect(g); g.connect(this.master);
+        src.start(now, Math.random() * 0.5, dur + 0.02);
+      } catch (e) {}
     }
-    chopWood()   { this.tone(185, 78, 0.09, 'square', 0.18); this.tone(310, 120, 0.07, 'triangle', 0.12, 0.02); }
-    mineRock()   { this.tone(1150, 520, 0.11, 'triangle', 0.16); this.tone(1680, 920, 0.08, 'sine', 0.10, 0.02); }
-    smashBarrel(){ this.tone(360, 90, 0.14, 'sawtooth', 0.18); this.tone(620, 210, 0.10, 'triangle', 0.12, 0.03); }
-    buildPlace() { this.tone(240, 380, 0.09, 'triangle', 0.16); this.tone(420, 560, 0.10, 'sine', 0.12, 0.06); }
-    upgrade()    { this.tone(380, 680, 0.12, 'triangle', 0.16); this.tone(680, 960, 0.14, 'sine', 0.14, 0.08); }
-    craft()      { this.tone(440, 660, 0.12, 'triangle', 0.14); this.tone(660, 880, 0.15, 'sine', 0.12, 0.09); }
-    loot()       { this.tone(520, 780, 0.10, 'sine', 0.13); this.tone(780, 1040, 0.12, 'triangle', 0.12, 0.07); }
-    equip()      { this.tone(320, 520, 0.08, 'triangle', 0.13); }
-    door()       { this.tone(160, 110, 0.16, 'sawtooth', 0.12); }
-    bow()        { this.tone(220, 480, 0.12, 'triangle', 0.16); }
-    geiger()     { this.tone(1800, 1200, 0.015, 'square', 0.07); }
-    step()       { this.stepT = !this.stepT; this.play(this.stepT ? 'step1' : 'step2', 0.28, 0.92 + Math.random() * 0.16); }
+    shoot(key, dist = 0) {
+      const att = dist <= 1 ? 1.0 : Math.max(0.06, 1 / (1 + dist * 0.032));
+      if (key && this.bufs[key]) this.play(key, 0.85 * att, 0.96 + Math.random() * 0.08);
+      else { this.noise(0.14, 'lowpass', 1800, 220, 0.8, 0.35 * att); this.tone(180, 52, 0.12, 'sawtooth', 0.22 * att); }
+    }
+    chopWood() {
+      const j = 0.9 + Math.random() * 0.2;
+      this.tone(135 * j, 52, 0.095, 'triangle', 0.34);
+      this.noise(0.065, 'bandpass', 1350 * j, 520, 2.2, 0.42);
+      this.noise(0.09, 'highpass', 2400, 1400, 0.9, 0.16, 0.03);
+    }
+    mineRock() {
+      const j = 0.92 + Math.random() * 0.16;
+      this.tone(2450 * j, 1980 * j, 0.16, 'sine', 0.15);
+      this.tone(3680 * j, 3100 * j, 0.12, 'triangle', 0.10);
+      this.noise(0.085, 'bandpass', 2600, 950, 1.8, 0.36);
+      this.tone(180, 75, 0.07, 'triangle', 0.20);
+    }
+    smashBarrel() {
+      const j = 0.92 + Math.random() * 0.16;
+      this.tone(245 * j, 165 * j, 0.22, 'sawtooth', 0.14);
+      this.tone(410 * j, 290 * j, 0.18, 'square', 0.08);
+      this.tone(860 * j, 620 * j, 0.16, 'triangle', 0.12);
+      this.noise(0.14, 'bandpass', 1900, 650, 2.0, 0.38);
+    }
+    buildPlace() {
+      this.tone(150, 60, 0.10, 'triangle', 0.30);
+      this.noise(0.07, 'bandpass', 980, 360, 1.5, 0.32);
+      this.noise(0.04, 'bandpass', 2400, 1600, 2.5, 0.22, 0.055);
+    }
+    upgrade(tier = 1) {
+      if (tier >= 3) {
+        this.tone(540, 380, 0.22, 'triangle', 0.18);
+        this.tone(1280, 920, 0.16, 'sine', 0.14);
+        this.noise(0.10, 'bandpass', 3200, 1400, 2.4, 0.34);
+        this.noise(0.05, 'highpass', 3500, 2200, 1.2, 0.20, 0.09);
+      } else if (tier === 2) {
+        this.tone(125, 48, 0.15, 'triangle', 0.34);
+        this.noise(0.13, 'lowpass', 1100, 260, 1.2, 0.42);
+        this.noise(0.06, 'bandpass', 1800, 900, 1.8, 0.24, 0.08);
+      } else {
+        this.tone(160, 68, 0.10, 'triangle', 0.28);
+        this.noise(0.07, 'bandpass', 1200, 480, 1.8, 0.32);
+        this.tone(680, 440, 0.06, 'triangle', 0.14, 0.07);
+        this.noise(0.05, 'bandpass', 2200, 1100, 2.0, 0.26, 0.07);
+      }
+    }
+    craft() {
+      this.noise(0.12, 'bandpass', 1400, 800, 1.4, 0.22);
+      this.tone(920, 1180, 0.09, 'triangle', 0.12, 0.04);
+      this.tone(1380, 1620, 0.12, 'sine', 0.10, 0.11);
+    }
+    loot() {
+      this.noise(0.11, 'bandpass', 1100, 620, 1.2, 0.24);
+      this.tone(620, 880, 0.08, 'sine', 0.10, 0.03);
+    }
+    equip() {
+      this.noise(0.09, 'bandpass', 850, 420, 1.1, 0.24);
+      this.tone(360, 490, 0.05, 'triangle', 0.10, 0.02);
+    }
+    eat() {
+      [0, 0.14, 0.28].forEach((d) => {
+        this.noise(0.08, 'bandpass', 1650 + Math.random() * 400, 600, 1.8, 0.32, d);
+        this.tone(190, 95, 0.05, 'triangle', 0.12, d);
+      });
+    }
+    drink() {
+      [0, 0.13, 0.26].forEach((d, i) => {
+        this.tone(240 + i * 35, 520 + i * 40, 0.09, 'sine', 0.16, d);
+        this.noise(0.07, 'bandpass', 720, 1250, 3.0, 0.18, d);
+      });
+    }
+    bandage() {
+      this.noise(0.22, 'bandpass', 1600, 900, 1.5, 0.24);
+      this.noise(0.18, 'bandpass', 1300, 750, 1.4, 0.20, 0.20);
+    }
+    syringe() {
+      this.tone(1400, 980, 0.04, 'square', 0.08);
+      this.noise(0.24, 'highpass', 3200, 1800, 1.2, 0.22, 0.04);
+      this.tone(520, 880, 0.14, 'sine', 0.12, 0.14);
+    }
+    buy() {
+      this.tone(1480, 1520, 0.09, 'sine', 0.14);
+      this.tone(2120, 2180, 0.14, 'sine', 0.14, 0.07);
+      this.noise(0.06, 'bandpass', 3400, 2200, 2.5, 0.18, 0.03);
+    }
+    research() {
+      this.noise(0.14, 'bandpass', 2200, 1100, 1.6, 0.20);
+      this.tone(440, 440, 0.14, 'triangle', 0.14, 0.04);
+      this.tone(554, 554, 0.16, 'triangle', 0.14, 0.14);
+      this.tone(659, 659, 0.22, 'sine', 0.16, 0.24);
+      this.tone(880, 880, 0.28, 'sine', 0.15, 0.34);
+    }
+    torch() { this.noise(0.22, 'lowpass', 950, 280, 1.2, 0.28); }
+    door() {
+      this.tone(140, 88, 0.14, 'sawtooth', 0.12);
+      this.noise(0.12, 'bandpass', 720, 320, 2.2, 0.26);
+      this.tone(110, 52, 0.08, 'triangle', 0.22, 0.10);
+    }
+    bow() {
+      this.tone(175, 82, 0.15, 'triangle', 0.22);
+      this.noise(0.18, 'bandpass', 2400, 620, 1.8, 0.28, 0.02);
+    }
+    geiger() { this.noise(0.014, 'highpass', 3600, 2800, 1.0, 0.16); }
+    step() { this.stepT = !this.stepT; this.play(this.stepT ? 'step1' : 'step2', 0.28, 0.92 + Math.random() * 0.16); }
   }
   const sfx = new RustAudio();
 
@@ -113,9 +223,11 @@ import {
     name: 'Survivor_' + Math.floor(100 + Math.random() * 899),
     skin: 'rust_survivor',
     gfx: IS_MOBILE_HW ? 'medium' : 'high',
-    touch: 'auto'
+    touch: 'auto',
+    blueprints: {}
   };
   try { const p = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'); save = Object.assign(save, p); } catch (e) {}
+  if (!save.blueprints || typeof save.blueprints !== 'object') save.blueprints = {};
   if (!SURVIVOR_SKINS.some((s) => s.id === save.skin)) save.skin = 'rust_survivor';
   function persistSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
   let activeGfx = GFX_PRESETS[save.gfx] || (IS_MOBILE_HW ? GFX_PRESETS.medium : GFX_PRESETS.high);
@@ -184,7 +296,7 @@ import {
   const resourceNodes = [];
   const lootBags = {};
 
-  const { oceanMesh, waterNorm, lighthouseBeam } = buildIslandWorld({
+  const { oceanMesh, waterNorm, lighthouseBeam, outpostVendors } = buildIslandWorld({
     worldGroup, nodesGroup, worldColliders, resourceNodes, texLib, rollCrateLoot
   });
 
@@ -427,6 +539,7 @@ import {
         run:  runC  ? localCharMixer.clipAction(runC)  : null
       };
       if (localCharActions.idle) localCharActions.idle.play();
+      mountArmorOnCharacter(model, state.armorSlots, texLib);
     } else {
       ensureModel(save.skin);
       const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.30, 0.92, 6, 12), new THREE.MeshStandardMaterial({ color: 0x3b4856, roughness: 0.8 }));
@@ -434,11 +547,8 @@ import {
       const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), new THREE.MeshStandardMaterial({ color: 0xdca882, roughness: 0.7 }));
       head.position.y = 1.64; head.castShadow = true;
       localCharGroup.add(body, head);
+      mountArmorOnCharacter(localCharGroup, state.armorSlots, texLib);
     }
-
-    const armorMesh = buildArmorAttachments(state.armorSlots, texLib);
-    armorMesh.rotation.y = Math.PI;
-    localCharGroup.add(armorMesh);
     localCharGroup.visible = state.thirdPerson && state.phase === 'playing';
   }
 
@@ -580,6 +690,24 @@ import {
       const b = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.72, 0.85), isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ map: getTex('crate_wood'), normalMap: getNorm('crate_wood'), roughness: 0.80 }));
       b.position.y = 0.36; if (!isGhost) { b.castShadow = true; b.receiveShadow = true; }
       g.add(b);
+    } else if (kind === 'wb1' || kind === 'wb2' || kind === 'wb3') {
+      const lv = kind === 'wb3' ? 3 : (kind === 'wb2' ? 2 : 1);
+      const topCol = lv === 3 ? 0xb91c1c : (lv === 2 ? 0x475569 : 0x9c6631);
+      const legCol = lv === 3 ? 0x7f1d1d : (lv === 2 ? 0x334155 : 0x6b4220);
+      const tMat = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ map: getTex(lv === 1 ? 'wood' : 'metal'), color: topCol, roughness: lv === 1 ? 0.8 : 0.4, metalness: lv === 1 ? 0.08 : 0.65 });
+      const lMat = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ color: legCol, roughness: 0.6, metalness: lv === 1 ? 0.1 : 0.55 });
+      const top = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.16, 1.05), tMat); top.position.y = 0.96;
+      const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.10, 0.9), lMat); shelf.position.y = 0.32;
+      [[-0.92, -0.42], [0.92, -0.42], [-0.92, 0.42], [0.92, 0.42]].forEach(([lx, lz]) => {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.96, 0.14), lMat);
+        leg.position.set(lx, 0.48, lz); if (!isGhost) leg.castShadow = true; g.add(leg);
+      });
+      const vise = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.34, 0.36), isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.35 }));
+      vise.position.set(-0.62, 1.21, -0.15);
+      const badge = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.24, 0.06), new THREE.MeshBasicMaterial({ color: lv === 3 ? 0xf59e0b : (lv === 2 ? 0x38bdf8 : 0x4ade80) }));
+      badge.position.set(0.68, 1.16, 0.45);
+      if (!isGhost) { top.castShadow = true; top.receiveShadow = true; }
+      g.add(top, shelf, vise, badge);
     }
     g.userData.doorPivot = doorPivot;
     return g;
@@ -602,8 +730,9 @@ import {
       cols.push({ minX: wx - hx, maxX: wx + hx, minY: p.y, maxY: p.y + H, minZ: wz - hz, maxZ: wz + hz });
     } else if (p.kind === 'stairs') {
       cols.push({ minX: p.x - S / 2, maxX: p.x + S / 2, minY: p.y, maxY: p.y + H, minZ: p.z - S / 2, maxZ: p.z + S / 2, isStairs: true, rot: p.rot || 0 });
-    } else if (p.kind === 'tc' || p.kind === 'furnace' || p.kind === 'box') {
-      cols.push({ minX: p.x - 0.65, maxX: p.x + 0.65, minY: p.y, maxY: p.y + 1.4, minZ: p.z - 0.65, maxZ: p.z + 0.65 });
+    } else if (p.kind === 'tc' || p.kind === 'furnace' || p.kind === 'box' || p.kind === 'wb1' || p.kind === 'wb2' || p.kind === 'wb3') {
+      const rx = (p.kind === 'wb1' || p.kind === 'wb2' || p.kind === 'wb3') ? 1.05 : 0.65;
+      cols.push({ minX: p.x - rx, maxX: p.x + rx, minY: p.y, maxY: p.y + 1.4, minZ: p.z - 0.65, maxZ: p.z + 0.65 });
     }
     return cols;
   }
@@ -686,7 +815,8 @@ import {
     }
     buildBar.classList.remove('hidden');
 
-    const blocked = MONUMENTS.some((m) => Math.hypot(gx - m.x, gz - m.z) < m.r + 3);
+    const blocked = MONUMENTS.some((m) => Math.hypot(gx - m.x, gz - m.z) < m.r + 3) ||
+                    Math.hypot(gx - OUTPOST_ZONE.x, gz - OUTPOST_ZONE.z) < OUTPOST_ZONE.r + 4;
     const m = makePieceGeometryGroup(kind, 0, true, false);
     m.traverse((ch) => { if (ch.isMesh) ch.material = blocked ? ghostMatNo : ghostMatOk; });
     m.position.set(gx, gy, gz);
@@ -836,22 +966,25 @@ import {
     if (!it || !it.usable) return false;
     if (it.usable === 'heal30') {
       state.hp = Math.min(100, state.hp + 30);
+      sfx.bandage();
       addToast('Бинт: +30 HP', 'green', it.id);
     } else if (it.usable === 'heal65') {
       state.hp = Math.min(100, state.hp + 65); state.rad = 0;
+      sfx.syringe();
       addToast('Мед. шприц: +65 HP, радиация снята!', 'green', it.id);
     } else if (it.usable === 'food') {
       state.hunger = Math.min(100, state.hunger + 45);
       state.hp = Math.min(100, state.hp + 10);
+      sfx.eat();
       addToast('Тушёнка: +45 сытости, +10 HP', 'green', it.id);
     } else if (it.usable === 'water') {
       state.water = Math.min(100, state.water + 55);
       state.rad = Math.max(0, state.rad - 15);
+      sfx.drink();
       addToast('Вода: +55 жажды', 'green', it.id);
     }
     s.qty--;
     if (s.qty <= 0) setSlotAt(ref, null);
-    sfx.loot();
     afterInvMutate(false);
     return true;
   }
@@ -903,14 +1036,224 @@ import {
     if (state.invOpen) renderInventoryUI();
   }
 
+  // ==================== 3-TIER WORKBENCH, SCRAP RESEARCH & OUTPOST SAFE ZONE ====================
+  function isInSafeZone(x, z) {
+    return Math.hypot(x - OUTPOST_ZONE.x, z - OUTPOST_ZONE.z) <= OUTPOST_ZONE.r;
+  }
+
+  function hasBlueprint(id) {
+    const it = ITEMS[id];
+    if (!it || !it.bpCost) return true;
+    return Boolean(save.blueprints && save.blueprints[id]);
+  }
+
+  function getNearbyWorkbenchTier() {
+    let maxT = 0;
+    Object.values(worldPieces).forEach((p) => {
+      if (p.kind !== 'wb1' && p.kind !== 'wb2' && p.kind !== 'wb3') return;
+      if (Math.hypot(p.x - state.pos.x, p.z - state.pos.z) <= 7.5 && Math.abs(p.y - state.pos.y) < 3.5) {
+        const t = p.kind === 'wb3' ? 3 : (p.kind === 'wb2' ? 2 : 1);
+        if (t > maxT) maxT = t;
+      }
+    });
+    (outpostVendors || []).forEach((v) => {
+      if (v.kind === 'workbench' && Math.hypot(v.x - state.pos.x, v.z - state.pos.z) <= 7.5) {
+        if (v.tier > maxT) maxT = v.tier;
+      }
+    });
+    return maxT;
+  }
+
+  function tryResearch(itemId, fromWbTier = null) {
+    const it = ITEMS[itemId];
+    if (!it || !it.bpCost) return false;
+    if (hasBlueprint(itemId)) { addToast('Этот чертёж уже изучен!', ''); return true; }
+    const reqTier = it.wbTier || 1;
+    const availTier = fromWbTier !== null ? fromWbTier : getNearbyWorkbenchTier();
+    if (availTier < reqTier) {
+      addToast(`Для изучения нужен Верстак Ур. ${reqTier}! Подойдите к верстаку.`, 'red', 'wb' + reqTier);
+      return false;
+    }
+    if (countItem('scrap') < it.bpCost) {
+      addToast(`Не хватает Скрапа! Нужно ${it.bpCost} 🔩`, 'red', 'scrap');
+      return false;
+    }
+    consumeItem('scrap', it.bpCost);
+    save.blueprints[itemId] = true;
+    persistSave();
+    sfx.research();
+    addToast(`🔬 Изучен чертёж: ${it.name}!`, 'green', itemId);
+    updateHUD();
+    return true;
+  }
+
+  function openTechTreeModal(wbTier = 1, viewTier = null) {
+    state.modalOpen = true; state.invOpen = false; state.mapOpen = false;
+    if (document.pointerLockElement) document.exitPointerLock();
+    const selT = viewTier || wbTier;
+    const myScrap = countItem('scrap');
+    const itemsInTier = CRAFT_LIST.filter((id) => (ITEMS[id]?.wbTier || 0) === selT && (ITEMS[id]?.bpCost || 0) > 0);
+    const tabsHtml = [1, 2, 3].map((t) => `
+      <button type="button" class="ctab ${selT === t ? 'active' : ''}" data-tt="${t}">
+        Верстак Ур. ${t} ${t <= wbTier ? '✓' : '🔒'}
+      </button>
+    `).join('');
+
+    const cardsHtml = itemsInTier.map((id) => {
+      const it = ITEMS[id];
+      const known = hasBlueprint(id);
+      const canBuy = !known && wbTier >= selT && myScrap >= it.bpCost;
+      return `
+        <div class="shop-card ${known || canBuy ? 'can' : ''}">
+          <div class="craft-art">${getItemSvg(id)}</div>
+          <div class="craft-mid">
+            <div class="craft-nm">${escapeHtml(it.name)}</div>
+            <div style="font-size:10.5px;color:#94a3b8;margin-top:2px;">${known ? '<span style="color:#4ade80;font-weight:850;">✓ Чертёж изучен</span>' : `Цена изучения: <b style="color:#fde047;">${it.bpCost} 🔩 Скрапа</b>`}</div>
+          </div>
+          ${known
+            ? `<span style="font-size:11px;font-weight:900;color:#4ade80;">Изучено</span>`
+            : `<button type="button" class="btn ${canBuy ? 'green' : 'sec'} sm" data-res="${id}" ${canBuy ? '' : 'disabled'}>${wbTier < selT ? 'Ур.' + selT : '🔬 Изучить'}</button>`}
+        </div>
+      `;
+    }).join('');
+
+    showModal(`
+      <div class="m-head">
+        <div>
+          <div class="logo" style="font-size:22px;">🔬 ИЗУЧЕНИЕ ЧЕРТЕЖЕЙ • ВЕРСТАК УР. ${wbTier}</div>
+          <div style="font-size:12px;color:#cbd5e1;">Изучайте оружие, броню и C4 за <b>Скрап</b>. Изученные чертежи сохраняются навсегда!</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <span class="res-pill"><span class="res-ico">${getItemSvg('scrap')}</span><span>${myScrap}</span></span>
+          <button type="button" class="btn sec sm" id="close-tt">✕ Закрыть</button>
+        </div>
+      </div>
+      <div class="craft-tabs">${tabsHtml}</div>
+      <div class="shop-grid">${cardsHtml}</div>
+      <div style="font-size:11px;color:#94a3b8;margin-top:10px;">
+        Совет: стоя рядом с Верстаком Ур.${wbTier}, вы также можете крафтить изученные предметы в <b>Tab</b>!
+      </div>
+    `);
+
+    document.getElementById('close-tt').onclick = () => closeModal();
+    modalBox.querySelectorAll('[data-tt]').forEach((b) => { b.onclick = () => openTechTreeModal(wbTier, Number(b.dataset.tt)); });
+    modalBox.querySelectorAll('[data-res]').forEach((b) => {
+      b.onclick = () => { if (tryResearch(b.dataset.res, wbTier)) openTechTreeModal(wbTier, selT); };
+    });
+  }
+
+  function openOutpostShopModal(shopKey = 'weapons') {
+    state.modalOpen = true; state.invOpen = false; state.mapOpen = false;
+    if (document.pointerLockElement) document.exitPointerLock();
+    const myScrap = countItem('scrap');
+    const isSell = shopKey === 'sell';
+    const shop = OUTPOST_SHOPS[shopKey];
+
+    const tabsHtml = [
+      ['weapons', '🔫 Оружие'],
+      ['armor', '🛡️ Броня'],
+      ['resources', '🧱 Ресурсы'],
+      ['sell', '💱 Продать за Скрап']
+    ].map(([k, lbl]) => `<button type="button" class="ctab ${shopKey === k ? 'active' : ''}" data-sh="${k}">${lbl}</button>`).join('');
+
+    let gridHtml = '';
+    if (isSell) {
+      gridHtml = OUTPOST_SELL_OFFERS.map((o, idx) => {
+        const it = ITEMS[o.id];
+        const have = countItem(o.id);
+        const can = have >= o.qty;
+        return `
+          <div class="shop-card ${can ? 'can' : ''}">
+            <div class="craft-art">${getItemSvg(o.id)}</div>
+            <div class="craft-mid">
+              <div class="craft-nm">${escapeHtml(it.name)} ×${o.qty}</div>
+              <div style="font-size:11px;color:#94a3b8;">У вас: <b>${have}</b> → получите <b style="color:#4ade80;">+${o.scrap} 🔩</b></div>
+            </div>
+            <button type="button" class="btn ${can ? 'green' : 'sec'} sm" data-sell="${idx}" ${can ? '' : 'disabled'}>Продать</button>
+          </div>
+        `;
+      }).join('');
+    } else {
+      gridHtml = (shop?.items || []).map((o, idx) => {
+        const it = ITEMS[o.id];
+        const can = myScrap >= o.price;
+        return `
+          <div class="shop-card ${can ? 'can' : ''}">
+            <div class="craft-art">${getItemSvg(o.id)}</div>
+            <div class="craft-mid">
+              <div class="craft-nm">${escapeHtml(it.name)}${o.qty > 1 ? ` ×${o.qty}` : ''}</div>
+              <div style="font-size:11px;color:#fde047;font-weight:850;">Цена: ${o.price} 🔩 Скрапа</div>
+            </div>
+            <button type="button" class="btn ${can ? '' : 'sec'} sm" data-buy="${idx}" ${can ? '' : 'disabled'}>Купить</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    showModal(`
+      <div class="m-head">
+        <div>
+          <div class="logo" style="font-size:22px;">🛡️ МИРНЫЙ ГОРОД (OUTPOST) • МАГАЗИН</div>
+          <div style="font-size:12px;color:#86efac;font-weight:800;">Безопасная зона (PvP отключён) • Покупка товаров и обмен за Скрап</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <span class="res-pill"><span class="res-ico">${getItemSvg('scrap')}</span><span>${myScrap}</span></span>
+          <button type="button" class="btn sec sm" id="close-shop">✕ Закрыть</button>
+        </div>
+      </div>
+      <div class="craft-tabs">${tabsHtml}</div>
+      <div class="shop-grid">${gridHtml}</div>
+    `);
+
+    document.getElementById('close-shop').onclick = () => closeModal();
+    modalBox.querySelectorAll('[data-sh]').forEach((b) => { b.onclick = () => openOutpostShopModal(b.dataset.sh); });
+    modalBox.querySelectorAll('[data-buy]').forEach((b) => {
+      b.onclick = () => {
+        const o = shop.items[Number(b.dataset.buy)];
+        if (!o || countItem('scrap') < o.price) return;
+        const it = ITEMS[o.id];
+        const hasSpace = state.inv.some((s) => !s || (s.id === o.id && s.qty < (it.stack || 1))) ||
+                         state.hotbar.some((s) => !s || (s.id === o.id && s.qty < (it.stack || 1)));
+        if (!hasSpace) { addToast('Инвентарь переполнен!', 'red'); return; }
+        consumeItem('scrap', o.price);
+        addItem(o.id, o.qty, it.cat === 'weapon' || it.cat === 'tool');
+        sfx.buy();
+        addToast(`Куплено: ${it.name}${o.qty > 1 ? ' ×' + o.qty : ''} за ${o.price} 🔩`, 'green', o.id);
+        updateHUD();
+        openOutpostShopModal(shopKey);
+      };
+    });
+    modalBox.querySelectorAll('[data-sell]').forEach((b) => {
+      b.onclick = () => {
+        const o = OUTPOST_SELL_OFFERS[Number(b.dataset.sell)];
+        if (!o || countItem(o.id) < o.qty) return;
+        consumeItem(o.id, o.qty);
+        addItem('scrap', o.scrap, false);
+        sfx.buy();
+        addToast(`Продано ×${o.qty} → получено +${o.scrap} 🔩 Скрапа!`, 'green', 'scrap');
+        updateHUD();
+        openOutpostShopModal('sell');
+      };
+    });
+  }
+
   function tryCraft(itemId) {
     const it = ITEMS[itemId];
     if (!it || !it.cost) return;
+    const reqTier = it.wbTier || 0;
+    const nearWb = getNearbyWorkbenchTier();
+    if (!hasBlueprint(itemId)) {
+      if (tryResearch(itemId)) { if (state.invOpen) renderInventoryUI(); }
+      return;
+    }
+    if (reqTier > 0 && nearWb < reqTier) {
+      addToast(`Для крафта нужен Верстак Ур. ${reqTier} рядом!`, 'red', 'wb' + reqTier);
+      return;
+    }
     for (const [rk, rv] of Object.entries(it.cost)) {
       if (countItem(rk) < rv) { addToast(`Не хватает: ${ITEMS[rk]?.name || rk}!`, 'red'); return; }
     }
     const qty = it.craftQty || 1;
-    // Check space first
     const testSpace = state.inv.some((s) => !s || (s.id === itemId && s.qty < (it.stack || 1))) ||
                       state.hotbar.some((s) => !s || (s.id === itemId && s.qty < (it.stack || 1)));
     if (!testSpace) { addToast('Инвентарь переполнен!', 'red'); return; }
@@ -1041,19 +1384,42 @@ import {
         return it.cat === state.craftCat;
       });
 
+      const nearWb = getNearbyWorkbenchTier();
+      const myScrap = countItem('scrap');
       const listHtml = filtered.map((id) => {
         const it = ITEMS[id];
-        const can = Object.entries(it.cost).every(([k, v]) => countItem(k) >= v);
+        const reqT = it.wbTier || 0;
+        const known = hasBlueprint(id);
+        const wbOk = reqT === 0 || nearWb >= reqT;
+        const tierTag = reqT > 0 ? `<span class="tier-badge t${reqT}">Ур.${reqT}</span>` : '';
+        if (!known) {
+          const canRes = wbOk && myScrap >= it.bpCost;
+          return `
+            <div class="craft-row ${canRes ? 'can' : 'cant'}">
+              <div class="craft-art">${getItemSvg(id)}</div>
+              <div class="craft-mid">
+                <div class="craft-nm">🔒 ${escapeHtml(it.name)}${tierTag}</div>
+                <div class="craft-costs">
+                  <span class="cost-chip ${myScrap >= it.bpCost ? 'ok' : 'no'}">${getItemSvg('scrap')}<span>Изучить: ${myScrap}/${it.bpCost}</span></span>
+                  ${!wbOk ? `<span class="cost-chip no">🛠️ Верстак Ур.${reqT}</span>` : ''}
+                </div>
+              </div>
+              <button type="button" class="btn ${canRes ? 'green' : 'sec'} sm craft-go" data-craft="${id}" ${canRes ? '' : 'disabled'}>Изучить</button>
+            </div>
+          `;
+        }
+        const resOk = Object.entries(it.cost).every(([k, v]) => countItem(k) >= v);
+        const can = resOk && wbOk;
         const costsHtml = Object.entries(it.cost).map(([k, v]) => {
           const have = countItem(k);
           const ok = have >= v;
           return `<span class="cost-chip ${ok ? 'ok' : 'no'}" title="${ITEMS[k]?.name || k}">${getItemSvg(k)}<span>${have}/${v}</span></span>`;
-        }).join('');
+        }).join('') + (!wbOk ? `<span class="cost-chip no">🛠️ Ур.${reqT}</span>` : '');
         return `
           <div class="craft-row ${can ? 'can' : 'cant'}">
             <div class="craft-art">${getItemSvg(id)}</div>
             <div class="craft-mid">
-              <div class="craft-nm">${escapeHtml(it.name)}${it.craftQty > 1 ? ` <span class="qty-pill">×${it.craftQty}</span>` : ''}</div>
+              <div class="craft-nm">${escapeHtml(it.name)}${it.craftQty > 1 ? ` <span class="qty-pill">×${it.craftQty}</span>` : ''}${tierTag}</div>
               <div class="craft-costs">${costsHtml}</div>
             </div>
             <button type="button" class="btn ${can ? '' : 'sec'} sm craft-go" data-craft="${id}" ${can ? '' : 'disabled'}>Крафт</button>
@@ -1063,7 +1429,7 @@ import {
 
       rightHtml = `
         <div class="rust-panel-head">
-          <span class="rp-title">⚒️ КРАФТ ПРЕДМЕТОВ</span>
+          <span class="rp-title">⚒️ КРАФТ ${nearWb > 0 ? `(🛠️ Верстак Ур.${nearWb})` : '(без верстака)'}</span>
         </div>
         <div class="craft-tabs">${tabsHtml}</div>
         <div class="craft-list">${listHtml}</div>
@@ -1277,12 +1643,9 @@ import {
 
   function attachRemoteArmor(rp) {
     if (!rp.mesh) return;
-    if (rp.armorGroup) rp.mesh.remove(rp.armorGroup);
     const fakeSlots = {};
     Object.entries(rp.armor || {}).forEach(([k, id]) => { if (id) fakeSlots[k] = { id }; });
-    rp.armorGroup = buildArmorAttachments(fakeSlots, texLib);
-    rp.armorGroup.rotation.y = Math.PI;
-    rp.mesh.add(rp.armorGroup);
+    mountArmorOnCharacter(rp.charModel || rp.mesh, fakeSlots, texLib);
   }
 
   function createRemoteMesh(rp) {
@@ -1314,6 +1677,7 @@ import {
       };
       if (actions.idle) actions.idle.play();
       root.add(model);
+      rp.charModel = model;
       rp.hasRealModel = true;
       rp.mixer = mixer; rp.actions = actions; rp.curAnim = 'idle';
     } else {
@@ -1582,12 +1946,22 @@ import {
     MONUMENTS.forEach((m) => {
       const mx = toX(m.x), my = toY(m.z);
       g.fillStyle = 'rgba(249, 115, 22, 0.25)';
-      g.beginPath(); g.arc(mx, my, (m.r / ISLAND_SIZE) * S, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.arc(mx, my, Math.max(12, (m.r / ISLAND_SIZE) * S), 0, Math.PI * 2); g.fill();
       g.strokeStyle = '#fb923c'; g.lineWidth = 1.8; g.stroke();
-      g.font = 'bold 13px Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = 'bold 12px Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillStyle = '#0f172a'; g.fillText(`${m.ico} ${m.name}`, mx + 1, my + 1);
       g.fillStyle = '#fef3c7'; g.fillText(`${m.ico} ${m.name}`, mx, my);
     });
+
+    {
+      const ox = toX(OUTPOST_ZONE.x), oy = toY(OUTPOST_ZONE.z);
+      g.fillStyle = 'rgba(34, 197, 94, 0.28)';
+      g.beginPath(); g.arc(ox, oy, Math.max(16, (OUTPOST_ZONE.r / ISLAND_SIZE) * S), 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#4ade80'; g.lineWidth = 2.4; g.stroke();
+      g.font = 'bold 12.5px Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = '#052e16'; g.fillText('🛡️ Мирный город (Outpost)', ox + 1, oy + 1);
+      g.fillStyle = '#86efac'; g.fillText('🛡️ Мирный город (Outpost)', ox, oy);
+    }
 
     Object.values(worldPieces).forEach((p) => {
       if ((p.kind === 'bag' || p.kind === 'tc') && canAccessPiece(p)) {
@@ -1909,7 +2283,9 @@ import {
       if (hitP) {
         hitSomething = true;
         const isMate = Boolean(state.teamId && hitP.teamId === state.teamId);
-        if (isMate) addToast('⚠️ Это ваш тиммейт!', '');
+        if (isInSafeZone(state.pos.x, state.pos.z) || isInSafeZone(hitP.x, hitP.z)) {
+          addToast('🛡️ В Мирной зоне (Outpost) PvP отключён!', 'green');
+        } else if (isMate) addToast('⚠️ Это ваш тиммейт!', '');
         else {
           const dmg = Math.round((item.dmg || 20) * (isHead ? 1.8 : 1.0));
           pub('hit', { victim: hitP.id, dmg, killerName: save.name, melee: Boolean(item.melee) });
@@ -2016,9 +2392,13 @@ import {
       if (d < bestD) { bestD = d; best = { type: 'bag', obj: b }; }
     });
     Object.values(worldPieces).forEach((p) => {
-      if (p.kind !== 'doorway' && p.kind !== 'furnace' && p.kind !== 'campfire' && p.kind !== 'box' && p.kind !== 'tc') return;
+      if (!['doorway','furnace','campfire','box','tc','wb1','wb2','wb3'].includes(p.kind)) return;
       const d = Math.hypot(p.x - state.pos.x, p.z - state.pos.z);
-      if (d < 3.9 && Math.abs(p.y - state.pos.y) < 2.8) { bestD = d; best = { type: 'piece', obj: p }; }
+      if (d < 4.1 && Math.abs(p.y - state.pos.y) < 2.8) { bestD = d; best = { type: 'piece', obj: p }; }
+    });
+    (outpostVendors || []).forEach((v) => {
+      const d = Math.hypot(v.x - state.pos.x, v.z - state.pos.z);
+      if (d < 4.4 && Math.abs(v.y - state.pos.y) < 3.0) { bestD = d; best = { type: 'vendor', obj: v }; }
     });
     return best;
   }
@@ -2047,9 +2427,17 @@ import {
       const b = it.obj;
       sfx.door();
       openInventoryModal({ type: 'bag', obj: b, title: `🎒 Мешок игрока ${b.ownerName}`, slots: b.slots });
+    } else if (it.type === 'vendor') {
+      const v = it.obj;
+      sfx.loot();
+      if (v.kind === 'shop') openOutpostShopModal(v.shopKey);
+      else if (v.kind === 'workbench') openTechTreeModal(v.tier || 1);
     } else if (it.type === 'piece') {
       const p = it.obj;
-      if (p.kind === 'doorway') {
+      if (p.kind === 'wb1' || p.kind === 'wb2' || p.kind === 'wb3') {
+        sfx.loot();
+        openTechTreeModal(p.kind === 'wb3' ? 3 : (p.kind === 'wb2' ? 2 : 1));
+      } else if (p.kind === 'doorway') {
         if (!canAccessPiece(p)) { addToast('🔒 Дверь заперта кодовым замком (только владелец/команда)!', 'red'); return; }
         p.open = !p.open;
         if (p.doorPivot) p.doorPivot.rotation.y = p.open ? -Math.PI * 0.48 : 0;
@@ -2081,6 +2469,7 @@ import {
   // ==================== DAMAGE, DEATH, REAL ITEM LOOT BAG & SLEEPING BAG RESPAWN ====================
   function takeLocalDamage(dmg, sourceName, dmgType = 'bullet') {
     if (state.phase !== 'playing') return;
+    if ((dmgType === 'bullet' || dmgType === 'melee') && isInSafeZone(state.pos.x, state.pos.z)) return;
     const prot = getArmorStats();
     const red = dmgType === 'rad' ? (prot.rad / 100) : (dmgType === 'melee' ? prot.melee / 100 : prot.bullet / 100);
     const finalDmg = Math.max(1, dmg * (1 - red * 0.85));
@@ -2277,7 +2666,7 @@ import {
     const clean = cleanPieceForNet(target);
     upsertWorldPiece(clean);
     pub(`build/${target.id}`, clean, true);
-    sfx.upgrade();
+    sfx.upgrade(newTierIdx);
     spawnHitSpark(target.x, target.y + 1.2, target.z, 0x4ade80);
     addToast(`🔨 Улучшено в ${nt.name} (${nt.hp} HP)!`, 'green', nt.resKey);
     updateHUD();
@@ -2446,8 +2835,8 @@ import {
     showModal(`
       <div class="m-head">
         <div>
-          <div class="logo">RUST ISLAND 3D <span style="font-size:13px;vertical-align:middle;padding:2px 7px;border-radius:6px;background:rgba(74,222,128,0.18);border:1px solid #4ade80;color:#86efac;-webkit-text-fill-color:#86efac;">v3.0 RUST</span></div>
-          <div style="font-size:12px;color:#cbd5e1;font-weight:750;">Огромный остров 1200м (3 биома) • РТ со стёклами • Гниение базы (TC) • Колесо киянки</div>
+          <div class="logo">RUST ISLAND 3D <span style="font-size:13px;vertical-align:middle;padding:2px 7px;border-radius:6px;background:rgba(74,222,128,0.18);border:1px solid #4ade80;color:#86efac;-webkit-text-fill-color:#86efac;">v4.0 RUST</span></div>
+          <div style="font-size:12px;color:#cbd5e1;font-weight:750;">Верстаки 3 ур. + Изучение за скрап • Мирный город (Outpost) • Анатомическая 3D-броня • Звуки</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button type="button" class="btn sec sm" id="m-gfx">⚡ Графика: ${activeGfx.name}</button>
@@ -3020,6 +3409,11 @@ import {
           ipEl.textContent = k === 'hemp' ? '[E] Собрать коноплю (+20 Ткань)' : (k === 'mil_crate' ? '[E] Открыть ВОЕННЫЙ ящик (посмотреть лут)' : '[E] Открыть ящик (посмотреть лут)');
         } else if (inter.type === 'bag') {
           ipEl.textContent = `[E] Открыть рюкзак игрока ${inter.obj.ownerName}`;
+        } else if (inter.type === 'vendor') {
+          ipEl.textContent = inter.obj.kind === 'shop' ? `[E] Открыть ${inter.obj.label}` : `[E] ${inter.obj.label} — Изучение чертежей`;
+        } else if (inter.obj.kind === 'wb1' || inter.obj.kind === 'wb2' || inter.obj.kind === 'wb3') {
+          const lv = inter.obj.kind === 'wb3' ? 3 : (inter.obj.kind === 'wb2' ? 2 : 1);
+          ipEl.textContent = `[E] Верстак Ур. ${lv} — Изучать чертежи за Скрап`;
         } else if (inter.obj.kind === 'doorway') {
           ipEl.textContent = canAccessPiece(inter.obj) ? `[E] ${inter.obj.open ? 'Закрыть' : 'Открыть'} дверь` : '🔒 Дверь заперта (чужая команда)';
         } else if (inter.obj.kind === 'box') {
@@ -3069,6 +3463,11 @@ import {
         const mins = Math.floor(((((dayPhase + 0.25) % 1) * 24) % 1) * 60);
         document.getElementById('time-pill').textContent = `${sunEl > 0 ? '☀️' : '🌙'} ${String(hrs).padStart(2,'0')}:${String(mins).padStart(2,'0')}`;
         document.getElementById('srv-online-pill').textContent = `🟢 ${getOnlineCount()}/${MAX_PLAYERS}`;
+        document.getElementById('safezone-pill').classList.toggle('hidden', !isInSafeZone(state.pos.x, state.pos.z));
+        const wbLvl = getNearbyWorkbenchTier();
+        const wbPill = document.getElementById('wb-pill');
+        if (wbLvl > 0) { wbPill.textContent = `🛠️ Верстак Ур. ${wbLvl} (крафт и изучение доступны)`; wbPill.classList.remove('hidden'); }
+        else wbPill.classList.add('hidden');
         updateHUD();
         if (state.mapOpen) drawIslandMapCanvas();
       }

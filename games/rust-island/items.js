@@ -23,7 +23,7 @@ export const ITEMS = {
   sulfur: { id: 'sulfur', name: 'Сера',        cat: 'res',  stack: 1000, desc: 'Нужна для крафта патронов и взрывчатки C4.' },
   cloth:  { id: 'cloth',  name: 'Ткань',       cat: 'res',  stack: 500,  desc: 'Добывается из конопли. Для бинтов, спальников и одежды.' },
   scrap:  { id: 'scrap',  name: 'Скрап',       cat: 'res',  stack: 1000, desc: 'Металлолом из бочек и РТшек для топ-оружия и брони.' },
-  ammo:   { id: 'ammo',   name: 'Патроны',     cat: 'ammo', stack: 250,  craftQty: 30, cost: { metal: 55, sulfur: 35 }, desc: 'Универсальные боеприпасы (крафт даёт ×30 шт.).' },
+  ammo:   { id: 'ammo',   name: 'Патроны',     cat: 'ammo', stack: 250,  wbTier: 1, bpCost: 50, craftQty: 30, cost: { metal: 55, sulfur: 35 }, desc: 'Универсальные боеприпасы (Верстак Ур.1, крафт даёт ×30 шт.).' },
 
   // ==================== TOOLS & BUILDING ====================
   rock:    { id: 'rock',    name: 'Камень-орудие', cat: 'tool',  stack: 1, dmg: 14, rate: 0.62, range: 3.5, gatherW: 16, gatherS: 14, melee: true, desc: 'Стартовый камень для добычи дерева и руды.' },
@@ -39,38 +39,41 @@ export const ITEMS = {
   campfire: { id: 'campfire', name: 'Костёр',       cat: 'deploy', stack: 2, placeKind: 'campfire', cost: { wood: 100 }, desc: 'Свет ночью, лечение рядом и слоты для готовки (открывается на E).' },
   furnace:  { id: 'furnace',  name: 'Печь',         cat: 'deploy', stack: 2, placeKind: 'furnace',  cost: { stone: 200, wood: 100 }, desc: 'Плавка ресурсов в металл и серу — открывается инвентарь печи (E).' },
   crate:    { id: 'crate',    name: 'Сундук (18 сл.)', cat: 'deploy', stack: 2, placeKind: 'box',   cost: { wood: 150 }, desc: 'Вместительный деревянный ящик на 18 слотов для хранения лута!' },
+  wb1:      { id: 'wb1',      name: 'Верстак Ур. 1',   cat: 'deploy', stack: 1, placeKind: 'wb1',   wbTier: 0, bpCost: 0, cost: { wood: 300, stone: 100, scrap: 50 }, desc: 'Открывает изучение и крафт предметов 1-го уровня (E — дерево изучения).' },
+  wb2:      { id: 'wb2',      name: 'Верстак Ур. 2',   cat: 'deploy', stack: 1, placeKind: 'wb2',   wbTier: 1, bpCost: 0, cost: { metal: 250, wood: 200, scrap: 200 }, desc: 'Открывает изучение и крафт предметов 2-го уровня (Custom SMG, Roadsign, Антирад).' },
+  wb3:      { id: 'wb3',      name: 'Верстак Ур. 3',   cat: 'deploy', stack: 1, placeKind: 'wb3',   wbTier: 2, bpCost: 0, cost: { metal: 450, scrap: 450 }, desc: 'Топовый верстак 3-го уровня: АК-47, LR-300, Болтовка, C4 и Металл-броня!' },
 
   // ==================== WEAPONS & RAIDING ====================
-  bow:      { id: 'bow',      name: 'Охотничий лук', cat: 'weapon', stack: 1, dmg: 44, rate: 0.82, range: 90,  mag: 1,  auto: false, spread: 0.012, cost: { wood: 200, cloth: 45 }, desc: 'Тихий и смертоносный лук (не тратит патроны).' },
-  revolver: { id: 'revolver', name: 'Револьвер',     cat: 'weapon', stack: 1, dmg: 38, rate: 0.28, range: 95,  mag: 8,  auto: false, spread: 0.020, glb: 'v_deagle', wglb: 'w_deagle', sfx: 'deagle', cost: { metal: 130, cloth: 30, scrap: 25 }, desc: 'Надёжный 8-зарядный револьвер для старта.' },
-  shotgun:  { id: 'shotgun',  name: 'Дробовик',      cat: 'weapon', stack: 1, dmg: 19, pellets: 7, rate: 0.80, range: 50, mag: 6, auto: false, spread: 0.056, glb: 'v_nova', wglb: 'w_nova', sfx: 'nova', cost: { metal: 220, wood: 100, scrap: 70 }, desc: 'Помповый дробовик (7 дробин, ваншот в упор).' },
-  smg:      { id: 'smg',      name: 'Custom SMG',    cat: 'weapon', stack: 1, dmg: 25, rate: 0.092, range: 98, mag: 24, auto: true,  spread: 0.030, glb: 'v_mp9', wglb: 'w_mp9', sfx: 'mp9', cost: { metal: 260, scrap: 105 }, desc: 'Высокая скорострельность для боёв на РТшках.' },
-  ak47:     { id: 'ak47',     name: 'Автомат АК-47', cat: 'weapon', stack: 1, dmg: 39, rate: 0.112, range: 145, mag: 30, auto: true, spread: 0.019, glb: 'v_ak47', wglb: 'w_ak47', sfx: 'ak47', cost: { metal: 400, wood: 140, scrap: 150 }, desc: 'Легендарный штурмовой автомат Rust!' },
-  m4:       { id: 'm4',       name: 'LR-300',        cat: 'weapon', stack: 1, dmg: 35, rate: 0.096, range: 150, mag: 30, auto: true, spread: 0.013, glb: 'v_m4a1', wglb: 'w_m4a1', sfx: 'm4a1s', cost: { metal: 450, scrap: 190 }, desc: 'Военная винтовка с минимальной отдачей.' },
-  bolt:     { id: 'bolt',     name: 'Болтовка',      cat: 'weapon', stack: 1, dmg: 90, rate: 1.22, range: 220, mag: 4,  auto: false, spread: 0.004, scoped: true, glb: 'v_awp', wglb: 'w_awp', sfx: 'awp', cost: { metal: 480, scrap: 220 }, desc: 'Снайперская винтовка Bolt Action с оптикой (ПКМ).' },
-  c4raid:   { id: 'c4raid',   name: 'Заряд C4',      cat: 'weapon', stack: 5, dmg: 260, rate: 1.0, range: 6.5, raidDmg: 450, melee: true, consumable: true, cost: { sulfur: 150, metal: 100, cloth: 30 }, desc: 'Рейд-взрывчатка: сносит стены и двери врагов!' },
+  bow:      { id: 'bow',      name: 'Охотничий лук', cat: 'weapon', stack: 1, wbTier: 0, bpCost: 0,   dmg: 44, rate: 0.82, range: 90,  mag: 1,  auto: false, spread: 0.012, cost: { wood: 200, cloth: 45 }, desc: 'Тихий и смертоносный лук (не тратит патроны).' },
+  revolver: { id: 'revolver', name: 'Револьвер',     cat: 'weapon', stack: 1, wbTier: 1, bpCost: 75,  dmg: 38, rate: 0.28, range: 95,  mag: 8,  auto: false, spread: 0.020, glb: 'v_deagle', wglb: 'w_deagle', sfx: 'deagle', cost: { metal: 130, cloth: 30, scrap: 25 }, desc: 'Надёжный 8-зарядный револьвер (Верстак Ур.1).' },
+  shotgun:  { id: 'shotgun',  name: 'Дробовик',      cat: 'weapon', stack: 1, wbTier: 1, bpCost: 125, dmg: 19, pellets: 7, rate: 0.80, range: 50, mag: 6, auto: false, spread: 0.056, glb: 'v_nova', wglb: 'w_nova', sfx: 'nova', cost: { metal: 220, wood: 100, scrap: 60 }, desc: 'Помповый дробовик (7 дробин, Верстак Ур.1).' },
+  smg:      { id: 'smg',      name: 'Custom SMG',    cat: 'weapon', stack: 1, wbTier: 2, bpCost: 150, dmg: 25, rate: 0.092, range: 98, mag: 24, auto: true,  spread: 0.030, glb: 'v_mp9', wglb: 'w_mp9', sfx: 'mp9', cost: { metal: 260, scrap: 95 }, desc: 'Скорострельный ПП для боёв на РТшках (Верстак Ур.2).' },
+  ak47:     { id: 'ak47',     name: 'Автомат АК-47', cat: 'weapon', stack: 1, wbTier: 3, bpCost: 300, dmg: 39, rate: 0.112, range: 145, mag: 30, auto: true, spread: 0.019, glb: 'v_ak47', wglb: 'w_ak47', sfx: 'ak47', cost: { metal: 400, wood: 140, scrap: 140 }, desc: 'Легендарный штурмовой автомат Rust (Верстак Ур.3)!' },
+  m4:       { id: 'm4',       name: 'LR-300',        cat: 'weapon', stack: 1, wbTier: 3, bpCost: 350, dmg: 35, rate: 0.096, range: 150, mag: 30, auto: true, spread: 0.013, glb: 'v_m4a1', wglb: 'w_m4a1', sfx: 'm4a1s', cost: { metal: 450, scrap: 180 }, desc: 'Военная винтовка с минимальной отдачей (Верстак Ур.3).' },
+  bolt:     { id: 'bolt',     name: 'Болтовка',      cat: 'weapon', stack: 1, wbTier: 3, bpCost: 350, dmg: 90, rate: 1.22, range: 220, mag: 4,  auto: false, spread: 0.004, scoped: true, glb: 'v_awp', wglb: 'w_awp', sfx: 'awp', cost: { metal: 480, scrap: 200 }, desc: 'Снайперская винтовка Bolt Action с оптикой (Верстак Ур.3).' },
+  c4raid:   { id: 'c4raid',   name: 'Заряд C4',      cat: 'weapon', stack: 5, wbTier: 3, bpCost: 450, dmg: 260, rate: 1.0, range: 6.5, raidDmg: 450, melee: true, consumable: true, cost: { sulfur: 150, metal: 100, cloth: 30 }, desc: 'Рейд-взрывчатка: сносит стены и двери врагов (Верстак Ур.3)!' },
 
-  // ==================== WEARABLE ARMOR & CLOTHING (REAL 3D EQUIPPED!) ====================
-  burlap_headwrap: { id: 'burlap_headwrap', name: 'Тканевая повязка',   cat: 'armor', stack: 1, slot: 'head',  prot: { bullet: 10, melee: 12, rad: 8 },  cost: { cloth: 20 }, desc: 'Лёгкая защита головы от ветра и радиации.' },
-  wood_helmet:     { id: 'wood_helmet',     name: 'Деревянный шлем',    cat: 'armor', stack: 1, slot: 'head',  prot: { bullet: 18, melee: 22, rad: 6 },  cost: { wood: 140, cloth: 15 }, desc: 'Самодельный шлем из плотного дерева.' },
-  coffee_helmet:   { id: 'coffee_helmet',   name: 'Кофейный шлем',      cat: 'armor', stack: 1, slot: 'head',  prot: { bullet: 34, melee: 32, rad: 12 }, cost: { metal: 120, cloth: 25, scrap: 40 }, desc: 'Классический шлем Coffee Can из стали!' },
-  metal_facemask:  { id: 'metal_facemask',  name: 'Железная маска',     cat: 'armor', stack: 1, slot: 'head',  prot: { bullet: 48, melee: 45, rad: 16 }, cost: { metal: 240, cloth: 40, scrap: 110 }, desc: 'Топовая металлическая маска Rust (HQM).' },
+  // ==================== WEARABLE ARMOR & CLOTHING (BONE-MOUNTED ANATOMICAL 3D!) ====================
+  burlap_headwrap: { id: 'burlap_headwrap', name: 'Тканевая повязка',   cat: 'armor', stack: 1, wbTier: 0, bpCost: 0,   slot: 'head',  prot: { bullet: 10, melee: 12, rad: 8 },  cost: { cloth: 20 }, desc: 'Лёгкая защита головы от ветра и радиации.' },
+  wood_helmet:     { id: 'wood_helmet',     name: 'Деревянный шлем',    cat: 'armor', stack: 1, wbTier: 0, bpCost: 0,   slot: 'head',  prot: { bullet: 18, melee: 22, rad: 6 },  cost: { wood: 140, cloth: 15 }, desc: 'Самодельный шлем из плотного дерева.' },
+  coffee_helmet:   { id: 'coffee_helmet',   name: 'Кофейный шлем',      cat: 'armor', stack: 1, wbTier: 1, bpCost: 75,  slot: 'head',  prot: { bullet: 34, melee: 32, rad: 12 }, cost: { metal: 120, cloth: 25, scrap: 35 }, desc: 'Классический шлем Coffee Can из стали (Верстак Ур.1).' },
+  metal_facemask:  { id: 'metal_facemask',  name: 'Железная маска',     cat: 'armor', stack: 1, wbTier: 3, bpCost: 275, slot: 'head',  prot: { bullet: 48, melee: 45, rad: 16 }, cost: { metal: 240, cloth: 40, scrap: 100 }, desc: 'Топовая металлическая маска Rust (Верстак Ур.3).' },
 
-  burlap_shirt:    { id: 'burlap_shirt',    name: 'Тканевая куртка',    cat: 'armor', stack: 1, slot: 'chest', prot: { bullet: 10, melee: 12, rad: 10 }, cost: { cloth: 30 }, desc: 'Стартовая одежда из мешковины.' },
-  wood_chest:      { id: 'wood_chest',      name: 'Деревянная кираса',  cat: 'armor', stack: 1, slot: 'chest', prot: { bullet: 22, melee: 26, rad: 8 },  cost: { wood: 220, cloth: 25 }, desc: 'Защита груди из деревянных пластин.' },
-  roadsign_jacket: { id: 'roadsign_jacket', name: 'Броня из знаков',    cat: 'armor', stack: 1, slot: 'chest', prot: { bullet: 36, melee: 36, rad: 15 }, cost: { metal: 160, cloth: 40, scrap: 60 }, desc: 'Бронежилет из дорожных знаков (Roadsign Jacket).' },
-  metal_chest:     { id: 'metal_chest',     name: 'Металл. нагрудник',  cat: 'armor', stack: 1, slot: 'chest', prot: { bullet: 52, melee: 48, rad: 18 }, cost: { metal: 320, cloth: 50, scrap: 135 }, desc: 'Тяжёлый стальной нагрудник для топ-PvP!' },
+  burlap_shirt:    { id: 'burlap_shirt',    name: 'Тканевая куртка',    cat: 'armor', stack: 1, wbTier: 0, bpCost: 0,   slot: 'chest', prot: { bullet: 10, melee: 12, rad: 10 }, cost: { cloth: 30 }, desc: 'Стартовая одежда из мешковины.' },
+  wood_chest:      { id: 'wood_chest',      name: 'Деревянная кираса',  cat: 'armor', stack: 1, wbTier: 0, bpCost: 0,   slot: 'chest', prot: { bullet: 22, melee: 26, rad: 8 },  cost: { wood: 220, cloth: 25 }, desc: 'Защита груди из деревянных пластин.' },
+  roadsign_jacket: { id: 'roadsign_jacket', name: 'Броня из знаков',    cat: 'armor', stack: 1, wbTier: 2, bpCost: 125, slot: 'chest', prot: { bullet: 36, melee: 36, rad: 15 }, cost: { metal: 160, cloth: 40, scrap: 55 }, desc: 'Бронежилет из дорожных знаков (Верстак Ур.2).' },
+  metal_chest:     { id: 'metal_chest',     name: 'Металл. нагрудник',  cat: 'armor', stack: 1, wbTier: 3, bpCost: 325, slot: 'chest', prot: { bullet: 52, melee: 48, rad: 18 }, cost: { metal: 320, cloth: 50, scrap: 125 }, desc: 'Тяжёлый стальной нагрудник с наплечниками (Верстак Ур.3)!' },
 
-  burlap_pants:    { id: 'burlap_pants',    name: 'Тканевые штаны',     cat: 'armor', stack: 1, slot: 'legs',  prot: { bullet: 8,  melee: 10, rad: 8 },  cost: { cloth: 25 }, desc: 'Простые штаны выжившего.' },
-  roadsign_kilt:   { id: 'roadsign_kilt',   name: 'Килт из знаков',     cat: 'armor', stack: 1, slot: 'legs',  prot: { bullet: 24, melee: 28, rad: 12 }, cost: { metal: 130, cloth: 35, scrap: 45 }, desc: 'Защитный килт из дорожных знаков.' },
+  burlap_pants:    { id: 'burlap_pants',    name: 'Тканевые штаны',     cat: 'armor', stack: 1, wbTier: 0, bpCost: 0,   slot: 'legs',  prot: { bullet: 8,  melee: 10, rad: 8 },  cost: { cloth: 25 }, desc: 'Простые штаны выжившего.' },
+  roadsign_kilt:   { id: 'roadsign_kilt',   name: 'Килт из знаков',     cat: 'armor', stack: 1, wbTier: 2, bpCost: 100, slot: 'legs',  prot: { bullet: 24, melee: 28, rad: 12 }, cost: { metal: 130, cloth: 35, scrap: 40 }, desc: 'Защитный килт из дорожных знаков (Верстак Ур.2).' },
 
-  boots:           { id: 'boots',           name: 'Кожаные ботинки',    cat: 'armor', stack: 1, slot: 'feet',  prot: { bullet: 12, melee: 16, rad: 10 }, cost: { cloth: 45, metal: 30 }, desc: 'Прочные ботинки, снижают урон и радиацию.' },
-  tact_gloves:     { id: 'tact_gloves',     name: 'Такт. перчатки',     cat: 'armor', stack: 1, slot: 'hands', prot: { bullet: 10, melee: 14, rad: 8 },  cost: { cloth: 40, metal: 40, scrap: 20 }, desc: 'Армейские перчатки — видны от 1-го лица!' },
-  hazmat:          { id: 'hazmat',          name: 'Антирад-костюм',     cat: 'armor', stack: 1, slot: 'suit',  prot: { bullet: 30, melee: 28, rad: 95 }, cost: { cloth: 90, metal: 120, scrap: 95 }, desc: 'Жёлтый костюм химзащиты (Hazmat): 95% защита от радиации на всех РТшках!' },
+  boots:           { id: 'boots',           name: 'Кожаные ботинки',    cat: 'armor', stack: 1, wbTier: 1, bpCost: 60,  slot: 'feet',  prot: { bullet: 12, melee: 16, rad: 10 }, cost: { cloth: 45, metal: 30 }, desc: 'Прочные ботинки (Верстак Ур.1).' },
+  tact_gloves:     { id: 'tact_gloves',     name: 'Такт. перчатки',     cat: 'armor', stack: 1, wbTier: 1, bpCost: 60,  slot: 'hands', prot: { bullet: 10, melee: 14, rad: 8 },  cost: { cloth: 40, metal: 40, scrap: 20 }, desc: 'Армейские перчатки — видны от 1-го лица (Верстак Ур.1)!' },
+  hazmat:          { id: 'hazmat',          name: 'Антирад-костюм',     cat: 'armor', stack: 1, wbTier: 2, bpCost: 175, slot: 'suit',  prot: { bullet: 30, melee: 28, rad: 95 }, cost: { cloth: 90, metal: 120, scrap: 85 }, desc: 'Костюм химзащиты Hazmat: 95% защита от радиации (Верстак Ур.2)!' },
 
-  // ==================== MEDICAL & FOOD (USABLE ITEMS!) ====================
-  bandage:      { id: 'bandage',      name: 'Бинт',           cat: 'med', stack: 10, usable: 'heal30', cost: { cloth: 15 }, desc: 'Восстанавливает +30 HP (ПКМ в инвентаре или ЛКМ в руке).' },
-  syringe:      { id: 'syringe',      name: 'Мед. шприц',     cat: 'med', stack: 6,  usable: 'heal65', cost: { cloth: 30, metal: 20 }, desc: '+65 HP и мгновенно выводит всю радиацию!' },
+  // ==================== MEDICAL & FOOD ====================
+  bandage:      { id: 'bandage',      name: 'Бинт',           cat: 'med', stack: 10, wbTier: 0, bpCost: 0,  usable: 'heal30', cost: { cloth: 15 }, desc: 'Восстанавливает +30 HP (ПКМ в инвентаре или ЛКМ в руке).' },
+  syringe:      { id: 'syringe',      name: 'Мед. шприц',     cat: 'med', stack: 6,  wbTier: 1, bpCost: 75, usable: 'heal65', cost: { cloth: 30, metal: 20 }, desc: '+65 HP и мгновенно выводит всю радиацию (Верстак Ур.1)!' },
   food_can:     { id: 'food_can',     name: 'Тушёнка',        cat: 'med', stack: 10, usable: 'food',   cost: { wood: 25, cloth: 10 }, desc: '+45 сытости и +10 здоровья.' },
   water_bottle: { id: 'water_bottle', name: 'Фляга воды',     cat: 'med', stack: 10, usable: 'water',  cost: { wood: 20 }, desc: '+55 жажды и -15 радиации.' }
 };
@@ -86,12 +89,72 @@ export const CRAFT_TABS = [
 
 export const CRAFT_LIST = [
   'hatchet', 'pickaxe', 'torch', 'plan', 'hammer',
-  'tc', 'bag', 'campfire', 'furnace', 'crate',
+  'tc', 'bag', 'campfire', 'furnace', 'crate', 'wb1', 'wb2', 'wb3',
   'bow', 'revolver', 'shotgun', 'smg', 'ak47', 'm4', 'bolt', 'c4raid',
   'burlap_headwrap', 'wood_helmet', 'coffee_helmet', 'metal_facemask',
   'burlap_shirt', 'wood_chest', 'roadsign_jacket', 'metal_chest',
   'burlap_pants', 'roadsign_kilt', 'boots', 'tact_gloves', 'hazmat',
   'ammo', 'bandage', 'syringe', 'food_can', 'water_bottle'
+];
+
+export const OUTPOST_ZONE = {
+  id: 'outpost',
+  name: 'Мирный город (Outpost)',
+  ico: '🛡️',
+  x: 15,
+  z: 215,
+  r: 44
+};
+
+export const OUTPOST_SHOPS = {
+  weapons: {
+    title: '🔫 Оружейный автомат (Outpost)',
+    items: [
+      { id: 'bow',      qty: 1,  price: 25 },
+      { id: 'revolver', qty: 1,  price: 90 },
+      { id: 'shotgun',  qty: 1,  price: 175 },
+      { id: 'smg',      qty: 1,  price: 260 },
+      { id: 'ak47',     qty: 1,  price: 550 },
+      { id: 'ammo',     qty: 30, price: 35 },
+      { id: 'syringe',  qty: 2,  price: 45 }
+    ]
+  },
+  armor: {
+    title: '🛡️ Магазин брони и костюмов (Outpost)',
+    items: [
+      { id: 'coffee_helmet',   qty: 1, price: 95 },
+      { id: 'roadsign_jacket', qty: 1, price: 155 },
+      { id: 'roadsign_kilt',   qty: 1, price: 120 },
+      { id: 'boots',           qty: 1, price: 70 },
+      { id: 'tact_gloves',     qty: 1, price: 65 },
+      { id: 'hazmat',          qty: 1, price: 220 },
+      { id: 'metal_facemask',  qty: 1, price: 380 },
+      { id: 'metal_chest',     qty: 1, price: 440 }
+    ]
+  },
+  resources: {
+    title: '🧱 Ресурсы и инструменты (Outpost)',
+    items: [
+      { id: 'wood',         qty: 500, price: 25 },
+      { id: 'stone',        qty: 500, price: 35 },
+      { id: 'metal',        qty: 300, price: 55 },
+      { id: 'sulfur',       qty: 200, price: 65 },
+      { id: 'cloth',        qty: 120, price: 30 },
+      { id: 'hatchet',      qty: 1,   price: 35 },
+      { id: 'pickaxe',      qty: 1,   price: 35 },
+      { id: 'wb1',          qty: 1,   price: 80 },
+      { id: 'food_can',     qty: 3,   price: 20 },
+      { id: 'water_bottle', qty: 3,   price: 15 }
+    ]
+  }
+};
+
+export const OUTPOST_SELL_OFFERS = [
+  { id: 'wood',   qty: 300, scrap: 15 },
+  { id: 'stone',  qty: 250, scrap: 20 },
+  { id: 'metal',  qty: 150, scrap: 30 },
+  { id: 'sulfur', qty: 100, scrap: 35 },
+  { id: 'cloth',  qty: 80,  scrap: 20 }
 ];
 
 export const BUILD_PIECES = [
@@ -281,6 +344,36 @@ const ITEM_SHAPES = {
       <path d="M10 27 H54 M10 39 H54" stroke="#422006" stroke-width="2"/>
       <rect x="10" y="16" width="44" height="7" fill="#78350f" stroke="#422006" stroke-width="2"/>
       <rect x="27" y="21" width="10" height="7" rx="1.5" fill="#cbd5e1" stroke="#1e293b" stroke-width="1.8"/>
+    </g>`,
+  wb1: `
+    <g>
+      <rect x="8" y="24" width="48" height="8" rx="2" fill="#a16207" stroke="#422006" stroke-width="2.4"/>
+      <rect x="12" y="32" width="7" height="22" fill="#78350f" stroke="#422006" stroke-width="2"/>
+      <rect x="45" y="32" width="7" height="22" fill="#78350f" stroke="#422006" stroke-width="2"/>
+      <rect x="19" y="42" width="26" height="5" fill="#92400e" stroke="#422006" stroke-width="1.8"/>
+      <rect x="14" y="14" width="14" height="10" rx="2" fill="#64748b" stroke="#0f172a" stroke-width="2"/>
+      <circle cx="48" cy="18" r="7" fill="#16a34a" stroke="#052e16" stroke-width="2"/>
+      <text x="48" y="21.5" text-anchor="middle" fill="#fff" font-size="10" font-weight="900">1</text>
+    </g>`,
+  wb2: `
+    <g>
+      <rect x="8" y="24" width="48" height="8" rx="2" fill="#475569" stroke="#0f172a" stroke-width="2.4"/>
+      <rect x="12" y="32" width="7" height="22" fill="#334155" stroke="#0f172a" stroke-width="2"/>
+      <rect x="45" y="32" width="7" height="22" fill="#334155" stroke="#0f172a" stroke-width="2"/>
+      <rect x="14" y="10" width="22" height="14" rx="2" fill="#64748b" stroke="#0f172a" stroke-width="2"/>
+      <line x1="18" y1="15" x2="32" y2="15" stroke="#cbd5e1" stroke-width="2"/>
+      <circle cx="48" cy="18" r="7" fill="#0284c7" stroke="#0c4a6e" stroke-width="2"/>
+      <text x="48" y="21.5" text-anchor="middle" fill="#fff" font-size="10" font-weight="900">2</text>
+    </g>`,
+  wb3: `
+    <g>
+      <rect x="8" y="24" width="48" height="9" rx="2" fill="#b91c1c" stroke="#450a0a" stroke-width="2.4"/>
+      <rect x="11" y="33" width="42" height="21" rx="2" fill="#991b1b" stroke="#450a0a" stroke-width="2.2"/>
+      <line x1="11" y1="43" x2="53" y2="43" stroke="#450a0a" stroke-width="2"/>
+      <rect x="14" y="10" width="22" height="14" rx="2" fill="#334155" stroke="#0f172a" stroke-width="2"/>
+      <rect x="18" y="13" width="14" height="6" fill="#38bdf8"/>
+      <circle cx="48" cy="18" r="7" fill="#f59e0b" stroke="#451a03" stroke-width="2"/>
+      <text x="48" y="21.5" text-anchor="middle" fill="#1c1917" font-size="10" font-weight="900">3</text>
     </g>`,
   bow: `
     <g>
