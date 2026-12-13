@@ -490,6 +490,122 @@
         hostage:     { id: 'hostage',     name: '🏃 Спасение Заложников',  short: 'Заложники',   winRounds: 7,  onlyMap: 'office', desc: 'Только cs_office • CT выводят 2 заложников в зону спасения' },
         competitive: { id: 'competitive', name: '🏆 Соревновательный',     short: 'Соревн. 5×5', winRounds: 10, onlineOnly: true, reqWins: 3, desc: 'Только ОНЛАЙН • До 10 раундов и рейтинг (нужно 3 победы)' }
       };
+      const ADMIN_CODE = '0207';
+      const SKINS = [
+        { id: 'default',    name: 'Стандарт',      cost: 0, swatch: 'linear-gradient(135deg,#334155,#64748b)', desc: 'Заводская раскраска CS' },
+        { id: 'asiimov',    name: 'Asiimov',       cost: 1, swatch: 'linear-gradient(135deg,#f8fafc 40%,#f97316 40%,#f97316 74%,#0f172a 74%)', desc: 'Бело-оранжевый футуризм' },
+        { id: 'redline',    name: 'Redline',       cost: 1, swatch: 'linear-gradient(135deg,#18181b 65%,#dc2626 65%,#dc2626 82%,#18181b 82%)', desc: 'Чёрный карбон и алые полосы' },
+        { id: 'fade',       name: 'Fade (Градиент)', cost: 2, swatch: 'linear-gradient(135deg,#facc15,#ec4899,#7c3aed)', desc: 'Металлический перелив хрома' },
+        { id: 'printstream', name: 'Printstream',  cost: 2, swatch: 'linear-gradient(135deg,#ffffff 55%,#1e293b 55%,#0ea5e9 92%)', desc: 'Перламутрово-белый с графикой' },
+        { id: 'hyperbeast', name: 'Hyper Beast',   cost: 2, swatch: 'linear-gradient(135deg,#06b6d4,#a855f7,#f97316)', desc: 'Неоновый арт-зверь' },
+        { id: 'dragonlore', name: 'Dragon Lore',   cost: 3, swatch: 'linear-gradient(135deg,#ca8a04,#eab308 55%,#b91c1c 80%,#422006)', desc: 'Легендарный золотой дракон' },
+        { id: 'doppler',    name: 'Sapphire Doppler', cost: 3, swatch: 'linear-gradient(135deg,#0284c7,#1d4ed8,#38bdf8)', desc: 'Сияющий сапфировый металлик' },
+        { id: 'gold',       name: '24K Gold',      cost: 4, swatch: 'linear-gradient(135deg,#fef08a,#eab308,#a16207)', desc: 'Чистое полированное золото' },
+        { id: 'cyber',      name: 'Neon Cyber',    cost: 5, swatch: 'linear-gradient(135deg,#09090b 35%,#22d3ee 55%,#e879f9 85%)', desc: 'Киберпанк с неоновым свечением' }
+      ];
+      const skinTexCache = {};
+      function getSkinTexture(skinId) {
+        if (!skinId || skinId === 'default') return null;
+        if (skinTexCache[skinId]) return skinTexCache[skinId];
+        const S = 512;
+        const c = document.createElement('canvas');
+        c.width = S; c.height = S;
+        const g = c.getContext('2d');
+        if (skinId === 'asiimov') {
+          g.fillStyle = '#f1f5f9'; g.fillRect(0, 0, S, S);
+          g.fillStyle = '#f97316';
+          g.beginPath(); g.moveTo(0, 0); g.lineTo(S * 0.7, 0); g.lineTo(S * 0.3, S); g.lineTo(0, S); g.closePath(); g.fill();
+          g.fillStyle = '#0f172a';
+          g.beginPath(); g.moveTo(S * 0.65, 0); g.lineTo(S * 0.82, 0); g.lineTo(S * 0.42, S); g.lineTo(S * 0.25, S); g.closePath(); g.fill();
+          g.fillStyle = '#f97316'; g.fillRect(S * 0.85, 0, S * 0.08, S);
+        } else if (skinId === 'redline') {
+          g.fillStyle = '#14161a'; g.fillRect(0, 0, S, S);
+          g.strokeStyle = 'rgba(255,255,255,0.06)'; g.lineWidth = 3;
+          for (let i = -S; i < S * 2; i += 14) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + S, S); g.stroke(); }
+          g.fillStyle = '#dc2626'; g.fillRect(0, S * 0.34, S, 24); g.fillRect(0, S * 0.64, S, 12);
+        } else if (skinId === 'fade') {
+          const gr = g.createLinearGradient(0, 0, S, S);
+          gr.addColorStop(0, '#facc15'); gr.addColorStop(0.45, '#ec4899'); gr.addColorStop(0.85, '#7c3aed'); gr.addColorStop(1, '#3b82f6');
+          g.fillStyle = gr; g.fillRect(0, 0, S, S);
+        } else if (skinId === 'printstream') {
+          g.fillStyle = '#f8fafc'; g.fillRect(0, 0, S, S);
+          g.fillStyle = '#0f172a'; g.fillRect(0, 0, S, 90); g.fillRect(0, S - 90, S, 90);
+          g.strokeStyle = '#38bdf8'; g.lineWidth = 6;
+          for (let x = 32; x < S; x += 96) { g.beginPath(); g.moveTo(x - 16, S / 2 - 16); g.lineTo(x + 16, S / 2 + 16); g.moveTo(x + 16, S / 2 - 16); g.lineTo(x - 16, S / 2 + 16); g.stroke(); }
+        } else if (skinId === 'hyperbeast') {
+          const gr = g.createLinearGradient(0, 0, S, S);
+          gr.addColorStop(0, '#06b6d4'); gr.addColorStop(0.4, '#9333ea'); gr.addColorStop(0.75, '#ef4444'); gr.addColorStop(1, '#facc15');
+          g.fillStyle = gr; g.fillRect(0, 0, S, S);
+          for (let i = 0; i < 24; i++) {
+            g.strokeStyle = i % 2 ? '#22d3ee' : '#fde047'; g.lineWidth = 8;
+            g.beginPath(); g.arc((i * 73) % S, (i * 119) % S, 25 + (i % 5) * 18, 0, Math.PI * 1.4); g.stroke();
+          }
+        } else if (skinId === 'dragonlore') {
+          const gr = g.createLinearGradient(0, 0, S, S);
+          gr.addColorStop(0, '#a16207'); gr.addColorStop(0.5, '#eab308'); gr.addColorStop(1, '#713f12');
+          g.fillStyle = gr; g.fillRect(0, 0, S, S);
+          g.fillStyle = '#b91c1c';
+          for (let y = 40; y < S; y += 84) {
+            for (let x = 20; x < S; x += 72) {
+              g.beginPath(); g.moveTo(x, y); g.lineTo(x + 36, y - 28); g.lineTo(x + 60, y + 10); g.closePath(); g.fill();
+            }
+          }
+          g.strokeStyle = '#fef08a'; g.lineWidth = 5; g.strokeRect(18, 18, S - 36, S - 36);
+        } else if (skinId === 'doppler') {
+          const gr = g.createRadialGradient(S * 0.4, S * 0.4, 20, S * 0.5, S * 0.5, S * 0.72);
+          gr.addColorStop(0, '#38bdf8'); gr.addColorStop(0.45, '#1d4ed8'); gr.addColorStop(1, '#091538');
+          g.fillStyle = gr; g.fillRect(0, 0, S, S);
+        } else if (skinId === 'gold') {
+          const gr = g.createLinearGradient(0, 0, S, S);
+          gr.addColorStop(0, '#fef08a'); gr.addColorStop(0.45, '#eab308'); gr.addColorStop(0.75, '#fde047'); gr.addColorStop(1, '#a16207');
+          g.fillStyle = gr; g.fillRect(0, 0, S, S);
+        } else if (skinId === 'cyber') {
+          g.fillStyle = '#090b12'; g.fillRect(0, 0, S, S);
+          g.strokeStyle = '#22d3ee'; g.lineWidth = 6;
+          for (let i = 0; i <= S; i += 64) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, S); g.stroke(); }
+          g.strokeStyle = '#e879f9'; g.lineWidth = 8;
+          for (let i = 32; i < S; i += 128) { g.beginPath(); g.moveTo(0, i); g.lineTo(S, i); g.stroke(); }
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+        skinTexCache[skinId] = tex;
+        return tex;
+      }
+
+      function applySkinToObject(obj, skinId) {
+        if (!obj || !skinId || skinId === 'default') return;
+        const sTex = getSkinTexture(skinId);
+        if (!sTex) return;
+        const isMetallic = skinId === 'gold' || skinId === 'fade' || skinId === 'doppler';
+        const isGlow = skinId === 'cyber' || skinId === 'doppler';
+        const skipRe = /hand|arm|sleeve|glove|skin|finger|v_hands|ct_|t_|bare/i;
+        obj.traverse((child) => {
+          if (!child.isMesh || !child.material) return;
+          const mName = (child.name || '');
+          if (skipRe.test(mName)) return;
+          const mats = Array.isArray(child.material) ? child.material : [child.material];
+          const replaced = mats.map((m) => {
+            if (!m || skipRe.test(m.name || '')) return m;
+            const nm = m.clone();
+            nm.map = sTex;
+            if (nm.color) nm.color.setHex(0xffffff);
+            if (nm.isMeshStandardMaterial) {
+              nm.metalness = isMetallic ? 0.90 : (skinId === 'cyber' ? 0.72 : 0.42);
+              nm.roughness = isMetallic ? 0.14 : 0.34;
+              nm.envMapIntensity = isMetallic ? 2.0 : 1.45;
+              if (isGlow) {
+                nm.emissive = new THREE.Color(skinId === 'cyber' ? 0x06b6d4 : 0x1d4ed8);
+                nm.emissiveMap = sTex;
+                nm.emissiveIntensity = skinId === 'cyber' ? 0.65 : 0.25;
+              }
+            }
+            nm.needsUpdate = true;
+            return nm;
+          });
+          child.material = Array.isArray(child.material) ? replaced : replaced[0];
+        });
+      }
       function getWinRounds() { return GAME_MODES[state.gameMode]?.winRounds || WIN_ROUNDS; }
       function getCompRank(r) {
         if (r >= 1500) return '🌟 Global Elite';
@@ -1204,9 +1320,10 @@
         c4_beep:   'sounds/c4_beep.wav',
         c4_plant:  'sounds/c4_plant.wav',
         c4_defuse: 'sounds/c4_defuse.wav',
-        step1:     'sounds/step1.wav',
-        step2:     'sounds/step2.wav',
-        buy:       'sounds/buy.wav'
+        step1:       'sounds/step1.wav',
+        step2:       'sounds/step2.wav',
+        buy:         'sounds/buy.wav',
+        glass_break: 'sounds/glass_break.wav'
       };
 
       class RealisticAudio {
@@ -1337,6 +1454,10 @@
         }
         zoom() { this.playSample('zoom', 0.55, 0, 1.05); }
         buy() { this.playSample('buy', 0.65); }
+        glassBreak(dist = 0) {
+          const att = dist <= 1 ? 1.0 : Math.max(0.14, 1 / (1 + dist * 0.07));
+          this.playSample('glass_break', 0.92 * att, 0, 0.94 + Math.random() * 0.14);
+        }
         explode() { this.playSample('explode', 1.15); }
         beep() { this.playSample('c4_beep', 0.68); }
         c4Plant() { this.playSample('c4_plant', 0.8); }
@@ -1838,8 +1959,25 @@
         v_knife:   'models/cs_knife.glb'
       };
 
-      // Additional CS first-person animated viewmodels (loaded right after core OR instantly on buy!)
+      // Per-map distinct Special Forces (CT) 3D models!
+      const MAP_CT_MODEL = {
+        dust:    'ct_urban',
+        inferno: 'ct_sas',
+        office:  'ct_gign',
+        nuke:    'ct_gsg9'
+      };
+      const MAP_CT_LABEL = {
+        dust:    'SEAL / Urban',
+        inferno: 'SAS',
+        office:  'GIGN',
+        nuke:    'GSG-9'
+      };
+
+      // Additional CS first-person animated viewmodels + per-map CT models (lazy-cached cleanly!)
       const EXTRA_VIEWMODELS = {
+        ct_urban: 'models/ct_urban.glb',
+        ct_gign:  'models/ct_gign.glb',
+        ct_gsg9:  'models/ct_gsg9.glb',
         v_ak47:   'models/cs_ak47.glb',
         v_m4a1s:  'models/cs_m4a1.glb',
         v_awp:    'models/cs_awp.glb',
@@ -1912,7 +2050,7 @@
             cbs.forEach((fn) => fn(gltf));
             updateModelLoadUI();
             if (state.phase === 'playing') {
-              if (key === 'ct_sas' || key === 't_phoenix') upgradeExistingActorsToGLB();
+              if (key.startsWith('ct_') || key === 't_phoenix') upgradeExistingActorsToGLB();
               if (key.startsWith('w_')) {
                 Object.values(state.players).forEach((p) => { if (!p.isLocal) updateActorWeaponMesh(p); });
               }
@@ -1991,9 +2129,10 @@
       }
 
       function upgradeExistingActorsToGLB() {
+        const mapCT = MAP_CT_MODEL[state.mapId] || 'ct_sas';
         Object.values(state.players).forEach((p) => {
           if (p.isLocal || !p.mesh) return;
-          const wantKey = p.team === 'ct' ? 'ct_sas' : 't_phoenix';
+          const wantKey = p.team === 'ct' ? (loadedModels[mapCT] ? mapCT : 'ct_sas') : 't_phoenix';
           if (p.mesh.userData.modelKey === wantKey || !loadedModels[wantKey]) return;
           actorsGroup.remove(p.mesh);
           p.mesh = createActorMesh(p.team, p.name, p.weapon);
@@ -2259,6 +2398,7 @@
             kModel.rotation.set(-0.35, Math.PI, 0.12);
             kModel.scale.setScalar(1.35);
             kModel.position.set(0.0, 0.02, -0.10);
+            applySkinToObject(kModel, save.activeSkin);
             kModel.traverse((c) => {
               if (c.isMesh && c.material) {
                 const mats = Array.isArray(c.material) ? c.material : [c.material];
@@ -2307,6 +2447,7 @@
           });
 
           inner.rotation.y = Math.PI; // Point CS +Z barrel forward along camera -Z
+          if (w.cat !== 'nade') applySkinToObject(vmScene, save.activeSkin);
           inner.add(vmScene);
           g.add(inner);
 
@@ -2435,6 +2576,7 @@
         // 2. FAST FALLBACK WHILE CS VIEWMODEL IS DOWNLOADING (world .glb + sculpted arms + working ADS!)
         const glbGun = cloneNormalizedWeapon(wId);
         if (glbGun) {
+          applySkinToObject(glbGun, save.activeSkin);
           const g = new THREE.Group();
           g.add(glbGun);
 
@@ -2593,7 +2735,9 @@
         root.add(bodyPivot);
 
         const isCT = team === 'ct';
-        const modelKey = isCT ? 'ct_sas' : 't_phoenix';
+        const wantCT = MAP_CT_MODEL[state.mapId] || 'ct_sas';
+        const modelKey = isCT ? (loadedModels[wantCT] ? wantCT : 'ct_sas') : 't_phoenix';
+        if (isCT && !loadedModels[wantCT]) ensureModelLoaded(wantCT);
 
         // USE REAL AUTHENTIC CS MODELS: CT SAS (Спецназ) & T PHOENIX (Террористы) WITH SKELETAL ANIMATIONS!
         if (loadedModels[modelKey]) {
@@ -2887,9 +3031,130 @@
       // ==================== ARCHITECTURAL MAP BUILDER (STREETS, ENTERABLE ROOMS, WINDOWS, ROOFS & SKYLINE) ====================
       let colliders = [];
       let radarWalls = [];
+      let breakableGlasses = [];
+      const glassShards = [];
       let bombMesh = null;
       let ambientParticles = null;
       let ambientParticleStyle = 'dust';
+
+      function makeRugTex(style) {
+        const c = document.createElement('canvas');
+        c.width = 256; c.height = 256;
+        const g = c.getContext('2d');
+        g.fillStyle = style === 'dust' ? '#7f1d1d' : '#1e3a5f';
+        g.fillRect(0, 0, 256, 256);
+        g.strokeStyle = '#eab308'; g.lineWidth = 10; g.strokeRect(14, 14, 228, 228);
+        g.strokeStyle = style === 'dust' ? '#fef08a' : '#93c5fd'; g.lineWidth = 4; g.strokeRect(30, 30, 196, 196);
+        g.fillStyle = style === 'dust' ? '#991b1b' : '#264b78';
+        g.beginPath(); g.moveTo(128, 48); g.lineTo(208, 128); g.lineTo(128, 208); g.lineTo(48, 128); g.closePath(); g.fill();
+        g.strokeStyle = '#fbbf24'; g.lineWidth = 4; g.stroke();
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+
+      function makeInteriorArtTex(mapId) {
+        const c = document.createElement('canvas');
+        c.width = 256; c.height = 160;
+        const g = c.getContext('2d');
+        if (mapId === 'office') {
+          // Tactical Office Whiteboard with colorful graphs & notes!
+          g.fillStyle = '#f1f5f9'; g.fillRect(0, 0, 256, 160);
+          g.strokeStyle = '#475569'; g.lineWidth = 8; g.strokeRect(4, 4, 248, 152);
+          g.strokeStyle = '#2563eb'; g.lineWidth = 3;
+          g.beginPath(); g.moveTo(24, 125); g.lineTo(70, 95); g.lineTo(120, 110); g.lineTo(180, 52); g.lineTo(232, 36); g.stroke();
+          g.fillStyle = '#ef4444'; g.fillRect(24, 24, 72, 12);
+          g.fillStyle = '#16a34a'; g.fillRect(24, 44, 52, 8);
+          g.fillStyle = '#f59e0b'; g.fillRect(150, 96, 80, 38);
+        } else if (mapId === 'nuke') {
+          // Glowing Nuclear Reactor Telemetry Monitor!
+          g.fillStyle = '#071521'; g.fillRect(0, 0, 256, 160);
+          g.strokeStyle = '#0ea5e9'; g.lineWidth = 6; g.strokeRect(4, 4, 248, 152);
+          g.fillStyle = '#38bdf8'; g.font = 'bold 18px Consolas, monospace'; g.fillText('REACTOR CORE: OK', 20, 32);
+          g.strokeStyle = '#22c55e'; g.lineWidth = 3;
+          g.beginPath();
+          for (let x = 20; x < 236; x += 12) {
+            const y = 96 + Math.sin(x * 0.14) * 26;
+            if (x === 20) g.moveTo(x, y); else g.lineTo(x, y);
+          }
+          g.stroke();
+          g.fillStyle = '#facc15'; g.fillRect(20, 132, 160, 10);
+        } else {
+          // Framed Tuscan / Desert Landscape Artwork!
+          g.fillStyle = '#452b16'; g.fillRect(0, 0, 256, 160);
+          const gr = g.createLinearGradient(0, 12, 0, 148);
+          gr.addColorStop(0, mapId === 'inferno' ? '#3b5998' : '#d97706');
+          gr.addColorStop(0.55, '#fbbf24');
+          gr.addColorStop(1, '#7c3f18');
+          g.fillStyle = gr; g.fillRect(14, 14, 228, 132);
+          g.fillStyle = '#fef08a'; g.beginPath(); g.arc(185, 48, 18, 0, Math.PI * 2); g.fill();
+          g.fillStyle = '#4a2c16'; g.beginPath(); g.moveTo(14, 146); g.lineTo(88, 78); g.lineTo(155, 118); g.lineTo(242, 82); g.lineTo(242, 146); g.closePath(); g.fill();
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+
+      function shatterGlass(gObj, hitPos, shotDir, broadcast = true) {
+        if (!gObj || gObj.broken) return;
+        gObj.broken = true;
+        if (gObj.mesh) gObj.mesh.visible = false;
+        const lp = getLocalPlayer();
+        const dist = lp ? Math.hypot(gObj.cx - lp.x, gObj.cz - lp.z) : 12;
+        sfx.glassBreak(dist);
+
+        // Spawn 18 sparkling 3D crystal glass shards flying out along bullet trajectory!
+        const shardMat = new THREE.MeshStandardMaterial({
+          color: 0xdcf4ff, roughness: 0.06, metalness: 0.85,
+          transparent: true, opacity: 0.85, envMapIntensity: 2.0, side: THREE.DoubleSide
+        });
+        const hx = hitPos ? hitPos.x : gObj.cx;
+        const hy = hitPos ? hitPos.y : gObj.cy;
+        const hz = hitPos ? hitPos.z : gObj.cz;
+        const dx = shotDir ? shotDir.x : 0;
+        const dy = shotDir ? shotDir.y : 0;
+        const dz = shotDir ? shotDir.z : 1;
+
+        for (let i = 0; i < 18; i++) {
+          const sz = 0.08 + Math.random() * 0.14;
+          const sh = new THREE.Mesh(new THREE.TetrahedronGeometry(sz, 0), shardMat);
+          sh.scale.set(1.2, 0.25, 1.0);
+          sh.position.set(
+            hx + (Math.random() - 0.5) * 1.1,
+            hy + (Math.random() - 0.5) * 0.9,
+            hz + (Math.random() - 0.5) * 1.1
+          );
+          fxGroup.add(sh);
+          glassShards.push({
+            mesh: sh,
+            vx: dx * (3.5 + Math.random() * 4.5) + (Math.random() - 0.5) * 4.4,
+            vy: dy * 2.2 + 1.0 + Math.random() * 2.8,
+            vz: dz * (3.5 + Math.random() * 4.5) + (Math.random() - 0.5) * 4.4,
+            rx: (Math.random() - 0.5) * 16,
+            rz: (Math.random() - 0.5) * 16,
+            t: 0, dur: 1.05 + Math.random() * 0.4
+          });
+        }
+        if (broadcast && state.mode === 'online') {
+          const idx = breakableGlasses.indexOf(gObj);
+          if (idx >= 0) netPublish('glass', { idx });
+        }
+      }
+
+      function checkBulletGlassHits(ox, oy, oz, dx, dy, dz, maxT) {
+        for (const gObj of breakableGlasses) {
+          if (gObj.broken) continue;
+          const hit = rayBoxHit(ox, oy, oz, dx, dy, dz, gObj, maxT);
+          if (hit && hit.t < maxT) {
+            shatterGlass(
+              gObj,
+              { x: ox + dx * hit.t, y: oy + dy * hit.t, z: oz + dz * hit.t },
+              { x: dx, y: dy, z: dz },
+              true
+            );
+          }
+        }
+      }
 
       function clearDecals() {
         while (decalsGroup.children.length) decalsGroup.remove(decalsGroup.children[0]);
@@ -2928,6 +3193,8 @@
         clearDecals();
         colliders = [];
         radarWalls = [];
+        breakableGlasses = [];
+        ensureModelLoaded(MAP_CT_MODEL[mapId] || 'ct_sas');
 
         const m = MAPS[mapId] || MAPS.dust;
         scene.fog = new THREE.FogExp2(m.fog, 0.0052);
@@ -3214,13 +3481,48 @@
                 addTrimBar(side, op.b, 0.18, 0, doorH);
                 addTrimBar(side, (op.a + op.b) / 2, op.b - op.a + 0.2, doorH - 0.14, doorH + 0.04);
               } else {
-                // Shoot-through window: lower sill wall + upper lintel + window frame & sill lip!
+                // Shoot-through BREAKABLE GLASS WINDOW: lower sill + upper lintel + frame + breakable 3D reflective glass pane!
                 addWallSeg(side, op.a, op.b, 0, winBot, true);
                 addWallSeg(side, op.a, op.b, winTop, rm.h, false);
                 addTrimBar(side, (op.a + op.b) / 2, op.b - op.a + 0.22, winBot - 0.06, winBot + 0.08);
                 addTrimBar(side, (op.a + op.b) / 2, op.b - op.a + 0.22, winTop - 0.08, winTop + 0.06);
                 addTrimBar(side, op.a, 0.16, winBot, winTop);
                 addTrimBar(side, op.b, 0.16, winBot, winTop);
+
+                const wLen = Math.max(0.4, (op.b - op.a) - 0.14);
+                const wH = winTop - winBot - 0.12;
+                const wMid = (op.a + op.b) / 2;
+                const wY = (winBot + winTop) / 2;
+                const gx = side.horiz ? (side.cx + wMid) : side.cx;
+                const gz = side.horiz ? side.cz : (side.cz + wMid);
+
+                const glassGrp = new THREE.Group();
+                glassGrp.position.set(gx, wY, gz);
+                const paneMat = new THREE.MeshStandardMaterial({
+                  color: 0xbfe7ff, roughness: 0.04, metalness: 0.78,
+                  transparent: true, opacity: 0.34, envMapIntensity: 2.0, side: THREE.DoubleSide
+                });
+                const paneMesh = side.horiz
+                  ? new THREE.Mesh(new THREE.BoxGeometry(wLen, wH, 0.05), paneMat)
+                  : new THREE.Mesh(new THREE.BoxGeometry(0.05, wH, wLen), paneMat);
+                // Thin metallic window mullion bar in the middle
+                const mulV = new THREE.Mesh(new THREE.BoxGeometry(0.06, wH, 0.08), frameMat);
+                const mulH = side.horiz
+                  ? new THREE.Mesh(new THREE.BoxGeometry(wLen, 0.05, 0.08), frameMat)
+                  : new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, wLen), frameMat);
+                glassGrp.add(paneMesh, mulV, mulH);
+                worldGroup.add(glassGrp);
+
+                breakableGlasses.push({
+                  mesh: glassGrp,
+                  broken: false,
+                  cx: gx, cy: wY, cz: gz,
+                  minX: gx - (side.horiz ? wLen / 2 : 0.22),
+                  maxX: gx + (side.horiz ? wLen / 2 : 0.22),
+                  minY: winBot, maxY: winTop,
+                  minZ: gz - (side.horiz ? 0.22 : wLen / 2),
+                  maxZ: gz + (side.horiz ? 0.22 : wLen / 2)
+                });
               }
               cursor = Math.max(cursor, op.b);
             });
@@ -3250,10 +3552,63 @@
             beam.position.set(rm.x, rm.h - 0.14, bz);
             worldGroup.add(beam);
           }
-          // Red wall-mounted fire extinguisher near inside corner
+          // Red wall-mounted fire extinguisher + electrical fuse panel + rich themed room interiors!
           const ext = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.56, 10), new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.32, metalness: 0.55 }));
           ext.position.set(rm.x - rm.w / 2 + 0.55, 1.35, rm.z - rm.d / 2 + 0.55);
-          worldGroup.add(ext);
+          const fuseBox = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.72, 0.14), darkMetal);
+          fuseBox.position.set(rm.x + rm.w / 2 - 0.55, 1.55, rm.z - rm.d / 2 + 0.44);
+          const fuseLed = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.04), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
+          fuseLed.position.set(fuseBox.position.x, 1.75, fuseBox.position.z + 0.08);
+          worldGroup.add(ext, fuseBox, fuseLed);
+
+          // Framed interior wall artwork / office whiteboard / reactor telemetry monitor!
+          const artMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(2.3, 1.45, 0.08),
+            new THREE.MeshBasicMaterial({ map: makeInteriorArtTex(mapId) })
+          );
+          artMesh.position.set(rm.x + rm.w * 0.24, 2.25, rm.z - rm.d / 2 + 0.45);
+          worldGroup.add(artMesh);
+
+          // Map-specific rich interior props (kept cleanly in corners/floor/ceiling so walkways stay 100% open!)
+          if (mapId === 'dust' || mapId === 'inferno') {
+            // Woven oriental / Tuscan rug on interior floor + indoor potted plant in corner
+            const rug = new THREE.Mesh(
+              new THREE.PlaneGeometry(Math.min(5.2, rm.w * 0.44), Math.min(4.0, rm.d * 0.42)),
+              new THREE.MeshStandardMaterial({ map: makeRugTex(mapId), roughness: 0.92 })
+            );
+            rug.rotation.x = -Math.PI / 2; rug.position.set(rm.x, 0.036, rm.z);
+            rug.receiveShadow = true;
+            const pPot = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.24, 0.52, 10), roofMat);
+            pPot.position.set(rm.x + rm.w / 2 - 0.95, 0.26, rm.z + rm.d / 2 - 0.95);
+            const pLeaf = new THREE.Mesh(new THREE.DodecahedronGeometry(0.48, 1), new THREE.MeshStandardMaterial({ color: 0x2d6a32, roughness: 0.86 }));
+            pLeaf.position.set(pPot.position.x, 0.85, pPot.position.z);
+            worldGroup.add(rug, pPot, pLeaf);
+          } else if (mapId === 'office') {
+            // Office Water Cooler (dispenser + glowing blue 19L bottle) + Wall Clock + Potted Ficus!
+            const cx = rm.x - rm.w / 2 + 1.05, cz = rm.z + rm.d / 2 - 1.05;
+            const cooler = new THREE.Mesh(new THREE.BoxGeometry(0.48, 1.05, 0.48), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4 }));
+            cooler.position.set(cx, 0.52, cz); cooler.castShadow = true;
+            const jug = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.52, 12), new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.65, roughness: 0.1, metalness: 0.2 }));
+            jug.position.set(cx, 1.28, cz);
+            const clock = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.07, 16), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 }));
+            clock.rotation.x = Math.PI / 2; clock.position.set(rm.x - rm.w * 0.25, 3.15, rm.z - rm.d / 2 + 0.42);
+            const fPot = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.25, 0.5, 10), darkMetal);
+            fPot.position.set(rm.x + rm.w / 2 - 1.0, 0.25, rm.z + rm.d / 2 - 1.0);
+            const fBush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.52, 1), new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.85 }));
+            fBush.position.set(fPot.position.x, 0.92, fPot.position.z);
+            worldGroup.add(cooler, jug, clock, fPot, fBush);
+          } else if (mapId === 'nuke') {
+            // Overhead color-coded industrial pipe bundles + steel locker in corner!
+            const pMat1 = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.38, metalness: 0.65 });
+            const pMat2 = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.38, metalness: 0.65 });
+            const pipe1 = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, rm.w - 0.8, 10), pMat1);
+            pipe1.rotation.z = Math.PI / 2; pipe1.position.set(rm.x, rm.h - 0.35, rm.z - rm.d / 2 + 0.85);
+            const pipe2 = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, rm.w - 0.8, 10), pMat2);
+            pipe2.rotation.z = Math.PI / 2; pipe2.position.set(rm.x, rm.h - 0.65, rm.z - rm.d / 2 + 0.85);
+            const locker = new THREE.Mesh(new THREE.BoxGeometry(0.95, 2.1, 0.65), new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.45, metalness: 0.55 }));
+            locker.position.set(rm.x + rm.w / 2 - 0.95, 1.05, rm.z + rm.d / 2 - 0.95); locker.castShadow = true;
+            worldGroup.add(pipe1, pipe2, locker);
+          }
 
           // Second-story stepped / offset upper architecture + non-rectangular silhouettes (NOT plain rectangles!)
           const facadeTex = rm.roofType === 'industrial' ? 'nuke_wall' : 'facade_windows';
@@ -4293,8 +4648,22 @@
       }
 
       // ==================== SAVE & GAME STATE ====================
-      let save = { playerName: 'Player', mapId: 'dust', team: 'ct', diff: 'medium', gameMode: 'bomb', wins: 0, compRating: 1000, leftHand: false };
-      try { const s = localStorage.getItem(STORAGE_KEY); if (s) save = Object.assign(save, JSON.parse(s)); } catch (e) {}
+      let save = {
+        playerName: 'Player', mapId: 'dust', team: 'ct', diff: 'medium', gameMode: 'bomb',
+        wins: 0, winTokens: 0, compRating: 1000, leftHand: false,
+        ownedSkins: ['default'], activeSkin: 'default'
+      };
+      try {
+        const s = localStorage.getItem(STORAGE_KEY);
+        if (s) {
+          const parsed = JSON.parse(s);
+          save = Object.assign(save, parsed);
+          if (parsed.winTokens === undefined && (parsed.wins || 0) > 0) save.winTokens = parsed.wins;
+        }
+      } catch (e) {}
+      if (!Array.isArray(save.ownedSkins) || !save.ownedSkins.length) save.ownedSkins = ['default'];
+      if (!save.ownedSkins.includes('default')) save.ownedSkins.unshift('default');
+      if (!save.ownedSkins.includes(save.activeSkin)) save.activeSkin = 'default';
       if (!GAME_MODES[save.gameMode]) save.gameMode = 'bomb';
       if (save.gameMode === 'competitive' && (save.wins || 0) < 3) save.gameMode = 'bomb';
       if (save.gameMode === 'hostage') save.mapId = 'office';
@@ -4323,6 +4692,7 @@
         hostages: [],
         hostagesRescued: 0,
         matchWinCounted: false,
+        admin: { unlocked: false, god: false, infAmmo: false, superSpeed: false },
         players: {},
         local: {
           pos: new THREE.Vector3(),
@@ -4592,6 +4962,13 @@
         blindFlash.style.opacity = '0';
         clearDecals();
         spawnHostages();
+        // Reset all breakable glass windows to intact at the start of each round!
+        breakableGlasses.forEach((gObj) => {
+          gObj.broken = false;
+          if (gObj.mesh) gObj.mesh.visible = true;
+        });
+        glassShards.forEach((s) => fxGroup.remove(s.mesh));
+        glassShards.length = 0;
 
         activeNades.forEach((n) => fxGroup.remove(n.mesh));
         activeNades.length = 0;
@@ -4737,6 +5114,7 @@
         const victim = state.players[victimId];
         const killer = state.players[killerId];
         if (!victim || !victim.alive) return;
+        if (victim.isLocal && state.admin.god) return;
 
         let dmg = rawDmg * (headshot ? (WEAPONS[wId]?.hs || 2.2) : 1.0);
         if (victim.armor > 0) {
@@ -4843,8 +5221,10 @@
 
         if (w.mag > 0) {
           const am = state.local.ammo[wId];
-          if (!am || am.cur <= 0) { startReload(); return; }
-          am.cur--;
+          if (!state.admin.infAmmo) {
+            if (!am || am.cur <= 0) { startReload(); return; }
+            am.cur--;
+          }
         }
 
         state.local.fireCd = 60 / w.rpm;
@@ -4882,6 +5262,7 @@
           ).applyQuaternion(camera.quaternion).normalize();
 
           const worldHit = raycastWorldDetailed(ox, oy, oz, dir.x, dir.y, dir.z, w.range);
+          checkBulletGlassHits(ox, oy, oz, dir.x, dir.y, dir.z, worldHit.t);
           let hitActor = null;
           let hitDist = worldHit.t;
           let isHead = false;
@@ -4998,6 +5379,7 @@
               const fl = Math.hypot(fx, fy, fz) || 1;
               const bdx = fx / fl, bdy = fy / fl, bdz = fz / fl;
               const worldHit = raycastWorldDetailed(bot.x, 1.55, bot.z, bdx, bdy, bdz, w.range);
+              checkBulletGlassHits(bot.x, 1.55, bot.z, bdx, bdy, bdz, worldHit.t);
 
               const lp = getLocalPlayer();
               const distToMe = lp ? Math.hypot(bot.x - lp.x, bot.z - lp.z) : 30;
@@ -5211,6 +5593,9 @@
               if (bombMesh) bombMesh.visible = false;
               if (!state.isHost) finishRound('ct', 'Бомба обезврежена');
             }
+          } else if (sub === 'glass') {
+            const gObj = breakableGlasses[msg.idx];
+            if (gObj && !gObj.broken) shatterGlass(gObj, null, null, false);
           } else if (sub === 'hostage') {
             const h = state.hostages[msg.id];
             if (h) {
@@ -5563,9 +5948,13 @@
           <div class="m-top">
             <div>
               <div class="logo-title">STRIKE FORCE 3D • CS 1.6</div>
-              <span class="device-badge">💻 Для ПК • 🏆 Побед: ${wins}${compUnlocked ? ' • ' + getCompRank(save.compRating || 1000) : ` (${wins}/3 до Соревновательного)`}</span>
+              <span class="device-badge">💻 Для ПК • 🏆 Побед: ${wins} • 🪙 Жетонов: ${save.winTokens || 0}${compUnlocked ? ' • ' + getCompRank(save.compRating || 1000) : ` (${wins}/3 до Соревн.)`}</span>
             </div>
-            <a class="back-btn" href="../../index.html">← На сайт</a>
+            <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;">
+              <button type="button" class="back-btn" id="btn-open-skins" style="cursor:pointer;border-color:rgba(251,191,36,0.55);color:#fde68a;">🎨 Скины (${save.ownedSkins.length}/${SKINS.length})</button>
+              <button type="button" class="back-btn" id="btn-open-admin" style="cursor:pointer;border-color:${state.admin.unlocked ? '#4ade80' : 'rgba(239,68,68,0.5)'};color:${state.admin.unlocked ? '#4ade80' : '#fca5a5'};">${state.admin.unlocked ? '⚡ Админ' : '🔑 Админ'}</button>
+              <a class="back-btn" href="../../index.html">← На сайт</a>
+            </div>
           </div>
           <div class="sub-txt">
             Тактический 3D-шутер: 4 детализированные карты с улицами и комнатами, Спецназ (SAS) и Террористы (Phoenix), реальные звуки и CS-оружие, 3 режима игры (Бомба, Заложники на cs_office, Соревновательный онлайн)!
@@ -5599,7 +5988,7 @@
           <label class="sec-lbl">Выберите команду:</label>
           <div class="row-2">
             <button type="button" class="opt-card ${save.team === 'ct' ? 'active' : ''}" data-team="ct">
-              <b style="color:#38bdf8;">🛡️ Спецназ (CT)</b>
+              <b style="color:#38bdf8;">🛡️ Спецназ (${MAP_CT_LABEL[save.mapId] || 'SAS'})</b>
               <span>${isHostageMode ? 'Спасите 2 заложников из офиса и доведите их до зелёной зоны CT' : 'Охраняйте точки A и B, обезвреживайте бомбу C4'}</span>
             </button>
             <button type="button" class="opt-card t-card ${save.team === 't' ? 'active' : ''}" data-team="t">
@@ -5660,9 +6049,13 @@
             save.mapId = b.dataset.map; persistSave();
             state.mapId = save.mapId;
             modalBox.querySelectorAll('[data-map]').forEach((x) => x.classList.toggle('active', x === b));
+            const ctB = modalBox.querySelector('[data-team="ct"] b');
+            if (ctB) ctB.textContent = `🛡️ Спецназ (${MAP_CT_LABEL[save.mapId] || 'SAS'})`;
             buildMap(save.mapId);
           };
         });
+        document.getElementById('btn-open-skins').onclick = () => { syncNick(); openSkinsModal('menu'); };
+        document.getElementById('btn-open-admin').onclick = () => { syncNick(); openAdminAuthModal('menu'); };
         modalBox.querySelectorAll('[data-team]').forEach((b) => {
           b.onclick = () => {
             save.team = b.dataset.team; persistSave();
@@ -5764,24 +6157,180 @@
 
       function closeShop() { state.shopOpen = false; overlay.classList.add('hidden'); requestPointer(); }
 
+      function openSkinsModal(returnTo = 'menu') {
+        const tokens = save.winTokens || 0;
+        const cards = SKINS.map((sk) => {
+          const owned = save.ownedSkins.includes(sk.id);
+          const equipped = save.activeSkin === sk.id;
+          const canBuy = tokens >= sk.cost;
+          return `
+            <button type="button" class="shop-item ${equipped ? 'owned' : ''}" data-skin="${sk.id}" ${(!owned && !canBuy) ? 'disabled' : ''}>
+              <div style="height:26px;border-radius:6px;background:${sk.swatch};border:1px solid rgba(255,255,255,0.22);margin-bottom:3px;"></div>
+              <div class="shop-item-top">
+                <strong>${sk.name}</strong>
+                <span class="shop-price" style="color:${equipped ? '#4ade80' : (owned ? '#38bdf8' : '#fbbf24')}">
+                  ${equipped ? '✓ НАДЕТО' : (owned ? 'НАДЕТЬ' : `🏆 ${sk.cost} поб.`)}
+                </span>
+              </div>
+              <div class="shop-stats">${sk.desc}</div>
+            </button>
+          `;
+        }).join('');
+
+        showModal(`
+          <div class="m-top" style="margin-bottom:6px;">
+            <div class="logo-title" style="font-size:22px;">🎨 МАГАЗИН СКИНОВ ОРУЖИЯ</div>
+            <div style="font-size:16px;font-weight:900;color:#fbbf24;font-family:Consolas,monospace;">🪙 Жетонов побед: ${tokens} (всего побед: ${save.wins || 0})</div>
+          </div>
+          <div class="sub-txt" style="margin-bottom:10px;">За каждую победу в матче вы получаете <b>+1 жетон победы</b>. Покупка скинов НЕ обнуляет общий счётчик побед для Соревновательного режима!</div>
+          <div class="shop-grid">${cards}</div>
+          <button type="button" class="btn-main orange" style="margin-top:16px;" id="skins-back">← Назад</button>
+        `);
+
+        modalBox.querySelectorAll('[data-skin]').forEach((btn) => {
+          btn.onclick = () => {
+            const sk = SKINS.find((x) => x.id === btn.dataset.skin);
+            if (!sk) return;
+            const owned = save.ownedSkins.includes(sk.id);
+            if (owned) {
+              save.activeSkin = sk.id; persistSave(); sfx.buy();
+              if (state.phase === 'playing') buildViewmodel(getCurrentWeaponId());
+              openSkinsModal(returnTo);
+            } else if ((save.winTokens || 0) >= sk.cost) {
+              save.winTokens -= sk.cost;
+              save.ownedSkins.push(sk.id);
+              save.activeSkin = sk.id;
+              persistSave(); sfx.buy();
+              if (state.phase === 'playing') buildViewmodel(getCurrentWeaponId());
+              openSkinsModal(returnTo);
+            }
+          };
+        });
+        document.getElementById('skins-back').onclick = () => {
+          if (returnTo === 'pause') showPauseModal();
+          else showMainMenu();
+        };
+      }
+
+      function openAdminAuthModal(returnTo = 'menu') {
+        if (state.admin.unlocked) { openAdminPanelModal(returnTo); return; }
+        showModal(`
+          <div class="logo-title" style="font-size:22px;">🔑 АДМИНСКИЙ ДОСТУП</div>
+          <div class="sub-txt">Введите секретный код администратора для открытия панели управления.</div>
+          <input type="password" id="adm-code-inp" class="inp-txt" maxlength="10" placeholder="Введите код..." style="text-align:center;font-size:20px;letter-spacing:6px;margin-bottom:10px;" />
+          <div id="adm-err" class="status-line" style="display:none;color:#f87171;"></div>
+          <button type="button" class="btn-main green" id="adm-submit">✓ Войти</button>
+          <button type="button" class="btn-main sec" style="margin-top:8px;" id="adm-cancel">← Назад</button>
+        `, true);
+        const inp = document.getElementById('adm-code-inp');
+        const tryAuth = () => {
+          if (inp.value.trim() === ADMIN_CODE) {
+            state.admin.unlocked = true;
+            sfx.buy();
+            openAdminPanelModal(returnTo);
+          } else {
+            const err = document.getElementById('adm-err');
+            err.textContent = '❌ Неверный код доступа!';
+            err.style.display = 'block';
+            inp.value = ''; inp.focus();
+          }
+        };
+        document.getElementById('adm-submit').onclick = tryAuth;
+        inp.onkeydown = (e) => { if (e.key === 'Enter') tryAuth(); };
+        document.getElementById('adm-cancel').onclick = () => (returnTo === 'pause' ? showPauseModal() : showMainMenu());
+        setTimeout(() => inp.focus(), 40);
+      }
+
+      function openAdminPanelModal(returnTo = 'menu') {
+        const inMatch = state.phase === 'playing';
+        showModal(`
+          <div class="logo-title" style="font-size:22px;color:#4ade80;">⚡ ПАНЕЛЬ АДМИНИСТРАТОРА</div>
+          <div class="status-line" style="color:#86efac;">Доступ подтверждён • Побед: ${save.wins || 0} • Жетонов: ${save.winTokens || 0}</div>
+          <div class="row-2" style="margin-top:10px;">
+            <button type="button" class="btn-main ${state.admin.god ? 'green' : 'sec'}" id="adm-god">❤️ Бессмертие: ${state.admin.god ? 'ВКЛ' : 'ВЫКЛ'}</button>
+            <button type="button" class="btn-main ${state.admin.infAmmo ? 'green' : 'sec'}" id="adm-ammo">🔫 Беск. патроны: ${state.admin.infAmmo ? 'ВКЛ' : 'ВЫКЛ'}</button>
+            <button type="button" class="btn-main ${state.admin.superSpeed ? 'green' : 'sec'}" id="adm-spd">⚡ Скорость ×1.65: ${state.admin.superSpeed ? 'ВКЛ' : 'ВЫКЛ'}</button>
+            <button type="button" class="btn-main orange" id="adm-wins">🏆 +5 Побед и Жетонов</button>
+            <button type="button" class="btn-main orange" id="adm-skins">🎨 Открыть ВСЕ скины</button>
+            <button type="button" class="btn-main sec" id="adm-money" ${!inMatch ? 'disabled style="opacity:0.45;"' : ''}>💰 Выдать $16 000</button>
+            <button type="button" class="btn-main sec" id="adm-loadout" ${!inMatch ? 'disabled style="opacity:0.45;"' : ''}>🔫 AWP + Deagle + Броня</button>
+            <button type="button" class="btn-main sec" id="adm-winround" ${!inMatch ? 'disabled style="opacity:0.45;"' : ''}>🏆 Выиграть раунд</button>
+          </div>
+          <div class="row-2" style="margin-top:12px;">
+            <button type="button" class="btn-main green" id="adm-done">✓ Готово</button>
+            <button type="button" class="btn-main sec" id="adm-logout" style="color:#fca5a5;">🔒 Выйти из админки</button>
+          </div>
+        `);
+
+        document.getElementById('adm-god').onclick = () => { state.admin.god = !state.admin.god; openAdminPanelModal(returnTo); };
+        document.getElementById('adm-ammo').onclick = () => { state.admin.infAmmo = !state.admin.infAmmo; openAdminPanelModal(returnTo); };
+        document.getElementById('adm-spd').onclick = () => { state.admin.superSpeed = !state.admin.superSpeed; openAdminPanelModal(returnTo); };
+        document.getElementById('adm-wins').onclick = () => {
+          save.wins = (save.wins || 0) + 5;
+          save.winTokens = (save.winTokens || 0) + 5;
+          persistSave(); sfx.buy();
+          openAdminPanelModal(returnTo);
+        };
+        document.getElementById('adm-skins').onclick = () => {
+          save.ownedSkins = SKINS.map((s) => s.id);
+          persistSave(); sfx.buy();
+          openAdminPanelModal(returnTo);
+        };
+        document.getElementById('adm-money').onclick = () => {
+          const lp = getLocalPlayer();
+          if (lp) { lp.money = 16000; updateHUD(); sfx.buy(); }
+          openAdminPanelModal(returnTo);
+        };
+        document.getElementById('adm-loadout').onclick = () => {
+          const lp = getLocalPlayer();
+          if (lp && lp.alive) {
+            lp.armor = 100;
+            giveWeaponLocal('deagle', false);
+            giveWeaponLocal('awp', true);
+            sfx.buy(); updateHUD();
+          }
+          openAdminPanelModal(returnTo);
+        };
+        document.getElementById('adm-winround').onclick = () => {
+          const lp = getLocalPlayer();
+          if (lp && state.phase === 'playing') {
+            overlay.classList.add('hidden');
+            finishRound(lp.team, 'Победа по команде администратора');
+          }
+        };
+        document.getElementById('adm-done').onclick = () => {
+          if (returnTo === 'pause') showPauseModal();
+          else showMainMenu();
+        };
+        document.getElementById('adm-logout').onclick = () => {
+          state.admin = { unlocked: false, god: false, infAmmo: false, superSpeed: false };
+          if (returnTo === 'pause') showPauseModal();
+          else showMainMenu();
+        };
+      }
+
       function showPauseModal() {
         showModal(`
           <div class="logo-title" style="font-size:26px;">ПАУЗА</div>
           <div class="sub-txt">Нажмите «Продолжить бой», чтобы вернуть захват мыши.</div>
           <button type="button" class="btn-main green" id="p-resume">▶ Продолжить бой</button>
           <button type="button" class="btn-main orange" style="margin-top:8px;" id="p-shop">🛒 Магазин оружия (B)</button>
+          <button type="button" class="btn-main sec" style="margin-top:8px;color:#fde68a;" id="p-skins">🎨 Скины оружия (${save.ownedSkins.length}/${SKINS.length})</button>
           <button type="button" class="btn-main sec" style="margin-top:8px;" id="p-hand">${save.leftHand ? '🤚 Оружие: Левая рука (H)' : '✋ Оружие: Правая рука (H)'}</button>
           <button type="button" class="btn-main sec" style="margin-top:8px;" id="p-sound">${sfx.on ? '🔊 Звук: ВКЛ' : '🔇 Звук: ВЫКЛ'}</button>
+          <button type="button" class="btn-main sec" style="margin-top:8px;color:${state.admin.unlocked ? '#4ade80' : '#fca5a5'};" id="p-admin">${state.admin.unlocked ? '⚡ Панель администратора' : '🔑 Админский доступ'}</button>
           <button type="button" class="btn-main sec" style="margin-top:8px;" id="p-exit">🏠 Выйти в главное меню</button>
         `, true);
         document.getElementById('p-resume').onclick = () => { overlay.classList.add('hidden'); requestPointer(); };
         document.getElementById('p-shop').onclick = () => openShopModal();
+        document.getElementById('p-skins').onclick = () => openSkinsModal('pause');
         document.getElementById('p-hand').onclick = () => {
           save.leftHand = !save.leftHand; persistSave();
           buildViewmodel(getCurrentWeaponId());
           showPauseModal();
         };
         document.getElementById('p-sound').onclick = () => { sfx.on = !sfx.on; showPauseModal(); };
+        document.getElementById('p-admin').onclick = () => openAdminAuthModal('pause');
         document.getElementById('p-exit').onclick = () => { disconnectNet(); showMainMenu(); };
       }
 
@@ -5798,10 +6347,12 @@
           if (myWin) {
             const prevWins = save.wins || 0;
             save.wins = prevWins + 1;
+            save.winTokens = (save.winTokens || 0) + 1;
             if (state.gameMode === 'competitive') save.compRating = (save.compRating || 1000) + 45;
             persistSave();
-            if (prevWins < 3 && save.wins >= 3) unlockMsg = '🎉 ПОЗДРАВЛЯЕМ! Соревновательный режим (Онлайн) ОТКРЫТ!';
-            else if (save.wins < 3) unlockMsg = `🏆 Побед до Соревновательного режима: ${save.wins} / 3`;
+            if (prevWins < 3 && save.wins >= 3) unlockMsg = '🎉 ПОЗДРАВЛЯЕМ! Соревновательный режим ОТКРЫТ! (+1 жетон скинов)';
+            else if (save.wins < 3) unlockMsg = `🏆 +1 жетон скинов • Побед до Соревновательного: ${save.wins} / 3`;
+            else unlockMsg = `🪙 +1 жетон победы для Магазина скинов (всего жетонов: ${save.winTokens})`;
           } else if (state.gameMode === 'competitive') {
             save.compRating = Math.max(600, (save.compRating || 1000) - 20);
             persistSave();
@@ -5963,7 +6514,7 @@
           if (lp && lp.alive && state.phase === 'playing') {
             const w = WEAPONS[getCurrentWeaponId()] || WEAPONS.usp;
             const quiet = Boolean(keys['ShiftLeft']);
-            const moveSpd = (quiet ? 3.8 : 6.9) * (w.speed || 1);
+            const moveSpd = (quiet ? 3.8 : 6.9) * (w.speed || 1) * (state.admin.superSpeed ? 1.65 : 1.0);
             let fwd = 0, strafe = 0;
             if (!state.shopOpen && !state.chatOpen) {
               if (keys['KeyW']) fwd += 1;
@@ -6332,6 +6883,11 @@
               sfx.explode();
               spawnSpark(n.pos.x, n.pos.y + 0.3, n.pos.z, n.kind === 'he' ? 0xf97316 : 0xffffff);
               if (n.kind === 'he') {
+                breakableGlasses.forEach((gObj) => {
+                  if (!gObj.broken && Math.hypot(gObj.cx - n.pos.x, gObj.cz - n.pos.z) < 9.5) {
+                    shatterGlass(gObj, { x: gObj.cx, y: gObj.cy, z: gObj.cz }, { x: gObj.cx - n.pos.x, y: 0.4, z: gObj.cz - n.pos.z }, false);
+                  }
+                });
                 if (state.isHost || n.ownerId === myId) {
                   Object.values(state.players).forEach((t) => {
                     if (!t.alive) return;
@@ -6348,6 +6904,24 @@
                   state.local.blindAlpha = Math.min(1, 1.15 - d / 18);
                 }
               }
+            }
+          }
+
+          // Update Shattered Glass Shards
+          for (let i = glassShards.length - 1; i >= 0; i--) {
+            const gs = glassShards[i];
+            gs.t += dt;
+            if (gs.t >= gs.dur) { fxGroup.remove(gs.mesh); glassShards.splice(i, 1); continue; }
+            gs.vy -= 14.5 * dt;
+            gs.mesh.position.x += gs.vx * dt;
+            gs.mesh.position.y += gs.vy * dt;
+            gs.mesh.position.z += gs.vz * dt;
+            gs.mesh.rotation.x += gs.rx * dt;
+            gs.mesh.rotation.z += gs.rz * dt;
+            if (gs.mesh.position.y < 0.04) {
+              gs.mesh.position.y = 0.04;
+              gs.vy = -gs.vy * 0.28;
+              gs.vx *= 0.55; gs.vz *= 0.55;
             }
           }
 
