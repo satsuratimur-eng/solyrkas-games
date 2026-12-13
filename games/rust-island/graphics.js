@@ -2,7 +2,7 @@
 // 6 Detailed Glass-Windowed Interior Radtowns, Visible 3D Armor & Rust Survivalist 3D Preview
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { MONUMENTS, OUTPOST_ZONE } from './items.js?v=7';
+import { MONUMENTS, OUTPOST_ZONE } from './items.js?v=8';
 
 export const ISLAND_SIZE = 2000; // -1000 .. +1000m (Giant 4.0 km² Rust Island!)
 export const RING_ROAD_R = 560;
@@ -724,26 +724,110 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
   const woodCrateMat = new THREE.MeshStandardMaterial({ map: getTex('crate_wood'), normalMap: getNorm('crate_wood'), roughness: 0.78 });
   const milCrateMat  = new THREE.MeshStandardMaterial({ map: getTex('crate_mil'),  normalMap: getNorm('crate_mil'),  roughness: 0.44, metalness: 0.44 });
 
-  const spawnLootCrate = (x, y, z, military = false) => {
+  const eliteCrateMat = new THREE.MeshStandardMaterial({ map: getTex('hqm_armor'), color: 0x3b4858, roughness: 0.32, metalness: 0.78 });
+
+  const spawnLootCrate = (x, y, z, military = false, elite = false) => {
     const g = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.72, 0.84), military ? milCrateMat : woodCrateMat);
+    const isMil = military || elite;
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.72, 0.84), elite ? eliteCrateMat : (isMil ? milCrateMat : woodCrateMat));
     body.position.y = 0.36; body.castShadow = true; body.receiveShadow = true;
-    const lid = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.13, 0.90), military ? drkMat : rustMat);
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.13, 0.90), isMil ? drkMat : rustMat);
     lid.position.y = 0.76; lid.castShadow = true;
     const latchL = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.18, 0.08), metMat);
     latchL.position.set(-0.32, 0.66, 0.44);
     const latchR = latchL.clone(); latchR.position.x = 0.32;
-    const glow = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.07, 0.06), new THREE.MeshBasicMaterial({ color: military ? 0x4ade80 : 0xfacc15 }));
+    const glow = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.08, 0.06), new THREE.MeshBasicMaterial({ color: elite ? 0x38bdf8 : (isMil ? 0x4ade80 : 0xfacc15) }));
     glow.position.set(0, 0.66, 0.44);
     g.add(body, lid, latchL, latchR, glow);
     g.position.set(x, y, z);
     nodesGroup.add(g);
-    resourceNodes.push({
+    const nodeObj = {
       id: 'crate_' + resourceNodes.length,
-      kind: military ? 'mil_crate' : 'crate',
-      title: military ? '🎖️ Военный ящик РТ' : '📦 Деревянный ящик РТ',
+      kind: isMil ? 'mil_crate' : 'crate',
+      elite: Boolean(elite),
+      title: elite ? '💎 Элитный военный ящик (Карта)' : (isMil ? '🎖️ Военный ящик РТ' : '📦 Деревянный ящик РТ'),
       x, y, z, r: 1.0, hp: 1, maxHp: 1, alive: true, respawnT: 0, mesh: g,
-      slots: rollCrateLoot(military)
+      slots: rollCrateLoot(isMil, elite)
+    };
+    resourceNodes.push(nodeObj);
+    return nodeObj;
+  };
+
+  // Physical glowing 3D Keycard Pickups on Radtown Desks (respawn every 180s!)
+  const spawnKeycardPickup = (x, y, z, cardId) => {
+    const col = cardId === 'card_red' ? 0xef4444 : (cardId === 'card_blue' ? 0x0ea5e9 : 0x22c55e);
+    const g = new THREE.Group();
+    const card = new THREE.Mesh(
+      new THREE.BoxGeometry(0.32, 0.025, 0.21),
+      new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.65, roughness: 0.25, metalness: 0.35 })
+    );
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.325, 0.028, 0.055), new THREE.MeshBasicMaterial({ color: 0x0f172a }));
+    stripe.position.z = -0.04;
+    const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.16, 0.55, 10, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.28, side: THREE.DoubleSide }));
+    beacon.position.y = 0.28;
+    g.add(card, stripe, beacon);
+    g.position.set(x, y + 0.05, z);
+    nodesGroup.add(g);
+    const nodeObj = {
+      id: 'card_' + resourceNodes.length,
+      kind: 'keycard_pickup',
+      cardId,
+      x, y, z, r: 0.9, hp: 1, maxHp: 1, alive: true, respawnT: 0, mesh: g
+    };
+    resourceNodes.push(nodeObj);
+    return nodeObj;
+  };
+
+  // Fortified 3D Keycard-Locked Security Rooms with Pivoting Blast Door & Electronic Card Reader!
+  const keycardDoors = [];
+  const addKeycardRoom = (cx, by, cz, cardId, title, populateInside) => {
+    const col = cardId === 'card_red' ? 0xef4444 : (cardId === 'card_blue' ? 0x0ea5e9 : 0x22c55e);
+    const hexStr = cardId === 'card_red' ? '#fca5a5' : (cardId === 'card_blue' ? '#7dd3fc' : '#86efac');
+    const W = 7.4, D = 6.6, H = 3.6;
+    addBox(cx, by + 0.08, cz, W, 0.22, D, tileMat, false);
+    addBox(cx, by + 0.1, cz - D / 2, W, H, 0.42, concMat, true);
+    addBox(cx - W / 2, by + 0.1, cz, 0.42, H, D, concMat, true);
+    addBox(cx + W / 2, by + 0.1, cz, 0.42, H, D, concMat, true);
+    addBox(cx - 2.3, by + 0.1, cz + D / 2, 2.8, H, 0.42, concMat, true);
+    addBox(cx + 2.3, by + 0.1, cz + D / 2, 2.8, H, 0.42, concMat, true);
+    addBox(cx, by + 2.65, cz + D / 2, 2.0, 1.05, 0.42, concMat, true);
+    addBox(cx, by + H + 0.1, cz, W + 0.5, 0.42, D + 0.5, rustMat, false);
+    addCeilingLamp(cx, by + H - 0.1, cz, col);
+
+    addBox(cx, by + 2.75, cz + D / 2 + 0.24, 2.4, 0.22, 0.08, new THREE.MeshBasicMaterial({ color: col }), false);
+    const readerPos = { x: cx + 1.18, y: by + 1.35, z: cz + D / 2 + 0.26 };
+    addBox(readerPos.x, readerPos.y - 0.2, readerPos.z, 0.26, 0.40, 0.14, drkMat, false);
+    const ledMat = new THREE.MeshBasicMaterial({ color: col });
+    const ledMesh = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.10, 0.16), ledMat);
+    ledMesh.position.set(readerPos.x, readerPos.y + 0.08, readerPos.z + 0.02);
+    worldGroup.add(ledMesh);
+
+    const doorPivot = new THREE.Group();
+    doorPivot.position.set(cx - 0.9, by + 0.2, cz + D / 2);
+    const dMat = new THREE.MeshStandardMaterial({ map: getTex('hqm_armor'), color: 0x3b4858, roughness: 0.32, metalness: 0.82 });
+    const doorMesh = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.45, 0.18), dMat);
+    doorMesh.position.set(0.9, 1.22, 0); doorMesh.castShadow = true; doorMesh.receiveShadow = true;
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.16, 0.20), new THREE.MeshBasicMaterial({ color: col }));
+    stripe.position.set(0.9, 1.65, 0);
+    doorPivot.add(doorMesh, stripe);
+    worldGroup.add(doorPivot);
+
+    const doorCol = { minX: cx - 0.95, maxX: cx + 0.95, minY: by, maxY: by + 2.7, minZ: cz + D / 2 - 0.3, maxZ: cz + D / 2 + 0.3 };
+    worldColliders.push(doorCol);
+
+    const sign = makeSignSprite(title, 'rgba(12,16,22,0.92)', hexStr);
+    sign.scale.set(5.4, 0.92, 1);
+    sign.position.set(cx, by + H + 1.15, cz + D / 2);
+    worldGroup.add(sign);
+
+    const insideNodes = [];
+    if (populateInside) populateInside(cx, by + 0.22, cz, insideNodes);
+
+    keycardDoors.push({
+      id: 'kdoor_' + keycardDoors.length,
+      cardId, title, x: readerPos.x, y: by, z: readerPos.z,
+      doorPivot, doorCol, ledMat, baseColor: col,
+      open: false, timer: 0, insideNodes
     });
   };
 
@@ -817,22 +901,26 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     addRecycler(bx + 1.6, by + 0.25, bz - 2.2);
     addCeilingLamp(bx, by + 3.65, bz);
 
-    const sp = makeSignSprite('🌐 СФЕРА (РТ • ТОП ЛУТ)', 'rgba(20,14,10,0.88)', '#fb923c');
+    const sp = makeSignSprite('🌐 СФЕРА (☢️ РАДИАЦИЯ • 🟥 КРАСНОЕ ХРАНИЛИЩЕ)', 'rgba(20,14,10,0.88)', '#fb923c');
     sp.position.set(mx, by + 20.5, mz); worldGroup.add(sp);
     spawnLootCrate(bx - 3.2, by + 0.25, bz + 0.4, true);
     spawnLootCrate(mx - 4, by + 0.1, mz + 12, true);
     spawnLootCrate(mx + 4, by + 0.1, mz + 12, true);
     spawnLootCrate(mx,     by + 0.1, mz - 12, false);
+    addKeycardRoom(mx + 14, by, mz - 14, 'card_red', '🟥 КРАСНОЕ ХРАНИЛИЩЕ (СФЕРА)', (rx, ry, rz, arr) => {
+      arr.push(spawnLootCrate(rx - 2.0, ry, rz - 1.6, true, true));
+      arr.push(spawnLootCrate(rx + 2.0, ry, rz - 1.6, true, true));
+      arr.push(spawnLootCrate(rx,       ry, rz + 0.4, true, true));
+    });
     spawnBarrel(mx - 18, mz + 20, true); spawnBarrel(mx + 18, mz + 18, false);
     spawnBarrel(mx - 18, mz - 18, false); spawnBarrel(mx + 18, mz - 18, true);
-    // Industrial Shipping Containers, Road Barriers & 3 Hostile NPC Scientists guarding The Dome!
     addContainer(mx + 17, by + 0.1, mz + 8, 0x991b1b, true);
     addContainer(mx + 17, by + 2.9, mz + 8, 0x1e40af, true);
     addRoadBarrier(mx - 16, by + 0.1, mz - 14, false);
     addRoadBarrier(mx + 14, by + 0.1, mz + 20, false);
     scientistSpawnPoints.push({ x: mx + 12, z: mz + 16, homeX: mx, homeZ: mz, mon: 'Сфера' });
     scientistSpawnPoints.push({ x: mx - 16, z: mz - 8, homeX: mx, homeZ: mz, mon: 'Сфера' });
-    scientistSpawnPoints.push({ x: mx + 14, z: mz - 14, homeX: mx, homeZ: mz, mon: 'Сфера' });
+    scientistSpawnPoints.push({ x: mx + 14, z: mz - 6, homeX: mx, homeZ: mz, mon: 'Сфера' });
   }
 
   // ==================== MONUMENT 2: ⛽ ЗАПРАВКА OXUM — GLASS STOREFRONT + GARAGE + FUEL BARRELS ====================
@@ -876,16 +964,16 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     addCeilingLamp(sx - 3.0, by + 4.3, sz);
     addCeilingLamp(sx + 4.0, by + 4.3, sz - 1.0);
 
-    const sp = makeSignSprite('⛽ ЗАПРАВКА OXUM (РТ • СТЕКЛА + ИНТЕРЬЕР)', 'rgba(20,14,10,0.88)', '#fca5a5');
+    const sp = makeSignSprite('⛽ ЗАПРАВКА OXUM (БЕЗ БОТОВ • 🟩 ЗЕЛЁНАЯ КАРТА)', 'rgba(20,14,10,0.88)', '#86efac');
     sp.position.set(mx, by + 8.0, mz); worldGroup.add(sp);
     spawnLootCrate(sx + 4.6, by + 0.3, sz - 1.8, true);
     spawnLootCrate(sx - 2.4, by + 0.3, sz - 5.2, false);
     spawnLootCrate(sx + 4.6, by + 0.3, sz + 4.2, false);
     spawnLootCrate(mx - 13, by + 0.1, mz - 9, true);
+    spawnKeycardPickup(sx - 4.2, by + 1.15, sz - 5.0, 'card_green');
     spawnBarrel(mx - 16, mz + 10, true); spawnBarrel(mx - 14, mz + 11, false); spawnBarrel(mx + 17, mz + 10, false);
     addContainer(mx - 14, by + 0.1, mz - 11, 0x166534, false);
     addRoadBarrier(mx - 16, by + 0.1, mz + 14, false);
-    scientistSpawnPoints.push({ x: mx - 11, z: mz - 6, homeX: mx, homeZ: mz, mon: 'Заправка' });
   }
 
   // ==================== MONUMENT 3: 🛒 СУПЕРМАРКЕТ — GLASS WINDOWS, AISLES, OFFICE & BACKROOM ====================
@@ -920,16 +1008,16 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     addCeilingLamp(mx + 5.2, by + 4.7, mz - 1.0);
     addCeilingLamp(mx, by + 4.7, mz + 5.0);
 
-    const sp = makeSignSprite('🛒 СУПЕРМАРКЕТ (РТ • ВИТРИНЫ + ОФИС)', 'rgba(20,14,10,0.88)', '#fde047');
+    const sp = makeSignSprite('🛒 СУПЕРМАРКЕТ (БЕЗ БОТОВ • 🟩 ЗЕЛЁНАЯ КАРТА)', 'rgba(20,14,10,0.88)', '#fde047');
     sp.position.set(mx, by + 8.8, mz); worldGroup.add(sp);
-    spawnLootCrate(mx + 8.0, by + 0.3, mz - 4.0, true);  // inside glass manager office!
-    spawnLootCrate(mx - 4.8, by + 0.3, mz - 6.8, true);  // backroom
-    spawnLootCrate(mx, by + 0.3, mz - 0.5, false);       // middle aisle
+    spawnLootCrate(mx + 8.0, by + 0.3, mz - 4.0, true);
+    spawnLootCrate(mx - 4.8, by + 0.3, mz - 6.8, true);
+    spawnLootCrate(mx, by + 0.3, mz - 0.5, false);
     spawnLootCrate(mx + 8.2, by + 0.3, mz + 5.5, false);
+    spawnKeycardPickup(mx + 8.2, by + 1.15, mz - 6.1, 'card_green');
     spawnBarrel(mx - 15, mz + 12, false); spawnBarrel(mx + 15, mz + 12, true);
     addContainer(mx - 15, by + 0.1, mz - 10, 0x1d4ed8, true);
     addRoadBarrier(mx + 14, by + 0.1, mz + 13, false);
-    scientistSpawnPoints.push({ x: mx + 12, z: mz + 11, homeX: mx, homeZ: mz, mon: 'Супермаркет' });
   }
 
   // ==================== MONUMENT 4: 📡 СПУТНИКИ — 2 DISHES + 2 GLASS RESEARCH TRAILERS ====================
@@ -971,12 +1059,18 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
       spawnLootCrate(rx + 3.6, by + 0.3, rz + 0.4, true);
     });
 
-    const sp = makeSignSprite('📡 СПУТНИКИ (РТ • БУНКЕРЫ + СЕРВЕРЫ)', 'rgba(20,14,10,0.88)', '#7dd3fc');
+    const sp = makeSignSprite('📡 СПУТНИКИ (☢️ РАДИАЦИЯ • 🟩 ЗЕЛЁНАЯ КОМНАТА)', 'rgba(20,14,10,0.88)', '#7dd3fc');
     sp.position.set(mx, by + 15.5, mz); worldGroup.add(sp);
     spawnLootCrate(mx + 14, by + 0.1, mz - 10, true);
     spawnLootCrate(mx - 14, by + 0.1, mz + 1, false);
+    addKeycardRoom(mx + 12, by, mz - 14, 'card_green', '🟩 ЗЕЛЁНАЯ КОМНАТА (СПУТНИКИ)', (rx, ry, rz, arr) => {
+      addDeskMonitor(rx, ry, rz - 2.0, false);
+      arr.push(spawnKeycardPickup(rx + 0.5, ry + 0.90, rz - 1.9, 'card_blue'));
+      arr.push(spawnLootCrate(rx - 2.0, ry, rz - 1.2, true));
+      arr.push(spawnLootCrate(rx + 2.0, ry, rz - 1.2, true));
+    });
     spawnBarrel(mx - 4, mz + 16, true); spawnBarrel(mx + 4, mz + 16, false);
-    addContainer(mx + 17, by + 0.1, mz - 12, 0x9a3412, true);
+    addContainer(mx + 17, by + 0.1, mz - 4, 0x9a3412, true);
     addRoadBarrier(mx - 16, by + 0.1, mz + 14, false);
     scientistSpawnPoints.push({ x: mx + 14, z: mz - 4, homeX: mx, homeZ: mz, mon: 'Спутники' });
     scientistSpawnPoints.push({ x: mx - 14, z: mz + 4, homeX: mx, homeZ: mz, mon: 'Спутники' });
@@ -1030,12 +1124,24 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     addGlassWindow(tx + 4.5, by + 12.1, tz, 9.0, 2.8, true);
     addBox(tx, by + 14.9, tz, 10.0, 0.45, 10.0, drkMat, false);
 
-    const sp = makeSignSprite('✈️ АЭРОДРОМ (РТ • АНГАР + ВЫШКА)', 'rgba(20,14,10,0.88)', '#4ade80');
+    const sp = makeSignSprite('✈️ АЭРОДРОМ (🟩 ЗЕЛЁНАЯ И 🟦 СИНЯЯ КОМНАТЫ)', 'rgba(20,14,10,0.88)', '#4ade80');
     sp.position.set(mx, by + 18.5, mz); worldGroup.add(sp);
     spawnLootCrate(hx - 8, by + 0.1, hz + 5.0, true);
     spawnLootCrate(hx + 7, by + 0.1, hz - 5.5, true);
-    spawnLootCrate(tx + 1.5, by + 0.3, tz + 1.5, true); // inside glass tower lobby!
+    spawnLootCrate(tx + 1.5, by + 0.3, tz + 1.5, true);
     spawnLootCrate(mx + 6,  by + 0.1, mz - 14, false);
+    addKeycardRoom(mx - 12, by, mz - 18, 'card_green', '🟩 ЗЕЛЁНАЯ КОМНАТА (АЭРОДРОМ)', (rx, ry, rz, arr) => {
+      addDeskMonitor(rx, ry, rz - 2.0, false);
+      arr.push(spawnKeycardPickup(rx + 0.4, ry + 0.90, rz - 1.9, 'card_blue'));
+      arr.push(spawnLootCrate(rx - 2.0, ry, rz - 1.0, true));
+      arr.push(spawnLootCrate(rx + 2.0, ry, rz - 1.0, true));
+    });
+    addKeycardRoom(mx + 18, by, mz + 10, 'card_blue', '🟦 СИНЯЯ КОМНАТА (АЭРОДРОМ)', (rx, ry, rz, arr) => {
+      addDeskMonitor(rx, ry, rz - 2.0, false);
+      arr.push(spawnKeycardPickup(rx + 0.4, ry + 0.90, rz - 1.9, 'card_red'));
+      arr.push(spawnLootCrate(rx - 2.0, ry, rz - 1.0, true, true));
+      arr.push(spawnLootCrate(rx + 2.0, ry, rz - 1.0, true, true));
+    });
     spawnBarrel(mx - 22, mz + 14, true); spawnBarrel(mx - 20, mz + 15, false); spawnBarrel(mx + 22, mz + 12, true);
     addContainer(mx - 22, by + 0.1, mz - 12, 0x166534, false);
     addContainer(mx - 22, by + 2.9, mz - 12, 0x991b1b, false);
@@ -1084,11 +1190,12 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     addStoreShelf(cx - 2.6, by + 0.3, cz - 2.4, 2.6, false);
     addCeilingLamp(cx, by + 3.5, cz, 0xfde68a);
 
-    const sp = makeSignSprite('⚓ МАЯК (РТ • ДОМ СМОТРИТЕЛЯ)', 'rgba(20,14,10,0.88)', '#fef08a');
+    const sp = makeSignSprite('⚓ МАЯК (БЕЗ БОТОВ • 🟩 ЗЕЛЁНАЯ КАРТА)', 'rgba(20,14,10,0.88)', '#fef08a');
     sp.position.set(mx, by + 31.0, mz); worldGroup.add(sp);
     spawnLootCrate(cx - 2.0, by + 0.3, cz + 0.8, true);
     spawnLootCrate(cx + 2.6, by + 0.3, cz + 1.4, false);
     spawnLootCrate(mx + 4.8, by + 0.1, mz - 4.5, false);
+    spawnKeycardPickup(cx + 2.2, by + 1.15, cz - 2.0, 'card_green');
     spawnBarrel(mx + 6, mz + 9, false);
   }
 
@@ -1408,63 +1515,121 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
   cliffInst.count = ci; cliffInst.castShadow = true; cliffInst.receiveShadow = true;
   worldGroup.add(cliffInst);
 
-  return { oceanMesh, waterNorm, lighthouseBeam, outpostVendors, scientistSpawnPoints };
+  return { oceanMesh, waterNorm, lighthouseBeam, outpostVendors, scientistSpawnPoints, keycardDoors };
 }
 
-// ==================== RUST BLUE HAZMAT SCIENTIST NPC APPEARANCE ====================
-export function styleScientistModel(modelRoot, texLib) {
-  if (!modelRoot) return;
-  const blueTex = texLib ? texLib.getTex('sci_blue') : null;
-  const sciMat = new THREE.MeshStandardMaterial({ map: blueTex, color: 0x2563eb, roughness: 0.36, metalness: 0.18 });
-  const darkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35, metalness: 0.65 });
-  const visorMat = new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x0891b2, emissiveIntensity: 0.9, roughness: 0.08, metalness: 0.85 });
+// ==================== REAL HAZMAT SUIT MODEL STYLING (BLUE NPC SCIENTISTS & YELLOW PLAYER HAZMAT!) ====================
+function findBoneLike(root, subNames) {
+  let found = null;
+  const subs = subNames.map((s) => s.toLowerCase());
+  root.traverse((obj) => {
+    if (found) return;
+    if (obj.isBone || obj.type === 'Bone') {
+      const bn = (obj.name || '').toLowerCase();
+      if (subs.some((k) => bn === k || bn.includes(k))) found = obj;
+    }
+  });
+  return found;
+}
 
+export function styleHazmatRig(modelRoot, isBlueScientist = true) {
+  if (!modelRoot) return;
   modelRoot.traverse((ch) => {
-    if (ch.isMesh) {
-      ch.material = sciMat;
-      ch.castShadow = true;
-      ch.receiveShadow = true;
-      ch.frustumCulled = false;
+    if (!ch.isMesh) return;
+    ch.castShadow = true;
+    ch.receiveShadow = true;
+    ch.frustumCulled = false;
+    const nm = (ch.name || '').toLowerCase();
+    const origMap = ch.material && ch.material.map ? ch.material.map : null;
+    if (nm.includes('visor')) {
+      ch.material = new THREE.MeshStandardMaterial({
+        color: isBlueScientist ? 0x0ea5e9 : 0x1e293b,
+        emissive: isBlueScientist ? 0x0369a1 : 0x090d16,
+        emissiveIntensity: isBlueScientist ? 0.55 : 0.15,
+        roughness: 0.08, metalness: 0.88
+      });
+    } else if (nm.includes('glove') || nm.includes('boot')) {
+      ch.material = new THREE.MeshStandardMaterial({
+        map: origMap, color: 0x334155, roughness: 0.52, metalness: 0.18
+      });
+    } else {
+      // Main wrinkled NBC Hazmat Suit fabric (Cobalt Blue for Scientists, bright Yellow for Players!)
+      ch.material = new THREE.MeshStandardMaterial({
+        map: origMap,
+        color: isBlueScientist ? 0x2570e8 : 0xfacc15,
+        roughness: 0.44, metalness: 0.08
+      });
     }
   });
 
-  // Mount Blue Hazmat Hood + Glowing Cyan Visor + Twin Respirator Filters + Rifle onto Mixamo bones!
-  const bHead = findRigBone(modelRoot, ['mixamorig:head', 'head']);
-  const bSpine = findRigBone(modelRoot, ['mixamorig:spine2', 'spine_02', 'chest']);
-  const bHandR = findRigBone(modelRoot, ['mixamorig:righthand', 'hand_r']);
-  const sc = bHead ? 100 : 1; // Soldier.glb uses cm bone space (root scale = 0.01)!
+  const bLArm  = findBoneLike(modelRoot, ['leftarm_09', 'leftarm']);
+  const bRArm  = findBoneLike(modelRoot, ['rightarm_028', 'rightarm']);
+  const bLFore = findBoneLike(modelRoot, ['leftforearm_010', 'leftforearm']);
+  const bRFore = findBoneLike(modelRoot, ['rightforearm_029', 'rightforearm']);
+  const bLUp   = findBoneLike(modelRoot, ['leftupleg_046', 'leftupleg']);
+  const bRUp   = findBoneLike(modelRoot, ['rightupleg_050', 'rightupleg']);
+  const bLLeg  = findBoneLike(modelRoot, ['leftleg_047', 'leftleg']);
+  const bRLeg  = findBoneLike(modelRoot, ['rightleg_051', 'rightleg']);
+  const bSpine = findBoneLike(modelRoot, ['spine2_05', 'spine2']);
+  const bHandR = findBoneLike(modelRoot, ['righthand_030', 'righthand']);
 
-  if (bHead) {
-    const hd = new THREE.Group();
-    const hood = new THREE.Mesh(new THREE.SphereGeometry(0.16 * sc, 14, 12), sciMat);
-    hood.position.set(0, 0.11 * sc, 0);
-    const visor = new THREE.Mesh(new THREE.CylinderGeometry(0.155 * sc, 0.15 * sc, 0.10 * sc, 16, 1, true, -0.95, 1.9), visorMat);
-    visor.position.set(0, 0.12 * sc, 0.02 * sc);
-    [-0.07, 0.07].forEach((fx) => {
-      const flt = new THREE.Mesh(new THREE.CylinderGeometry(0.036 * sc, 0.036 * sc, 0.06 * sc, 10), darkMat);
-      flt.rotation.x = Math.PI / 2; flt.position.set(fx * sc, 0.04 * sc, 0.14 * sc);
-      hd.add(flt);
-    });
-    hd.add(hood, visor);
-    bHead.add(hd);
+  const sc = (bSpine && bSpine.position.y > 5) ? 185 : 1;
+
+  if (isBlueScientist) {
+    if (bLArm)  { bLArm.rotation.set(0.65, 0.25, 0.95); }
+    if (bLFore) { bLFore.rotation.set(0.0, 0.0, 0.65); }
+    if (bRArm)  { bRArm.rotation.set(0.92, -0.18, -0.95); }
+    if (bRFore) { bRFore.rotation.set(0.0, 0.0, -0.45); }
+  } else {
+    if (bLArm)  { bLArm.rotation.set(0.08, 0.0, 1.18); }
+    if (bLFore) { bLFore.rotation.set(0.0, 0.0, 0.14); }
+    if (bRArm)  { bRArm.rotation.set(0.08, 0.0, -1.18); }
+    if (bRFore) { bRFore.rotation.set(0.0, 0.0, -0.14); }
   }
+
+  // Dual Oxygen Tanks mounted neatly on back (Spine2)!
   if (bSpine) {
-    const tank = new THREE.Mesh(new THREE.CapsuleGeometry(0.08 * sc, 0.28 * sc, 6, 10), darkMat);
-    tank.position.set(0, 0.08 * sc, -0.18 * sc);
-    bSpine.add(tank);
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.65 });
+    const stripeMat = new THREE.MeshStandardMaterial({ color: isBlueScientist ? 0x38bdf8 : 0xfacc15, roughness: 0.35 });
+    const pack = new THREE.Group();
+    [-0.075, 0.075].forEach((tx) => {
+      const tank = new THREE.Mesh(new THREE.CapsuleGeometry(0.058 * sc, 0.24 * sc, 6, 10), darkMat);
+      tank.position.set(tx * sc, 0.06 * sc, -0.16 * sc);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.061 * sc, 0.061 * sc, 0.035 * sc, 10), stripeMat);
+      band.position.set(tx * sc, 0.12 * sc, -0.16 * sc);
+      pack.add(tank, band);
+    });
+    bSpine.add(pack);
   }
-  if (bHandR) {
+
+  // Tactical Rifle held by NPC Scientist!
+  if (isBlueScientist && bHandR) {
+    const gunMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.35, metalness: 0.72 });
     const gun = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.06 * sc, 0.11 * sc, 0.56 * sc), darkMat);
-    body.position.set(0, 0.04 * sc, 0.22 * sc);
-    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.016 * sc, 0.016 * sc, 0.34 * sc, 8), darkMat);
-    barrel.rotation.x = Math.PI / 2; barrel.position.set(0, 0.06 * sc, 0.58 * sc);
-    gun.add(body, barrel);
+    const rec = new THREE.Mesh(new THREE.BoxGeometry(0.055 * sc, 0.10 * sc, 0.52 * sc), gunMat);
+    rec.position.set(0, 0.08 * sc, 0.18 * sc);
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.015 * sc, 0.015 * sc, 0.36 * sc, 8), gunMat);
+    bar.rotation.x = Math.PI / 2; bar.position.set(0, 0.10 * sc, 0.54 * sc);
+    const mag = new THREE.Mesh(new THREE.BoxGeometry(0.04 * sc, 0.16 * sc, 0.08 * sc), gunMat);
+    mag.position.set(0, -0.02 * sc, 0.24 * sc); mag.rotation.x = 0.22;
+    gun.add(rec, bar, mag);
     bHandR.add(gun);
   }
+
+  modelRoot.userData.hazBones = {
+    bLUp, bRUp, bLLeg, bRLeg, bLArm, bRArm,
+    lUpBaseX: bLUp ? bLUp.rotation.x : 0,
+    rUpBaseX: bRUp ? bRUp.rotation.x : 0,
+    lLegBaseX: bLLeg ? bLLeg.rotation.x : 0,
+    rLegBaseX: bRLeg ? bRLeg.rotation.x : 0
+  };
 }
 
-// ==================== BONE-MOUNTED ANATOMICAL SCULPTED 3D ARMOR (ZERO CUBES — PERFECT RIG FIT!) ====================
+export function styleScientistModel(modelRoot, texLib) {
+  styleHazmatRig(modelRoot, true);
+}
+
+// ==================== WORLD-ALIGNED ANATOMICAL 3D CLOTHING & ARMOR (100% VISIBLE & UPRIGHT ON ALL RIGS!) ====================
 function findRigBone(root, names) {
   let found = null;
   const lower = names.map((n) => n.toLowerCase());
@@ -1492,40 +1657,62 @@ export function mountArmorOnCharacter(modelRoot, armorSlots, texLib) {
   });
   toRemove.forEach((n) => n.parent && n.parent.remove(n));
 
+  if (modelRoot.userData && modelRoot.userData.isRealHazmat) return;
+
+  modelRoot.updateMatrixWorld(true);
+  const rootQuat = new THREE.Quaternion();
+  modelRoot.getWorldQuaternion(rootQuat);
+
   const metTex = texLib ? texLib.getTex('metal') : null;
   const wdTex  = texLib ? texLib.getTex('wood') : null;
   const hazTex = texLib ? texLib.getTex('hazmat_suit') : null;
 
-  const matWood    = new THREE.MeshStandardMaterial({ map: wdTex, color: 0xa6703c, roughness: 0.82 });
-  const matBurlap  = new THREE.MeshStandardMaterial({ color: 0xcab48a, roughness: 0.94 });
+  const matWood    = new THREE.MeshStandardMaterial({ map: wdTex, color: 0xb0753c, roughness: 0.80 });
+  const matBurlap  = new THREE.MeshStandardMaterial({ color: 0xd6c096, roughness: 0.92 });
   const matLeather = new THREE.MeshStandardMaterial({ color: 0x5c341a, roughness: 0.72 });
-  const matSteel   = new THREE.MeshStandardMaterial({ map: metTex, color: 0x8a9aa8, roughness: 0.30, metalness: 0.82 });
+  const matSteel   = new THREE.MeshStandardMaterial({ map: metTex, color: 0x94a3b8, roughness: 0.28, metalness: 0.84 });
   const matDark    = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.42, metalness: 0.55 });
-  const matYellow  = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.38, metalness: 0.18 });
-  const matRed     = new THREE.MeshStandardMaterial({ color: 0xc82828, roughness: 0.42, metalness: 0.35 });
+  const matYellow  = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.36, metalness: 0.16 });
+  const matRed     = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.40, metalness: 0.30 });
   const matHaz     = new THREE.MeshStandardMaterial({ map: hazTex, color: 0xfacc15, roughness: 0.36, metalness: 0.10 });
   const matVisor   = new THREE.MeshStandardMaterial({ color: 0x0b1526, roughness: 0.08, metalness: 0.88 });
 
   const bHead   = findRigBone(modelRoot, ['head']);
-  const bChest  = findRigBone(modelRoot, ['spine_02', 'chest', 'spine_03', 'spine']);
+  const bChest  = findRigBone(modelRoot, ['spine_03', 'chest', 'spine_02', 'spine']);
   const bPelvis = findRigBone(modelRoot, ['pelvis', 'hips']);
+  const bClavL  = findRigBone(modelRoot, ['clavicle_l', 'shoulder.l', 'upperarm_l', 'upperarm.l']);
+  const bClavR  = findRigBone(modelRoot, ['clavicle_r', 'shoulder.r', 'upperarm_r', 'upperarm.r']);
   const bArmL   = findRigBone(modelRoot, ['upperarm_l', 'upperarm.l']);
   const bArmR   = findRigBone(modelRoot, ['upperarm_r', 'upperarm.r']);
-  const bThighL = findRigBone(modelRoot, ['thigh_l', 'thigh.l']);
-  const bThighR = findRigBone(modelRoot, ['thigh_r', 'thigh.r']);
+  const bThighL = findRigBone(modelRoot, ['thigh_l', 'thigh.l', 'upperleg.l', 'upperleg_l']);
+  const bThighR = findRigBone(modelRoot, ['thigh_r', 'thigh.r', 'upperleg.r', 'upperleg_r']);
+  const bShinL  = findRigBone(modelRoot, ['shin_l', 'shin.l', 'lowerleg.l', 'calf_l']);
+  const bShinR  = findRigBone(modelRoot, ['shin_r', 'shin.r', 'lowerleg.r', 'calf_r']);
   const bFootL  = findRigBone(modelRoot, ['foot_l', 'foot.l']);
   const bFootR  = findRigBone(modelRoot, ['foot_r', 'foot.r']);
   const bHandL  = findRigBone(modelRoot, ['hand_l', 'hand.l']);
   const bHandR  = findRigBone(modelRoot, ['hand_r', 'hand.r']);
 
-  const tag = (obj) => { obj.userData.isArmorMount = true; return obj; };
-  const attach = (bone, obj, fallbackY = 0) => {
-    tag(obj);
+  const attachUpright = (bone, obj, fallbackPos = [0, 0, 0]) => {
+    const wrap = new THREE.Group();
+    wrap.userData.isArmorMount = true;
+    wrap.add(obj);
+    if (bone) {
+      const bq = new THREE.Quaternion();
+      bone.getWorldQuaternion(bq);
+      wrap.quaternion.copy(bq).invert().multiply(rootQuat);
+      bone.add(wrap);
+    } else {
+      wrap.position.set(fallbackPos[0], fallbackPos[1], fallbackPos[2]);
+      modelRoot.add(wrap);
+    }
+  };
+  const attachLimb = (bone, obj, fallbackPos = [0, 0, 0]) => {
+    obj.userData.isArmorMount = true;
     if (bone) bone.add(obj);
-    else { obj.position.y += fallbackY; modelRoot.add(obj); }
+    else { obj.position.set(fallbackPos[0], fallbackPos[1], fallbackPos[2]); modelRoot.add(obj); }
   };
 
-  // ==================== FULL SKIN-TIGHT HAZMAT SUIT (RESKINS BODY + SCULPTED GAS MASK & TANK!) ====================
   if (s.suit && s.suit.id === 'hazmat') {
     modelRoot.traverse((ch) => {
       if (ch.isMesh && !ch.userData.isArmorMount) {
@@ -1533,218 +1720,192 @@ export function mountArmorOnCharacter(modelRoot, armorSlots, texLib) {
         ch.material = matHaz;
       }
     });
-    // Sculpted Hazmat Dome Hood + Curved Panoramic Visor + Gas Mask Snout + Twin Side Filter Canisters!
-    const hd = new THREE.Group();
-    const hoodPts = [
-      new THREE.Vector2(0.11, -0.05), new THREE.Vector2(0.145, 0.02),
-      new THREE.Vector2(0.155, 0.11), new THREE.Vector2(0.13, 0.20),
-      new THREE.Vector2(0.06, 0.24),  new THREE.Vector2(0.0, 0.25)
-    ];
-    const hood = new THREE.Mesh(new THREE.LatheGeometry(hoodPts, 18), matHaz);
-    const visor = new THREE.Mesh(new THREE.CylinderGeometry(0.148, 0.145, 0.10, 18, 1, true, -0.95, 1.9), matVisor);
-    visor.position.set(0, 0.11, 0.015);
-    const visorRim = new THREE.Mesh(new THREE.TorusGeometry(0.146, 0.012, 8, 18, 1.9), matDark);
-    visorRim.rotation.x = Math.PI / 2; visorRim.rotation.z = -0.95 + Math.PI / 2; visorRim.position.set(0, 0.16, 0.015);
-    // Respirator snout + twin angled chemical filter canisters
-    const snout = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.045, 0.065, 12), matDark);
-    snout.rotation.x = Math.PI / 2; snout.position.set(0, 0.04, 0.145);
-    [-0.068, 0.068].forEach((fx) => {
-      const can = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.036, 0.055, 12), matDark);
-      can.rotation.set(Math.PI / 2, 0, fx > 0 ? -0.45 : 0.45);
-      can.position.set(fx, 0.03, 0.135);
-      const band = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.006, 6, 12), matYellow);
-      band.position.copy(can.position); band.rotation.copy(can.rotation);
-      hd.add(can, band);
-    });
-    hd.add(hood, visor, visorRim, snout);
-    attach(bHead, hd, 1.56);
-
-    // Sculpted Dual-Tank Oxygen Backpack mounted on Chest/Spine!
-    const pack = new THREE.Group();
-    [-0.075, 0.075].forEach((tx) => {
-      const cyl = new THREE.Mesh(new THREE.CapsuleGeometry(0.062, 0.28, 6, 12), matDark);
-      cyl.position.set(tx, 0.08, -0.17);
-      const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.064, 0.04, 12), matYellow);
-      stripe.position.set(tx, 0.14, -0.17);
-      pack.add(cyl, stripe);
-    });
-    const harness = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.016, 6, 16), matDark);
-    harness.rotation.x = Math.PI / 2; harness.scale.set(1.15, 0.78, 1); harness.position.set(0, 0.05, 0);
-    pack.add(harness);
-    attach(bChest, pack, 1.15);
     return;
   }
 
-  // ==================== SCULPTED HEAD ARMOR (MOUNTED TO HEAD BONE!) ====================
+  // ==================== 1. HEAD ARMOR ====================
   const headId = s.head?.id;
   if (headId === 'burlap_headwrap') {
     const hd = new THREE.Group();
     const wrapPts = [
-      new THREE.Vector2(0.115, -0.02), new THREE.Vector2(0.142, 0.05),
-      new THREE.Vector2(0.145, 0.14),  new THREE.Vector2(0.115, 0.21), new THREE.Vector2(0.0, 0.23)
+      new THREE.Vector2(0.140, -0.02), new THREE.Vector2(0.168, 0.06),
+      new THREE.Vector2(0.172, 0.16),  new THREE.Vector2(0.140, 0.24), new THREE.Vector2(0.0, 0.265)
     ];
-    const wrap = new THREE.Mesh(new THREE.LatheGeometry(wrapPts, 16), matBurlap);
-    const knot = new THREE.Mesh(new THREE.TorusGeometry(0.135, 0.016, 6, 16), matLeather);
-    knot.rotation.x = Math.PI / 2; knot.position.set(0, 0.03, 0);
-    hd.add(wrap, knot);
-    attach(bHead, hd, 1.56);
+    const wrap = new THREE.Mesh(new THREE.LatheGeometry(wrapPts, 18), matBurlap);
+    const eyeOpening = new THREE.Mesh(new THREE.CylinderGeometry(0.174, 0.174, 0.055, 16, 1, true, -0.72, 1.44), matVisor);
+    eyeOpening.position.set(0, 0.145, 0.008);
+    const knot = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.020, 8, 18), matLeather);
+    knot.rotation.x = Math.PI / 2; knot.position.set(0, 0.02, 0);
+    hd.add(wrap, eyeOpening, knot);
+    attachUpright(bHead, hd, [0, 1.56, 0]);
   } else if (headId === 'wood_helmet') {
     const hd = new THREE.Group();
     const domePts = [
-      new THREE.Vector2(0.148, 0.03), new THREE.Vector2(0.152, 0.13),
-      new THREE.Vector2(0.125, 0.21), new THREE.Vector2(0.06, 0.24), new THREE.Vector2(0.0, 0.245)
+      new THREE.Vector2(0.168, 0.02), new THREE.Vector2(0.176, 0.14),
+      new THREE.Vector2(0.148, 0.23), new THREE.Vector2(0.08, 0.27), new THREE.Vector2(0.0, 0.28)
     ];
-    const dome = new THREE.Mesh(new THREE.LatheGeometry(domePts, 16), matWood);
-    const strap = new THREE.Mesh(new THREE.TorusGeometry(0.146, 0.012, 6, 16), matLeather);
-    strap.rotation.y = Math.PI / 2; strap.position.set(0, 0.11, 0);
-    const brow = new THREE.Mesh(new THREE.CylinderGeometry(0.156, 0.156, 0.035, 16, 1, true, -0.8, 1.6), matLeather);
-    brow.position.set(0, 0.14, 0.008);
-    hd.add(dome, strap, brow);
-    attach(bHead, hd, 1.56);
+    const dome = new THREE.Mesh(new THREE.LatheGeometry(domePts, 14), matWood);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.172, 0.016, 8, 18), matDark);
+    rim.rotation.x = Math.PI / 2; rim.position.set(0, 0.05, 0);
+    const slit = new THREE.Mesh(new THREE.CylinderGeometry(0.178, 0.178, 0.048, 14, 1, true, -0.75, 1.5), matVisor);
+    slit.position.set(0, 0.14, 0.008);
+    hd.add(dome, rim, slit);
+    attachUpright(bHead, hd, [0, 1.56, 0]);
   } else if (headId === 'coffee_helmet') {
     const hd = new THREE.Group();
-    // Contoured Rolled-Steel Coffee Can Cylinder with Flanged Top Rim, Visor Cutout & Chin Strap!
-    const shell = new THREE.Mesh(new THREE.CylinderGeometry(0.146, 0.150, 0.235, 20, 1, false), matSteel);
-    shell.position.set(0, 0.125, 0);
-    const topLip = new THREE.Mesh(new THREE.TorusGeometry(0.146, 0.013, 8, 20), matSteel);
-    topLip.rotation.x = Math.PI / 2; topLip.position.set(0, 0.242, 0);
-    const paintBand = new THREE.Mesh(new THREE.CylinderGeometry(0.151, 0.151, 0.042, 20, 1, true), matRed);
-    paintBand.position.set(0, 0.06, 0);
-    const slit = new THREE.Mesh(new THREE.CylinderGeometry(0.152, 0.152, 0.042, 16, 1, true, -0.68, 1.36), matVisor);
-    slit.position.set(0, 0.135, 0.004);
-    const noseBar = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.055, 8), matSteel);
-    noseBar.position.set(0, 0.135, 0.154);
+    const shell = new THREE.Mesh(new THREE.CylinderGeometry(0.168, 0.172, 0.26, 20, 1, false), matSteel);
+    shell.position.set(0, 0.14, 0);
+    const topLip = new THREE.Mesh(new THREE.TorusGeometry(0.168, 0.016, 8, 20), matSteel);
+    topLip.rotation.x = Math.PI / 2; topLip.position.set(0, 0.27, 0);
+    const paintBand = new THREE.Mesh(new THREE.CylinderGeometry(0.174, 0.174, 0.048, 20, 1, true), matRed);
+    paintBand.position.set(0, 0.065, 0);
+    const slit = new THREE.Mesh(new THREE.CylinderGeometry(0.176, 0.176, 0.048, 16, 1, true, -0.72, 1.44), matVisor);
+    slit.position.set(0, 0.15, 0.004);
+    const noseBar = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.065, 8), matSteel);
+    noseBar.position.set(0, 0.15, 0.178);
     hd.add(shell, topLip, paintBand, slit, noseBar);
-    attach(bHead, hd, 1.56);
+    attachUpright(bHead, hd, [0, 1.56, 0]);
   } else if (headId === 'metal_facemask') {
     const hd = new THREE.Group();
-    // Contoured Sculpted Ballistic Steel Front Face Shield + Leather Straps!
-    const shield = new THREE.Mesh(new THREE.CylinderGeometry(0.146, 0.132, 0.21, 18, 1, true, -1.05, 2.1), matSteel);
-    shield.position.set(0, 0.115, 0.014);
-    const browRidge = new THREE.Mesh(new THREE.TorusGeometry(0.148, 0.016, 8, 18, 2.0), matDark);
-    browRidge.rotation.x = Math.PI / 2; browRidge.rotation.z = Math.PI / 2 - 1.0; browRidge.position.set(0, 0.195, 0.014);
-    const crownCap = new THREE.Mesh(new THREE.SphereGeometry(0.144, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.48), matLeather);
-    crownCap.position.set(0, 0.13, 0);
-    const eyeSlit = new THREE.Mesh(new THREE.CylinderGeometry(0.150, 0.150, 0.036, 14, 1, true, -0.65, 1.3), matVisor);
-    eyeSlit.position.set(0, 0.14, 0.015);
-    const strap = new THREE.Mesh(new THREE.TorusGeometry(0.142, 0.013, 6, 18), matLeather);
-    strap.rotation.x = Math.PI / 2; strap.position.set(0, 0.12, 0);
+    const shield = new THREE.Mesh(new THREE.CylinderGeometry(0.168, 0.154, 0.23, 18, 1, true, -1.15, 2.3), matSteel);
+    shield.position.set(0, 0.13, 0.016);
+    const browRidge = new THREE.Mesh(new THREE.TorusGeometry(0.170, 0.020, 8, 18, 2.2), matDark);
+    browRidge.rotation.x = Math.PI / 2; browRidge.rotation.z = Math.PI / 2 - 1.1; browRidge.position.set(0, 0.22, 0.016);
+    const crownCap = new THREE.Mesh(new THREE.SphereGeometry(0.166, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), matLeather);
+    crownCap.position.set(0, 0.15, 0);
+    const eyeSlit = new THREE.Mesh(new THREE.CylinderGeometry(0.173, 0.173, 0.042, 14, 1, true, -0.72, 1.44), matVisor);
+    eyeSlit.position.set(0, 0.155, 0.018);
+    const strap = new THREE.Mesh(new THREE.TorusGeometry(0.164, 0.016, 6, 18), matLeather);
+    strap.rotation.x = Math.PI / 2; strap.position.set(0, 0.13, 0);
     hd.add(shield, browRidge, crownCap, eyeSlit, strap);
-    attach(bHead, hd, 1.56);
+    attachUpright(bHead, hd, [0, 1.56, 0]);
   }
 
-  // ==================== SCULPTED CHEST ARMOR (MOUNTED TO CHEST + UPPERARM BONES!) ====================
+  // ==================== 2. CHEST ARMOR & SHIRTS ====================
   const chestId = s.chest?.id;
   if (chestId === 'burlap_shirt') {
     const ch = new THREE.Group();
-    const vest = new THREE.Mesh(new THREE.CylinderGeometry(0.195, 0.175, 0.44, 18), matBurlap);
-    vest.scale.set(1.14, 1, 0.72); vest.position.set(0, 0.05, 0);
-    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.022, 8, 16), matLeather);
-    collar.rotation.x = Math.PI / 2; collar.position.set(0, 0.27, 0);
-    ch.add(vest, collar);
-    attach(bChest, ch, 1.15);
+    const tunic = new THREE.Mesh(new THREE.CylinderGeometry(0.245, 0.235, 0.50, 20), matBurlap);
+    tunic.scale.set(1.06, 1, 0.84); tunic.position.set(0, -0.02, 0.01);
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.028, 8, 18), matLeather);
+    collar.rotation.x = Math.PI / 2; collar.position.set(0, 0.23, 0.01);
+    const belt = new THREE.Mesh(new THREE.TorusGeometry(0.238, 0.022, 6, 20), matLeather);
+    belt.rotation.x = Math.PI / 2; belt.scale.set(1.06, 0.85, 1); belt.position.set(0, -0.18, 0.01);
+    ch.add(tunic, collar, belt);
+    attachUpright(bChest, ch, [0, 1.24, 0]);
+    [bArmL, bArmR].forEach((bA, i) => {
+      const slv = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.082, 0.26, 12), matBurlap);
+      slv.position.set(0, 0.13, 0);
+      attachLimb(bA, slv, [i === 0 ? 0.28 : -0.28, 1.24, 0]);
+    });
   } else if (chestId === 'wood_chest') {
     const ch = new THREE.Group();
-    const cuirass = new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.185, 0.42, 14), matWood);
-    cuirass.scale.set(1.16, 1, 0.74); cuirass.position.set(0, 0.05, 0);
-    [-0.08, 0.14].forEach((ry) => {
-      const rope = new THREE.Mesh(new THREE.TorusGeometry(0.20, 0.014, 6, 18), matLeather);
-      rope.rotation.x = Math.PI / 2; rope.scale.set(1.16, 0.76, 1); rope.position.set(0, ry, 0);
+    const cuirass = new THREE.Mesh(new THREE.CylinderGeometry(0.252, 0.238, 0.48, 14), matWood);
+    cuirass.scale.set(1.06, 1, 0.86); cuirass.position.set(0, -0.02, 0.01);
+    [-0.14, 0.02, 0.16].forEach((ry) => {
+      const rope = new THREE.Mesh(new THREE.TorusGeometry(0.250, 0.018, 6, 18), matLeather);
+      rope.rotation.x = Math.PI / 2; rope.scale.set(1.08, 0.88, 1); rope.position.set(0, ry, 0.01);
       ch.add(rope);
     });
     ch.add(cuirass);
-    attach(bChest, ch, 1.15);
+    attachUpright(bChest, ch, [0, 1.24, 0]);
   } else if (chestId === 'roadsign_jacket') {
     const ch = new THREE.Group();
-    // Contoured Quilted Dark Vest + Curved Bent Yellow Roadsign Warning Plate hugging the chest!
-    const vest = new THREE.Mesh(new THREE.CylinderGeometry(0.202, 0.182, 0.44, 18), matDark);
-    vest.scale.set(1.16, 1, 0.74); vest.position.set(0, 0.05, 0);
-    // Curved front roadsign plate (cylindrical arc!)
-    const fPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.168, 0.158, 0.26, 16, 1, true, -0.78, 1.56), matYellow);
-    fPlate.scale.set(1.26, 1, 0.98); fPlate.position.set(0, 0.08, 0.01);
-    const fBorder = new THREE.Mesh(new THREE.CylinderGeometry(0.171, 0.161, 0.025, 16, 1, true, -0.78, 1.56), matDark);
-    fBorder.scale.set(1.26, 1, 0.98); fBorder.position.set(0, 0.20, 0.01);
-    const bPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.168, 0.158, 0.26, 16, 1, true, Math.PI - 0.78, 1.56), matSteel);
-    bPlate.scale.set(1.26, 1, 0.98); bPlate.position.set(0, 0.08, -0.01);
-    ch.add(vest, fPlate, fBorder, bPlate);
-    attach(bChest, ch, 1.15);
+    const vest = new THREE.Mesh(new THREE.CylinderGeometry(0.250, 0.236, 0.48, 20), matDark);
+    vest.scale.set(1.06, 1, 0.86); vest.position.set(0, -0.02, 0.01);
+    const fPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.232, 0.220, 0.30, 18, 1, true, -0.82, 1.64), matYellow);
+    fPlate.scale.set(1.16, 1, 0.98); fPlate.position.set(0, 0.02, 0.022);
+    const fTrimTop = new THREE.Mesh(new THREE.CylinderGeometry(0.236, 0.234, 0.032, 18, 1, true, -0.82, 1.64), matDark);
+    fTrimTop.scale.set(1.16, 1, 0.98); fTrimTop.position.set(0, 0.16, 0.022);
+    const fTrimBot = fTrimTop.clone(); fTrimBot.position.y = -0.12;
+    const bPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.232, 0.220, 0.30, 18, 1, true, Math.PI - 0.82, 1.64), matRed);
+    bPlate.scale.set(1.16, 1, 0.98); bPlate.position.set(0, 0.02, -0.015);
+    ch.add(vest, fPlate, fTrimTop, fTrimBot, bPlate);
+    attachUpright(bChest, ch, [0, 1.24, 0]);
   } else if (chestId === 'metal_chest') {
     const ch = new THREE.Group();
-    // Anatomically Contoured Multi-Plate Ballistic Steel Cuirass + Harness!
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.206, 0.184, 0.44, 20), matDark);
-    base.scale.set(1.18, 1, 0.75); base.position.set(0, 0.05, 0);
-    const frontArc = new THREE.Mesh(new THREE.CylinderGeometry(0.182, 0.165, 0.34, 18, 1, true, -0.95, 1.9), matSteel);
-    frontArc.scale.set(1.26, 1, 0.96); frontArc.position.set(0, 0.08, 0.012);
-    const backArc = new THREE.Mesh(new THREE.CylinderGeometry(0.182, 0.165, 0.34, 18, 1, true, Math.PI - 0.95, 1.9), matSteel);
-    backArc.scale.set(1.26, 1, 0.96); backArc.position.set(0, 0.08, -0.012);
-    const gorget = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.024, 8, 18), matSteel);
-    gorget.rotation.x = Math.PI / 2; gorget.scale.set(1.15, 0.85, 1); gorget.position.set(0, 0.26, 0);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.254, 0.238, 0.50, 20), matDark);
+    base.scale.set(1.07, 1, 0.86); base.position.set(0, -0.02, 0.01);
+    const frontArc = new THREE.Mesh(new THREE.CylinderGeometry(0.238, 0.222, 0.38, 20, 1, true, -1.02, 2.04), matSteel);
+    frontArc.scale.set(1.15, 1, 0.98); frontArc.position.set(0, 0.02, 0.025);
+    const backArc = new THREE.Mesh(new THREE.CylinderGeometry(0.238, 0.222, 0.38, 20, 1, true, Math.PI - 1.02, 2.04), matSteel);
+    backArc.scale.set(1.15, 1, 0.98); backArc.position.set(0, 0.02, -0.015);
+    const gorget = new THREE.Mesh(new THREE.TorusGeometry(0.172, 0.028, 8, 18), matSteel);
+    gorget.rotation.x = Math.PI / 2; gorget.scale.set(1.12, 0.88, 1); gorget.position.set(0, 0.22, 0.01);
     ch.add(base, frontArc, backArc, gorget);
-    attach(bChest, ch, 1.15);
+    attachUpright(bChest, ch, [0, 1.24, 0]);
 
-    // Curved Steel Shoulder Pauldrons mounted DIRECTLY onto UpperArm_L & UpperArm_R bones!
-    [bArmL, bArmR].forEach((bArm, idx) => {
-      const pauldron = new THREE.Mesh(
-        new THREE.SphereGeometry(0.115, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.58),
-        matSteel
-      );
-      pauldron.scale.set(1.05, 1.15, 1.0);
-      pauldron.position.set(idx === 0 ? 0.02 : -0.02, 0.04, 0);
-      pauldron.rotation.z = idx === 0 ? -0.45 : 0.45;
-      attach(bArm, pauldron, 1.38);
+    [bClavL, bClavR].forEach((bCl, idx) => {
+      const pGrp = new THREE.Group();
+      const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.135, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), matSteel);
+      pauldron.scale.set(1.1, 1.05, 1.05);
+      pauldron.position.set(idx === 0 ? 0.16 : -0.16, 0.04, 0);
+      pauldron.rotation.z = idx === 0 ? -0.35 : 0.35;
+      pGrp.add(pauldron);
+      attachUpright(bCl || bChest, pGrp, [idx === 0 ? 0.26 : -0.26, 1.40, 0]);
     });
   }
 
-  // ==================== SCULPTED LEGS / ROADSIGN KILT (MOUNTED TO PELVIS & THIGHS!) ====================
+  // ==================== 3. LEGS / ROADSIGN KILT & BURLAP PANTS ====================
   const legsId = s.legs?.id;
   if (legsId === 'roadsign_kilt') {
     const kl = new THREE.Group();
-    const belt = new THREE.Mesh(new THREE.TorusGeometry(0.195, 0.024, 8, 20), matLeather);
-    belt.rotation.x = Math.PI / 2; belt.scale.set(1.12, 0.78, 1); belt.position.set(0, 0.02, 0);
+    const belt = new THREE.Mesh(new THREE.TorusGeometry(0.242, 0.028, 8, 22), matLeather);
+    belt.rotation.x = Math.PI / 2; belt.scale.set(1.08, 0.86, 1); belt.position.set(0, 0.04, 0.01);
     kl.add(belt);
-    // 6 Curved Beveled Overlapping Roadsign Tassets draped around hips!
     const tassetMats = [matYellow, matRed, matSteel, matYellow, matSteel, matRed];
     for (let i = 0; i < 6; i++) {
       const ang = (i / 6) * Math.PI * 2;
-      const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.215, 0.235, 0.28, 10, 1, true, ang - 0.36, 0.72), tassetMats[i]);
-      plate.scale.set(1.08, 1, 0.80);
-      plate.position.set(0, -0.14, 0);
+      const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.252, 0.278, 0.32, 10, 1, true, ang - 0.38, 0.76), tassetMats[i]);
+      plate.scale.set(1.08, 1, 0.88);
+      plate.position.set(0, -0.14, 0.01);
       kl.add(plate);
     }
-    attach(bPelvis, kl, 0.90);
+    attachUpright(bPelvis, kl, [0, 0.90, 0]);
   } else if (legsId === 'burlap_pants') {
-    [bThighL, bThighR].forEach((bTh) => {
-      const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.098, 0.082, 0.36, 12), matBurlap);
-      sleeve.position.set(0, 0.18, 0);
-      attach(bTh, sleeve, 0.65);
+    const waist = new THREE.Mesh(new THREE.CylinderGeometry(0.236, 0.242, 0.22, 18), matBurlap);
+    waist.scale.set(1.06, 1, 0.86); waist.position.set(0, -0.02, 0.01);
+    attachUpright(bPelvis, waist, [0, 0.90, 0]);
+    [bThighL, bThighR].forEach((bTh, i) => {
+      const slv = new THREE.Mesh(new THREE.CylinderGeometry(0.128, 0.106, 0.38, 14), matBurlap);
+      slv.position.set(0, 0.18, 0);
+      const strap = new THREE.Mesh(new THREE.TorusGeometry(0.112, 0.014, 6, 14), matLeather);
+      strap.rotation.x = Math.PI / 2; strap.position.set(0, 0.34, 0);
+      const grp = new THREE.Group(); grp.add(slv, strap);
+      attachLimb(bTh, grp, [i === 0 ? 0.11 : -0.11, 0.66, 0]);
+    });
+    [bShinL, bShinR].forEach((bSh, i) => {
+      const slv = new THREE.Mesh(new THREE.CylinderGeometry(0.102, 0.086, 0.34, 14), matBurlap);
+      slv.position.set(0, 0.17, 0);
+      attachLimb(bSh, slv, [i === 0 ? 0.11 : -0.11, 0.32, 0]);
     });
   }
 
-  // ==================== SCULPTED LEATHER BOOTS (MOUNTED TO FOOT BONES!) ====================
+  // ==================== 4. LEATHER BOOTS (UPRIGHT FLOOR-FLAT ALIGNMENT!) ====================
   if (s.feet?.id === 'boots') {
-    [bFootL, bFootR].forEach((bFt) => {
+    [bFootL, bFootR].forEach((bFt, i) => {
       const bt = new THREE.Group();
-      const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.064, 0.14, 12), matLeather);
-      cuff.position.set(0, 0.05, -0.01);
-      const vamp = new THREE.Mesh(new THREE.CapsuleGeometry(0.058, 0.11, 6, 12), matLeather);
-      vamp.rotation.x = Math.PI / 2; vamp.scale.set(1.05, 1, 0.78); vamp.position.set(0, -0.02, 0.05);
-      const sole = new THREE.Mesh(new THREE.CapsuleGeometry(0.060, 0.12, 4, 10), matDark);
-      sole.rotation.x = Math.PI / 2; sole.scale.set(1.08, 1, 0.32); sole.position.set(0, -0.055, 0.05);
+      const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.084, 0.080, 0.18, 14), matLeather);
+      cuff.position.set(0, 0.06, -0.01);
+      const vamp = new THREE.Mesh(new THREE.CapsuleGeometry(0.070, 0.14, 6, 12), matLeather);
+      vamp.rotation.x = Math.PI / 2; vamp.scale.set(1.06, 1, 0.80); vamp.position.set(0, -0.025, 0.06);
+      const sole = new THREE.Mesh(new THREE.CapsuleGeometry(0.074, 0.15, 4, 10), matDark);
+      sole.rotation.x = Math.PI / 2; sole.scale.set(1.08, 1, 0.34); sole.position.set(0, -0.068, 0.06);
       bt.add(cuff, vamp, sole);
-      attach(bFt, bt, 0.10);
+      attachUpright(bFt, bt, [i === 0 ? 0.12 : -0.12, 0.10, 0]);
     });
   }
 
-  // ==================== SCULPTED TACTICAL GLOVES (MOUNTED TO HAND BONES!) ====================
+  // ==================== 5. TACTICAL GLOVES ====================
   if (s.hands?.id === 'tact_gloves') {
-    [bHandL, bHandR].forEach((bHd) => {
+    [bHandL, bHandR].forEach((bHd, i) => {
       const gl = new THREE.Group();
-      const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.045, 0.10, 10), matDark);
+      const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.058, 0.12, 12), matDark);
       cuff.position.set(0, 0.02, 0);
-      const knuckle = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 8), matSteel);
-      knuckle.scale.set(1.1, 0.75, 0.9); knuckle.position.set(0, 0.075, 0.01);
+      const knuckle = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 10), matSteel);
+      knuckle.scale.set(1.12, 0.78, 0.95); knuckle.position.set(0, 0.085, 0.01);
       gl.add(cuff, knuckle);
-      attach(bHd, gl, 0.92);
+      attachLimb(bHd, gl, [i === 0 ? 0.32 : -0.32, 0.92, 0]);
     });
   }
 }
@@ -1900,6 +2061,15 @@ export function createCharPreview3D(texLib) {
     while (charRoot.children.length) charRoot.remove(charRoot.children[0]);
     mixer = null;
 
+    const wearHazmat = Boolean(armorSlots && armorSlots.suit && armorSlots.suit.id === 'hazmat');
+    if (wearHazmat && loadedModels && loadedModels.scientist) {
+      const model = SkeletonUtils.clone(loadedModels.scientist.scene);
+      model.userData.isRealHazmat = true;
+      styleHazmatRig(model, false);
+      charRoot.add(model);
+      return;
+    }
+
     if (loadedModels && loadedModels[skinId]) {
       const gltf = loadedModels[skinId];
       const model = SkeletonUtils.clone(gltf.scene);
@@ -1912,6 +2082,7 @@ export function createCharPreview3D(texLib) {
       if (idleC) {
         mixer = new THREE.AnimationMixer(model);
         mixer.clipAction(idleC).play();
+        mixer.update(0.01);
       }
       mountArmorOnCharacter(model, armorSlots, texLib);
     } else {

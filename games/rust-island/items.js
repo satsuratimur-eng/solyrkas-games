@@ -31,6 +31,9 @@ export const ITEMS = {
   hqm:        { id: 'hqm',        name: 'МВК',           cat: 'res',  stack: 500,  desc: 'Переплавленный металл высокого качества (из Печи): для МВК-стен/дверей (2200 HP), верстаков 2-3 ур. и топ-снаряжения.' },
   gears:      { id: 'gears',      name: 'Шестерни',      cat: 'res',  stack: 50,   desc: 'Редкий компонент из ящиков РТ, бочек и учёных. Нужен для верстаков, C4, замков, МВК-дверей и брони.' },
   spring:     { id: 'spring',     name: 'Пружины',       cat: 'res',  stack: 50,   desc: 'Оружейные пружины из ящиков РТ и учёных. Обязательны для крафта огнестрела и топ-брони!' },
+  card_green: { id: 'card_green', name: 'Зелёная карта', cat: 'res',  stack: 5,    desc: '🟩 Карта доступа Ур.1! Лежит на столах Заправки, Супермаркета и Маяка. Открывает 🟩 Зелёные комнаты на Спутниках и Аэродроме!' },
+  card_blue:  { id: 'card_blue',  name: 'Синяя карта',   cat: 'res',  stack: 5,    desc: '🟦 Карта доступа Ур.2! Находится в Зелёных комнатах Спутников/Аэродрома. Открывает 🟦 Синюю комнату на Аэродроме!' },
+  card_red:   { id: 'card_red',   name: 'Красная карта', cat: 'res',  stack: 5,    desc: '🟥 Элитная карта доступа Ур.3! Лежит в Синей комнате Аэродрома. Открывает 🟥 Красное хранилище Сферы с топ-военным оружием!' },
   gunpowder:  { id: 'gunpowder',  name: 'Порох',         cat: 'ammo', stack: 1000, wbTier: 0, bpCost: 0, craftQty: 10, cost: { charcoal: 15, sulfur: 10 }, desc: 'Крафтится из Угля (из печи/костра) + переплавленной Серы! Нужен для всех патронов и C4.' },
   ammo:       { id: 'ammo',       name: 'Патроны',       cat: 'ammo', stack: 250,  wbTier: 1, bpCost: 50, craftQty: 30, cost: { metal: 40, gunpowder: 30 }, desc: 'Боеприпасы (Верстак Ур.1: Металл + Порох, крафт даёт ×30 шт.).' },
 
@@ -212,22 +215,35 @@ export const BUILD_TIERS = [
 ];
 
 export const MONUMENTS = [
-  { id: 'dome',       name: 'Сфера (Dome)',  ico: '🌐', x:    0, z:  -80, r: 32, rad: 1.0,  desc: 'Купол с внутренними мостиками, комнатой управления и топ-лутом' },
-  { id: 'gas',        name: 'Заправка Oxum', ico: '⛽', x: -440, z: -360, r: 28, rad: 0.35, desc: 'Заправка с остеклённым магазином, гаражом и топливными бочками' },
-  { id: 'market',     name: 'Супермаркет',   ico: '🛒', x:  460, z: -330, r: 28, rad: 0.35, desc: 'Магазин со стеклянными витринами, кассами, полками и складом' },
-  { id: 'satellite',  name: 'Спутники',      ico: '📡', x: -480, z:  390, r: 32, rad: 0.7,  desc: 'Гигантские тарелки и исследовательские вагончики со стёклами' },
-  { id: 'airfield',   name: 'Аэродром',      ico: '✈️', x:  470, z:  405, r: 38, rad: 0.85, desc: 'Ангар с интерьером и диспетчерская вышка с панорамным стеклом' },
-  { id: 'lighthouse', name: 'Маяк',          ico: '⚓', x: -760, z:  -25, r: 24, rad: 0.2,  desc: 'Береговой маяк, пирс и дом смотрителя с интерьером' }
+  { id: 'dome',       name: 'Сфера (Dome)',  ico: '🌐', x:    0, z:  -80, r: 32, rad: 1.0, cardTag: '🟥', desc: '☢️ Радиация • Учёные • 🟥 Красное хранилище с элитным военным лутом' },
+  { id: 'gas',        name: 'Заправка Oxum', ico: '⛽', x: -440, z: -360, r: 28, rad: 0.0, cardTag: '🟩', desc: 'Безопасная РТ (без радиации и ботов) • 🟩 Зелёная карта на столе' },
+  { id: 'market',     name: 'Супермаркет',   ico: '🛒', x:  460, z: -330, r: 28, rad: 0.0, cardTag: '🟩', desc: 'Безопасная РТ (без радиации и ботов) • 🟩 Зелёная карта в офисе' },
+  { id: 'satellite',  name: 'Спутники',      ico: '📡', x: -480, z:  390, r: 32, rad: 0.7, cardTag: '🟩→🟦', desc: '☢️ Радиация • Учёные • 🟩 Зелёная комната (внутри 🟦 Синяя карта)' },
+  { id: 'airfield',   name: 'Аэродром',      ico: '✈️', x:  470, z:  405, r: 38, rad: 0.0, cardTag: '🟩/🟦→🟥', desc: 'Учёные (без радиации) • 🟩 Зелёная и 🟦 Синяя комнаты (внутри 🟥 Красная карта)' },
+  { id: 'lighthouse', name: 'Маяк',          ico: '⚓', x: -760, z:  -25, r: 24, rad: 0.0, cardTag: '🟩', desc: 'Безопасная РТ (без радиации и ботов) • 🟩 Зелёная карта в домике' }
 ];
 
-export function rollCrateLoot(isMilitary = false) {
+export function rollCrateLoot(isMilitary = false, isElite = false) {
   const slots = new Array(12).fill(null);
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const rInt = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
   let idx = 0;
   const push = (id, qty = 1) => { if (idx < 12) slots[idx++] = { id, qty }; };
 
-  if (isMilitary) {
+  if (isElite) {
+    push('scrap', rInt(70, 140));
+    push('hqm', rInt(20, 42));
+    push('gears', rInt(3, 7));
+    push('spring', rInt(3, 6));
+    push('ammo', rInt(40, 75));
+    push('syringe', rInt(2, 3));
+    push(pick(['metal_facemask', 'metal_chest', 'hazmat', 'roadsign_jacket', 'door_hqm']), 1);
+    const rEl = Math.random();
+    if (rEl < 0.42) push('mil_rifle_kit', 1);
+    else if (rEl < 0.82) push(pick(['m4', 'mp5_mil', 'm249', 'l96']), 1);
+    else push(pick(['ak47', 'bolt']), 1);
+    if (Math.random() < 0.45) push('c4raid', rInt(1, 2));
+  } else if (isMilitary) {
     push('scrap', rInt(35, 85));
     push('hqm', rInt(8, 22));
     push('gears', rInt(2, 5));
@@ -251,6 +267,7 @@ export function rollCrateLoot(isMilitary = false) {
     push(pick(['food_can', 'water_bottle', 'bandage']), rInt(1, 3));
     if (Math.random() < 0.45) push(pick(['burlap_headwrap', 'wood_helmet', 'wood_chest', 'boots', 'coffee_helmet', 'codelock']), 1);
     if (Math.random() < 0.35) push(pick(['hatchet', 'pickaxe', 'bow', 'revolver']), 1);
+    if (Math.random() < 0.14) push('card_green', 1);
   }
   return slots;
 }
@@ -270,6 +287,7 @@ export function rollScientistLoot() {
   const r = Math.random();
   if (r < 0.22) push('mil_rifle_kit', 1);
   else if (r < 0.42) push(pick(['mp5_mil', 'm4', 'hazmat', 'l96', 'm249']), 1);
+  if (Math.random() < 0.28) push(Math.random() < 0.7 ? 'card_blue' : 'card_green', 1);
   return slots;
 }
 
@@ -394,6 +412,27 @@ const ITEM_SHAPES = {
       <circle cx="21" cy="14" r="1.5" fill="#cbd5e1"/><circle cx="43" cy="14" r="1.5" fill="#cbd5e1"/>
       <circle cx="21" cy="49" r="1.5" fill="#cbd5e1"/><circle cx="43" cy="49" r="1.5" fill="#cbd5e1"/>
       <rect x="37" y="32" width="7" height="8" rx="1.5" fill="#38bdf8" stroke="#0f172a" stroke-width="1.6"/>
+    </g>`,
+  card_green: `
+    <g>
+      <rect x="6" y="16" width="52" height="32" rx="4" fill="#16a34a" stroke="#052e16" stroke-width="2.6"/>
+      <rect x="6" y="22" width="52" height="7" fill="#052e16"/>
+      <rect x="12" y="34" width="11" height="8" rx="1.5" fill="#fde047" stroke="#713f12" stroke-width="1.4"/>
+      <text x="41" y="41" text-anchor="middle" fill="#dcfce7" font-size="9" font-weight="900">LVL 1</text>
+    </g>`,
+  card_blue: `
+    <g>
+      <rect x="6" y="16" width="52" height="32" rx="4" fill="#0284c7" stroke="#082f49" stroke-width="2.6"/>
+      <rect x="6" y="22" width="52" height="7" fill="#082f49"/>
+      <rect x="12" y="34" width="11" height="8" rx="1.5" fill="#fde047" stroke="#713f12" stroke-width="1.4"/>
+      <text x="41" y="41" text-anchor="middle" fill="#e0f2fe" font-size="9" font-weight="900">LVL 2</text>
+    </g>`,
+  card_red: `
+    <g>
+      <rect x="6" y="16" width="52" height="32" rx="4" fill="#dc2626" stroke="#450a0a" stroke-width="2.6"/>
+      <rect x="6" y="22" width="52" height="7" fill="#450a0a"/>
+      <rect x="12" y="34" width="11" height="8" rx="1.5" fill="#fde047" stroke="#713f12" stroke-width="1.4"/>
+      <text x="41" y="41" text-anchor="middle" fill="#fee2e2" font-size="9" font-weight="900">LVL 3</text>
     </g>`,
   hqm: `
     <g>

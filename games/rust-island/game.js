@@ -6,12 +6,12 @@ import {
   SURVIVOR_SKINS, ARMOR_SLOT_DEFS, ITEMS, CRAFT_TABS, CRAFT_LIST, DOOR_DEFS,
   BUILD_PIECES, BUILD_TIERS, MONUMENTS, OUTPOST_ZONE, OUTPOST_SHOPS, OUTPOST_SELL_OFFERS,
   rollCrateLoot, rollScientistLoot, getItemSvg, getArmorSlotPlaceholderSvg
-} from './items.js?v=7';
+} from './items.js?v=8';
 import {
   ISLAND_SIZE, RING_ROAD_R, WATER_Y, getTerrainHeight, getBiomeAt,
   createTextureLibrary, createSkyEnvironment, createSkyDome, buildIslandWorld,
-  mountArmorOnCharacter, styleScientistModel, buildFirstPersonItemMesh, createCharPreview3D
-} from './graphics.js?v=7';
+  mountArmorOnCharacter, styleHazmatRig, styleScientistModel, buildFirstPersonItemMesh, createCharPreview3D
+} from './graphics.js?v=8';
 
 (function () {
   // ==================== CONSTANTS & SINGLE GLOBAL SERVER (MAX 15 REAL PLAYERS, ZERO BOTS!) ====================
@@ -296,7 +296,7 @@ import {
   const resourceNodes = [];
   const lootBags = {};
 
-  const { oceanMesh, waterNorm, lighthouseBeam, outpostVendors, scientistSpawnPoints } = buildIslandWorld({
+  const { oceanMesh, waterNorm, lighthouseBeam, outpostVendors, scientistSpawnPoints, keycardDoors } = buildIslandWorld({
     worldGroup, nodesGroup, worldColliders, resourceNodes, texLib, rollCrateLoot
   });
 
@@ -331,10 +331,22 @@ import {
     if (loadingSet.has(key)) return;
     loadingSet.add(key);
     gltfLoader.load(MODEL_URLS[key], (gltf) => {
+      if (key === 'scientist') {
+        // Auto-normalize Real Hazmat Suit GLB to exact 1.82m height with feet grounded at y=0!
+        gltf.scene.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(gltf.scene);
+        const sz = new THREE.Vector3(); box.getSize(sz);
+        const ctr = new THREE.Vector3(); box.getCenter(ctr);
+        if (sz.y > 0.01) {
+          const s = 1.82 / sz.y;
+          gltf.scene.scale.multiplyScalar(s);
+          gltf.scene.position.set(-ctr.x * s, -box.min.y * s, -ctr.z * s);
+        }
+      }
       loadedModels[key] = gltf;
       if (onDone) onDone(gltf);
       if (key === getCurItem()?.glb) rebuildViewmodel();
-      if (key === save.skin) {
+      if (key === save.skin || key === 'scientist') {
         rebuildLocalCharacter();
         charPreview3D.rebuild(save.skin, state.armorSlots, loadedModels);
       }
@@ -519,6 +531,19 @@ import {
   function rebuildLocalCharacter() {
     while (localCharGroup.children.length) localCharGroup.remove(localCharGroup.children[0]);
     localCharMixer = null; localCharActions = null; localCharAnim = 'idle';
+    localCharGroup.userData.hazModel = null;
+
+    const wearHazmat = Boolean(state.armorSlots && state.armorSlots.suit && state.armorSlots.suit.id === 'hazmat');
+    if (wearHazmat && loadedModels.scientist) {
+      const model = SkeletonUtils.clone(loadedModels.scientist.scene);
+      model.userData.isRealHazmat = true;
+      styleHazmatRig(model, false);
+      model.rotation.y = Math.PI;
+      localCharGroup.add(model);
+      localCharGroup.userData.hazModel = model;
+      localCharGroup.visible = state.thirdPerson && state.phase === 'playing';
+      return;
+    }
 
     if (loadedModels[save.skin]) {
       const gltf = loadedModels[save.skin];
@@ -541,7 +566,10 @@ import {
         idle: idleC ? localCharMixer.clipAction(idleC) : null,
         run:  runC  ? localCharMixer.clipAction(runC)  : null
       };
-      if (localCharActions.idle) localCharActions.idle.play();
+      if (localCharActions.idle) {
+        localCharActions.idle.play();
+        localCharMixer.update(0.01); // Evaluate pose BEFORE mounting upright bone-aligned armor!
+      }
       mountArmorOnCharacter(model, state.armorSlots, texLib);
     } else {
       ensureModel(save.skin);
@@ -1801,18 +1829,9 @@ import {
       styleScientistModel(model, texLib);
       model.rotation.y = Math.PI;
       root.add(model);
-      const mixer = new THREE.AnimationMixer(model);
-      const clips = gltf.animations || [];
-      const findA = (name) => clips.find((c) => c.name.toLowerCase() === name) || clips[0];
-      const idle = findA('idle'), walk = findA('walk'), run = findA('run');
-      sci.mixer = mixer;
-      sci.actions = {
-        idle: idle ? mixer.clipAction(idle) : null,
-        walk: walk ? mixer.clipAction(walk) : null,
-        run:  run  ? mixer.clipAction(run)  : null
-      };
-      if (sci.actions.idle) sci.actions.idle.play();
-      sci.curAnim = 'idle';
+      sci.hazModel = model;
+      sci.walkPhase = Math.random() * 6.28;
+      sci.mixer = null; sci.actions = null; sci.curAnim = 'idle';
     } else {
       const bm = new THREE.MeshStandardMaterial({ map: getTex('sci_blue'), color: 0x2563eb, roughness: 0.4 });
       const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.30, 0.94, 6, 10), bm); b.position.y = 0.92; b.castShadow = true;
@@ -2189,12 +2208,14 @@ import {
 
     MONUMENTS.forEach((m) => {
       const mx = toX(m.x), my = toY(m.z);
-      g.fillStyle = 'rgba(249, 115, 22, 0.25)';
-      g.beginPath(); g.arc(mx, my, Math.max(12, (m.r / ISLAND_SIZE) * S), 0, Math.PI * 2); g.fill();
-      g.strokeStyle = '#fb923c'; g.lineWidth = 1.8; g.stroke();
-      g.font = 'bold 12px Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillStyle = '#0f172a'; g.fillText(`${m.ico} ${m.name}`, mx + 1, my + 1);
-      g.fillStyle = '#fef3c7'; g.fillText(`${m.ico} ${m.name}`, mx, my);
+      const isRad = m.rad > 0;
+      g.fillStyle = isRad ? 'rgba(163, 230, 53, 0.28)' : 'rgba(56, 189, 248, 0.18)';
+      g.beginPath(); g.arc(mx, my, Math.max(13, (m.r / ISLAND_SIZE) * S), 0, Math.PI * 2); g.fill();
+      g.strokeStyle = isRad ? '#a3e635' : '#7dd3fc'; g.lineWidth = isRad ? 2.4 : 1.8; g.stroke();
+      const lbl = `${m.ico} ${m.name}${isRad ? ' ☢️' : ''}${m.cardTag ? ' ' + m.cardTag : ''}`;
+      g.font = 'bold 11.5px Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = '#0f172a'; g.fillText(lbl, mx + 1, my + 1);
+      g.fillStyle = isRad ? '#ecfccb' : '#e0f2fe'; g.fillText(lbl, mx, my);
     });
 
     {
@@ -2262,7 +2283,9 @@ import {
             ▲ Жёлтая стрелка — Вы<br/>
             ● Зелёная точка — Тиммейты<br/>
             ● Голубая/Фиолет. — Спальник / База<br/>
-            🟠 Оранжевые круги — 6 РТшек с лутом
+            ☢️ Салатовые круги — Радиация (только Сфера и Спутники)<br/>
+            🔵 Голубые круги — Безопасные РТ (Заправка/Магазин/Маяк — 🟩 карта)<br/>
+            🟩/🟦/🟥 — Комнаты с картами доступа (Спутники → Аэродром → Сфера)
           </div>
         </div>
       </div>
@@ -2725,10 +2748,14 @@ import {
     let best = null, bestD = 3.8;
     for (const nd of resourceNodes) {
       if (!nd.alive) continue;
-      if (nd.kind !== 'hemp' && nd.kind !== 'crate' && nd.kind !== 'mil_crate') continue;
+      if (nd.kind !== 'hemp' && nd.kind !== 'crate' && nd.kind !== 'mil_crate' && nd.kind !== 'keycard_pickup') continue;
       const d = Math.hypot(nd.x - state.pos.x, nd.z - state.pos.z);
       if (d < bestD && Math.abs(nd.y - state.pos.y) < 3.0) { bestD = d; best = { type: 'node', obj: nd }; }
     }
+    (keycardDoors || []).forEach((kd) => {
+      const d = Math.hypot(kd.x - state.pos.x, kd.z - state.pos.z);
+      if (d < 3.6 && Math.abs(kd.y - state.pos.y) < 3.0) { bestD = d; best = { type: 'keycard_door', obj: kd }; }
+    });
     Object.values(lootBags).forEach((b) => {
       const d = Math.hypot(b.x - state.pos.x, b.z - state.pos.z);
       if (d < bestD) { bestD = d; best = { type: 'bag', obj: b }; }
@@ -2759,12 +2786,49 @@ import {
         state.hunger = Math.min(100, state.hunger + 10);
         addToast('Собрано: +20 Ткань', 'green', 'cloth');
         updateHUD();
+      } else if (nd.kind === 'keycard_pickup') {
+        nd.alive = false; nd.respawnT = 180;
+        if (nd.mesh) nd.mesh.visible = false;
+        sfx.buy();
+        addItem(nd.cardId, 1);
+        const nm = ITEMS[nd.cardId]?.name || 'Карта доступа';
+        addToast(`💳 Подобрана ${nm}! Используйте на кардридере РТ!`, 'green', nd.cardId);
+        updateHUD();
       } else if (nd.kind === 'crate' || nd.kind === 'mil_crate') {
         // OPEN CRATE CONTAINER UI — NO INSTANT AUTO-LOOT!
-        if (!Array.isArray(nd.slots)) nd.slots = rollCrateLoot(nd.kind === 'mil_crate');
+        if (!Array.isArray(nd.slots)) nd.slots = rollCrateLoot(nd.kind === 'mil_crate', Boolean(nd.elite));
         sfx.door();
         openInventoryModal({ type: 'node', obj: nd, title: nd.title || '📦 Ящик с лутом', slots: nd.slots });
       }
+    } else if (it.type === 'keycard_door') {
+      const kd = it.obj;
+      if (kd.open) {
+        addToast(`🔓 Дверь уже открыта (закроется через ${Math.ceil(kd.timer)}с)`, 'green');
+        return;
+      }
+      if (countItem(kd.cardId) <= 0) {
+        sfx.geiger();
+        const whereHint = kd.cardId === 'card_green'
+          ? 'Заправке Oxum, Супермаркете или Маяке'
+          : (kd.cardId === 'card_blue' ? 'Зелёной комнате на Спутниках или Аэродроме' : 'Синей комнате на Аэродроме');
+        addToast(`🔒 Нужна ${ITEMS[kd.cardId]?.name || 'Карта'}! Ищите на ${whereHint}!`, 'red', kd.cardId);
+        return;
+      }
+      consumeItem(kd.cardId, 1);
+      kd.open = true; kd.timer = 120;
+      kd.doorPivot.rotation.y = -Math.PI * 0.54;
+      kd.doorCol.origMinY = kd.doorCol.minY;
+      kd.doorCol.minY = 9999; // Disable door collider so player can walk inside!
+      kd.ledMat.color.setHex(0x4ade80);
+      // Refresh elite loot crates & next-tier keycard inside!
+      (kd.insideNodes || []).forEach((n) => {
+        n.alive = true; n.respawnT = 0;
+        if (n.mesh) n.mesh.visible = true;
+        if (n.kind === 'crate' || n.kind === 'mil_crate') n.slots = rollCrateLoot(n.kind === 'mil_crate', Boolean(n.elite));
+      });
+      sfx.buy(); sfx.door();
+      addToast(`🔓 ${kd.title} ОТКРЫТА на 2 минуты! Забирайте элитный лут!`, 'green', kd.cardId);
+      updateHUD();
     } else if (it.type === 'bag') {
       const b = it.obj;
       sfx.door();
@@ -3193,7 +3257,7 @@ import {
     showModal(`
       <div class="m-head">
         <div>
-          <div class="logo">RUST ISLAND 3D <span style="font-size:13px;vertical-align:middle;padding:2px 7px;border-radius:6px;background:rgba(74,222,128,0.18);border:1px solid #4ade80;color:#86efac;-webkit-text-fill-color:#86efac;">v6.0 RUST</span></div>
+          <div class="logo">RUST ISLAND 3D <span style="font-size:13px;vertical-align:middle;padding:2px 7px;border-radius:6px;background:rgba(74,222,128,0.18);border:1px solid #4ade80;color:#86efac;-webkit-text-fill-color:#86efac;">v7.0 RUST</span></div>
           <div style="font-size:12px;color:#cbd5e1;font-weight:750;">Боты-Учёные • МВК-базы и двери • Кодовые замки • Треугольники • Шестерни/Пружины • Редкое воен. оружие</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -3721,6 +3785,14 @@ import {
           localCharAnim = want;
         }
         localCharMixer.update(dt);
+      } else if (localCharGroup.userData.hazModel && localCharGroup.userData.hazModel.userData.hazBones) {
+        const hb = localCharGroup.userData.hazModel.userData.hazBones;
+        localCharGroup.userData.walkPh = (localCharGroup.userData.walkPh || 0) + dt * (vl > 0.5 ? 8.5 : 1.5);
+        const sw = Math.sin(localCharGroup.userData.walkPh) * (vl > 0.5 ? 0.52 : 0.02);
+        if (hb.bLUp) hb.bLUp.rotation.x = hb.lUpBaseX + sw;
+        if (hb.bRUp) hb.bRUp.rotation.x = hb.rUpBaseX - sw;
+        if (hb.bLLeg) hb.bLLeg.rotation.x = hb.lLegBaseX + (vl > 0.5 ? Math.max(0, -sw) * 0.7 : 0);
+        if (hb.bRLeg) hb.bRLeg.rotation.x = hb.rLegBaseX + (vl > 0.5 ? Math.max(0, sw) * 0.7 : 0);
       }
 
       // Camera 1st-Person OR Over-the-Shoulder 3rd-Person (V)
@@ -3782,7 +3854,16 @@ import {
       if (inter && !state.modalOpen) {
         if (inter.type === 'node') {
           const k = inter.obj.kind;
-          ipEl.textContent = k === 'hemp' ? '[E] Собрать коноплю (+20 Ткань)' : (k === 'mil_crate' ? '[E] Открыть ВОЕННЫЙ ящик (посмотреть лут)' : '[E] Открыть ящик (посмотреть лут)');
+          if (k === 'keycard_pickup') ipEl.textContent = `[E] Подобрать 💳 ${ITEMS[inter.obj.cardId]?.name || 'Карта доступа'}`;
+          else if (k === 'hemp') ipEl.textContent = '[E] Собрать коноплю (+20 Ткань)';
+          else if (k === 'mil_crate') ipEl.textContent = inter.obj.elite ? '[E] Открыть 💎 ЭЛИТНЫЙ военный ящик' : '[E] Открыть 🎖️ ВОЕННЫЙ ящик (посмотреть лут)';
+          else ipEl.textContent = '[E] Открыть ящик (посмотреть лут)';
+        } else if (inter.type === 'keycard_door') {
+          const kd = inter.obj;
+          const cname = ITEMS[kd.cardId]?.name || 'Карта доступа';
+          ipEl.textContent = kd.open
+            ? `🔓 ${kd.title} открыта (${Math.ceil(kd.timer)}с)`
+            : (countItem(kd.cardId) > 0 ? `[E] Провести 💳 ${cname} — открыть ${kd.title}` : `🔒 ${kd.title} — нужна 💳 ${cname}`);
         } else if (inter.type === 'bag') {
           ipEl.textContent = `[E] Открыть рюкзак игрока ${inter.obj.ownerName}`;
         } else if (inter.type === 'vendor') {
@@ -3938,7 +4019,18 @@ import {
       if (sc.mesh) {
         sc.mesh.position.set(sc.x, sc.y, sc.z);
         sc.mesh.rotation.y = sc.yaw;
-        if (sc.mixer && sc.actions) {
+        // Procedural smooth walking/running stride on Real Hazmat Suit Mixamo bones!
+        const hb = sc.hazModel && sc.hazModel.userData && sc.hazModel.userData.hazBones;
+        if (hb) {
+          const moving = wantAnim === 'walk' || wantAnim === 'run';
+          sc.walkPhase = (sc.walkPhase || 0) + dt * (wantAnim === 'run' ? 9.0 : (wantAnim === 'walk' ? 5.2 : 1.5));
+          const amp = wantAnim === 'run' ? 0.55 : (wantAnim === 'walk' ? 0.34 : 0.02);
+          const sw = Math.sin(sc.walkPhase) * amp;
+          if (hb.bLUp) hb.bLUp.rotation.x = hb.lUpBaseX + sw;
+          if (hb.bRUp) hb.bRUp.rotation.x = hb.rUpBaseX - sw;
+          if (hb.bLLeg) hb.bLLeg.rotation.x = hb.lLegBaseX + (moving ? Math.max(0, -sw) * 0.7 : 0);
+          if (hb.bRLeg) hb.bRLeg.rotation.x = hb.rLegBaseX + (moving ? Math.max(0, sw) * 0.7 : 0);
+        } else if (sc.mixer && sc.actions) {
           if (wantAnim !== sc.curAnim && sc.actions[wantAnim] && sc.actions[sc.curAnim]) {
             sc.actions[sc.curAnim].fadeOut(0.18);
             sc.actions[wantAnim].reset().fadeIn(0.18).play();
@@ -3947,6 +4039,22 @@ import {
           sc.mixer.update(dt);
         }
       }
+    }
+
+    // Tick Keycard Security Doors (auto-close after 120s) + rotate keycard pickups!
+    (keycardDoors || []).forEach((kd) => {
+      if (kd.open) {
+        kd.timer -= dt;
+        if (kd.timer <= 0) {
+          kd.open = false; kd.timer = 0;
+          kd.doorPivot.rotation.y = 0;
+          if (kd.doorCol.origMinY !== undefined) kd.doorCol.minY = kd.doorCol.origMinY;
+          kd.ledMat.color.setHex(kd.baseColor);
+        }
+      }
+    });
+    for (const nd of resourceNodes) {
+      if (nd.kind === 'keycard_pickup' && nd.alive && nd.mesh) nd.mesh.rotation.y += dt * 1.4;
     }
 
     // Smoothly animate Remote Players
