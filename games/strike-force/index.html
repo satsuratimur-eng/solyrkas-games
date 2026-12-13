@@ -476,6 +476,20 @@
       const BUY_TIME = 25;
       const TEAM_SIZE = 5;
 
+      const GAME_MODES = {
+        bomb:        { id: 'bomb',        name: '💣 Закладка бомбы',       short: 'Бомба C4',    winRounds: 7,  desc: 'Классика CS • T ставят C4, CT разминируют (все 4 карты)' },
+        hostage:     { id: 'hostage',     name: '🏃 Спасение Заложников',  short: 'Заложники',   winRounds: 7,  onlyMap: 'office', desc: 'Только cs_office • CT выводят 2 заложников в зону спасения' },
+        competitive: { id: 'competitive', name: '🏆 Соревновательный',     short: 'Соревн. 5×5', winRounds: 10, onlineOnly: true, reqWins: 3, desc: 'Только ОНЛАЙН • До 10 раундов и рейтинг (нужно 3 победы)' }
+      };
+      function getWinRounds() { return GAME_MODES[state.gameMode]?.winRounds || WIN_ROUNDS; }
+      function getCompRank(r) {
+        if (r >= 1500) return '🌟 Global Elite';
+        if (r >= 1320) return '🦅 Legendary Eagle';
+        if (r >= 1180) return '⚔️ Master Guardian';
+        if (r >= 1060) return '⭐ Gold Nova';
+        return '🥈 Silver';
+      }
+
       const WEAPONS = {
         knife:  { id: 'knife',  name: 'Нож',          slot: 3, cat: 'melee',  price: 0,    dmg: 55,  hs: 1.6, rpm: 145, mag: 0,  res: 0,   reload: 0,   spread: 0.00,  range: 3.4, auto: false, speed: 1.15, model: 'knife' },
         usp:    { id: 'usp',    name: 'USP-S',        slot: 2, cat: 'pistol', price: 0,    dmg: 32,  hs: 2.4, rpm: 340, mag: 12, res: 48,  reload: 1.6, spread: 0.011, range: 78,  auto: false, speed: 1.0,  model: 'pistol_s' },
@@ -631,7 +645,25 @@
             { type: 'lamp', x: 22,  z: 36 }, { type: 'lamp', x: 22,  z: -32 },
             { type: 'palm', x: -41, z: 22 }, { type: 'palm', x: 41, z: -24 }, { type: 'palm', x: -10, z: -41 },
             { type: 'sign', x: -23.5, z: -6, ry: Math.PI / 2, text: '← ТОЧКА A' },
-            { type: 'sign', x: 23.2, z: 2, ry: -Math.PI / 2, text: 'ТУННЕЛИ B →' }
+            { type: 'sign', x: 23.2, z: 2, ry: -Math.PI / 2, text: 'ТУННЕЛИ B →' },
+            // 10x Street & Interior Detailing (Market stalls, Jersey barriers, dumpsters, benches, power lines!)
+            { type: 'market_stall', x: -25, z: 24, ry: Math.PI / 2, color: 0xb91c1c },
+            { type: 'market_stall', x: 24,  z: -29, ry: -Math.PI / 2, color: 0x0f766e },
+            { type: 'barricade', x: -5, z: 25, ry: 0.2 },
+            { type: 'barricade', x: 5,  z: -25, ry: -0.2 },
+            { type: 'barricade', x: -25, z: -18, ry: Math.PI / 2 },
+            { type: 'barricade', x: 21, z: 36, ry: 0.1 },
+            { type: 'dumpster', x: -39, z: 6, ry: Math.PI / 2, color: 0x2c4a38 },
+            { type: 'dumpster', x: 39, z: 16, ry: -Math.PI / 2, color: 0x334155 },
+            { type: 'dumpster', x: -8, z: -38, ry: 0, color: 0x3f4f3c },
+            { type: 'bench', x: -19, z: 30, ry: 0 },
+            { type: 'bench', x: 18, z: -12, ry: Math.PI },
+            { type: 'planter', x: -18, z: -20, ry: 0 },
+            { type: 'planter', x: 20, z: 12, ry: Math.PI / 2 },
+            { type: 'cable', x1: -24, z1: -6, x2: -6, z2: 6, y: 7.4 },
+            { type: 'cable', x1: -7, z1: 6, x2: 14, z2: -15, y: 7.5 },
+            { type: 'cable', x1: 14, z1: -15, x2: 31, z2: -6, y: 7.2 },
+            { type: 'cable', x1: 13, z1: 27, x2: 31, z2: 11, y: 7.3 }
           ],
           barrels: [[-22,-24],[23,28],[-6,18],[7,-24],[31,6],[-31,-4]],
           waypoints: [
@@ -774,7 +806,28 @@
             { type: 'cypress', x: 42,  z: -16 }, { type: 'cypress', x: 42,  z: 16 },
             { type: 'cypress', x: -4,  z: 42 },  { type: 'cypress', x: 18,  z: -42 },
             { type: 'sign', x: 14, z: -9.4, ry: 0, text: 'АПАРТАМЕНТЫ A' },
-            { type: 'sign', x: 6,  z: 19.7, ry: Math.PI, text: '← ФОНТАН B' }
+            { type: 'sign', x: 6,  z: 19.7, ry: Math.PI, text: '← ФОНТАН B' },
+            // 10x Italian Town Detailing (Benches, flower planters, library bookshelves, market stall, dumpsters, festive cables!)
+            { type: 'bookshelf', x: -31, z: -26, ry: Math.PI / 2 },
+            { type: 'bookshelf', x: -26, z: -31, ry: 0 },
+            { type: 'bookshelf', x: 22, z: -15, ry: -Math.PI / 2 },
+            { type: 'sofa', x: 8, z: -17, ry: 0 },
+            { type: 'market_stall', x: -2, z: -22, ry: 0, color: 0x15803d },
+            { type: 'planter', x: -20, z: -8, ry: 0 },
+            { type: 'planter', x: -20, z: 8, ry: 0 },
+            { type: 'planter', x: 16, z: -6, ry: Math.PI / 2 },
+            { type: 'planter', x: 16, z: 6, ry: Math.PI / 2 },
+            { type: 'planter', x: -12, z: 21, ry: 0 },
+            { type: 'bench', x: -6, z: 25, ry: 0.4 },
+            { type: 'bench', x: -18, z: 33, ry: -0.4 },
+            { type: 'bench', x: 30, z: -6, ry: Math.PI },
+            { type: 'dumpster', x: 38, z: 24, ry: -Math.PI / 2, color: 0x1e4e3d },
+            { type: 'dumpster', x: -38, z: -18, ry: Math.PI / 2, color: 0x3b4d63 },
+            { type: 'barricade', x: 12, z: 23, ry: 0.25 },
+            { type: 'cable', x1: -20, z1: -22, x2: 4, z2: -15, y: 7.8 },
+            { type: 'cable', x1: 6, z1: 9, x2: 14, z2: -9, y: 7.6 },
+            { type: 'cable', x1: -22, z1: 22, x2: 6, z2: 18, y: 7.9 },
+            { type: 'cable', x1: 14, z1: 14, x2: 31, z2: 15, y: 7.6 }
           ],
           barrels: [[11,26],[21,24],[-18,28],[0,-27],[24,-24],[-30,-10]],
           waypoints: [
@@ -797,6 +850,12 @@
             t:  [[0,-40],[-6,-40],[6,-40],[-4,-35],[4,-35]]
           },
           sites: { A: { x: -28, z: -18, r: 6.0 }, B: { x: 28, z: -18, r: 6.0 } },
+          hostageSpawns: [
+            { x: -31, z: -16, name: 'Заложник #1 (Кабинет A)' },
+            { x:  31, z: -16, name: 'Заложник #2 (Кабинет B)' },
+            { x:  -6, z: -36, name: 'Заложник #3 (Зал совещаний)' }
+          ],
+          rescueZone: { x: 0, z: 37, r: 7.8 },
           streets: [
             // Snowy CT Driveway & Courtyard (South)
             { x: 0, z: 34, w: 78, d: 18, mat: 'asphalt_road', curb: true },
@@ -941,7 +1000,27 @@
             { type: 'pine', x: -42, z: 36 }, { type: 'pine', x: 42, z: 36 },
             { type: 'pine', x: -42, z: -38 }, { type: 'pine', x: 42, z: -38 },
             { type: 'sign', x: 0, z: 22.7, ry: 0, text: 'ОФИСНЫЙ ЦЕНТР' },
-            { type: 'sign', x: -16.8, z: -18, ry: Math.PI / 2, text: 'КАБИНЕТ A' }
+            { type: 'sign', x: -16.8, z: -18, ry: Math.PI / 2, text: 'КАБИНЕТ A' },
+            // 10x CS Office Interior & Winter Courtyard Detailing (Sofas, vending machines, bookshelves, dumpsters, planters, barriers!)
+            { type: 'sofa', x: -8, z: 18, ry: 0 },
+            { type: 'sofa', x:  8, z: 18, ry: 0 },
+            { type: 'sofa', x: 10, z: -38.5, ry: 0 },
+            { type: 'vending', x: -12.8, z: 12, ry: Math.PI / 2 },
+            { type: 'vending', x:  12.8, z: 12, ry: -Math.PI / 2 },
+            { type: 'vending', x:  21,   z: 12, ry: Math.PI / 2 },
+            { type: 'bookshelf', x: -35.8, z: -14, ry: Math.PI / 2 },
+            { type: 'bookshelf', x:  35.8, z: -14, ry: -Math.PI / 2 },
+            { type: 'bookshelf', x: -15, z: -40.8, ry: 0 },
+            { type: 'planter', x: -5, z: 24, ry: 0 },
+            { type: 'planter', x:  5, z: 24, ry: 0 },
+            { type: 'planter', x: -14, z: 24, ry: 0 },
+            { type: 'planter', x:  14, z: 24, ry: 0 },
+            { type: 'dumpster', x: -38, z: 26, ry: 0, color: 0x1d4ed8 },
+            { type: 'dumpster', x:  38, z: 26, ry: 0, color: 0x15803d },
+            { type: 'barricade', x: -24, z: 36, ry: 0.2 },
+            { type: 'barricade', x:  24, z: 36, ry: -0.2 },
+            { type: 'bench', x: -30, z: 29, ry: Math.PI / 2 },
+            { type: 'bench', x:  30, z: 29, ry: -Math.PI / 2 }
           ],
           barrels: [[-30,15],[30,15],[-14,-24],[14,-24]],
           waypoints: [
@@ -1060,7 +1139,20 @@
             { type: 'lamp', x: -18, z: -32 }, { type: 'lamp', x: 14, z: -36 },
             { type: 'lamp', x: -40, z: 4 }, { type: 'lamp', x: 40, z: 18 },
             { type: 'sign', x: 0, z: -13.3, ry: 0, text: 'РЕАКТОРНЫЙ ЗАЛ A' },
-            { type: 'sign', x: -15.7, z: 26, ry: Math.PI / 2, text: 'АНГАР B' }
+            { type: 'sign', x: -15.7, z: 26, ry: Math.PI / 2, text: 'АНГАР B' },
+            // 10x Nuclear Plant Detailing (Forklifts, hazard barriers, dumpsters, control consoles, overhead power lines!)
+            { type: 'forklift', x: -20, z: 32, ry: -0.5 },
+            { type: 'forklift', x:  24, z: -2, ry: 0.4 },
+            { type: 'barricade', x: 16, z: 12, ry: Math.PI / 2 },
+            { type: 'barricade', x: 16, z: -12, ry: Math.PI / 2 },
+            { type: 'barricade', x: -14, z: -24, ry: 0 },
+            { type: 'barricade', x:  14, z: 36, ry: 0.15 },
+            { type: 'dumpster', x: 40, z: -12, ry: -Math.PI / 2, color: 0xb91c1c },
+            { type: 'dumpster', x: -41, z: -8, ry: Math.PI / 2, color: 0x1e3a8a },
+            { type: 'vending', x: -35.8, z: -19, ry: Math.PI / 2 },
+            { type: 'cable', x1: -13, z1: -13, x2: -21, z2: -15, y: 7.4 },
+            { type: 'cable', x1: 13, z1: -12, x2: 23, z2: -12, y: 7.2 },
+            { type: 'cable', x1: -13, z1: 13, x2: -16, z2: 18, y: 7.6 }
           ],
           barrels: [[-8,7],[8,-7],[-20,30],[22,18],[-20,-8],[34,24]],
           waypoints: [
@@ -1603,7 +1695,7 @@
           tex.wrapS = THREE.RepeatWrapping;
           tex.wrapT = THREE.RepeatWrapping;
           tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-          normCache[kind] = makeNormalFromCanvas(c, kind.includes('camo') || kind === 'wood_gun' ? 1.5 : 2.6);
+          normCache[kind] = makeNormalFromCanvas(c, kind.includes('camo') || kind === 'wood_gun' ? 1.8 : 3.2);
         }
         texCache[kind] = tex;
         return tex;
@@ -1650,7 +1742,7 @@
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.15;
+      renderer.toneMappingExposure = 1.22;
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       viewport.appendChild(renderer.domElement);
 
@@ -1676,6 +1768,8 @@
       scene.add(worldGroup);
       const actorsGroup = new THREE.Group();
       scene.add(actorsGroup);
+      const hostagesGroup = new THREE.Group();
+      scene.add(hostagesGroup);
       const decalsGroup = new THREE.Group();
       scene.add(decalsGroup);
       const fxGroup = new THREE.Group();
@@ -1686,22 +1780,24 @@
       const loadedModels = {};
       const loadingInFlight = {};
 
-      // Core models preloaded immediately on page open (~18 MB total, fast & essential)
+      // Core models preloaded immediately on page open
       const CORE_MODELS = {
         ct_sas:    'models/ct_sas.glb',
         t_phoenix: 'models/t_phoenix.glb',
         cs_c4:     'models/cs_c4.glb',
         shell:     'models/shell.glb',
-        // World 3rd-person lightweight weapons (17-129 KB each!)
-        w_ak47:    'models/ak47.glb',
-        w_m4a1:    'models/m4a1.glb',
-        w_awp:     'models/awp.glb',
-        w_deagle:  'models/deagle.glb',
-        w_shotgun: 'models/shotgun.glb',
-        w_smg:     'models/smg.glb',
-        w_usp:     'models/usp.glb',
-        w_p90:     'models/p90.glb',
-        w_sniper:  'models/sniper.glb',
+        // Real CS:Source 3rd-person world weapons for bots & online players!
+        w_ak47:    'models/w_ak47.glb',
+        w_m4a1:    'models/w_m4a1.glb',
+        w_awp:     'models/w_awp.glb',
+        w_deagle:  'models/w_deagle.glb',
+        w_usp:     'models/w_usp.glb',
+        w_glock:   'models/w_glock.glb',
+        w_p250:    'models/w_p250.glb',
+        w_nova:    'models/w_nova.glb',
+        w_mp9:     'models/w_mp9.glb',
+        w_p90:     'models/w_p90.glb',
+        w_famas:   'models/w_famas.glb',
         // Starting CS first-person animated viewmodels (hands + gun + draw/shoot/reload!)
         v_usp:     'models/cs_usp.glb',
         v_glock:   'models/cs_glock.glb',
@@ -1726,17 +1822,17 @@
       const ALL_MODEL_URLS = Object.assign({}, CORE_MODELS, EXTRA_VIEWMODELS);
 
       const WORLD_WEAPON_MAP = {
-        ak47:   { key: 'w_ak47',    len: 0.86, yaw: Math.PI },
-        m4a1s:  { key: 'w_m4a1',    len: 0.85, yaw: Math.PI },
-        famas:  { key: 'w_sniper',  len: 0.78, yaw: Math.PI },
-        awp:    { key: 'w_awp',     len: 0.96, yaw: 0 },
-        deagle: { key: 'w_deagle',  len: 0.36, yaw: 0 },
-        usp:    { key: 'w_usp',     len: 0.34, yaw: Math.PI / 2, tint: 0xd1d5db },
-        glock:  { key: 'w_usp',     len: 0.32, yaw: Math.PI / 2, tint: 0x334155 },
-        p250:   { key: 'w_usp',     len: 0.33, yaw: Math.PI / 2, tint: 0x64748b },
-        nova:   { key: 'w_shotgun', len: 0.86, yaw: Math.PI },
-        mp9:    { key: 'w_smg',     len: 0.56, yaw: Math.PI },
-        p90:    { key: 'w_p90',     len: 0.76, yaw: Math.PI }
+        ak47:   { key: 'w_ak47',   len: 0.96, yaw: Math.PI },
+        m4a1s:  { key: 'w_m4a1',   len: 0.96, yaw: Math.PI },
+        famas:  { key: 'w_famas',  len: 0.88, yaw: Math.PI },
+        awp:    { key: 'w_awp',    len: 1.15, yaw: Math.PI },
+        deagle: { key: 'w_deagle', len: 0.44, yaw: Math.PI },
+        usp:    { key: 'w_usp',    len: 0.44, yaw: Math.PI },
+        glock:  { key: 'w_glock',  len: 0.40, yaw: Math.PI },
+        p250:   { key: 'w_p250',   len: 0.40, yaw: Math.PI },
+        nova:   { key: 'w_nova',   len: 0.96, yaw: Math.PI },
+        mp9:    { key: 'w_mp9',    len: 0.74, yaw: Math.PI },
+        p90:    { key: 'w_p90',    len: 0.72, yaw: Math.PI }
       };
 
       const ADS_FOV_MAP = {
@@ -1783,6 +1879,9 @@
             updateModelLoadUI();
             if (state.phase === 'playing') {
               if (key === 'ct_sas' || key === 't_phoenix') upgradeExistingActorsToGLB();
+              if (key.startsWith('w_')) {
+                Object.values(state.players).forEach((p) => { if (!p.isLocal) updateActorWeaponMesh(p); });
+              }
               if (key === 'v_' + getCurrentWeaponId()) buildViewmodel(getCurrentWeaponId());
               if (key === 'cs_c4') upgradeBombMeshToGLB();
             }
@@ -1803,7 +1902,8 @@
         const cfg = WORLD_WEAPON_MAP[wId];
         if (!cfg || !loadedModels[cfg.key]) return null;
         const src = loadedModels[cfg.key].scene;
-        const clone = src.clone(true);
+        // CRITICAL: use SkeletonUtils.clone so SkinnedMesh CS world weapons stay intact and visible!
+        const clone = SkeletonUtils.clone(src);
 
         const wrap = new THREE.Group();
         const inner = new THREE.Group();
@@ -1824,6 +1924,7 @@
 
         clone.traverse((child) => {
           if (child.isMesh) {
+            child.frustumCulled = false;
             child.castShadow = true;
             child.receiveShadow = true;
             const mats = Array.isArray(child.material) ? child.material : [child.material];
@@ -1832,9 +1933,8 @@
               const nm = m.clone();
               if (cfg.tint && nm.color) nm.color.multiply(new THREE.Color(cfg.tint));
               if (nm.isMeshStandardMaterial) {
-                nm.envMapIntensity = 1.35;
-                nm.roughness = Math.min(nm.roughness ?? 0.45, 0.55);
-                nm.metalness = Math.max(nm.metalness ?? 0.35, 0.45);
+                nm.envMapIntensity = 1.45;
+                nm.roughness = Math.min(nm.roughness ?? 0.45, 0.58);
               }
               return nm;
             });
@@ -2513,17 +2613,18 @@
           }
           if (actions.idle) actions.idle.play();
 
-          // Attach 3rd-person .glb weapon + muzzle flash
+          // Attach real CS 3rd-person .glb weapon + muzzle flash tracked live to soldier's right hand bone!
+          const rHandBone = soldierModel.getObjectByName('ValveBiped.Bip01_R_Hand') || null;
           const gunHolder = new THREE.Group();
-          gunHolder.position.set(0.20, 1.24, -0.38);
-          const worldGun = cloneNormalizedWeapon(weaponId || (isCT ? 'm4a1s' : 'ak47'), 0.85) || buildDetailedGunMesh(weaponId || (isCT ? 'm4a1s' : 'ak47'), false);
+          gunHolder.position.set(0.16, 1.28, -0.44);
+          const worldGun = cloneNormalizedWeapon(weaponId || (isCT ? 'm4a1s' : 'ak47')) || buildDetailedGunMesh(weaponId || (isCT ? 'm4a1s' : 'ak47'), false);
           gunHolder.add(worldGun);
 
           const worldFlash = new THREE.Sprite(new THREE.SpriteMaterial({
             map: getTexture('muzzle_flash'), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false
           }));
           worldFlash.scale.set(0.58, 0.58, 1);
-          worldFlash.position.set(0.20, 1.26, -0.92);
+          worldFlash.position.set(0.16, 1.30, -0.95);
           worldFlash.visible = false;
 
           bodyPivot.add(soldierModel, gunHolder, worldFlash);
@@ -2534,6 +2635,7 @@
             modelKey,
             bodyPivot,
             soldierModel,
+            rHandBone,
             mixer,
             actions,
             curAnim: 'idle',
@@ -2717,9 +2819,9 @@
         if (!actor.mesh || !actor.mesh.userData.gunHolder) return;
         const gh = actor.mesh.userData.gunHolder;
         while (gh.children.length) gh.remove(gh.children[0]);
-        const glbW = cloneNormalizedWeapon(actor.weapon || 'usp', 0.85);
+        const glbW = cloneNormalizedWeapon(actor.weapon || 'usp');
         const wg = glbW || buildDetailedGunMesh(actor.weapon || 'usp', false);
-        if (!glbW) wg.scale.set(0.92, 0.92, 0.92);
+        if (!glbW) wg.scale.set(0.96, 0.96, 0.96);
         gh.add(wg);
       }
 
@@ -2736,6 +2838,8 @@
       let colliders = [];
       let radarWalls = [];
       let bombMesh = null;
+      let ambientParticles = null;
+      let ambientParticleStyle = 'dust';
 
       function clearDecals() {
         while (decalsGroup.children.length) decalsGroup.remove(decalsGroup.children[0]);
@@ -2776,21 +2880,65 @@
         radarWalls = [];
 
         const m = MAPS[mapId] || MAPS.dust;
-        scene.fog = new THREE.FogExp2(m.fog, 0.0058);
+        scene.fog = new THREE.FogExp2(m.fog, 0.0052);
         worldGroup.add(makeSkyDome(m.skyTop, m.skyHor));
         updateEnvironmentMap(m.skyTop, m.skyHor);
 
-        // High-res 2048x2048 directional sunlight + hemisphere fill covering full 98x98 city!
-        const hemi = new THREE.HemisphereLight(m.sun, m.amb, 0.78);
-        const dir = new THREE.DirectionalLight(m.sun, 1.28);
-        dir.position.set(38, 66, 30);
+        // Cinema-grade 4096x4096 PCFSoft directional sunlight + cool bounce fill + hemisphere ambient!
+        const hemi = new THREE.HemisphereLight(m.sun, m.amb, 0.72);
+        const dir = new THREE.DirectionalLight(m.sun, 1.48);
+        dir.position.set(42, 68, 32);
         dir.castShadow = true;
-        dir.shadow.mapSize.set(2048, 2048);
-        dir.shadow.camera.near = 6; dir.shadow.camera.far = 185;
-        dir.shadow.camera.left = -56; dir.shadow.camera.right = 56;
-        dir.shadow.camera.top = 56; dir.shadow.camera.bottom = -56;
-        dir.shadow.bias = -0.0006;
-        worldGroup.add(hemi, dir);
+        const smSize = Math.min(4096, renderer.capabilities.maxTextureSize || 2048);
+        dir.shadow.mapSize.set(smSize, smSize);
+        dir.shadow.camera.near = 8; dir.shadow.camera.far = 190;
+        dir.shadow.camera.left = -54; dir.shadow.camera.right = 54;
+        dir.shadow.camera.top = 54; dir.shadow.camera.bottom = -54;
+        dir.shadow.bias = -0.00035;
+        dir.shadow.normalBias = 0.035;
+        // Cool sky bounce fill from opposite azimuth so shadowed building walls look deeply sculpted
+        const fill = new THREE.DirectionalLight(mapId === 'inferno' ? 0x9bb8e8 : 0x8ec5fc, 0.42);
+        fill.position.set(-40, 28, -36);
+        worldGroup.add(hemi, dir, fill);
+
+        // Volumetric Sun-Shaft / God-Ray Light Beams over iconic map landmarks!
+        const rayCol = mapId === 'office' ? 0xdbeafe : (mapId === 'nuke' ? 0x93c5fd : 0xffe8b0);
+        const rayMat = new THREE.MeshBasicMaterial({
+          color: rayCol, transparent: true, opacity: 0.045,
+          blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+        });
+        [
+          [0, 0],
+          [m.sites.A.x, m.sites.A.z],
+          [m.sites.B.x, m.sites.B.z]
+        ].forEach(([rx, rz]) => {
+          const cone = new THREE.Mesh(new THREE.ConeGeometry(7.5, 34, 16, 1, true), rayMat);
+          cone.position.set(rx + 6, 16, rz + 5);
+          cone.rotation.z = 0.34;
+          cone.rotation.x = -0.22;
+          worldGroup.add(cone);
+        });
+
+        // Floating GPU Weather / Atmospheric Particle Field (desert sand / sunset embers / falling snow / industrial mist!)
+        ambientParticleStyle = mapId;
+        const pCount = mapId === 'office' ? 950 : 420;
+        const pPos = new Float32Array(pCount * 3);
+        for (let i = 0; i < pCount; i++) {
+          pPos[i * 3]     = (Math.random() - 0.5) * 94;
+          pPos[i * 3 + 1] = 0.5 + Math.random() * 24;
+          pPos[i * 3 + 2] = (Math.random() - 0.5) * 94;
+        }
+        const pGeo = new THREE.BufferGeometry();
+        pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+        const pMat = new THREE.PointsMaterial({
+          color: mapId === 'office' ? 0xf8fafc : (mapId === 'inferno' ? 0xfde68a : (mapId === 'nuke' ? 0xbae6fd : 0xf5deb3)),
+          size: mapId === 'office' ? 0.22 : 0.14,
+          transparent: true,
+          opacity: mapId === 'office' ? 0.78 : 0.42,
+          depthWrite: false
+        });
+        ambientParticles = new THREE.Points(pGeo, pMat);
+        worldGroup.add(ambientParticles);
 
         // PBR Ground (98x98 playable city footprint)
         const floorTex = getTexture(m.floorStyle).clone();
@@ -2894,16 +3042,37 @@
 
           if (st.curb) {
             if (alongX) {
-              const c1 = new THREE.Mesh(new THREE.BoxGeometry(st.w, 0.12, 0.28), curbMat);
-              c1.position.set(st.x, 0.06, st.z - st.d / 2); c1.receiveShadow = true;
+              const c1 = new THREE.Mesh(new THREE.BoxGeometry(st.w, 0.14, 0.34), curbMat);
+              c1.position.set(st.x, 0.07, st.z - st.d / 2); c1.receiveShadow = true; c1.castShadow = true;
               const c2 = c1.clone(); c2.position.z = st.z + st.d / 2;
               worldGroup.add(c1, c2);
             } else {
-              const c1 = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, st.d), curbMat);
-              c1.position.set(st.x - st.w / 2, 0.06, st.z); c1.receiveShadow = true;
+              const c1 = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.14, st.d), curbMat);
+              c1.position.set(st.x - st.w / 2, 0.07, st.z); c1.receiveShadow = true; c1.castShadow = true;
               const c2 = c1.clone(); c2.position.x = st.x + st.w / 2;
               worldGroup.add(c1, c2);
             }
+            // Crosswalk stripes & iron street manhole covers for urban realism!
+            const cwMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.9, transparent: true, opacity: 0.45 });
+            const mhMat = new THREE.MeshStandardMaterial({ color: 0x1e242c, roughness: 0.5, metalness: 0.75 });
+            const span = alongX ? st.w : st.d;
+            const width = alongX ? st.d : st.w;
+            if (span >= 34) {
+              for (let s = -width / 2 + 1.4; s <= width / 2 - 1.4; s += 1.55) {
+                const stripe = new THREE.Mesh(
+                  new THREE.PlaneGeometry(alongX ? 2.4 : 0.72, alongX ? 0.72 : 2.4),
+                  cwMat
+                );
+                stripe.rotation.x = -Math.PI / 2;
+                stripe.position.set(st.x + (alongX ? 0 : s), 0.025, st.z + (alongX ? s : 0));
+                worldGroup.add(stripe);
+              }
+            }
+            [-0.28, 0.28].forEach((frac) => {
+              const mh = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.03, 12), mhMat);
+              mh.position.set(st.x + (alongX ? span * frac : 1.5), 0.02, st.z + (alongX ? 1.5 : span * frac));
+              worldGroup.add(mh);
+            });
           }
         }
 
@@ -3008,11 +3177,77 @@
             if (half > cursor + 0.15) addWallSeg(side, cursor, half, 0, rm.h, true);
           });
 
-          // 4. Second-story upper facade & roof architecture (makes buildings tower over streets!)
+          // 4. 10x Architectural Detailing: Corner Stone Pillars, Interior Ceiling Rafters, 3D Upper Windows & Juliet Balconies!
+          const pillarMat = new THREE.MeshStandardMaterial({ color: mapId === 'office' ? 0x334155 : (mapId === 'nuke' ? 0x475569 : 0x5c4f42), roughness: 0.72 });
+          const glassMat2 = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.08, metalness: 0.88, envMapIntensity: 1.7 });
+          const shutMat   = new THREE.MeshStandardMaterial({ color: mapId === 'inferno' ? 0x2a5434 : 0x3b2f26, roughness: 0.78 });
           const topY = rm.h + 0.42;
           const upH = rm.upperH || 3.2;
+
+          // 4 extruded structural corner columns spanning ground to roofline
+          [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+            const col = new THREE.Mesh(new THREE.BoxGeometry(0.92, rm.h + upH + 0.45, 0.92), pillarMat);
+            col.position.set(rm.x + sx * (rm.w / 2 + 0.02), (rm.h + upH + 0.45) / 2, rm.z + sz * (rm.d / 2 + 0.02));
+            col.castShadow = true; col.receiveShadow = true;
+            worldGroup.add(col);
+          });
+
+          // Interior structural ceiling rafters / beams + wall fire extinguisher inside every room!
+          const beamCount = Math.max(2, Math.floor(rm.d / 5.5));
+          for (let bi = 1; bi < beamCount; bi++) {
+            const bz = rm.z - rm.d / 2 + (rm.d / beamCount) * bi;
+            const beam = new THREE.Mesh(new THREE.BoxGeometry(rm.w - 0.6, 0.28, 0.32), frameMat);
+            beam.position.set(rm.x, rm.h - 0.14, bz);
+            worldGroup.add(beam);
+          }
+          // Red wall-mounted fire extinguisher near inside corner
+          const ext = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.56, 10), new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.32, metalness: 0.55 }));
+          ext.position.set(rm.x - rm.w / 2 + 0.55, 1.35, rm.z - rm.d / 2 + 0.55);
+          worldGroup.add(ext);
+
+          // Second-story upper facade with 3D extruded window sills, shutters & balconies!
           const facadeTex = rm.roofType === 'industrial' ? 'nuke_wall' : 'facade_windows';
           addBox(rm.x, rm.z, rm.w + 0.16, upH, rm.d + 0.16, facadeTex, topY, false, false);
+
+          // Mid-story architectural stone belt cornice between 1st & 2nd floors
+          const belt = new THREE.Mesh(new THREE.BoxGeometry(rm.w + 0.58, 0.34, rm.d + 0.58), pillarMat);
+          belt.position.set(rm.x, topY, rm.z);
+          belt.castShadow = true;
+          worldGroup.add(belt);
+
+          // Extruded 3D second-story windows + shutters on N/S facades
+          const winY = topY + upH * 0.52;
+          const winStep = 4.6;
+          for (let wx = -rm.w / 2 + 2.6; wx <= rm.w / 2 - 2.6; wx += winStep) {
+            [-1, 1].forEach((sz) => {
+              const wz = rm.z + sz * (rm.d / 2 + 0.12);
+              const pane = new THREE.Mesh(new THREE.BoxGeometry(1.55, 1.75, 0.12), glassMat2);
+              pane.position.set(rm.x + wx, winY, wz);
+              const sill = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.16, 0.36), curbMat);
+              sill.position.set(rm.x + wx, winY - 0.92, wz + sz * 0.08);
+              worldGroup.add(pane, sill);
+              if (mapId === 'inferno' || mapId === 'dust') {
+                const shL = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.75, 0.10), shutMat);
+                shL.position.set(rm.x + wx - 1.0, winY, wz + sz * 0.04);
+                const shR = shL.clone(); shR.position.x = rm.x + wx + 1.0;
+                worldGroup.add(shL, shR);
+              }
+            });
+          }
+          // Juliet iron balcony on center 2nd-story facade for Dust2 & Inferno!
+          if ((mapId === 'inferno' || mapId === 'dust') && rm.w >= 12) {
+            const bz = rm.z + rm.d / 2 + 0.52;
+            const slab = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.18, 1.05), curbMat);
+            slab.position.set(rm.x, topY + 0.1, bz); slab.castShadow = true;
+            const rail = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.08, 0.08), darkMetal);
+            rail.position.set(rm.x, topY + 1.05, bz + 0.45);
+            worldGroup.add(slab, rail);
+            for (let rx = -1.5; rx <= 1.51; rx += 0.38) {
+              const bar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.92, 0.05), darkMetal);
+              bar.position.set(rm.x + rx, topY + 0.56, bz + 0.45);
+              worldGroup.add(bar);
+            }
+          }
 
           const roofBaseY = topY + upH;
           if (rm.roofType === 'terracotta') {
@@ -3229,6 +3464,150 @@
             plaque.position.y = 3.65;
             g.add(plaque);
             worldGroup.add(g);
+          } else if (pr.type === 'dumpster') {
+            const dMat = new THREE.MeshStandardMaterial({ color: pr.color || 0x2c4a38, roughness: 0.62, metalness: 0.42 });
+            const lidMat = new THREE.MeshStandardMaterial({ color: 0x161a20, roughness: 0.78 });
+            const body = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.25, 1.35), dMat);
+            body.position.y = 0.78; body.castShadow = true; body.receiveShadow = true;
+            const lid = new THREE.Mesh(new THREE.BoxGeometry(2.36, 0.12, 1.4), lidMat);
+            lid.position.set(0, 1.44, -0.04); lid.rotation.x = 0.14; lid.castShadow = true;
+            g.add(body, lid);
+            [[-0.95, -0.5],[0.95, -0.5],[-0.95, 0.5],[0.95, 0.5]].forEach(([wx, wz]) => {
+              const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.12, 8), lidMat);
+              wh.rotation.z = Math.PI / 2; wh.position.set(wx, 0.14, wz); g.add(wh);
+            });
+            worldGroup.add(g);
+            const c = Math.abs(Math.cos(pr.ry || 0)), s = Math.abs(Math.sin(pr.ry || 0));
+            const bw = 2.35 * c + 1.4 * s, bd = 2.35 * s + 1.4 * c;
+            colliders.push({ minX: pr.x - bw/2, maxX: pr.x + bw/2, minY: 0, maxY: 1.5, minZ: pr.z - bd/2, maxZ: pr.z + bd/2 });
+            radarWalls.push({ x: pr.x, z: pr.z, w: bw, d: bd, isWall: false });
+          } else if (pr.type === 'barricade') {
+            const conc = new THREE.MeshStandardMaterial({ map: getTexture('concrete_bunker'), color: 0xb8bec6, roughness: 0.88 });
+            const warn = new THREE.MeshStandardMaterial({ map: getTexture('nuke_wall'), roughness: 0.65 });
+            const base = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.42, 0.92), conc);
+            base.position.y = 0.21; base.castShadow = true; base.receiveShadow = true;
+            const top = new THREE.Mesh(new THREE.BoxGeometry(2.75, 0.72, 0.44), warn);
+            top.position.y = 0.76; top.castShadow = true; top.receiveShadow = true;
+            g.add(base, top);
+            worldGroup.add(g);
+            const c = Math.abs(Math.cos(pr.ry || 0)), s = Math.abs(Math.sin(pr.ry || 0));
+            const bw = 2.8 * c + 0.92 * s, bd = 2.8 * s + 0.92 * c;
+            colliders.push({ minX: pr.x - bw/2, maxX: pr.x + bw/2, minY: 0, maxY: 1.15, minZ: pr.z - bd/2, maxZ: pr.z + bd/2 });
+          } else if (pr.type === 'bench') {
+            const wood = new THREE.MeshStandardMaterial({ map: getTexture('wood_floor'), roughness: 0.75 });
+            const seat = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.1, 0.56), wood);
+            seat.position.y = 0.48; seat.castShadow = true;
+            const back = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.46, 0.08), wood);
+            back.position.set(0, 0.76, -0.24); back.rotation.x = -0.18; back.castShadow = true;
+            [-0.88, 0.88].forEach((lx) => {
+              const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.48, 0.54), darkMetal);
+              leg.position.set(lx, 0.24, 0); g.add(leg);
+            });
+            g.add(seat, back);
+            worldGroup.add(g);
+            colliders.push({ minX: pr.x - 1.0, maxX: pr.x + 1.0, minY: 0, maxY: 0.85, minZ: pr.z - 0.4, maxZ: pr.z + 0.4 });
+          } else if (pr.type === 'planter') {
+            const pot = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.68, 1.05), curbMat);
+            pot.position.y = 0.34; pot.castShadow = true; pot.receiveShadow = true;
+            const bushMat = new THREE.MeshStandardMaterial({ color: 0x2d6a32, roughness: 0.88 });
+            const flwMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.7 });
+            g.add(pot);
+            [-0.7, 0, 0.7].forEach((bx, bi) => {
+              const b = new THREE.Mesh(new THREE.DodecahedronGeometry(0.46, 1), bushMat);
+              b.position.set(bx, 0.88, 0); b.castShadow = true; g.add(b);
+              const f = new THREE.Mesh(new THREE.SphereGeometry(0.11, 6, 6), flwMat);
+              f.position.set(bx + (bi - 1) * 0.12, 1.18, 0.14); g.add(f);
+            });
+            worldGroup.add(g);
+            const c = Math.abs(Math.cos(pr.ry || 0)), s = Math.abs(Math.sin(pr.ry || 0));
+            const bw = 2.4 * c + 1.05 * s, bd = 2.4 * s + 1.05 * c;
+            colliders.push({ minX: pr.x - bw/2, maxX: pr.x + bw/2, minY: 0, maxY: 1.0, minZ: pr.z - bd/2, maxZ: pr.z + bd/2 });
+          } else if (pr.type === 'sofa') {
+            const leather = new THREE.MeshStandardMaterial({ color: 0x3b2c26, roughness: 0.55 });
+            const seat = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.48, 0.95), leather);
+            seat.position.y = 0.28; seat.castShadow = true;
+            const back = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.65, 0.25), leather);
+            back.position.set(0, 0.72, -0.35); back.castShadow = true;
+            const armL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.58, 0.95), leather);
+            armL.position.set(-1.18, 0.44, 0);
+            const armR = armL.clone(); armR.position.x = 1.18;
+            const tbl = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.42, 0.7), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.2, metalness: 0.6 }));
+            tbl.position.set(0, 0.21, 1.15);
+            g.add(seat, back, armL, armR, tbl);
+            worldGroup.add(g);
+            colliders.push({ minX: pr.x - 1.3, maxX: pr.x + 1.3, minY: 0, maxY: 0.95, minZ: pr.z - 0.55, maxZ: pr.z + 0.55 });
+          } else if (pr.type === 'vending') {
+            const cab = new THREE.Mesh(new THREE.BoxGeometry(1.15, 2.15, 0.85), new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.35, metalness: 0.5 }));
+            cab.position.y = 1.08; cab.castShadow = true;
+            const front = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 1.55), new THREE.MeshBasicMaterial({ color: 0x7dd3fc }));
+            front.position.set(0, 1.18, 0.435);
+            g.add(cab, front);
+            worldGroup.add(g);
+            colliders.push({ minX: pr.x - 0.62, maxX: pr.x + 0.62, minY: 0, maxY: 2.15, minZ: pr.z - 0.62, maxZ: pr.z + 0.62 });
+          } else if (pr.type === 'bookshelf') {
+            const wd = new THREE.MeshStandardMaterial({ map: getTexture('wood_floor'), color: 0x6b4226, roughness: 0.75 });
+            const frame = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.35, 0.55), wd);
+            frame.position.y = 1.18; frame.castShadow = true;
+            g.add(frame);
+            const bCols = [0xb91c1c, 0x1d4ed8, 0x15803d, 0xd97706, 0x6d28d9];
+            [0.45, 0.95, 1.45, 1.95].forEach((by, row) => {
+              const books = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.32, 0.46), new THREE.MeshStandardMaterial({ color: bCols[row % bCols.length], roughness: 0.85 }));
+              books.position.set(0, by, 0.08); g.add(books);
+            });
+            worldGroup.add(g);
+            const c = Math.abs(Math.cos(pr.ry || 0)), s = Math.abs(Math.sin(pr.ry || 0));
+            const bw = 2.4 * c + 0.6 * s, bd = 2.4 * s + 0.6 * c;
+            colliders.push({ minX: pr.x - bw/2, maxX: pr.x + bw/2, minY: 0, maxY: 2.35, minZ: pr.z - bd/2, maxZ: pr.z + bd/2 });
+          } else if (pr.type === 'forklift') {
+            const yel = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.38, metalness: 0.48 });
+            const body = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.05, 2.25), yel);
+            body.position.y = 0.72; body.castShadow = true;
+            const mast = new THREE.Mesh(new THREE.BoxGeometry(1.05, 2.4, 0.18), darkMetal);
+            mast.position.set(0, 1.35, 1.2); mast.castShadow = true;
+            const forkL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.07, 1.25), darkMetal);
+            forkL.position.set(-0.34, 0.16, 1.82);
+            const forkR = forkL.clone(); forkR.position.x = 0.34;
+            const roof = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.1, 1.4), darkMetal);
+            roof.position.set(0, 2.25, -0.15);
+            [[-0.62, -0.8],[0.62, -0.8],[-0.62, 0.45],[0.62, 0.45]].forEach(([px, pz]) => {
+              const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.15, 0.08), darkMetal);
+              post.position.set(px, 1.7, pz); g.add(post);
+            });
+            g.add(body, mast, forkL, forkR, roof);
+            worldGroup.add(g);
+            colliders.push({ minX: pr.x - 1.25, maxX: pr.x + 1.25, minY: 0, maxY: 2.3, minZ: pr.z - 1.45, maxZ: pr.z + 1.45 });
+            radarWalls.push({ x: pr.x, z: pr.z, w: 2.2, d: 2.6, isWall: false });
+          } else if (pr.type === 'market_stall') {
+            const wood = new THREE.MeshStandardMaterial({ map: getTexture('wood_floor'), roughness: 0.8 });
+            const canopy = new THREE.MeshStandardMaterial({ color: pr.color || 0xb91c1c, roughness: 0.85, side: THREE.DoubleSide });
+            const tbl = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.92, 1.5), wood);
+            tbl.position.y = 0.46; tbl.castShadow = true; tbl.receiveShadow = true;
+            const top = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.1, 2.0), canopy);
+            top.position.set(0, 2.72, 0.1); top.rotation.x = 0.16; top.castShadow = true;
+            [[-1.6, -0.65],[1.6, -0.65],[-1.6, 0.65],[1.6, 0.65]].forEach(([px, pz]) => {
+              const p = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.75, 6), wood);
+              p.position.set(px, 1.38, pz); g.add(p);
+            });
+            g.add(tbl, top);
+            worldGroup.add(g);
+            const c = Math.abs(Math.cos(pr.ry || 0)), s = Math.abs(Math.sin(pr.ry || 0));
+            const bw = 3.5 * c + 1.6 * s, bd = 3.5 * s + 1.6 * c;
+            colliders.push({ minX: pr.x - bw/2, maxX: pr.x + bw/2, minY: 0, maxY: 1.0, minZ: pr.z - bd/2, maxZ: pr.z + bd/2 });
+          } else if (pr.type === 'cable') {
+            // Overhead catenary street power cable between buildings!
+            const pts = [];
+            for (let i = 0; i <= 12; i++) {
+              const t = i / 12;
+              const cx = pr.x1 + (pr.x2 - pr.x1) * t;
+              const cz = pr.z1 + (pr.z2 - pr.z1) * t;
+              const sag = Math.sin(t * Math.PI) * 1.15;
+              pts.push(new THREE.Vector3(cx, (pr.y || 7.5) - sag, cz));
+            }
+            const cLine = new THREE.Line(
+              new THREE.BufferGeometry().setFromPoints(pts),
+              new THREE.LineBasicMaterial({ color: 0x111827 })
+            );
+            worldGroup.add(cLine);
           }
         }
 
@@ -3335,20 +3714,42 @@
           }
         });
 
-        // Atmospheric glowing tactical site floodlights & painted floor graffiti
-        Object.entries(m.sites).forEach(([key, site]) => {
-          const dec = new THREE.Mesh(
-            new THREE.PlaneGeometry(4.8, 4.8),
-            new THREE.MeshBasicMaterial({ map: makeSiteGraffiti(key, key === 'A' ? '#dc2626' : '#ea580c'), transparent: true, opacity: 0.86, depthWrite: false })
+        // Bomb sites A/B OR Green Hostage Rescue Zone (on cs_office in Hostage mode!)
+        if (state.gameMode === 'hostage' && m.rescueZone) {
+          const rz = m.rescueZone;
+          const pad = new THREE.Mesh(
+            new THREE.RingGeometry(rz.r - 0.65, rz.r, 32),
+            new THREE.MeshBasicMaterial({ color: 0x22c55e, side: THREE.DoubleSide, transparent: true, opacity: 0.82 })
           );
-          dec.rotation.x = -Math.PI / 2;
-          dec.position.set(site.x, 0.036, site.z);
-          worldGroup.add(dec);
+          pad.rotation.x = -Math.PI / 2; pad.position.set(rz.x, 0.04, rz.z);
+          const disc = new THREE.Mesh(
+            new THREE.CircleGeometry(rz.r - 0.65, 32),
+            new THREE.MeshBasicMaterial({ color: 0x16a34a, transparent: true, opacity: 0.22, depthWrite: false })
+          );
+          disc.rotation.x = -Math.PI / 2; disc.position.set(rz.x, 0.035, rz.z);
+          const beacon = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.18, 0.18, 9, 12),
+            new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false })
+          );
+          beacon.position.set(rz.x, 4.5, rz.z);
+          const sp = makeNameSprite('ЗОНА СПАСЕНИЯ CT', '#4ade80');
+          sp.position.set(rz.x, 3.4, rz.z);
+          worldGroup.add(pad, disc, beacon, sp);
+        } else {
+          Object.entries(m.sites).forEach(([key, site]) => {
+            const dec = new THREE.Mesh(
+              new THREE.PlaneGeometry(4.8, 4.8),
+              new THREE.MeshBasicMaterial({ map: makeSiteGraffiti(key, key === 'A' ? '#dc2626' : '#ea580c'), transparent: true, opacity: 0.86, depthWrite: false })
+            );
+            dec.rotation.x = -Math.PI / 2;
+            dec.position.set(site.x, 0.036, site.z);
+            worldGroup.add(dec);
 
-          const sp = makeNameSprite(`ТОЧКА ${key}`, key === 'A' ? '#fde68a' : '#fca5a5');
-          sp.position.set(site.x, 3.1, site.z);
-          worldGroup.add(sp);
-        });
+            const sp = makeNameSprite(`ТОЧКА ${key}`, key === 'A' ? '#fde68a' : '#fca5a5');
+            sp.position.set(site.x, 3.1, site.z);
+            worldGroup.add(sp);
+          });
+        }
 
         // C4 Bomb model
         bombMesh = new THREE.Group();
@@ -3581,14 +3982,18 @@
       }
 
       // ==================== SAVE & GAME STATE ====================
-      let save = { playerName: 'Player', mapId: 'dust', team: 'ct', diff: 'medium' };
+      let save = { playerName: 'Player', mapId: 'dust', team: 'ct', diff: 'medium', gameMode: 'bomb', wins: 0, compRating: 1000 };
       try { const s = localStorage.getItem(STORAGE_KEY); if (s) save = Object.assign(save, JSON.parse(s)); } catch (e) {}
+      if (!GAME_MODES[save.gameMode]) save.gameMode = 'bomb';
+      if (save.gameMode === 'competitive' && (save.wins || 0) < 3) save.gameMode = 'bomb';
+      if (save.gameMode === 'hostage') save.mapId = 'office';
       function persistSave() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(save)); } catch (e) {} }
 
       const myId = 'p_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
 
       const state = {
         mode: 'offline',
+        gameMode: save.gameMode || 'bomb',
         isHost: true,
         roomId: '',
         mapId: save.mapId || 'dust',
@@ -3603,6 +4008,10 @@
         bomb: { planted: false, site: '', x: 0, z: 0, timer: BOMB_TIME, beepAcc: 0 },
         plantProgress: 0,
         defuseProgress: 0,
+        rescueProgress: 0,
+        hostages: [],
+        hostagesRescued: 0,
+        matchWinCounted: false,
         players: {},
         local: {
           pos: new THREE.Vector3(),
@@ -3748,13 +4157,89 @@
         }
       }
 
+      // ==================== HOSTAGE 3D ENTITIES (cs_office HOSTAGE RESCUE MODE) ====================
+      function createHostageMesh(labelText) {
+        const g = new THREE.Group();
+        const shirtMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.72 });
+        const pantsMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.85 });
+        const skinMat  = new THREE.MeshStandardMaterial({ color: 0xe0b18c, roughness: 0.65 });
+        const hairMat  = new THREE.MeshStandardMaterial({ color: 0x291e16, roughness: 0.85 });
+        const shoeMat  = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.6 });
+
+        const legL = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.56, 6, 10), pantsMat);
+        legL.position.set(-0.12, 0.42, 0); legL.castShadow = true;
+        const legR = legL.clone(); legR.position.x = 0.12;
+        const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.19, 0.44, 8, 14), shirtMat);
+        torso.position.y = 1.10; torso.scale.set(1.15, 1.0, 0.78); torso.castShadow = true;
+        const tie = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.32, 0.04), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+        tie.position.set(0, 1.12, -0.16);
+        const armL = new THREE.Mesh(new THREE.CapsuleGeometry(0.058, 0.42, 6, 10), shirtMat);
+        armL.position.set(-0.26, 1.08, 0); armL.rotation.z = 0.18; armL.castShadow = true;
+        const armR = armL.clone(); armR.position.x = 0.26; armR.rotation.z = -0.18;
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.145, 14, 12), skinMat);
+        head.position.y = 1.62; head.castShadow = true;
+        const hair = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMat);
+        hair.position.y = 1.64;
+        const shoeL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.10, 0.26), shoeMat);
+        shoeL.position.set(-0.12, 0.05, -0.04);
+        const shoeR = shoeL.clone(); shoeR.position.x = 0.12;
+        const label = makeNameSprite(labelText || '🏃 ЗАЛОЖНИК [E]', '#fde047');
+        label.position.y = 2.15;
+        g.add(legL, legR, torso, tie, armL, armR, head, hair, shoeL, shoeR, label);
+        g.userData = { legL, legR, label };
+        return g;
+      }
+
+      function clearHostages() {
+        while (hostagesGroup.children.length) hostagesGroup.remove(hostagesGroup.children[0]);
+        state.hostages = [];
+        state.hostagesRescued = 0;
+      }
+
+      function spawnHostages() {
+        clearHostages();
+        const m = MAPS[state.mapId];
+        if (state.gameMode !== 'hostage' || !m || !m.hostageSpawns) return;
+        m.hostageSpawns.forEach((hs, idx) => {
+          const mesh = createHostageMesh(`🏃 ЗАЛОЖНИК ${idx + 1} [E]`);
+          mesh.position.set(hs.x, 0, hs.z);
+          hostagesGroup.add(mesh);
+          state.hostages.push({
+            id: idx, x: hs.x, z: hs.z, yaw: 0,
+            followingId: null, rescued: false, walkAnim: 0, mesh
+          });
+        });
+      }
+
+      function rescueHostage(h, rescuerId) {
+        if (!h || h.rescued) return;
+        h.rescued = true;
+        h.followingId = null;
+        if (h.mesh) h.mesh.visible = false;
+        state.hostagesRescued++;
+        const rescuer = state.players[rescuerId];
+        if (rescuer) rescuer.money = Math.min(16000, rescuer.money + 600);
+        sfx.c4Defuse();
+        showBanner(`🏃 ЗАЛОЖНИК СПАСЁН! (${state.hostagesRescued} / 2)`, 3.2);
+        if (state.mode === 'online' && state.isHost) {
+          netPublish('hostage', { act: 'rescue', id: h.id, by: rescuerId });
+        }
+        if (state.hostagesRescued >= 2 && state.isHost) {
+          finishRound('ct', 'Заложники спасены!');
+        }
+        updateHUD();
+      }
+
       // ==================== ROUNDS ====================
-      function startMatch(mapId, myTeam, mode) {
+      function startMatch(mapId, myTeam, mode, gameModeOverride = null) {
         state.mode = mode;
+        state.gameMode = gameModeOverride || save.gameMode || 'bomb';
+        if (state.gameMode === 'hostage') mapId = 'office';
         state.mapId = mapId;
         state.roundNum = 1;
         state.scoreCT = 0;
         state.scoreT = 0;
+        state.matchWinCounted = false;
         state.phase = 'playing';
 
         buildMap(mapId);
@@ -3766,9 +4251,12 @@
           fillBots();
         }
 
+        const startCash = state.gameMode === 'competitive' ? 1000 : 800;
+        const startArmor = state.gameMode === 'competitive' ? 100 : 0;
         Object.values(state.players).forEach((p) => {
-          p.kills = 0; p.deaths = 0; p.money = 800; p.armor = 0;
+          p.kills = 0; p.deaths = 0; p.money = startCash; p.armor = startArmor;
           p.weapon = p.team === 'ct' ? 'usp' : 'glock';
+          if (!p.isLocal) updateActorWeaponMesh(p);
         });
         state.local.inv = { primary: null, secondary: myTeam === 'ct' ? 'usp' : 'glock', knife: 'knife', nade: null };
         giveWeaponLocal(state.local.inv.secondary, true);
@@ -3788,9 +4276,11 @@
         if (bombMesh) bombMesh.visible = false;
         state.plantProgress = 0;
         state.defuseProgress = 0;
+        state.rescueProgress = 0;
         state.local.blindAlpha = 0;
         blindFlash.style.opacity = '0';
         clearDecals();
+        spawnHostages();
 
         activeNades.forEach((n) => fxGroup.remove(n.mesh));
         activeNades.length = 0;
@@ -3862,10 +4352,13 @@
           }
         });
 
-        showBanner(`РАУНД ${state.roundNum} — В БОЙ! (B — магазин)`, 2.6);
+        const modeTag = state.gameMode === 'hostage'
+          ? 'СПАСЕНИЕ ЗАЛОЖНИКОВ — ВЫВЕДИТЕ 2 ЗАЛОЖНИКОВ!'
+          : (state.gameMode === 'competitive' ? 'СОРЕВНОВАТЕЛЬНЫЙ МАТЧ (B — магазин)' : 'В БОЙ! (B — магазин)');
+        showBanner(`РАУНД ${state.roundNum} — ${modeTag}`, 2.8);
         if (state.mode === 'online' && state.isHost) {
           netPublish('round', {
-            type: 'start', roundNum: state.roundNum, scoreCT: state.scoreCT, scoreT: state.scoreT, mapId: state.mapId
+            type: 'start', roundNum: state.roundNum, scoreCT: state.scoreCT, scoreT: state.scoreT, mapId: state.mapId, gameMode: state.gameMode
           });
         }
         updateHUD();
@@ -4234,6 +4727,16 @@
                   visible.sort((a, b) => Math.hypot(a.wp[0] - state.bomb.x, a.wp[1] - state.bomb.z) - Math.hypot(b.wp[0] - state.bomb.x, b.wp[1] - state.bomb.z));
                   return visible[0].idx;
                 }
+                if (state.gameMode === 'hostage' && bot.team === 'ct') {
+                  const escorting = state.hostages.some((h) => !h.rescued && h.followingId === bot.id);
+                  const goal = escorting && m.rescueZone
+                    ? m.rescueZone
+                    : state.hostages.find((h) => !h.rescued && !h.followingId);
+                  if (goal) {
+                    visible.sort((a, b) => Math.hypot(a.wp[0] - goal.x, a.wp[1] - goal.z) - Math.hypot(b.wp[0] - goal.x, b.wp[1] - goal.z));
+                    return visible[0].idx;
+                  }
+                }
                 // Pick among top visible routes with tactical variety (avoids immediate backtracking)
                 const filtered = visible.filter((v) => v.idx !== bot.prevWpIdx);
                 const pool = filtered.length ? filtered : visible;
@@ -4346,7 +4849,7 @@
               if (state.phase === 'lobby') renderLobbyModal();
               if (state.isHost) {
                 netPublish('sync_meta', {
-                  mapId: state.mapId, phase: state.phase, roundNum: state.roundNum,
+                  mapId: state.mapId, gameMode: state.gameMode, phase: state.phase, roundNum: state.roundNum,
                   scoreCT: state.scoreCT, scoreT: state.scoreT,
                   humans: Object.values(state.players).filter((p) => !p.isBot).map((p) => ({ id: p.id, name: p.name, team: p.team }))
                 });
@@ -4354,13 +4857,14 @@
             }
           } else if (sub === 'sync_meta' && !state.isHost) {
             state.mapId = msg.mapId || state.mapId;
+            if (msg.gameMode && GAME_MODES[msg.gameMode]) state.gameMode = msg.gameMode;
             state.scoreCT = msg.scoreCT || 0; state.scoreT = msg.scoreT || 0; state.roundNum = msg.roundNum || 1;
             (msg.humans || []).forEach((h) => {
               if (!state.players[h.id]) addPlayerEntity({ id: h.id, name: h.name, team: h.team, isBot: false });
             });
             if (msg.phase === 'playing' && state.phase === 'lobby') {
               clearInterval(lobbyCountdownInt);
-              startMatch(state.mapId, getLocalPlayer().team, 'online');
+              startMatch(state.mapId, getLocalPlayer().team, 'online', state.gameMode);
             } else if (state.phase === 'lobby') renderLobbyModal();
           } else if (sub === 'pos' && msg.id && msg.id !== myId) {
             let p = state.players[msg.id];
@@ -4396,10 +4900,17 @@
               if (bombMesh) bombMesh.visible = false;
               if (!state.isHost) finishRound('ct', 'Бомба обезврежена');
             }
+          } else if (sub === 'hostage') {
+            const h = state.hostages[msg.id];
+            if (h) {
+              if (msg.act === 'follow') h.followingId = msg.by;
+              else if (msg.act === 'rescue') rescueHostage(h, msg.by);
+            }
           } else if (sub === 'round' && !state.isHost) {
             state.scoreCT = msg.scoreCT; state.scoreT = msg.scoreT; state.roundNum = msg.roundNum;
+            if (msg.gameMode && GAME_MODES[msg.gameMode]) state.gameMode = msg.gameMode;
             if (msg.type === 'start') {
-              if (state.phase === 'lobby') startMatch(msg.mapId || state.mapId, getLocalPlayer().team, 'online');
+              if (state.phase === 'lobby') startMatch(msg.mapId || state.mapId, getLocalPlayer().team, 'online', state.gameMode);
               else startRound(false);
             } else if (msg.type === 'end') finishRound(msg.winner, msg.reason);
           } else if (sub === 'chat' && msg.text) {
@@ -4415,7 +4926,7 @@
             if (!mqttClient || !mqttClient.connected) return;
             const humans = Object.values(state.players).filter((p) => !p.isBot).length;
             mqttClient.publish(`${MM_PREFIX}/mm/rooms/${roomId}`, JSON.stringify({
-              roomId, mapId: state.mapId, players: humans, ts: Date.now()
+              roomId, mapId: state.mapId, gameMode: state.gameMode, players: humans, ts: Date.now()
             }), { retain: true });
           };
           announce();
@@ -4426,24 +4937,29 @@
       function startQuickMatchmaking() {
         save.playerName = (document.getElementById('inp-nick')?.value || save.playerName).trim().slice(0, 14) || 'Player';
         persistSave();
+        state.gameMode = save.gameMode || 'bomb';
+        if (state.gameMode === 'hostage') save.mapId = 'office';
+        const modeName = GAME_MODES[state.gameMode]?.name || 'Закладка бомбы';
         mmRooms = {};
         showModal(`
-          <div class="logo-title" style="font-size:24px;">🔍 ПОДБОР СЕТЕВОГО МАТЧА</div>
+          <div class="logo-title" style="font-size:24px;">🔍 ПОДБОР: ${escapeHtml(modeName)}</div>
           <div class="status-line" id="mm-status">Подключение к серверам матчмейкинга…</div>
-          <div class="sub-txt">Ищем открытые матчи. Если свободных нет — создадим новый матч, куда смогут подключаться другие игроки!</div>
+          <div class="sub-txt">Ищем открытые матчи в выбранном режиме. Если свободных нет — создадим новый матч!</div>
           <button type="button" class="btn-main sec" id="mm-cancel">Отмена</button>
         `, true);
         document.getElementById('mm-cancel').onclick = () => { disconnectNet(); showMainMenu(); };
 
         connectMqtt(() => {
           const st = document.getElementById('mm-status');
-          if (st) st.textContent = 'Поиск открытых матчей…';
+          if (st) st.textContent = `Поиск открытых матчей (${modeName})…`;
           mqttClient.subscribe(`${MM_PREFIX}/mm/rooms/+`);
           mqttClient.on('message', (topic, payload) => {
             if (!topic.startsWith(`${MM_PREFIX}/mm/rooms/`)) return;
             try {
               const obj = JSON.parse(payload.toString('utf8'));
-              if (obj && obj.roomId && Date.now() - (obj.ts || 0) < 22000 && (obj.players || 0) < 10) mmRooms[obj.roomId] = obj;
+              if (obj && obj.roomId && Date.now() - (obj.ts || 0) < 22000 && (obj.players || 0) < 10 && (obj.gameMode || 'bomb') === state.gameMode) {
+                mmRooms[obj.roomId] = obj;
+              }
             } catch (e) {}
           });
 
@@ -4454,7 +4970,7 @@
             if (open.length > 0) {
               const pick = open[0];
               state.isHost = false;
-              state.mapId = pick.mapId || 'dust';
+              state.mapId = pick.mapId || (state.gameMode === 'hostage' ? 'office' : 'dust');
               addPlayerEntity({ id: myId, name: save.playerName, team: pick.players % 2 === 0 ? 'ct' : 't', isBot: false });
               state.phase = 'lobby';
               attachRoomHandlers(pick.roomId, false);
@@ -4462,7 +4978,7 @@
             } else {
               const newCode = String(1000 + Math.floor(Math.random() * 9000));
               state.isHost = true;
-              state.mapId = save.mapId || 'dust';
+              state.mapId = state.gameMode === 'hostage' ? 'office' : (save.mapId || 'dust');
               addPlayerEntity({ id: myId, name: save.playerName, team: save.team || 'ct', isBot: false });
               state.phase = 'lobby';
               attachRoomHandlers(newCode, true);
@@ -4503,9 +5019,10 @@
           </div>
         `).join('');
         const mapName = MAPS[state.mapId]?.name || state.mapId;
+        const modeTitle = GAME_MODES[state.gameMode]?.name || 'Закладка бомбы';
 
         showModal(`
-          <div class="logo-title" style="font-size:24px;">🌐 СЕТЕВОЕ ЛОББИ</div>
+          <div class="logo-title" style="font-size:24px;">🌐 СЕТЕВОЕ ЛОББИ • ${escapeHtml(modeTitle)}</div>
           <div class="code-badge">${escapeHtml(state.roomId)}</div>
           <div class="status-line">Карта: ${escapeHtml(mapName)} • Игроков: ${humans.length} / 10 (остальные слоты — боты)</div>
           <div class="lobby-players">${rows}</div>
@@ -4554,7 +5071,9 @@
         const lp = getLocalPlayer();
         document.getElementById('score-ct').textContent = state.scoreCT;
         document.getElementById('score-t').textContent = state.scoreT;
-        document.getElementById('hud-round-info').textContent = `Раунд ${state.roundNum} • До ${WIN_ROUNDS}`;
+        const mInfo = GAME_MODES[state.gameMode];
+        const hostTxt = state.gameMode === 'hostage' ? ` • 🏃 ${state.hostagesRescued}/2` : '';
+        document.getElementById('hud-round-info').textContent = `Раунд ${state.roundNum} • До ${getWinRounds()}${hostTxt}`;
 
         const timerEl = document.getElementById('hud-timer');
         const tVal = state.bomb.planted ? state.bomb.timer : state.roundTimer;
@@ -4568,7 +5087,7 @@
         document.getElementById('dots-ct').innerHTML = ctPlayers.map((p) => `<span class="dot ct ${p.alive ? 'on' : ''}"></span>`).join('');
         document.getElementById('dots-t').innerHTML = tPlayers.map((p) => `<span class="dot t ${p.alive ? 'on' : ''}"></span>`).join('');
 
-        radarMeta.textContent = `${MAPS[state.mapId]?.name.split(' ')[0] || ''} • ${state.mode === 'online' ? `#${state.roomId}` : 'Боты'}`;
+        radarMeta.textContent = `${MAPS[state.mapId]?.name.split(' ')[0] || ''} • ${mInfo?.short || 'Бомба'} • ${state.mode === 'online' ? `#${state.roomId}` : 'Боты'}`;
 
         if (!lp) return;
         const hpEl = document.getElementById('hud-hp');
@@ -4630,12 +5149,25 @@
         });
 
         rctx.font = 'bold 10px sans-serif'; rctx.textAlign = 'center'; rctx.textBaseline = 'middle';
-        Object.entries(m.sites).forEach(([k, s]) => {
-          rctx.fillStyle = 'rgba(245,158,11,0.28)';
-          rctx.beginPath(); rctx.arc(toX(s.x), toY(s.z), s.r * scale, 0, Math.PI * 2); rctx.fill();
-          rctx.fillStyle = '#fde68a';
-          rctx.fillText(k, toX(s.x), toY(s.z));
-        });
+        if (state.gameMode === 'hostage' && m.rescueZone) {
+          const rz = m.rescueZone;
+          rctx.fillStyle = 'rgba(34, 197, 94, 0.30)';
+          rctx.beginPath(); rctx.arc(toX(rz.x), toY(rz.z), rz.r * scale, 0, Math.PI * 2); rctx.fill();
+          rctx.fillStyle = '#86efac';
+          rctx.fillText('R', toX(rz.x), toY(rz.z));
+          state.hostages.forEach((h) => {
+            if (h.rescued) return;
+            rctx.fillStyle = h.followingId ? '#4ade80' : '#facc15';
+            rctx.beginPath(); rctx.arc(toX(h.x), toY(h.z), 3.6, 0, Math.PI * 2); rctx.fill();
+          });
+        } else {
+          Object.entries(m.sites).forEach(([k, s]) => {
+            rctx.fillStyle = 'rgba(245,158,11,0.28)';
+            rctx.beginPath(); rctx.arc(toX(s.x), toY(s.z), s.r * scale, 0, Math.PI * 2); rctx.fill();
+            rctx.fillStyle = '#fde68a';
+            rctx.fillText(k, toX(s.x), toY(s.z));
+          });
+        }
 
         if (state.bomb.planted) {
           rctx.fillStyle = '#ff2424';
@@ -4652,7 +5184,9 @@
       }
 
       function renderScoreboard() {
-        document.getElementById('sb-title').textContent = `Strike Force 3D — ${MAPS[state.mapId]?.name || ''}`;
+        const mName = GAME_MODES[state.gameMode]?.short || 'Бомба';
+        document.getElementById('sb-title').textContent = `Strike Force 3D — ${MAPS[state.mapId]?.name || ''} (${mName})`;
+        document.getElementById('sb-sub').textContent = `До ${getWinRounds()} побед`;
         document.getElementById('sb-ct-score').textContent = state.scoreCT;
         document.getElementById('sb-t-score').textContent = state.scoreT;
         const fill = (team, tbodyId) => {
@@ -4681,27 +5215,57 @@
         scoreboard.classList.add('hidden');
         if (document.pointerLockElement) document.exitPointerLock();
 
-        const mapCards = Object.values(MAPS).map((m) => `
-          <button type="button" class="opt-card ${save.mapId === m.id ? 'active' : ''}" data-map="${m.id}">
-            <b>${m.name}</b>
-            <span>${m.desc}</span>
-          </button>
-        `).join('');
+        const wins = save.wins || 0;
+        const compUnlocked = wins >= 3;
+        if (save.gameMode === 'competitive' && !compUnlocked) save.gameMode = 'bomb';
+        if (save.gameMode === 'hostage') save.mapId = 'office';
+        state.gameMode = save.gameMode || 'bomb';
+        state.mapId = save.mapId || 'dust';
+        const isHostageMode = save.gameMode === 'hostage';
+        const isCompMode = save.gameMode === 'competitive';
+
+        const modeCards = Object.values(GAME_MODES).map((gm) => {
+          const locked = gm.reqWins && wins < gm.reqWins;
+          const active = save.gameMode === gm.id;
+          const badge = locked
+            ? `🔒 Нужно ${gm.reqWins} победы (${wins}/${gm.reqWins})`
+            : (gm.onlineOnly ? '🌐 Только онлайн • До 10 раундов' : (gm.onlyMap ? '🏢 Только cs_office' : 'Все 4 карты • Боты и Онлайн'));
+          return `
+            <button type="button" class="opt-card ${active ? 'active' : ''}" data-gmode="${gm.id}" style="${locked ? 'opacity:0.65;border-style:dashed;' : ''}">
+              <b style="color:${locked ? '#94a3b8' : (gm.id === 'competitive' ? '#fbbf24' : '#fff')}">${locked ? '🔒 ' : ''}${gm.name}</b>
+              <span>${badge}</span>
+            </button>
+          `;
+        }).join('');
+
+        const mapCards = Object.values(MAPS).map((m) => {
+          const disabledMap = isHostageMode && m.id !== 'office';
+          return `
+            <button type="button" class="opt-card ${save.mapId === m.id ? 'active' : ''}" data-map="${m.id}" ${disabledMap ? 'disabled style="opacity:0.35;cursor:not-allowed;"' : ''}>
+              <b>${m.name}</b>
+              <span>${disabledMap ? 'Только для Закладки бомбы / Соревн.' : m.desc}</span>
+            </button>
+          `;
+        }).join('');
 
         showModal(`
           <div class="m-top">
             <div>
               <div class="logo-title">STRIKE FORCE 3D • CS 1.6</div>
-              <span class="device-badge">💻 Для ПК • 3D-шутер от первого лица (Мышь + WASD)</span>
+              <span class="device-badge">💻 Для ПК • 🏆 Побед: ${wins}${compUnlocked ? ' • ' + getCompRank(save.compRating || 1000) : ` (${wins}/3 до Соревновательного)`}</span>
             </div>
             <a class="back-btn" href="../../index.html">← На сайт</a>
           </div>
           <div class="sub-txt">
-            Тактический 3D-шутер в духе Counter-Strike 1.6: 4 культовые карты (de_dust2, de_inferno, cs_office, de_nuke), отдельные 3D-модели Спецназа (CT SAS) и Террористов (T Phoenix), CS-модели оружия с руками, анимация перезарядки (R), прицеливание со всех видов оружия (ПКМ), кровь, боты и сетевой подбор матчей!
+            Тактический 3D-шутер: 4 детализированные карты с улицами и комнатами, Спецназ (SAS) и Террористы (Phoenix), реальные звуки и CS-оружие, 3 режима игры (Бомба, Заложники на cs_office, Соревновательный онлайн)!
           </div>
-          <div id="glb-load-status" class="status-line" style="margin:-6px 0 10px;text-align:left;">⏳ Загрузка 3D-моделей Спецназа, Террористов и оружия: ${coreLoadedCount} / ${coreTotalCount}…</div>
+          <div id="glb-load-status" class="status-line" style="margin:-6px 0 8px;text-align:left;">⏳ Загрузка 3D-моделей Спецназа, Террористов и оружия: ${coreLoadedCount} / ${coreTotalCount}…</div>
+          <div id="mode-warn" class="status-line" style="display:none;color:#fbbf24;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.45);border-radius:8px;padding:6px 10px;margin:0 0 8px;"></div>
 
-          <div class="row-2">
+          <label class="sec-lbl">Выберите режим игры (3 режима):</label>
+          <div class="row-3">${modeCards}</div>
+
+          <div class="row-2" style="margin-top:8px;">
             <div>
               <label class="sec-lbl">Ваш никнейм:</label>
               <input type="text" id="inp-nick" class="inp-txt" maxlength="14" value="${escapeHtml(save.playerName)}" />
@@ -4722,20 +5286,24 @@
           <div class="row-2">
             <button type="button" class="opt-card ${save.team === 'ct' ? 'active' : ''}" data-team="ct">
               <b style="color:#38bdf8;">🛡️ Спецназ (CT)</b>
-              <span>Охраняйте точки A и B, обезвреживайте бомбу C4</span>
+              <span>${isHostageMode ? 'Спасите 2 заложников из офиса и доведите их до зелёной зоны CT' : 'Охраняйте точки A и B, обезвреживайте бомбу C4'}</span>
             </button>
             <button type="button" class="opt-card t-card ${save.team === 't' ? 'active' : ''}" data-team="t">
               <b style="color:#f59e0b;">🔥 Террористы (T)</b>
-              <span>Прорывайтесь на A или B и устанавливайте C4</span>
+              <span>${isHostageMode ? 'Удерживайте заложников в офисе до конца раунда' : 'Прорывайтесь на A или B и устанавливайте C4'}</span>
             </button>
           </div>
 
-          <label class="sec-lbl">Выберите карту (4 карты CS 1.6):</label>
+          <label class="sec-lbl">Выберите карту ${isHostageMode ? '(для Заложников доступна только cs_office)' : '(4 карты CS 1.6)'}:</label>
           <div class="row-4">${mapCards}</div>
 
-          <div class="row-2" style="margin-top:16px;">
-            <button type="button" class="btn-main green" id="btn-play-bots">▶ Играть с ботами (5×5)</button>
-            <button type="button" class="btn-main orange" id="btn-play-mm">🌐 Поиск сетевого матча</button>
+          <div class="row-2" style="margin-top:14px;">
+            <button type="button" class="btn-main ${isCompMode ? 'sec' : 'green'}" id="btn-play-bots" ${isCompMode ? 'disabled style="opacity:0.48;cursor:not-allowed;"' : ''}>
+              ${isCompMode ? '🔒 Соревновательный доступен только в онлайне' : '▶ Играть с ботами (5×5)'}
+            </button>
+            <button type="button" class="btn-main orange" id="btn-play-mm">
+              ${isCompMode ? '🏆 Поиск соревновательного матча' : '🌐 Поиск сетевого матча'}
+            </button>
           </div>
 
           <div class="row-2" style="margin-top:9px;">
@@ -4751,9 +5319,32 @@
           const v = document.getElementById('inp-nick').value.trim();
           if (v) { save.playerName = v.slice(0, 14); persistSave(); }
         };
+        modalBox.querySelectorAll('[data-gmode]').forEach((b) => {
+          b.onclick = () => {
+            const gm = GAME_MODES[b.dataset.gmode];
+            if (!gm) return;
+            if (gm.reqWins && (save.wins || 0) < gm.reqWins) {
+              const wEl = document.getElementById('mode-warn');
+              if (wEl) {
+                wEl.textContent = `🔒 Соревновательный режим откроется после 3 выигранных каток! Сейчас побед: ${save.wins || 0} / 3 (играйте в Закладку бомбы или Заложников).`;
+                wEl.style.display = 'block';
+              }
+              return;
+            }
+            save.gameMode = gm.id;
+            if (gm.onlyMap) save.mapId = gm.onlyMap;
+            state.gameMode = save.gameMode;
+            state.mapId = save.mapId;
+            persistSave();
+            buildMap(save.mapId);
+            showMainMenu();
+          };
+        });
         modalBox.querySelectorAll('[data-map]').forEach((b) => {
           b.onclick = () => {
+            if (b.disabled) return;
             save.mapId = b.dataset.map; persistSave();
+            state.mapId = save.mapId;
             modalBox.querySelectorAll('[data-map]').forEach((x) => x.classList.toggle('active', x === b));
             buildMap(save.mapId);
           };
@@ -4771,12 +5362,13 @@
           };
         });
         document.getElementById('btn-play-bots').onclick = () => {
-          syncNick(); state.isHost = true; state.diff = save.diff;
-          startMatch(save.mapId, save.team, 'offline');
+          if (save.gameMode === 'competitive') return;
+          syncNick(); state.isHost = true; state.diff = save.diff; state.gameMode = save.gameMode;
+          startMatch(save.mapId, save.team, 'offline', save.gameMode);
         };
-        document.getElementById('btn-play-mm').onclick = () => { syncNick(); state.diff = save.diff; startQuickMatchmaking(); };
+        document.getElementById('btn-play-mm').onclick = () => { syncNick(); state.diff = save.diff; state.gameMode = save.gameMode; startQuickMatchmaking(); };
         document.getElementById('btn-create-room').onclick = () => {
-          syncNick(); state.mapId = save.mapId; state.diff = save.diff;
+          syncNick(); state.mapId = save.mapId; state.diff = save.diff; state.gameMode = save.gameMode;
           openRoomLobby(String(1000 + Math.floor(Math.random() * 9000)), true);
         };
         document.getElementById('btn-join-room').onclick = () => {
@@ -4871,19 +5463,39 @@
       function showMatchEndModal() {
         state.phase = 'match_end';
         if (document.pointerLockElement) document.exitPointerLock();
-        const ctWon = state.scoreCT >= WIN_ROUNDS;
+        const winTarget = getWinRounds();
+        const ctWon = state.scoreCT >= winTarget;
         const lp = getLocalPlayer();
         const myWin = lp && ((ctWon && lp.team === 'ct') || (!ctWon && lp.team === 't'));
+        let unlockMsg = '';
+        if (!state.matchWinCounted) {
+          state.matchWinCounted = true;
+          if (myWin) {
+            const prevWins = save.wins || 0;
+            save.wins = prevWins + 1;
+            if (state.gameMode === 'competitive') save.compRating = (save.compRating || 1000) + 45;
+            persistSave();
+            if (prevWins < 3 && save.wins >= 3) unlockMsg = '🎉 ПОЗДРАВЛЯЕМ! Соревновательный режим (Онлайн) ОТКРЫТ!';
+            else if (save.wins < 3) unlockMsg = `🏆 Побед до Соревновательного режима: ${save.wins} / 3`;
+          } else if (state.gameMode === 'competitive') {
+            save.compRating = Math.max(600, (save.compRating || 1000) - 20);
+            persistSave();
+          }
+        }
+        const rankLine = state.gameMode === 'competitive'
+          ? `<div class="status-line">Рейтинг: ${save.compRating || 1000} (${getCompRank(save.compRating || 1000)})</div>`
+          : (unlockMsg ? `<div class="status-line" style="color:#4ade80;">${unlockMsg}</div>` : '');
         showModal(`
           <div class="logo-title" style="font-size:28px;">${myWin ? '🏆 ПОБЕДА В МАТЧЕ!' : 'МАТЧ ОКОНЧЕН'}</div>
           <div class="sub-txt" style="font-size:17px;font-weight:900;color:#fff;">
             <span style="color:#38bdf8;">Спецназ ${state.scoreCT}</span> : <span style="color:#f59e0b;">${state.scoreT} Террористы</span>
           </div>
-          <div class="sub-txt">Ваша статистика: <b>${lp ? lp.kills : 0}</b> фрагов / <b>${lp ? lp.deaths : 0}</b> смертей</div>
+          ${rankLine}
+          <div class="sub-txt">Ваша статистика: <b>${lp ? lp.kills : 0}</b> фрагов / <b>${lp ? lp.deaths : 0}</b> смертей • Всего побед: <b>${save.wins || 0}</b></div>
           <button type="button" class="btn-main green" id="me-again">↻ Сыграть ещё матч</button>
           <button type="button" class="btn-main sec" style="margin-top:8px;" id="me-menu">🏠 В главное меню</button>
         `, true);
-        document.getElementById('me-again').onclick = () => startMatch(state.mapId, lp ? lp.team : save.team, state.mode);
+        document.getElementById('me-again').onclick = () => startMatch(state.mapId, lp ? lp.team : save.team, state.mode, state.gameMode);
         document.getElementById('me-menu').onclick = () => { disconnectNet(); showMainMenu(); };
       }
 
@@ -5002,12 +5614,15 @@
               }
             } else {
               state.roundTimer -= dt;
-              if (state.roundTimer <= 0 && state.isHost) finishRound('ct', 'Время раунда вышло');
+              if (state.roundTimer <= 0 && state.isHost) {
+                if (state.gameMode === 'hostage') finishRound('t', 'Время вышло — заложники не спасены');
+                else finishRound('ct', 'Время раунда вышло');
+              }
             }
           } else if (state.phase === 'round_end') {
             state.roundEndTimer -= dt;
             if (state.roundEndTimer <= 0) {
-              if (state.scoreCT >= WIN_ROUNDS || state.scoreT >= WIN_ROUNDS) showMatchEndModal();
+              if (state.scoreCT >= getWinRounds() || state.scoreT >= getWinRounds()) showMatchEndModal();
               else if (state.isHost) { state.roundNum++; startRound(false); }
             }
           }
@@ -5074,9 +5689,31 @@
               reloadHud.classList.add('hidden');
             }
 
-            // Bomb plant / defuse
+            // Bomb plant/defuse OR Hostage Rescue interaction ([E])
             let promptMsg = '', prog = 0;
-            if (lp.team === 't' && !state.bomb.planted) {
+            if (state.gameMode === 'hostage') {
+              if (lp.team === 'ct') {
+                const nearH = state.hostages.find((h) => !h.rescued && !h.followingId && Math.hypot(lp.x - h.x, lp.z - h.z) <= 3.6);
+                const carrying = state.hostages.some((h) => !h.rescued && h.followingId === myId);
+                if (nearH) {
+                  promptMsg = 'Удерживайте [E], чтобы повести заложника в зону спасения';
+                  if (keys['KeyE']) {
+                    state.rescueProgress += dt / 1.25; prog = state.rescueProgress;
+                    if (state.rescueProgress >= 1) {
+                      state.rescueProgress = 0;
+                      nearH.followingId = myId;
+                      lp.money = Math.min(16000, lp.money + 300);
+                      sfx.buy();
+                      showBanner('🏃 ЗАЛОЖНИК ИДЁТ ЗА ВАМИ! Ведите в зелёную зону CT!', 3.2);
+                      if (state.mode === 'online') netPublish('hostage', { act: 'follow', id: nearH.id, by: myId });
+                    }
+                  } else state.rescueProgress = 0;
+                } else {
+                  state.rescueProgress = 0;
+                  if (carrying) promptMsg = '🏃 Ведите заложника в зелёную Зону спасения (парковка CT)!';
+                }
+              }
+            } else if (lp.team === 't' && !state.bomb.planted) {
               let inSite = null;
               Object.entries(m.sites).forEach(([k, s]) => { if (Math.hypot(lp.x - s.x, lp.z - s.z) <= s.r) inSite = k; });
               if (inSite) {
@@ -5214,6 +5851,48 @@
 
           updateBots(dt);
 
+          // Update Hostages (follow CT rescuer, auto-pickup by CT bots, check Rescue Zone!)
+          if (state.gameMode === 'hostage' && state.hostages.length) {
+            const rz = m.rescueZone;
+            state.hostages.forEach((h) => {
+              if (h.rescued) return;
+              // Allow alive CT bots to pick up unattended hostages
+              if (!h.followingId && state.isHost) {
+                const ctBot = Object.values(state.players).find((p) => p.isBot && p.alive && p.team === 'ct' && Math.hypot(p.x - h.x, p.z - h.z) < 3.0);
+                if (ctBot) h.followingId = ctBot.id;
+              }
+              if (h.followingId) {
+                const carrier = state.players[h.followingId];
+                if (!carrier || !carrier.alive) {
+                  h.followingId = null;
+                } else {
+                  const dx = carrier.x - h.x, dz = carrier.z - h.z;
+                  const dist = Math.hypot(dx, dz);
+                  if (dist > 1.85) {
+                    const spd = Math.min(6.4, dist * 2.8);
+                    const np = new THREE.Vector3(h.x + (dx / dist) * spd * dt, 0, h.z + (dz / dist) * spd * dt);
+                    resolveCollisions(np, 0.42);
+                    h.x = np.x; h.z = np.z;
+                    h.yaw = smoothAngle(h.yaw, Math.atan2(-dx, -dz), dt * 8);
+                    h.walkAnim += dt * 9;
+                  }
+                  if (rz && Math.hypot(h.x - rz.x, h.z - rz.z) <= rz.r) {
+                    rescueHostage(h, carrier.id);
+                  }
+                }
+              }
+              if (h.mesh && !h.rescued) {
+                h.mesh.position.set(h.x, 0, h.z);
+                h.mesh.rotation.y = h.yaw;
+                const sw = h.followingId ? Math.sin(h.walkAnim) * 0.4 : 0;
+                if (h.mesh.userData.legL) {
+                  h.mesh.userData.legL.rotation.x = sw;
+                  h.mesh.userData.legR.rotation.x = -sw;
+                }
+              }
+            });
+          }
+
           // Update real rigged .glb soldiers (AnimationMixer) & fallback actors + death collapse!
           Object.values(state.players).forEach((p) => {
             if (!p.mesh) return;
@@ -5236,7 +5915,17 @@
                   ud.curAnim = want;
                 }
                 ud.mixer.update(dt);
-                if (ud.gunHolder) ud.gunHolder.position.z = -0.36 + ud.recoilT * 0.45;
+                if (ud.gunHolder) {
+                  if (ud.rHandBone) {
+                    const hp = new THREE.Vector3();
+                    ud.rHandBone.getWorldPosition(hp);
+                    ud.bodyPivot.worldToLocal(hp);
+                    ud.gunHolder.position.set(hp.x, hp.y + 0.04, hp.z - 0.16 + ud.recoilT * 0.25);
+                    if (ud.worldFlash) ud.worldFlash.position.set(hp.x, hp.y + 0.06, hp.z - 0.65);
+                  } else {
+                    ud.gunHolder.position.z = -0.44 + ud.recoilT * 0.35;
+                  }
+                }
               } else if (ud.legL && ud.legR) {
                 const swing = Math.sin(p.walkAnim) * 0.44;
                 ud.legL.rotation.x = swing;
@@ -5367,6 +6056,21 @@
           const ang = now * 0.00014;
           camera.position.set(Math.sin(ang) * 44, 24, Math.cos(ang) * 44);
           camera.lookAt(0, 3, 0);
+        }
+
+        // Animate atmospheric particles (falling snow on Office, desert sand, embers, industrial mist!)
+        if (ambientParticles) {
+          const posArr = ambientParticles.geometry.attributes.position.array;
+          const isSnow = ambientParticleStyle === 'office';
+          const fallSpd = isSnow ? 2.4 : 0.35;
+          const driftSpd = isSnow ? 0.55 : 1.1;
+          for (let i = 0; i < posArr.length; i += 3) {
+            posArr[i]     += driftSpd * dt;
+            posArr[i + 1] -= fallSpd * dt;
+            if (posArr[i] > 47) posArr[i] = -47;
+            if (posArr[i + 1] < 0.3) posArr[i + 1] = 24;
+          }
+          ambientParticles.geometry.attributes.position.needsUpdate = true;
         }
 
         renderer.render(scene, camera);
