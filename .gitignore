@@ -1,5 +1,6 @@
 # Распакованные копии для сборки архивов не нужны на GitHub Pages (сайт раздаёт только .zip)
 downloads/logistics-inc/
 downloads/snake/
+downloads/slovi-blok/
 .DS_Store
 Thumbs.db

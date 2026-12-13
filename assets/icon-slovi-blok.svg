@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1e1b4b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="c1" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#0284c7"/>
+    </linearGradient>
+    <linearGradient id="c2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+    <linearGradient id="c3" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fb7185"/>
+      <stop offset="100%" stop-color="#e11d48"/>
+    </linearGradient>
+    <linearGradient id="c4" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#4ade80"/>
+      <stop offset="100%" stop-color="#16a34a"/>
+    </linearGradient>
+    <linearGradient id="c5" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#c084fc"/>
+      <stop offset="100%" stop-color="#7c3aed"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#bg)"/>
+  <!-- Row 1 -->
+  <rect x="11" y="11" width="13" height="13" rx="3" fill="url(#c1)" stroke="#bae6fd" stroke-width="1"/>
+  <rect x="26" y="11" width="13" height="13" rx="3" fill="url(#c1)" stroke="#bae6fd" stroke-width="1"/>
+  <rect x="41" y="11" width="13" height="13" rx="3" fill="url(#c2)" stroke="#fef08a" stroke-width="1"/>
+  <!-- Row 2 -->
+  <rect x="11" y="26" width="13" height="13" rx="3" fill="url(#c3)" stroke="#fecdd3" stroke-width="1"/>
+  <rect x="26" y="26" width="13" height="13" rx="3" fill="url(#c1)" stroke="#bae6fd" stroke-width="1"/>
+  <rect x="41" y="26" width="13" height="13" rx="3" fill="url(#c4)" stroke="#bbf7d0" stroke-width="1"/>
+  <!-- Row 3 -->
+  <rect x="11" y="41" width="13" height="13" rx="3" fill="url(#c3)" stroke="#fecdd3" stroke-width="1"/>
+  <rect x="26" y="41" width="13" height="13" rx="3" fill="url(#c5)" stroke="#e9d5ff" stroke-width="1"/>
+  <rect x="41" y="41" width="13" height="13" rx="3" fill="url(#c4)" stroke="#bbf7d0" stroke-width="1"/>
+  <!-- Sparkle -->
+  <path d="M47 13 L48.3 16.2 L51.5 17.5 L48.3 18.8 L47 22 L45.7 18.8 L42.5 17.5 L45.7 16.2 Z" fill="#ffffff" opacity="0.9"/>
+</svg>

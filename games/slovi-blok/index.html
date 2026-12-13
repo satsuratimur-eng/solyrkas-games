@@ -1,0 +1,1866 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Слови Блок — Головоломка в стиле Block Blast</title>
+  <link rel="icon" type="image/svg+xml" href="../../assets/icon-slovi-blok.svg" />
+  <style>
+    :root {
+      --bg-1: #0c1426;
+      --bg-2: #172546;
+      --panel: rgba(15, 25, 46, 0.92);
+      --border: rgba(125, 211, 252, 0.22);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --gold: #fbbf24;
+      --green: #34d399;
+      --pink: #fb7185;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      font-family: Inter, 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 50% 0%, var(--bg-2) 0%, var(--bg-1) 70%, #070c17 100%);
+      color: var(--text);
+      touch-action: none;
+    }
+    #app {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    /* TOP BAR */
+    #top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      z-index: 10;
+      flex-wrap: wrap;
+    }
+    .top-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .back-link {
+      text-decoration: none;
+      color: #cbd5e1;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 6px 10px;
+      font-size: 12.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      transition: 0.15s ease;
+    }
+    .back-link:hover {
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .brand-title {
+      font-weight: 900;
+      font-size: 15px;
+      letter-spacing: 0.5px;
+      background: linear-gradient(90deg, #38bdf8, #c084fc, #fbbf24);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      white-space: nowrap;
+    }
+    .device-pill {
+      font-size: 11px;
+      font-weight: 800;
+      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.15);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .top-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .icon-btn {
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 9px;
+      padding: 6px 10px;
+      font-size: 12.5px;
+      font-weight: 750;
+      cursor: pointer;
+      transition: 0.12s ease;
+      font-family: inherit;
+    }
+    .icon-btn:hover {
+      border-color: var(--accent);
+      filter: brightness(1.1);
+    }
+    .icon-btn:active { transform: scale(0.95); }
+    .icon-btn.accent {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: rgba(56, 189, 248, 0.48);
+      color: #bae6fd;
+    }
+    .icon-btn.pulse {
+      animation: pulseGlow 1s infinite ease-in-out;
+      border-color: var(--gold);
+      color: #fef08a;
+      background: rgba(245, 158, 11, 0.22);
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.5); }
+      50% { box-shadow: 0 0 16px 3px rgba(251, 191, 36, 0.55); }
+    }
+
+    /* HUD BAR */
+    #hud-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 8px 12px 2px;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+      z-index: 5;
+    }
+    .stat-card {
+      background: rgba(15, 25, 46, 0.8);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 6px 14px;
+      min-width: 108px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .stat-label {
+      font-size: 10.5px;
+      font-weight: 750;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--muted);
+    }
+    .stat-val {
+      font-size: 21px;
+      font-weight: 900;
+      line-height: 1.15;
+      color: #fff;
+    }
+    .stat-val.gold { color: var(--gold); }
+    .stat-val.combo { color: #fb7185; }
+    .stat-val.goal { color: #34d399; font-size: 17px; }
+    .hidden { display: none !important; }
+
+    /* STAGE */
+    #stage-wrap {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* BOTTOM BAR */
+    #bottom-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 6px 12px 10px;
+      flex-shrink: 0;
+      z-index: 5;
+    }
+    .shuffle-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.2), rgba(139, 92, 246, 0.22));
+      border: 1px solid rgba(125, 211, 252, 0.42);
+      color: #e0f2fe;
+      border-radius: 12px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      font-family: inherit;
+      transition: 0.14s ease;
+    }
+    .shuffle-btn:hover:not(:disabled) {
+      filter: brightness(1.15);
+      transform: translateY(-1px);
+    }
+    .shuffle-btn:disabled {
+      opacity: 0.42;
+      cursor: default;
+    }
+    .hint-pill {
+      font-size: 12px;
+      color: var(--muted);
+      background: rgba(15, 25, 46, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      padding: 7px 12px;
+      border-radius: 11px;
+      text-align: center;
+    }
+
+    /* OVERLAY / MODAL */
+    #overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 10, 20, 0.78);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 30;
+    }
+    .modal {
+      width: min(440px, 100%);
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, #16243d 0%, #0e182a 100%);
+      border: 1px solid rgba(125, 211, 252, 0.3);
+      border-radius: 22px;
+      padding: 24px 22px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+    }
+    .modal-logo {
+      font-size: 32px;
+      font-weight: 950;
+      letter-spacing: 0.6px;
+      background: linear-gradient(90deg, #38bdf8, #c084fc, #fbbf24);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 6px;
+    }
+    .modal-sub {
+      font-size: 13.5px;
+      color: var(--muted);
+      margin: 8px 0 18px;
+      line-height: 1.45;
+    }
+    .mode-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .mode-card {
+      background: rgba(15, 25, 46, 0.85);
+      border: 2px solid rgba(148, 163, 184, 0.22);
+      border-radius: 14px;
+      padding: 14px 10px;
+      cursor: pointer;
+      color: var(--text);
+      font-family: inherit;
+      transition: 0.14s ease;
+    }
+    .mode-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .mode-card.active {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.16);
+    }
+    .mode-card-title { font-size: 15px; font-weight: 850; margin-bottom: 4px; }
+    .mode-card-desc { font-size: 11.5px; color: var(--muted); }
+    .btn-big {
+      width: 100%;
+      border: none;
+      border-radius: 13px;
+      padding: 13px 18px;
+      font-size: 16px;
+      font-weight: 900;
+      font-family: inherit;
+      cursor: pointer;
+      background: linear-gradient(135deg, #38bdf8, #0284c7);
+      color: #04121e;
+      box-shadow: 0 8px 24px rgba(56, 189, 248, 0.3);
+      transition: 0.12s ease;
+      margin-top: 6px;
+    }
+    .btn-big:hover { filter: brightness(1.08); transform: translateY(-1px); }
+    .btn-big.secondary {
+      background: rgba(30, 41, 59, 0.9);
+      color: #e2e8f0;
+      border: 1px solid var(--border);
+      box-shadow: none;
+      font-size: 14px;
+      padding: 10px 14px;
+      margin-top: 8px;
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 14px 0 18px;
+    }
+    .mini-stat {
+      background: rgba(9, 16, 30, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 12px;
+      padding: 10px 6px;
+    }
+    .mini-stat b { display: block; font-size: 19px; color: #fff; }
+    .mini-stat span { font-size: 11px; color: var(--muted); }
+    .record-badge {
+      display: inline-block;
+      background: rgba(245, 158, 11, 0.18);
+      border: 1px solid rgba(245, 158, 11, 0.5);
+      color: #fde68a;
+      font-size: 12.5px;
+      font-weight: 850;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    .levels-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin: 12px 0 14px;
+    }
+    .lvl-btn {
+      background: rgba(15, 25, 46, 0.9);
+      border: 1px solid var(--border);
+      color: #fff;
+      border-radius: 10px;
+      padding: 10px 0;
+      font-weight: 850;
+      font-size: 14px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .lvl-btn.done {
+      border-color: rgba(52, 211, 153, 0.55);
+      background: rgba(16, 185, 129, 0.18);
+      color: #a7f3d0;
+    }
+    .lvl-btn.current {
+      border-color: var(--gold);
+      background: rgba(245, 158, 11, 0.22);
+      color: #fef08a;
+    }
+    .lvl-btn:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+
+    @media (max-width: 600px) {
+      #top-bar { padding: 6px 8px; }
+      .brand-title { font-size: 13.5px; }
+      .device-pill { display: none; }
+      .stat-card { min-width: 84px; padding: 4px 10px; }
+      .stat-val { font-size: 18px; }
+      .hint-pill { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <header id="top-bar">
+      <div class="top-left">
+        <a class="back-link" href="../../index.html">← На сайт</a>
+        <span class="brand-title">СЛОВИ БЛОК</span>
+        <span class="device-pill">📱💻 Для всех устройств</span>
+      </div>
+      <div class="top-controls">
+        <button class="icon-btn accent" id="btn-mode" title="Режим игры">🎮 Режим</button>
+        <button class="icon-btn" id="btn-theme" title="Сменить тему">🎨 Тема</button>
+        <button class="icon-btn" id="btn-sound" title="Звук">🔊</button>
+        <button class="icon-btn" id="btn-fs" title="Во весь экран">⛶</button>
+        <button class="icon-btn" id="btn-restart" title="Начать заново">↻</button>
+      </div>
+    </header>
+
+    <div id="hud-bar">
+      <div class="stat-card">
+        <span class="stat-label">Счёт</span>
+        <span class="stat-val" id="hud-score">0</span>
+      </div>
+      <div class="stat-card" id="hud-best-card">
+        <span class="stat-label">🏆 Рекорд</span>
+        <span class="stat-val gold" id="hud-best">0</span>
+      </div>
+      <div class="stat-card hidden" id="hud-goal-card">
+        <span class="stat-label" id="hud-goal-label">Уровень 1</span>
+        <span class="stat-val goal" id="hud-goal-val">💎 0 / 5</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">🔥 Комбо</span>
+        <span class="stat-val combo" id="hud-combo">x1</span>
+      </div>
+    </div>
+
+    <main id="stage-wrap">
+      <canvas id="game-canvas"></canvas>
+    </main>
+
+    <footer id="bottom-bar">
+      <button class="shuffle-btn" id="btn-shuffle" title="Заменить 3 текущие фигуры (даётся за каждые 1500 очков)">
+        🔀 Перемешать (<span id="shuffle-count">1</span>)
+      </button>
+      <div class="hint-pill" id="hint-pill">Перетащите фигуру на поле 8×8 • Заполняйте строки и столбцы!</div>
+    </footer>
+  </div>
+
+  <div id="overlay">
+    <div class="modal" id="modal-box"></div>
+  </div>
+
+  <script>
+    (function () {
+      const GRID = 8;
+      const STORAGE_KEY = 'slovi_blok_save_v1';
+
+      // ==================== THEMES ====================
+      const THEMES = [
+        {
+          id: 'neon',
+          name: 'Неоновая ночь',
+          bg1: '#0c1426',
+          bg2: '#172546',
+          boardBg: '#0b1324',
+          boardBorder: '#2a4570',
+          cellBg: '#13203b',
+          cellInner: '#0e192f',
+          trayBg: 'rgba(13, 22, 41, 0.72)',
+          trayBorder: 'rgba(125, 211, 252, 0.2)',
+          palette: [
+            { top: '#38bdf8', main: '#0284c7', dark: '#0369a1', glow: '#7dd3fc' }, // Cyan
+            { top: '#fb7185', main: '#e11d48', dark: '#9f1239', glow: '#fda4af' }, // Coral
+            { top: '#fbbf24', main: '#d97706', dark: '#92400e', glow: '#fde68a' }, // Gold
+            { top: '#4ade80', main: '#16a34a', dark: '#166534', glow: '#86efac' }, // Emerald
+            { top: '#c084fc', main: '#7c3aed', dark: '#5b21b6', glow: '#e9d5ff' }, // Violet
+            { top: '#fb923c', main: '#ea580c', dark: '#9a3412', glow: '#fed7aa' }, // Orange
+            { top: '#60a5fa', main: '#2563eb', dark: '#1e40af', glow: '#bfdbfe' }  // Royal Blue
+          ]
+        },
+        {
+          id: 'candy',
+          name: 'Конфетный поп',
+          bg1: '#1d1033',
+          bg2: '#331954',
+          boardBg: '#190e2e',
+          boardBorder: '#6d3fa8',
+          cellBg: '#271745',
+          cellInner: '#1f1238',
+          trayBg: 'rgba(34, 17, 61, 0.75)',
+          trayBorder: 'rgba(244, 114, 182, 0.28)',
+          palette: [
+            { top: '#f472b6', main: '#db2777', dark: '#9d174d', glow: '#fbcfe8' },
+            { top: '#22d3ee', main: '#0891b2', dark: '#155e75', glow: '#a5f3fc' },
+            { top: '#facc15', main: '#ca8a04', dark: '#854d0e', glow: '#fef08a' },
+            { top: '#34d399', main: '#059669', dark: '#065f46', glow: '#a7f3d0' },
+            { top: '#a78bfa', main: '#6d28d9', dark: '#4c1d95', glow: '#ddd6fe' },
+            { top: '#fb7185', main: '#f43f5e', dark: '#be123c', glow: '#fecdd3' },
+            { top: '#38bdf8', main: '#0ea5e9', dark: '#0369a1', glow: '#bae6fd' }
+          ]
+        },
+        {
+          id: 'wood',
+          name: 'Деревянный дзен',
+          bg1: '#1a120c',
+          bg2: '#2f2014',
+          boardBg: '#1e140d',
+          boardBorder: '#6e4a2b',
+          cellBg: '#2c1e14',
+          cellInner: '#23170f',
+          trayBg: 'rgba(36, 24, 15, 0.78)',
+          trayBorder: 'rgba(217, 158, 92, 0.3)',
+          palette: [
+            { top: '#f5b971', main: '#c98236', dark: '#8a5318', glow: '#fde2bc' },
+            { top: '#e89368', main: '#bf5b30', dark: '#803517', glow: '#fbd0ba' },
+            { top: '#8cc98f', main: '#4d9254', dark: '#2c5e31', glow: '#c8ecc9' },
+            { top: '#7cb7d4', main: '#3d7c9e', dark: '#214d66', glow: '#bde0f0' },
+            { top: '#e8c96b', main: '#b89428', dark: '#785e10', glow: '#f8e6ab' },
+            { top: '#d98a9f', main: '#a64d68', dark: '#6b283d', glow: '#f2c2cf' },
+            { top: '#b09be0', main: '#765da8', dark: '#4b3773', glow: '#d9cef5' }
+          ]
+        }
+      ];
+
+      // ==================== CLASSIC BLOCK BLAST SHAPES ====================
+      const SHAPES = [
+        { cells: [[0,0]], weight: 3 },
+        { cells: [[0,0],[0,1]], weight: 7 },
+        { cells: [[0,0],[1,0]], weight: 7 },
+        { cells: [[0,0],[0,1],[0,2]], weight: 10 },
+        { cells: [[0,0],[1,0],[2,0]], weight: 10 },
+        { cells: [[0,0],[0,1],[0,2],[0,3]], weight: 7 },
+        { cells: [[0,0],[1,0],[2,0],[3,0]], weight: 7 },
+        { cells: [[0,0],[0,1],[0,2],[0,3],[0,4]], weight: 4 },
+        { cells: [[0,0],[1,0],[2,0],[3,0],[4,0]], weight: 4 },
+        // Squares & Rectangles
+        { cells: [[0,0],[0,1],[1,0],[1,1]], weight: 11 },
+        { cells: [[0,0],[0,1],[0,2],[1,0],[1,1],[1,2]], weight: 5 },
+        { cells: [[0,0],[0,1],[1,0],[1,1],[2,0],[2,1]], weight: 5 },
+        { cells: [[0,0],[0,1],[0,2],[1,0],[1,1],[1,2],[2,0],[2,1],[2,2]], weight: 4 },
+        // Small corners (2x2 L)
+        { cells: [[0,0],[1,0],[1,1]], weight: 8 },
+        { cells: [[0,1],[1,0],[1,1]], weight: 8 },
+        { cells: [[0,0],[0,1],[1,0]], weight: 8 },
+        { cells: [[0,0],[0,1],[1,1]], weight: 8 },
+        // Big corners (3x3 L)
+        { cells: [[0,0],[1,0],[2,0],[2,1],[2,2]], weight: 4 },
+        { cells: [[0,2],[1,2],[2,0],[2,1],[2,2]], weight: 4 },
+        { cells: [[0,0],[0,1],[0,2],[1,0],[2,0]], weight: 4 },
+        { cells: [[0,0],[0,1],[0,2],[1,2],[2,2]], weight: 4 },
+        // L / J tetrominoes
+        { cells: [[0,0],[1,0],[2,0],[2,1]], weight: 6 },
+        { cells: [[0,1],[1,1],[2,0],[2,1]], weight: 6 },
+        { cells: [[0,0],[0,1],[1,0],[2,0]], weight: 6 },
+        { cells: [[0,0],[0,1],[1,1],[2,1]], weight: 6 },
+        { cells: [[0,0],[0,1],[0,2],[1,0]], weight: 6 },
+        { cells: [[0,0],[0,1],[0,2],[1,2]], weight: 6 },
+        { cells: [[0,0],[1,0],[1,1],[1,2]], weight: 6 },
+        { cells: [[0,2],[1,0],[1,1],[1,2]], weight: 6 },
+        // T tetrominoes
+        { cells: [[0,0],[0,1],[0,2],[1,1]], weight: 6 },
+        { cells: [[0,1],[1,0],[1,1],[1,2]], weight: 6 },
+        { cells: [[0,0],[1,0],[2,0],[1,1]], weight: 6 },
+        { cells: [[0,1],[1,0],[1,1],[2,1]], weight: 6 },
+        // S / Z tetrominoes
+        { cells: [[0,1],[0,2],[1,0],[1,1]], weight: 5 },
+        { cells: [[0,0],[0,1],[1,1],[1,2]], weight: 5 },
+        { cells: [[0,0],[1,0],[1,1],[2,1]], weight: 5 },
+        { cells: [[0,1],[1,0],[1,1],[2,0]], weight: 5 }
+      ];
+
+      // ==================== 15 ADVENTURE LEVELS ====================
+      const LEVELS = [
+        { id: 1,  title: 'Разминка',        goalType: 'gems',  target: 5,    gemIcon: '💎', fill: 10 },
+        { id: 2,  title: 'Первые комбо',    goalType: 'score', target: 450,  gemIcon: '⭐', fill: 12 },
+        { id: 3,  title: 'Алмазная жила',   goalType: 'gems',  target: 7,    gemIcon: '💎', fill: 14 },
+        { id: 4,  title: 'Звёздный дождь',  goalType: 'gems',  target: 9,    gemIcon: '⭐', fill: 16 },
+        { id: 5,  title: 'Рубеж мастера',   goalType: 'score', target: 900,  gemIcon: '🔥', fill: 18 },
+        { id: 6,  title: 'Огненный взрыв',  goalType: 'gems',  target: 11,   gemIcon: '🔥', fill: 18 },
+        { id: 7,  title: 'Шахматный ход',   goalType: 'gems',  target: 12,   gemIcon: '💎', fill: 20 },
+        { id: 8,  title: 'Тысячник',        goalType: 'score', target: 1350, gemIcon: '⭐', fill: 20 },
+        { id: 9,  title: 'Кристальный пик', goalType: 'gems',  target: 14,   gemIcon: '💎', fill: 22 },
+        { id: 10, title: 'Мега-Бласт',      goalType: 'score', target: 1800, gemIcon: '🔥', fill: 22 },
+        { id: 11, title: 'Лабиринт',        goalType: 'gems',  target: 16,   gemIcon: '⭐', fill: 24 },
+        { id: 12, title: 'Тройной удар',    goalType: 'score', target: 2300, gemIcon: '💎', fill: 24 },
+        { id: 13, title: 'Сокровищница',    goalType: 'gems',  target: 18,   gemIcon: '💎', fill: 25 },
+        { id: 14, title: 'Испытание огнём', goalType: 'gems',  target: 20,   gemIcon: '🔥', fill: 26 },
+        { id: 15, title: 'Корона Бласта',   goalType: 'score', target: 3200, gemIcon: '👑', fill: 26 }
+      ];
+
+      // ==================== SOUND ENGINE ====================
+      class SoundFX {
+        constructor() {
+          this.ctx = null;
+          this.enabled = true;
+        }
+        init() {
+          if (!this.ctx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (Ctx) this.ctx = new Ctx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+        }
+        tone(freq, dur, type = 'sine', vol = 0.09, delay = 0) {
+          if (!this.enabled) return;
+          this.init();
+          if (!this.ctx) return;
+          try {
+            const now = this.ctx.currentTime + delay;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(vol, now + 0.012);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + dur + 0.02);
+          } catch (e) {}
+        }
+        pickup() { this.tone(420, 0.06, 'sine', 0.07); }
+        place()  { this.tone(240, 0.07, 'triangle', 0.11); this.tone(360, 0.05, 'sine', 0.06, 0.02); }
+        invalid() { this.tone(160, 0.1, 'sawtooth', 0.05); }
+        shuffle() {
+          this.tone(330, 0.07, 'triangle', 0.08, 0);
+          this.tone(440, 0.07, 'triangle', 0.08, 0.05);
+          this.tone(554, 0.09, 'triangle', 0.09, 0.1);
+        }
+        clear(lines, combo) {
+          const base = 392 * Math.pow(1.06, Math.min(10, combo - 1));
+          const notes = [1, 1.25, 1.5, 2];
+          const count = Math.min(4, lines + 1);
+          for (let i = 0; i < count; i++) {
+            this.tone(base * notes[i], 0.18, 'triangle', 0.11, i * 0.055);
+          }
+        }
+        win() {
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, 0.22, 'triangle', 0.12, i * 0.08));
+        }
+        gameOver() {
+          [330, 293.66, 246.94, 196].forEach((f, i) => this.tone(f, 0.22, 'sawtooth', 0.07, i * 0.11));
+        }
+      }
+      const sfx = new SoundFX();
+
+      // ==================== STATE ====================
+      let save = {
+        bestScore: 0,
+        themeIdx: 0,
+        sound: true,
+        unlockedLevel: 1,
+        completedLevels: [],
+        classicSnapshot: null
+      };
+
+      function loadSave() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            save = Object.assign(save, parsed);
+          }
+        } catch (e) {}
+        sfx.enabled = save.sound !== false;
+      }
+
+      function persistSave() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(save)); } catch (e) {}
+      }
+
+      const game = {
+        mode: 'classic', // 'classic' | 'adventure'
+        levelIdx: 0,
+        board: [], // 8x8 of null or { colorIdx, gem, pop }
+        tray: [null, null, null],
+        score: 0,
+        displayScore: 0,
+        combo: 0,
+        movesWithoutClear: 0,
+        maxCombo: 1,
+        linesCleared: 0,
+        gemsCollected: 0,
+        shuffles: 1,
+        nextShuffleScore: 1500,
+        over: false,
+        won: false,
+        dragging: null, // { slotIdx, piece, x, y, pointerId, isTouch, anchorRow, anchorCol, valid, clearRows, clearCols }
+        selectedSlot: -1,
+        particles: [],
+        flashCells: [], // { r, c, colorIdx, t, dur }
+        popups: [],     // { x, y, text, color, size, t, dur }
+        shake: 0
+      };
+
+      // ==================== DOM ====================
+      const canvas = document.getElementById('game-canvas');
+      const ctx = canvas.getContext('2d');
+      const stageWrap = document.getElementById('stage-wrap');
+      const overlay = document.getElementById('overlay');
+      const modalBox = document.getElementById('modal-box');
+
+      const hudScore = document.getElementById('hud-score');
+      const hudBest = document.getElementById('hud-best');
+      const hudBestCard = document.getElementById('hud-best-card');
+      const hudGoalCard = document.getElementById('hud-goal-card');
+      const hudGoalLabel = document.getElementById('hud-goal-label');
+      const hudGoalVal = document.getElementById('hud-goal-val');
+      const hudCombo = document.getElementById('hud-combo');
+      const btnShuffle = document.getElementById('btn-shuffle');
+      const shuffleCountEl = document.getElementById('shuffle-count');
+      const btnSound = document.getElementById('btn-sound');
+      const btnTheme = document.getElementById('btn-theme');
+      const btnMode = document.getElementById('btn-mode');
+      const btnFs = document.getElementById('btn-fs');
+      const btnRestart = document.getElementById('btn-restart');
+      const hintPill = document.getElementById('hint-pill');
+
+      // ==================== LAYOUT GEOMETRY ====================
+      let layout = {
+        w: 600,
+        h: 700,
+        boardX: 0,
+        boardY: 0,
+        boardSize: 400,
+        cellSize: 48,
+        pad: 8,
+        trayY: 430,
+        trayH: 130,
+        slotRects: []
+      };
+
+      function computeLayout() {
+        const rect = stageWrap.getBoundingClientRect();
+        const w = Math.max(280, Math.floor(rect.width));
+        const h = Math.max(360, Math.floor(rect.height));
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        canvas.width = Math.floor(w * dpr);
+        canvas.height = Math.floor(h * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const trayH = Math.max(108, Math.min(152, Math.floor(h * 0.24)));
+        const gap = Math.max(12, Math.min(24, Math.floor(h * 0.03)));
+        const maxBoardH = h - trayH - gap - 18;
+        const maxBoardW = w - 20;
+        const boardSize = Math.max(220, Math.min(maxBoardH, maxBoardW, 520));
+        const pad = Math.max(6, Math.floor(boardSize * 0.022));
+        const cellSize = (boardSize - pad * 2) / GRID;
+
+        const totalH = boardSize + gap + trayH;
+        const boardY = Math.max(8, Math.floor((h - totalH) / 2));
+        const boardX = Math.floor((w - boardSize) / 2);
+        const trayY = boardY + boardSize + gap;
+
+        const trayW = Math.min(w - 16, Math.max(boardSize + 24, 340));
+        const trayX = Math.floor((w - trayW) / 2);
+        const slotGap = 10;
+        const slotW = (trayW - slotGap * 2) / 3;
+        const slotRects = [0, 1, 2].map((i) => ({
+          x: trayX + i * (slotW + slotGap),
+          y: trayY,
+          w: slotW,
+          h: trayH
+        }));
+
+        layout = { w, h, boardX, boardY, boardSize, cellSize, pad, trayY, trayH, slotRects };
+      }
+
+      // ==================== BOARD HELPERS ====================
+      function emptyBoard() {
+        return Array.from({ length: GRID }, () => Array(GRID).fill(null));
+      }
+
+      function normalizePiece(shapeObj, colorIdx) {
+        let maxR = 0, maxC = 0;
+        shapeObj.cells.forEach(([r, c]) => {
+          if (r > maxR) maxR = r;
+          if (c > maxC) maxC = c;
+        });
+        return {
+          cells: shapeObj.cells.map(([r, c]) => [r, c]),
+          rows: maxR + 1,
+          cols: maxC + 1,
+          colorIdx
+        };
+      }
+
+      function canPlace(board, piece, row, col) {
+        if (!piece) return false;
+        for (const [dr, dc] of piece.cells) {
+          const r = row + dr;
+          const c = col + dc;
+          if (r < 0 || r >= GRID || c < 0 || c >= GRID) return false;
+          if (board[r][c] !== null) return false;
+        }
+        return true;
+      }
+
+      function findAnyPlacement(board, piece) {
+        if (!piece) return null;
+        for (let r = 0; r <= GRID - piece.rows; r++) {
+          for (let c = 0; c <= GRID - piece.cols; c++) {
+            if (canPlace(board, piece, r, c)) return { r, c };
+          }
+        }
+        return null;
+      }
+
+      function countFilled(board) {
+        let n = 0;
+        for (let r = 0; r < GRID; r++) {
+          for (let c = 0; c < GRID; c++) {
+            if (board[r][c] !== null) n++;
+          }
+        }
+        return n;
+      }
+
+      function cloneBoard(board) {
+        return board.map((row) => row.map((cell) => (cell ? { ...cell } : null)));
+      }
+
+      function simulateLinesCleared(board, piece, row, col) {
+        const tmp = cloneBoard(board);
+        for (const [dr, dc] of piece.cells) {
+          tmp[row + dr][col + dc] = { colorIdx: piece.colorIdx };
+        }
+        const rows = [];
+        const cols = [];
+        for (let r = 0; r < GRID; r++) {
+          if (tmp[r].every((v) => v !== null)) rows.push(r);
+        }
+        for (let c = 0; c < GRID; c++) {
+          let full = true;
+          for (let r = 0; r < GRID; r++) {
+            if (tmp[r][c] === null) { full = false; break; }
+          }
+          if (full) cols.push(c);
+        }
+        return { rows, cols, tmp };
+      }
+
+      function pickWeightedShape(filterFn = null) {
+        const pool = filterFn ? SHAPES.filter(filterFn) : SHAPES;
+        const list = pool.length ? pool : SHAPES;
+        const total = list.reduce((s, sh) => s + sh.weight, 0);
+        let roll = Math.random() * total;
+        for (const sh of list) {
+          roll -= sh.weight;
+          if (roll <= 0) return sh;
+        }
+        return list[0];
+      }
+
+      // Smart spawner: guarantees fair, solvable openings while keeping excitement!
+      function refillTray() {
+        const paletteLen = THEMES[save.themeIdx].palette.length;
+        const filledRatio = countFilled(game.board) / (GRID * GRID);
+        const simBoard = cloneBoard(game.board);
+        const newTray = [];
+
+        for (let i = 0; i < 3; i++) {
+          const colorIdx = Math.floor(Math.random() * paletteLen);
+          let chosen = null;
+
+          // First 2 pieces: prefer shapes that actually fit on the simulated board
+          if (i < 2) {
+            const fitting = SHAPES.filter((sh) => findAnyPlacement(simBoard, normalizePiece(sh, colorIdx)) !== null);
+            if (fitting.length > 0) {
+              // If board is getting crowded (>52%), favor pieces that can clear a line!
+              if (filledRatio > 0.52 && i === 0) {
+                const clearing = fitting.filter((sh) => {
+                  const p = normalizePiece(sh, colorIdx);
+                  for (let r = 0; r <= GRID - p.rows; r++) {
+                    for (let c = 0; c <= GRID - p.cols; c++) {
+                      if (canPlace(simBoard, p, r, c)) {
+                        const res = simulateLinesCleared(simBoard, p, r, c);
+                        if (res.rows.length + res.cols.length > 0) return true;
+                      }
+                    }
+                  }
+                  return false;
+                });
+                if (clearing.length > 0 && Math.random() < 0.72) {
+                  chosen = pickWeightedShape((sh) => clearing.includes(sh));
+                }
+              }
+              if (!chosen) {
+                chosen = pickWeightedShape((sh) => fitting.includes(sh));
+              }
+              // Place it on simBoard to make sure next piece also has room
+              const p = normalizePiece(chosen, colorIdx);
+              const pos = findAnyPlacement(simBoard, p);
+              if (pos) {
+                const res = simulateLinesCleared(simBoard, p, pos.r, pos.c);
+                for (let r = 0; r < GRID; r++) {
+                  for (let c = 0; c < GRID; c++) {
+                    simBoard[r][c] = res.tmp[r][c];
+                  }
+                }
+                res.rows.forEach((r) => { for (let c = 0; c < GRID; c++) simBoard[r][c] = null; });
+                res.cols.forEach((c) => { for (let r = 0; r < GRID; r++) simBoard[r][c] = null; });
+              }
+            }
+          }
+
+          if (!chosen) {
+            chosen = pickWeightedShape();
+          }
+          newTray.push(normalizePiece(chosen, colorIdx));
+        }
+
+        game.tray = newTray;
+        game.selectedSlot = -1;
+      }
+
+      // ==================== THEME & UI SYNC ====================
+      function applyTheme() {
+        const t = THEMES[save.themeIdx] || THEMES[0];
+        document.documentElement.style.setProperty('--bg-1', t.bg1);
+        document.documentElement.style.setProperty('--bg-2', t.bg2);
+        btnTheme.textContent = `🎨 ${t.name.split(' ')[0]}`;
+      }
+
+      function updateHUD() {
+        hudScore.textContent = Math.round(game.displayScore).toLocaleString('ru-RU');
+        hudBest.textContent = save.bestScore.toLocaleString('ru-RU');
+        const comboShow = Math.max(1, game.combo);
+        hudCombo.textContent = `x${comboShow}`;
+        shuffleCountEl.textContent = game.shuffles;
+        btnShuffle.disabled = game.shuffles <= 0 || game.over || game.won;
+
+        if (game.mode === 'adventure') {
+          const lvl = LEVELS[game.levelIdx];
+          hudBestCard.classList.add('hidden');
+          hudGoalCard.classList.remove('hidden');
+          hudGoalLabel.textContent = `Уровень ${lvl.id}`;
+          if (lvl.goalType === 'gems') {
+            hudGoalVal.textContent = `${lvl.gemIcon} ${game.gemsCollected} / ${lvl.target}`;
+          } else {
+            hudGoalVal.textContent = `🎯 ${game.score} / ${lvl.target}`;
+          }
+        } else {
+          hudBestCard.classList.remove('hidden');
+          hudGoalCard.classList.add('hidden');
+        }
+
+        btnSound.textContent = sfx.enabled ? '🔊' : '🔇';
+        btnMode.textContent = game.mode === 'classic' ? '🎮 Классика' : `🗺️ Ур. ${LEVELS[game.levelIdx].id}`;
+      }
+
+      function saveClassicSnapshot() {
+        if (game.mode !== 'classic') return;
+        if (game.over) {
+          save.classicSnapshot = null;
+        } else {
+          save.classicSnapshot = {
+            board: game.board,
+            tray: game.tray,
+            score: game.score,
+            combo: game.combo,
+            movesWithoutClear: game.movesWithoutClear,
+            maxCombo: game.maxCombo,
+            linesCleared: game.linesCleared,
+            shuffles: game.shuffles,
+            nextShuffleScore: game.nextShuffleScore
+          };
+        }
+        persistSave();
+      }
+
+      // ==================== GAME START & LEVELS ====================
+      function startClassic(resume = false) {
+        game.mode = 'classic';
+        game.over = false;
+        game.won = false;
+        game.dragging = null;
+        game.selectedSlot = -1;
+        game.particles = [];
+        game.flashCells = [];
+        game.popups = [];
+        btnShuffle.classList.remove('pulse');
+
+        if (resume && save.classicSnapshot && Array.isArray(save.classicSnapshot.board)) {
+          const snap = save.classicSnapshot;
+          game.board = snap.board;
+          game.tray = snap.tray;
+          game.score = snap.score || 0;
+          game.displayScore = game.score;
+          game.combo = snap.combo || 0;
+          game.movesWithoutClear = snap.movesWithoutClear || 0;
+          game.maxCombo = snap.maxCombo || 1;
+          game.linesCleared = snap.linesCleared || 0;
+          game.shuffles = snap.shuffles ?? 1;
+          game.nextShuffleScore = snap.nextShuffleScore || 1500;
+        } else {
+          game.board = emptyBoard();
+          game.score = 0;
+          game.displayScore = 0;
+          game.combo = 0;
+          game.movesWithoutClear = 0;
+          game.maxCombo = 1;
+          game.linesCleared = 0;
+          game.shuffles = 1;
+          game.nextShuffleScore = 1500;
+          refillTray();
+          saveClassicSnapshot();
+        }
+        hideModal();
+        updateHUD();
+        hintPill.textContent = 'Перетащите фигуру на поле 8×8 • Заполняйте строки и столбцы!';
+      }
+
+      function startAdventureLevel(idx) {
+        const lvl = LEVELS[Math.max(0, Math.min(LEVELS.length - 1, idx))];
+        game.mode = 'adventure';
+        game.levelIdx = lvl.id - 1;
+        game.board = emptyBoard();
+        game.score = 0;
+        game.displayScore = 0;
+        game.combo = 0;
+        game.movesWithoutClear = 0;
+        game.maxCombo = 1;
+        game.linesCleared = 0;
+        game.gemsCollected = 0;
+        game.shuffles = 2;
+        game.nextShuffleScore = 1500;
+        game.over = false;
+        game.won = false;
+        game.dragging = null;
+        game.selectedSlot = -1;
+        game.particles = [];
+        game.flashCells = [];
+        game.popups = [];
+        btnShuffle.classList.remove('pulse');
+
+        // Seed starting pattern with guaranteed no pre-filled lines
+        const paletteLen = THEMES[save.themeIdx].palette.length;
+        let placed = 0;
+        let attempts = 0;
+        while (placed < lvl.fill && attempts < 400) {
+          attempts++;
+          const r = Math.floor(Math.random() * GRID);
+          const c = Math.floor(Math.random() * GRID);
+          if (game.board[r][c] !== null) continue;
+          const rowCount = game.board[r].filter(Boolean).length;
+          let colCount = 0;
+          for (let rr = 0; rr < GRID; rr++) if (game.board[rr][c]) colCount++;
+          if (rowCount >= 5 || colCount >= 5) continue;
+          game.board[r][c] = {
+            colorIdx: Math.floor(Math.random() * paletteLen),
+            gem: null,
+            pop: 1
+          };
+          placed++;
+        }
+
+        if (lvl.goalType === 'gems') {
+          spawnGemsOnBoard(Math.min(5, lvl.target), lvl.gemIcon);
+        }
+
+        refillTray();
+        hideModal();
+        updateHUD();
+        hintPill.textContent = lvl.goalType === 'gems'
+          ? `Уровень ${lvl.id} «${lvl.title}»: соберите ${lvl.target} ${lvl.gemIcon}, очищая линии с ними!`
+          : `Уровень ${lvl.id} «${lvl.title}»: наберите ${lvl.target} очков!`;
+      }
+
+      function spawnGemsOnBoard(count, gemIcon) {
+        const candidates = [];
+        for (let r = 0; r < GRID; r++) {
+          for (let c = 0; c < GRID; c++) {
+            if (game.board[r][c] && !game.board[r][c].gem) {
+              candidates.push([r, c]);
+            }
+          }
+        }
+        for (let i = candidates.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+        }
+        for (let i = 0; i < Math.min(count, candidates.length); i++) {
+          const [r, c] = candidates[i];
+          game.board[r][c].gem = gemIcon;
+        }
+      }
+
+      function countGemsOnBoard() {
+        let n = 0;
+        for (let r = 0; r < GRID; r++) {
+          for (let c = 0; c < GRID; c++) {
+            if (game.board[r][c] && game.board[r][c].gem) n++;
+          }
+        }
+        return n;
+      }
+
+      // ==================== EFFECTS ====================
+      function spawnCellParticles(r, c, colorHex, count = 7) {
+        const cx = layout.boardX + layout.pad + (c + 0.5) * layout.cellSize;
+        const cy = layout.boardY + layout.pad + (r + 0.5) * layout.cellSize;
+        for (let i = 0; i < count; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 70 + Math.random() * 220;
+          game.particles.push({
+            x: cx + (Math.random() - 0.5) * layout.cellSize * 0.5,
+            y: cy + (Math.random() - 0.5) * layout.cellSize * 0.5,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 45,
+            size: 3 + Math.random() * 5,
+            color: colorHex,
+            t: 0,
+            dur: 0.45 + Math.random() * 0.3
+          });
+        }
+      }
+
+      function addPopup(x, y, text, color = '#fde68a', size = 24) {
+        game.popups.push({ x, y, text, color, size, t: 0, dur: 1.05 });
+      }
+
+      // ==================== PLACEMENT & SCORING ====================
+      function placePiece(slotIdx, row, col) {
+        const piece = game.tray[slotIdx];
+        if (!piece || !canPlace(game.board, piece, row, col)) return false;
+
+        const theme = THEMES[save.themeIdx];
+        const lvl = game.mode === 'adventure' ? LEVELS[game.levelIdx] : null;
+
+        for (const [dr, dc] of piece.cells) {
+          game.board[row + dr][col + dc] = {
+            colorIdx: piece.colorIdx,
+            gem: null,
+            pop: 0.25
+          };
+        }
+        game.tray[slotIdx] = null;
+        game.selectedSlot = -1;
+
+        // Placement points
+        let gained = piece.cells.length * 10;
+
+        // Check completed rows & cols
+        const fullRows = [];
+        const fullCols = [];
+        for (let r = 0; r < GRID; r++) {
+          if (game.board[r].every((cell) => cell !== null)) fullRows.push(r);
+        }
+        for (let c = 0; c < GRID; c++) {
+          let full = true;
+          for (let r = 0; r < GRID; r++) {
+            if (game.board[r][c] === null) { full = false; break; }
+          }
+          if (full) fullCols.push(c);
+        }
+
+        const totalLines = fullRows.length + fullCols.length;
+        const centerX = layout.boardX + layout.pad + (col + piece.cols / 2) * layout.cellSize;
+        const centerY = layout.boardY + layout.pad + (row + piece.rows / 2) * layout.cellSize;
+
+        if (totalLines > 0) {
+          game.combo = game.combo + 1;
+          game.movesWithoutClear = 0;
+          if (game.combo > game.maxCombo) game.maxCombo = game.combo;
+          game.linesCleared += totalLines;
+
+          const toClear = new Set();
+          fullRows.forEach((r) => { for (let c = 0; c < GRID; c++) toClear.add(`${r},${c}`); });
+          fullCols.forEach((c) => { for (let r = 0; r < GRID; r++) toClear.add(`${r},${c}`); });
+
+          let gemsThisTurn = 0;
+          toClear.forEach((key) => {
+            const [r, c] = key.split(',').map(Number);
+            const cell = game.board[r][c];
+            if (cell) {
+              if (cell.gem) gemsThisTurn++;
+              const pal = theme.palette[cell.colorIdx % theme.palette.length];
+              game.flashCells.push({ r, c, colorIdx: cell.colorIdx, t: 0, dur: 0.28 });
+              spawnCellParticles(r, c, pal.glow, totalLines >= 2 ? 9 : 6);
+              game.board[r][c] = null;
+            }
+          });
+
+          if (gemsThisTurn > 0) {
+            game.gemsCollected += gemsThisTurn;
+            addPopup(centerX, centerY - 42, `+${gemsThisTurn} ${lvl ? lvl.gemIcon : '💎'}`, '#6ee7b7', 22);
+          }
+
+          // Line + multi-line + combo bonus
+          const lineBonus = totalLines * 100 * totalLines;
+          const comboBonus = (game.combo - 1) * 60 * totalLines;
+          gained += lineBonus + comboBonus;
+
+          sfx.clear(totalLines, game.combo);
+          game.shake = Math.min(12, 3 + totalLines * 3);
+
+          const praise = totalLines >= 4 ? 'МЕГА БЛАСТ!!'
+            : totalLines === 3 ? 'ТРОЙНОЙ УДАР!'
+            : totalLines === 2 ? 'ДВОЙНОЙ!'
+            : (game.combo >= 3 ? `COMBO x${game.combo}!` : `+${gained}`);
+
+          addPopup(
+            layout.boardX + layout.boardSize / 2,
+            Math.max(layout.boardY + 40, centerY - 12),
+            praise,
+            totalLines >= 2 ? '#fde68a' : '#7dd3fc',
+            totalLines >= 2 ? 28 : 23
+          );
+          if (game.combo >= 2 && totalLines >= 2) {
+            addPopup(layout.boardX + layout.boardSize / 2, layout.boardY + layout.boardSize / 2 + 24, `🔥 COMBO x${game.combo}`, '#fb7185', 22);
+          }
+
+          // All clear bonus!
+          if (countFilled(game.board) === 0) {
+            gained += 500;
+            addPopup(layout.boardX + layout.boardSize / 2, layout.boardY + layout.boardSize / 2 - 20, '✨ ПОЛЕ ОЧИЩЕНО! +500', '#34d399', 24);
+            for (let i = 0; i < 40; i++) {
+              spawnCellParticles(Math.floor(Math.random() * GRID), Math.floor(Math.random() * GRID), '#fde68a', 2);
+            }
+          }
+        } else {
+          sfx.place();
+          game.movesWithoutClear++;
+          if (game.movesWithoutClear >= 3) {
+            game.combo = 0;
+          }
+          addPopup(centerX, centerY - 6, `+${gained}`, '#cbd5e1', 17);
+        }
+
+        game.score += gained;
+        if (game.mode === 'classic' && game.score > save.bestScore) {
+          save.bestScore = game.score;
+          persistSave();
+        }
+
+        // Earn shuffle charge every 1500 points
+        while (game.score >= game.nextShuffleScore) {
+          game.nextShuffleScore += 1500;
+          if (game.shuffles < 3) {
+            game.shuffles++;
+            addPopup(layout.boardX + layout.boardSize / 2, layout.boardY + 34, '🔀 +1 Перемешивание!', '#a5f3fc', 19);
+          }
+        }
+
+        // Adventure: ensure enough gems remain on board if needed
+        if (game.mode === 'adventure' && lvl && lvl.goalType === 'gems') {
+          const remainingNeeded = lvl.target - game.gemsCollected;
+          const onBoard = countGemsOnBoard();
+          if (remainingNeeded > 0 && onBoard < Math.min(3, remainingNeeded)) {
+            spawnGemsOnBoard(Math.min(3, remainingNeeded) - onBoard, lvl.gemIcon);
+          }
+        }
+
+        // Check Adventure Victory
+        if (game.mode === 'adventure' && lvl) {
+          const won = (lvl.goalType === 'gems' && game.gemsCollected >= lvl.target) ||
+                      (lvl.goalType === 'score' && game.score >= lvl.target);
+          if (won) {
+            game.won = true;
+            sfx.win();
+            if (!save.completedLevels.includes(lvl.id)) save.completedLevels.push(lvl.id);
+            if (lvl.id >= save.unlockedLevel && lvl.id < LEVELS.length) {
+              save.unlockedLevel = lvl.id + 1;
+            }
+            persistSave();
+            updateHUD();
+            setTimeout(showWinModal, 420);
+            return true;
+          }
+        }
+
+        // Refill tray if empty
+        if (game.tray.every((p) => p === null)) {
+          refillTray();
+        }
+
+        // Check if any remaining piece can be placed
+        const anyMove = game.tray.some((p) => p !== null && findAnyPlacement(game.board, p) !== null);
+        if (!anyMove) {
+          if (game.shuffles > 0) {
+            btnShuffle.classList.add('pulse');
+            hintPill.textContent = 'Нет ходов! Нажмите «🔀 Перемешать», чтобы получить новые фигуры!';
+            addPopup(layout.boardX + layout.boardSize / 2, layout.boardY + layout.boardSize / 2, '🔀 Нажмите «Перемешать»!', '#fde68a', 20);
+          } else {
+            game.over = true;
+            sfx.gameOver();
+            saveClassicSnapshot();
+            updateHUD();
+            setTimeout(showGameOverModal, 480);
+            return true;
+          }
+        } else {
+          btnShuffle.classList.remove('pulse');
+        }
+
+        saveClassicSnapshot();
+        updateHUD();
+        return true;
+      }
+
+      // ==================== DRAG & DROP + TAP ====================
+      function getCanvasPoint(e) {
+        const rect = canvas.getBoundingClientRect();
+        return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+      }
+
+      function computeDragHover(drag) {
+        const piece = drag.piece;
+        const liftY = drag.isTouch ? -Math.max(66, layout.cellSize * 1.55) : -Math.floor(layout.cellSize * 0.25);
+        const cx = drag.x;
+        const cy = drag.y + liftY;
+
+        const pieceW = piece.cols * layout.cellSize;
+        const pieceH = piece.rows * layout.cellSize;
+        const topLeftX = cx - pieceW / 2;
+        const topLeftY = cy - pieceH / 2;
+
+        const exactCol = (topLeftX - (layout.boardX + layout.pad)) / layout.cellSize;
+        const exactRow = (topLeftY - (layout.boardY + layout.pad)) / layout.cellSize;
+
+        let bestR = Math.round(exactRow);
+        let bestC = Math.round(exactCol);
+        let valid = canPlace(game.board, piece, bestR, bestC);
+
+        // Gentle magnetic snap within 0.45 cells so placement feels crisp on mobile & desktop
+        if (!valid) {
+          let minDist = 0.62;
+          for (let dr = -1; dr <= 1; dr++) {
+            for (let dc = -1; dc <= 1; dc++) {
+              const rr = bestR + dr;
+              const cc = bestC + dc;
+              if (canPlace(game.board, piece, rr, cc)) {
+                const dist = Math.hypot(rr - exactRow, cc - exactCol);
+                if (dist < minDist) {
+                  minDist = dist;
+                  bestR = rr;
+                  bestC = cc;
+                  valid = true;
+                }
+              }
+            }
+          }
+        }
+
+        drag.drawX = cx;
+        drag.drawY = cy;
+        drag.valid = valid;
+        drag.anchorRow = bestR;
+        drag.anchorCol = bestC;
+
+        if (valid) {
+          const sim = simulateLinesCleared(game.board, piece, bestR, bestC);
+          drag.clearRows = sim.rows;
+          drag.clearCols = sim.cols;
+        } else {
+          drag.clearRows = [];
+          drag.clearCols = [];
+        }
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        if (game.over || game.won || !overlay.classList.contains('hidden')) return;
+        sfx.init();
+        const pt = getCanvasPoint(e);
+
+        // Check tray slots first
+        for (let i = 0; i < 3; i++) {
+          const r = layout.slotRects[i];
+          if (game.tray[i] && pt.x >= r.x && pt.x <= r.x + r.w && pt.y >= r.y && pt.y <= r.y + r.h) {
+            sfx.pickup();
+            const isTouch = e.pointerType === 'touch';
+            game.dragging = {
+              slotIdx: i,
+              piece: game.tray[i],
+              x: pt.x,
+              y: pt.y,
+              startX: pt.x,
+              startY: pt.y,
+              pointerId: e.pointerId,
+              isTouch,
+              valid: false,
+              anchorRow: -1,
+              anchorCol: -1,
+              clearRows: [],
+              clearCols: []
+            };
+            computeDragHover(game.dragging);
+            canvas.setPointerCapture(e.pointerId);
+            return;
+          }
+        }
+
+        // Tap-to-place if a slot was selected
+        if (game.selectedSlot >= 0 && game.tray[game.selectedSlot]) {
+          const piece = game.tray[game.selectedSlot];
+          const col = Math.floor((pt.x - (layout.boardX + layout.pad)) / layout.cellSize - (piece.cols - 1) / 2);
+          const row = Math.floor((pt.y - (layout.boardY + layout.pad)) / layout.cellSize - (piece.rows - 1) / 2);
+          if (canPlace(game.board, piece, row, col)) {
+            placePiece(game.selectedSlot, row, col);
+          } else {
+            sfx.invalid();
+          }
+        }
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (!game.dragging || e.pointerId !== game.dragging.pointerId) return;
+        const pt = getCanvasPoint(e);
+        game.dragging.x = pt.x;
+        game.dragging.y = pt.y;
+        computeDragHover(game.dragging);
+      });
+
+      function finishDrag(e) {
+        if (!game.dragging || e.pointerId !== game.dragging.pointerId) return;
+        const drag = game.dragging;
+        game.dragging = null;
+        try { canvas.releasePointerCapture(e.pointerId); } catch (err) {}
+
+        const moved = Math.hypot(drag.x - drag.startX, drag.y - drag.startY);
+        if (moved < 8) {
+          // Short tap toggles selection for tap-to-place
+          game.selectedSlot = game.selectedSlot === drag.slotIdx ? -1 : drag.slotIdx;
+          return;
+        }
+
+        if (drag.valid) {
+          placePiece(drag.slotIdx, drag.anchorRow, drag.anchorCol);
+        } else {
+          sfx.invalid();
+        }
+      }
+      canvas.addEventListener('pointerup', finishDrag);
+      canvas.addEventListener('pointercancel', finishDrag);
+
+      // ==================== RENDERING ====================
+      function roundRectPath(x, y, w, h, r) {
+        const rr = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + rr, y);
+        ctx.arcTo(x + w, y, x + w, y + h, rr);
+        ctx.arcTo(x + w, y + h, x, y + h, rr);
+        ctx.arcTo(x, y + h, x, y, rr);
+        ctx.arcTo(x, y, x + w, y, rr);
+        ctx.closePath();
+      }
+
+      function drawBlock(x, y, size, colorIdx, opts = {}) {
+        const theme = THEMES[save.themeIdx];
+        const pal = theme.palette[colorIdx % theme.palette.length];
+        const gap = Math.max(1.5, size * 0.055);
+        const bx = x + gap;
+        const by = y + gap;
+        const bs = size - gap * 2;
+        const rad = Math.max(4, bs * 0.2);
+
+        ctx.save();
+        if (opts.alpha !== undefined) ctx.globalAlpha = opts.alpha;
+        if (opts.scale && opts.scale !== 1) {
+          ctx.translate(x + size / 2, y + size / 2);
+          ctx.scale(opts.scale, opts.scale);
+          ctx.translate(-(x + size / 2), -(y + size / 2));
+        }
+
+        if (opts.glow) {
+          ctx.shadowColor = pal.glow;
+          ctx.shadowBlur = 16;
+        }
+
+        // Base gradient
+        const grad = ctx.createLinearGradient(bx, by, bx, by + bs);
+        grad.addColorStop(0, pal.top);
+        grad.addColorStop(0.55, pal.main);
+        grad.addColorStop(1, pal.dark);
+        roundRectPath(bx, by, bs, bs, rad);
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        // Top glossy bevel highlight
+        ctx.shadowBlur = 0;
+        const bevel = Math.max(3, bs * 0.16);
+        roundRectPath(bx + bevel * 0.5, by + bevel * 0.45, bs - bevel, bs * 0.36, rad * 0.65);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+        ctx.fill();
+
+        // Inner crisp border
+        roundRectPath(bx + 0.75, by + 0.75, bs - 1.5, bs - 1.5, rad);
+        ctx.strokeStyle = opts.highlight ? '#ffffff' : 'rgba(255, 255, 255, 0.26)';
+        ctx.lineWidth = opts.highlight ? 2.2 : 1.1;
+        ctx.stroke();
+
+        // Gem icon (in Adventure mode)
+        if (opts.gem) {
+          ctx.font = `${Math.floor(bs * 0.56)}px "Segoe UI Emoji", "Apple Color Emoji", sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(opts.gem, bx + bs / 2, by + bs / 2 + 1);
+        }
+
+        ctx.restore();
+      }
+
+      let lastTime = performance.now();
+      function loop(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+
+        // Smooth score animation
+        if (game.displayScore < game.score) {
+          const diff = game.score - game.displayScore;
+          game.displayScore += Math.max(diff * 12 * dt, 180 * dt);
+          if (game.displayScore > game.score) game.displayScore = game.score;
+          hudScore.textContent = Math.round(game.displayScore).toLocaleString('ru-RU');
+        }
+
+        if (game.shake > 0) game.shake = Math.max(0, game.shake - 38 * dt);
+
+        render(dt, now);
+        requestAnimationFrame(loop);
+      }
+
+      function render(dt, now) {
+        const theme = THEMES[save.themeIdx];
+        ctx.clearRect(0, 0, layout.w, layout.h);
+
+        ctx.save();
+        if (game.shake > 0.2) {
+          ctx.translate((Math.random() - 0.5) * game.shake, (Math.random() - 0.5) * game.shake);
+        }
+
+        // 1. Board background
+        roundRectPath(layout.boardX, layout.boardY, layout.boardSize, layout.boardSize, 18);
+        ctx.fillStyle = theme.boardBg;
+        ctx.fill();
+        ctx.strokeStyle = theme.boardBorder;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        const drag = game.dragging;
+        const previewRows = new Set(drag && drag.valid ? drag.clearRows : []);
+        const previewCols = new Set(drag && drag.valid ? drag.clearCols : []);
+        const pulseAlpha = 0.55 + 0.35 * Math.sin(now / 110);
+
+        // 2. Cells & Placed blocks
+        for (let r = 0; r < GRID; r++) {
+          for (let c = 0; c < GRID; c++) {
+            const cx = layout.boardX + layout.pad + c * layout.cellSize;
+            const cy = layout.boardY + layout.pad + r * layout.cellSize;
+            const gap = Math.max(1.5, layout.cellSize * 0.055);
+
+            // Empty cell slot
+            roundRectPath(cx + gap, cy + gap, layout.cellSize - gap * 2, layout.cellSize - gap * 2, Math.max(4, layout.cellSize * 0.17));
+            ctx.fillStyle = theme.cellBg;
+            ctx.fill();
+            ctx.strokeStyle = theme.cellInner;
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+            const cell = game.board[r][c];
+            if (cell) {
+              if (cell.pop < 1) cell.pop = Math.min(1, cell.pop + dt * 7);
+              const willClear = previewRows.has(r) || previewCols.has(c);
+              drawBlock(cx, cy, layout.cellSize, willClear && drag ? drag.piece.colorIdx : cell.colorIdx, {
+                scale: cell.pop,
+                gem: cell.gem,
+                glow: willClear,
+                highlight: willClear
+              });
+            } else if (previewRows.has(r) || previewCols.has(c)) {
+              roundRectPath(cx + gap, cy + gap, layout.cellSize - gap * 2, layout.cellSize - gap * 2, 6);
+              ctx.fillStyle = `rgba(251, 191, 36, ${0.18 * pulseAlpha})`;
+              ctx.fill();
+            }
+          }
+        }
+
+        // 3. Ghost preview on board while dragging
+        if (drag && drag.valid) {
+          for (const [dr, dc] of drag.piece.cells) {
+            const r = drag.anchorRow + dr;
+            const c = drag.anchorCol + dc;
+            const cx = layout.boardX + layout.pad + c * layout.cellSize;
+            const cy = layout.boardY + layout.pad + r * layout.cellSize;
+            drawBlock(cx, cy, layout.cellSize, drag.piece.colorIdx, {
+              alpha: 0.48,
+              glow: previewRows.size + previewCols.size > 0
+            });
+          }
+        }
+
+        // 4. Clearing flash cells
+        for (let i = game.flashCells.length - 1; i >= 0; i--) {
+          const fc = game.flashCells[i];
+          fc.t += dt;
+          if (fc.t >= fc.dur) {
+            game.flashCells.splice(i, 1);
+            continue;
+          }
+          const k = 1 - fc.t / fc.dur;
+          const cx = layout.boardX + layout.pad + fc.c * layout.cellSize;
+          const cy = layout.boardY + layout.pad + fc.r * layout.cellSize;
+          drawBlock(cx, cy, layout.cellSize, fc.colorIdx, {
+            alpha: k,
+            scale: 0.35 + k * 0.85,
+            glow: true,
+            highlight: true
+          });
+        }
+
+        // 5. Piece Tray (3 slots)
+        for (let i = 0; i < 3; i++) {
+          const slot = layout.slotRects[i];
+          const isSelected = game.selectedSlot === i;
+          roundRectPath(slot.x, slot.y, slot.w, slot.h, 15);
+          ctx.fillStyle = isSelected ? 'rgba(56, 189, 248, 0.16)' : theme.trayBg;
+          ctx.fill();
+          ctx.strokeStyle = isSelected ? '#38bdf8' : theme.trayBorder;
+          ctx.lineWidth = isSelected ? 2 : 1.2;
+          ctx.stroke();
+
+          const piece = game.tray[i];
+          if (!piece || (drag && drag.slotIdx === i)) continue;
+
+          const playable = findAnyPlacement(game.board, piece) !== null;
+          const miniSize = Math.min(
+            (slot.w - 20) / Math.max(piece.cols, 3),
+            (slot.h - 20) / Math.max(piece.rows, 3),
+            layout.cellSize * 0.62
+          );
+          const pw = piece.cols * miniSize;
+          const ph = piece.rows * miniSize;
+          const ox = slot.x + (slot.w - pw) / 2;
+          const oy = slot.y + (slot.h - ph) / 2;
+
+          for (const [dr, dc] of piece.cells) {
+            drawBlock(ox + dc * miniSize, oy + dr * miniSize, miniSize, piece.colorIdx, {
+              alpha: playable ? 1 : 0.38
+            });
+          }
+        }
+
+        // 6. Dragged floating piece
+        if (drag) {
+          const piece = drag.piece;
+          const s = layout.cellSize * 0.96;
+          const ox = drag.drawX - (piece.cols * s) / 2;
+          const oy = drag.drawY - (piece.rows * s) / 2;
+          for (const [dr, dc] of piece.cells) {
+            drawBlock(ox + dc * s, oy + dr * s, s, piece.colorIdx, {
+              alpha: 0.96,
+              glow: true
+            });
+          }
+        }
+
+        // 7. Particles
+        for (let i = game.particles.length - 1; i >= 0; i--) {
+          const p = game.particles[i];
+          p.t += dt;
+          if (p.t >= p.dur) {
+            game.particles.splice(i, 1);
+            continue;
+          }
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += 420 * dt;
+          const alpha = 1 - p.t / p.dur;
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = p.color;
+          roundRectPath(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size, 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // 8. Floating score & combo popups
+        for (let i = game.popups.length - 1; i >= 0; i--) {
+          const pop = game.popups[i];
+          pop.t += dt;
+          if (pop.t >= pop.dur) {
+            game.popups.splice(i, 1);
+            continue;
+          }
+          const k = pop.t / pop.dur;
+          const y = pop.y - k * 54;
+          const alpha = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, alpha);
+          ctx.font = `900 ${pop.size}px Inter, "Segoe UI", sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.lineWidth = 5;
+          ctx.strokeStyle = 'rgba(7, 12, 23, 0.85)';
+          ctx.strokeText(pop.text, pop.x, y);
+          ctx.fillStyle = pop.color;
+          ctx.fillText(pop.text, pop.x, y);
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+
+      // ==================== MODALS ====================
+      function showModal(html) {
+        modalBox.innerHTML = html;
+        overlay.classList.remove('hidden');
+      }
+      function hideModal() {
+        overlay.classList.add('hidden');
+      }
+
+      function showMenuModal() {
+        const hasResume = Boolean(save.classicSnapshot && save.classicSnapshot.score > 0);
+        showModal(`
+          <div class="modal-logo">СЛОВИ БЛОК</div>
+          <div class="device-pill" style="display:inline-block;margin-bottom:6px;">📱💻 Для всех устройств (ПК, планшеты, телефоны)</div>
+          <div class="modal-sub">
+            Перетаскивайте фигуры на поле 8×8, заполняйте строки и столбцы, собирайте серии комбо и ставьте рекорды!
+          </div>
+          <div class="mode-grid">
+            <button type="button" class="mode-card ${game.mode === 'classic' ? 'active' : ''}" id="pick-classic">
+              <div class="mode-card-title">♾️ Классика</div>
+              <div class="mode-card-desc">Бесконечная игра на рекорд (${save.bestScore.toLocaleString('ru-RU')})</div>
+            </button>
+            <button type="button" class="mode-card ${game.mode === 'adventure' ? 'active' : ''}" id="pick-adv">
+              <div class="mode-card-title">🗺️ Приключение</div>
+              <div class="mode-card-desc">15 уровней с кристаллами (${save.completedLevels.length}/15)</div>
+            </button>
+          </div>
+          ${hasResume ? `<button type="button" class="btn-big" id="m-resume">▶ Продолжить классику (${save.classicSnapshot.score.toLocaleString('ru-RU')})</button>` : ''}
+          <button type="button" class="btn-big ${hasResume ? 'secondary' : ''}" id="m-new-classic">✨ Новая игра (Классика)</button>
+          <button type="button" class="btn-big secondary" id="m-levels">🗺️ Выбрать уровень (1–15)</button>
+        `);
+
+        document.getElementById('pick-classic').onclick = () => startClassic(hasResume);
+        document.getElementById('pick-adv').onclick = () => showLevelsModal();
+        if (hasResume) document.getElementById('m-resume').onclick = () => startClassic(true);
+        document.getElementById('m-new-classic').onclick = () => startClassic(false);
+        document.getElementById('m-levels').onclick = () => showLevelsModal();
+      }
+
+      function showLevelsModal() {
+        const btns = LEVELS.map((lvl) => {
+          const done = save.completedLevels.includes(lvl.id);
+          const locked = lvl.id > save.unlockedLevel;
+          const isCur = lvl.id === save.unlockedLevel;
+          return `<button type="button" class="lvl-btn ${done ? 'done' : ''} ${isCur ? 'current' : ''}" data-lvl="${lvl.id - 1}" ${locked ? 'disabled' : ''}>
+            ${done ? '✓ ' : ''}${lvl.id}
+          </button>`;
+        }).join('');
+
+        showModal(`
+          <div class="modal-logo" style="font-size:24px;">🗺️ ПРИКЛЮЧЕНИЕ</div>
+          <div class="modal-sub">Пройдено уровней: <strong>${save.completedLevels.length} / ${LEVELS.length}</strong>. Собирайте кристаллы и набирайте очки!</div>
+          <div class="levels-grid">${btns}</div>
+          <button type="button" class="btn-big secondary" id="lvl-back">← Назад в меню</button>
+        `);
+
+        modalBox.querySelectorAll('.lvl-btn:not(:disabled)').forEach((btn) => {
+          btn.onclick = () => startAdventureLevel(Number(btn.dataset.lvl));
+        });
+        document.getElementById('lvl-back').onclick = () => showMenuModal();
+      }
+
+      function showWinModal() {
+        const lvl = LEVELS[game.levelIdx];
+        const hasNext = game.levelIdx + 1 < LEVELS.length;
+        showModal(`
+          <div class="record-badge">🎉 УРОВЕНЬ ${lvl.id} ПРОЙДЕН!</div>
+          <div class="modal-logo" style="font-size:26px;">${lvl.title}</div>
+          <div class="stats-grid">
+            <div class="mini-stat"><b>${game.score.toLocaleString('ru-RU')}</b><span>Очки</span></div>
+            <div class="mini-stat"><b>x${game.maxCombo}</b><span>Макс. комбо</span></div>
+            <div class="mini-stat"><b>${game.linesCleared}</b><span>Линий</span></div>
+          </div>
+          ${hasNext ? `<button type="button" class="btn-big" id="w-next">▶ Следующий уровень (${lvl.id + 1})</button>` : '<div class="modal-sub">Вы прошли все 15 уровней Приключения! Попробуйте побить рекорд в Классике!</div>'}
+          <button type="button" class="btn-big secondary" id="w-levels">🗺️ Все уровни</button>
+          <button type="button" class="btn-big secondary" id="w-menu">🏠 В меню</button>
+        `);
+
+        if (hasNext) document.getElementById('w-next').onclick = () => startAdventureLevel(game.levelIdx + 1);
+        document.getElementById('w-levels').onclick = () => showLevelsModal();
+        document.getElementById('w-menu').onclick = () => showMenuModal();
+      }
+
+      function showGameOverModal() {
+        const isRecord = game.mode === 'classic' && game.score > 0 && game.score >= save.bestScore;
+        showModal(`
+          ${isRecord ? '<div class="record-badge">🏆 НОВЫЙ РЕКОРД!</div>' : ''}
+          <div class="modal-logo" style="font-size:28px;">ХОДОВ БОЛЬШЕ НЕТ</div>
+          <div class="modal-sub">Отличная партия! Попробуйте собрать ещё больше комбо.</div>
+          <div class="stats-grid">
+            <div class="mini-stat"><b>${game.score.toLocaleString('ru-RU')}</b><span>Счёт</span></div>
+            <div class="mini-stat"><b>x${game.maxCombo}</b><span>Макс. комбо</span></div>
+            <div class="mini-stat"><b>${game.linesCleared}</b><span>Линий</span></div>
+          </div>
+          <button type="button" class="btn-big" id="go-retry">↻ Играть ещё раз</button>
+          <button type="button" class="btn-big secondary" id="go-menu">🎮 Выбрать режим</button>
+        `);
+
+        document.getElementById('go-retry').onclick = () => {
+          if (game.mode === 'adventure') startAdventureLevel(game.levelIdx);
+          else startClassic(false);
+        };
+        document.getElementById('go-menu').onclick = () => showMenuModal();
+      }
+
+      // ==================== BUTTONS ====================
+      btnShuffle.addEventListener('click', () => {
+        if (game.shuffles <= 0 || game.over || game.won) return;
+        game.shuffles--;
+        sfx.shuffle();
+        refillTray();
+        btnShuffle.classList.remove('pulse');
+        addPopup(layout.boardX + layout.boardSize / 2, layout.trayY - 12, '🔀 Новые фигуры!', '#7dd3fc', 20);
+        saveClassicSnapshot();
+        updateHUD();
+      });
+
+      btnSound.addEventListener('click', () => {
+        sfx.enabled = !sfx.enabled;
+        save.sound = sfx.enabled;
+        persistSave();
+        updateHUD();
+        if (sfx.enabled) sfx.pickup();
+      });
+
+      btnTheme.addEventListener('click', () => {
+        save.themeIdx = (save.themeIdx + 1) % THEMES.length;
+        persistSave();
+        applyTheme();
+        sfx.pickup();
+      });
+
+      btnMode.addEventListener('click', () => {
+        showMenuModal();
+      });
+
+      btnRestart.addEventListener('click', () => {
+        if (game.mode === 'adventure') startAdventureLevel(game.levelIdx);
+        else startClassic(false);
+      });
+
+      btnFs.addEventListener('click', () => {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+        } else {
+          document.exitFullscreen?.().catch(() => {});
+        }
+      });
+
+      window.addEventListener('resize', computeLayout);
+
+      // ==================== INIT ====================
+      loadSave();
+      applyTheme();
+      computeLayout();
+      game.board = emptyBoard();
+      refillTray();
+      updateHUD();
+      showMenuModal();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
