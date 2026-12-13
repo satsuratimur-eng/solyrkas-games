@@ -59,21 +59,21 @@ export const ITEMS = {
   wb2:      { id: 'wb2',      name: 'Верстак Ур. 2',   cat: 'deploy', stack: 1, placeKind: 'wb2',   wbTier: 1, bpCost: 0, cost: { metal: 250, hqm: 20, gears: 4, scrap: 200 }, desc: 'Открывает изучение и крафт 2-го уровня (нужны МВК и Шестерни!).' },
   wb3:      { id: 'wb3',      name: 'Верстак Ур. 3',   cat: 'deploy', stack: 1, placeKind: 'wb3',   wbTier: 2, bpCost: 0, cost: { metal: 450, hqm: 55, gears: 10, spring: 4, scrap: 450 }, desc: 'Топовый верстак 3-го уровня: АК-47, Болтовка, C4 и Металл-броня (нужны МВК, Шестерни и Пружины)!' },
 
-  // ==================== WEAPONS & RAIDING (HARDER COMPONENT CRAFT + UNCRAFTABLE MILITARY LOOT!) ====================
+  // ==================== WEAPONS & RAIDING (9 UNIQUE 3D MODELS + MILITARY GUNS EXCLUSIVELY ON OIL RIG!) ====================
   bow:      { id: 'bow',      name: 'Охотничий лук', cat: 'weapon', stack: 1, wbTier: 0, bpCost: 0,   dmg: 44, rate: 0.82, range: 90,  mag: 1,  auto: false, spread: 0.012, cost: { wood: 200, cloth: 45 }, desc: 'Тихий и смертоносный лук (не тратит патроны).' },
-  revolver: { id: 'revolver', name: 'Револьвер',     cat: 'weapon', stack: 1, wbTier: 1, bpCost: 75,  dmg: 38, rate: 0.28, range: 95,  mag: 8,  auto: false, spread: 0.020, glb: 'v_deagle', wglb: 'w_deagle', sfx: 'deagle', cost: { metal: 130, cloth: 30, spring: 1, scrap: 25 }, desc: 'Надёжный 8-зарядный револьвер (Верстак Ур.1 + Пружина).' },
-  shotgun:  { id: 'shotgun',  name: 'Дробовик',      cat: 'weapon', stack: 1, wbTier: 1, bpCost: 125, dmg: 19, pellets: 7, rate: 0.80, range: 50, mag: 6, auto: false, spread: 0.056, glb: 'v_nova', wglb: 'w_nova', sfx: 'nova', cost: { metal: 220, hqm: 8, gears: 2, spring: 2, scrap: 60 }, desc: 'Помповый дробовик (7 дробин, нужны МВК, Шестерни и Пружины).' },
-  smg:      { id: 'smg',      name: 'Custom SMG',    cat: 'weapon', stack: 1, wbTier: 2, bpCost: 150, dmg: 25, rate: 0.092, range: 98, mag: 24, auto: true,  spread: 0.030, glb: 'v_mp9', wglb: 'w_mp9', sfx: 'mp9', cost: { metal: 260, hqm: 16, gears: 2, spring: 2, scrap: 95 }, desc: 'Скорострельный ПП (Верстак Ур.2 + МВК + Пружины).' },
-  ak47:     { id: 'ak47',     name: 'Автомат АК-47', cat: 'weapon', stack: 1, wbTier: 3, bpCost: 300, dmg: 39, rate: 0.112, range: 145, mag: 30, auto: true, spread: 0.019, glb: 'v_ak47', wglb: 'w_ak47', sfx: 'ak47', cost: { metal: 400, wood: 140, hqm: 45, gears: 2, spring: 4, scrap: 140 }, desc: 'Легендарный штурмовой автомат Rust (Верстак Ур.3 + 45 МВК + 4 Пружины)!' },
-  bolt:     { id: 'bolt',     name: 'Болтовка',      cat: 'weapon', stack: 1, wbTier: 3, bpCost: 350, dmg: 90, rate: 1.22, range: 220, mag: 4,  auto: false, spread: 0.004, scoped: true, glb: 'v_awp', wglb: 'w_awp', sfx: 'awp', cost: { metal: 450, hqm: 35, spring: 3, scrap: 180 }, desc: 'Снайперская винтовка Bolt Action с оптикой (Верстак Ур.3 + 35 МВК).' },
+  revolver: { id: 'revolver', name: 'Револьвер',     cat: 'weapon', stack: 1, wbTier: 1, bpCost: 75,  dmg: 38, rate: 0.28, range: 95,  mag: 8,  auto: false, spread: 0.020, glb: 'gun_revolver', vmRotY: Math.PI / 2, vmScale: 0.44, sfx: 'deagle', cost: { metal: 130, cloth: 30, spring: 1, scrap: 25 }, desc: 'Надёжный 8-зарядный револьвер (Верстак Ур.1 + Пружина).' },
+  shotgun:  { id: 'shotgun',  name: 'Дробовик',      cat: 'weapon', stack: 1, wbTier: 1, bpCost: 125, dmg: 19, pellets: 7, rate: 0.80, range: 50, mag: 6, auto: false, spread: 0.056, glb: 'gun_shotgun', vmRotY: Math.PI, vmScale: 0.86, sfx: 'nova', cost: { metal: 220, hqm: 8, gears: 2, spring: 2, scrap: 60 }, desc: 'Помповый дробовик (7 дробин, нужны МВК, Шестерни и Пружины).' },
+  smg:      { id: 'smg',      name: 'Custom SMG',    cat: 'weapon', stack: 1, wbTier: 2, bpCost: 150, dmg: 25, rate: 0.092, range: 98, mag: 24, auto: true,  spread: 0.030, glb: 'gun_smg', vmRotY: 0, vmScale: 0.62, sfx: 'mp9', cost: { metal: 260, hqm: 16, gears: 2, spring: 2, scrap: 95 }, desc: 'Скорострельный ПП (Верстак Ур.2 + МВК + Пружины).' },
+  ak47:     { id: 'ak47',     name: 'Автомат АК-47', cat: 'weapon', stack: 1, wbTier: 3, bpCost: 300, dmg: 39, rate: 0.112, range: 145, mag: 30, auto: true, spread: 0.019, glb: 'gun_ak47', vmRotY: Math.PI, vmScale: 0.84, sfx: 'ak47', cost: { metal: 400, wood: 140, hqm: 45, gears: 2, spring: 4, scrap: 140 }, desc: 'Легендарный штурмовой автомат Rust (Верстак Ур.3 + 45 МВК + 4 Пружины)!' },
+  bolt:     { id: 'bolt',     name: 'Болтовка',      cat: 'weapon', stack: 1, wbTier: 3, bpCost: 350, dmg: 90, rate: 1.22, range: 220, mag: 4,  auto: false, spread: 0.004, scoped: true, glb: 'gun_bolt', vmRotY: Math.PI / 2, vmScale: 0.94, sfx: 'awp', cost: { metal: 450, hqm: 35, spring: 3, scrap: 180 }, desc: 'Снайперская винтовка Bolt Action с оптикой (Верстак Ур.3 + 35 МВК).' },
   c4raid:   { id: 'c4raid',   name: 'Заряд C4',      cat: 'weapon', stack: 5, wbTier: 3, bpCost: 450, dmg: 260, rate: 1.0, range: 6.5, raidDmg: 480, melee: true, consumable: true, cost: { gunpowder: 120, hqm: 15, gears: 3, cloth: 30 }, desc: 'Рейд-взрывчатка: сносит стены и МВК-двери (нужны Порох, МВК и Шестерни)!' },
 
-  // RARE UNCRAFTABLE MILITARY-GRADE WEAPONS (DROP ONLY IN MILITARY CRATES & SCIENTISTS!)
-  m4:            { id: 'm4',            name: 'LR-300 (Военная)',  cat: 'weapon', stack: 1, uncraftable: true, dmg: 37, rate: 0.092, range: 155, mag: 30,  auto: true,  spread: 0.011, glb: 'v_m4a1', wglb: 'w_m4a1', sfx: 'm4a1s', desc: '🎖️ РЕДКОЕ ВОЕННОЕ ОРУЖИЕ (НЕ КРАФТИТСЯ)! Выбивается только в военных ящиках РТ и с учёных.' },
-  mp5_mil:       { id: 'mp5_mil',       name: 'MP5A4 (Военный)',   cat: 'weapon', stack: 1, uncraftable: true, dmg: 29, rate: 0.082, range: 115, mag: 30,  auto: true,  spread: 0.016, glb: 'v_mp9',  wglb: 'w_mp9',  sfx: 'mp9',   desc: '🎖️ РЕДКОЕ ВОЕННОЕ ОРУЖИЕ (НЕ КРАФТИТСЯ)! Высокая точность и скорострельность.' },
-  m249:          { id: 'm249',          name: 'Пулемёт M249',      cat: 'weapon', stack: 1, uncraftable: true, dmg: 45, rate: 0.095, range: 170, mag: 100, auto: true,  spread: 0.022, glb: 'v_m4a1', wglb: 'w_m4a1', sfx: 'ak47',  desc: '🎖️ ЛЕГЕНДАРНЫЙ ВОЕННЫЙ ПУЛЕМЁТ (НЕ КРАФТИТСЯ)! 100 патронов в ленте, чудовищный урон!' },
-  l96:           { id: 'l96',           name: 'Снайперка L96',     cat: 'weapon', stack: 1, uncraftable: true, dmg: 115, rate: 1.32, range: 270, mag: 5,   auto: false, spread: 0.002, scoped: true, glb: 'v_awp', wglb: 'w_awp', sfx: 'awp', desc: '🎖️ ЭЛИТНАЯ ВОЕННАЯ СНАЙПЕРКА (НЕ КРАФТИТСЯ)! Ваншот на огромной дистанции.' },
-  mil_rifle_kit: { id: 'mil_rifle_kit', name: 'Набор воен. винтовки', cat: 'med', stack: 2, uncraftable: true, usable: 'mil_kit', desc: '🎖️ РЕДКИЙ ВОЕННЫЙ КЕЙС (НЕ КРАФТИТСЯ)! Нажмите «Использовать» — выпадет военная винтовка (LR-300/MP5/M249/L96) + 60 патр. + 15 МВК + 2 шприца!' },
+  // RARE UNCRAFTABLE MILITARY-GRADE WEAPONS — DROP EXCLUSIVELY IN THE OIL RIG 5-MINUTE LOCKED CRATE!
+  m4:            { id: 'm4',            name: 'LR-300 (Военная)',  cat: 'weapon', stack: 1, uncraftable: true, dmg: 37, rate: 0.092, range: 155, mag: 30,  auto: true,  spread: 0.011, glb: 'gun_m4',   vmRotY: Math.PI,     vmScale: 0.82, sfx: 'm4a1s', desc: '🎖️ РЕДКОЕ ВОЕННОЕ ОРУЖИЕ (НЕ КРАФТИТСЯ)! Выбивается ТОЛЬКО из ящика Нефтянки (🟥 карта + 5 мин взлома)!' },
+  mp5_mil:       { id: 'mp5_mil',       name: 'MP5A4 (Военный)',   cat: 'weapon', stack: 1, uncraftable: true, dmg: 29, rate: 0.082, range: 115, mag: 30,  auto: true,  spread: 0.016, glb: 'gun_mp5',  vmRotY: Math.PI / 2, vmScale: 0.64, sfx: 'mp9',   desc: '🎖️ РЕДКОЕ ВОЕННОЕ ОРУЖИЕ (НЕ КРАФТИТСЯ)! Выбивается ТОЛЬКО на Нефтянке!' },
+  m249:          { id: 'm249',          name: 'Пулемёт M249',      cat: 'weapon', stack: 1, uncraftable: true, dmg: 45, rate: 0.095, range: 170, mag: 100, auto: true,  spread: 0.022, glb: 'gun_m249', vmRotY: Math.PI / 2, vmScale: 0.90, sfx: 'ak47',  desc: '🎖️ ЛЕГЕНДАРНЫЙ ВОЕННЫЙ ПУЛЕМЁТ (НЕ КРАФТИТСЯ)! 100 патронов в ленте. Выбивается ТОЛЬКО на Нефтянке!' },
+  l96:           { id: 'l96',           name: 'Снайперка L96',     cat: 'weapon', stack: 1, uncraftable: true, dmg: 115, rate: 1.32, range: 270, mag: 5,   auto: false, spread: 0.002, scoped: true, glb: 'gun_l96', vmRotY: Math.PI, vmScale: 0.96, sfx: 'awp', desc: '🎖️ ЭЛИТНАЯ ВОЕННАЯ СНАЙПЕРКА (НЕ КРАФТИТСЯ)! Выбивается ТОЛЬКО на Нефтянке!' },
+  mil_rifle_kit: { id: 'mil_rifle_kit', name: 'Набор воен. винтовки', cat: 'med', stack: 2, uncraftable: true, usable: 'mil_kit', desc: '🎖️ РЕДКИЙ ВОЕННЫЙ КЕЙС С НЕФТЯНКИ! Нажмите «Использовать» — выпадет военная винтовка (LR-300/MP5/M249/L96) + 60 патр. + 15 МВК!' },
 
   // ==================== WEARABLE ARMOR & CLOTHING (MВК + COMPONENTS FOR HIGH TIER!) ====================
   burlap_headwrap: { id: 'burlap_headwrap', name: 'Тканевая повязка',   cat: 'armor', stack: 1, wbTier: 0, bpCost: 0,   slot: 'head',  prot: { bullet: 10, melee: 12, rad: 8 },  cost: { cloth: 20 }, desc: 'Лёгкая защита головы от ветра и радиации.' },
@@ -214,8 +214,17 @@ export const BUILD_TIERS = [
   { id: 'hqm',   name: 'МВК',    hp: 2200, tex: 'hqm_armor', resKey: 'hqm',   costQty: 25,  decayTick: 1.0 }
 ];
 
+export const OIL_RIG_ZONE = {
+  id: 'oilrig',
+  name: 'Нефтянка (Oil Rig)',
+  ico: '🛢️',
+  x: 920,
+  z: -680,
+  r: 44
+};
+
 export const MONUMENTS = [
-  { id: 'dome',       name: 'Сфера (Dome)',  ico: '🌐', x:    0, z:  -80, r: 32, rad: 1.0, cardTag: '🟥', desc: '☢️ Радиация • Учёные • 🟥 Красное хранилище с элитным военным лутом' },
+  { id: 'dome',       name: 'Сфера (Dome)',  ico: '🌐', x:    0, z:  -80, r: 32, rad: 1.0, cardTag: '🟥', desc: '☢️ Радиация • Учёные • 🟥 Красное хранилище с элитным лутом' },
   { id: 'gas',        name: 'Заправка Oxum', ico: '⛽', x: -440, z: -360, r: 28, rad: 0.0, cardTag: '🟩', desc: 'Безопасная РТ (без радиации и ботов) • 🟩 Зелёная карта на столе' },
   { id: 'market',     name: 'Супермаркет',   ico: '🛒', x:  460, z: -330, r: 28, rad: 0.0, cardTag: '🟩', desc: 'Безопасная РТ (без радиации и ботов) • 🟩 Зелёная карта в офисе' },
   { id: 'satellite',  name: 'Спутники',      ico: '📡', x: -480, z:  390, r: 32, rad: 0.7, cardTag: '🟩→🟦', desc: '☢️ Радиация • Учёные • 🟩 Зелёная комната (внутри 🟦 Синяя карта)' },
@@ -223,6 +232,7 @@ export const MONUMENTS = [
   { id: 'lighthouse', name: 'Маяк',          ico: '⚓', x: -760, z:  -25, r: 24, rad: 0.0, cardTag: '🟩', desc: 'Безопасная РТ (без радиации и ботов) • 🟩 Зелёная карта в домике' }
 ];
 
+// BALANCED RUST LOOT TABLES — SMALLER STACKS IN REGULAR CRATES; MILITARY GUNS DROP ONLY ON OIL RIG LOCKED CRATE!
 export function rollCrateLoot(isMilitary = false, isElite = false) {
   const slots = new Array(12).fill(null);
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -231,63 +241,70 @@ export function rollCrateLoot(isMilitary = false, isElite = false) {
   const push = (id, qty = 1) => { if (idx < 12) slots[idx++] = { id, qty }; };
 
   if (isElite) {
-    push('scrap', rInt(70, 140));
-    push('hqm', rInt(20, 42));
-    push('gears', rInt(3, 7));
-    push('spring', rInt(3, 6));
-    push('ammo', rInt(40, 75));
-    push('syringe', rInt(2, 3));
-    push(pick(['metal_facemask', 'metal_chest', 'hazmat', 'roadsign_jacket', 'door_hqm']), 1);
-    const rEl = Math.random();
-    if (rEl < 0.42) push('mil_rifle_kit', 1);
-    else if (rEl < 0.82) push(pick(['m4', 'mp5_mil', 'm249', 'l96']), 1);
-    else push(pick(['ak47', 'bolt']), 1);
-    if (Math.random() < 0.45) push('c4raid', rInt(1, 2));
+    // Keycard Room Elite Crate: 4-5 tight high-tier items (NO Oil-Rig-exclusive military guns!)
+    push('scrap', rInt(35, 65));
+    push('hqm', rInt(10, 20));
+    push(Math.random() < 0.5 ? 'gears' : 'spring', rInt(1, 3));
+    if (Math.random() < 0.65) push('ammo', rInt(16, 30));
+    const r = Math.random();
+    if (r < 0.25) push(pick(['ak47', 'bolt', 'c4raid']), 1);
+    else if (r < 0.60) push(pick(['metal_facemask', 'metal_chest', 'hazmat', 'roadsign_jacket', 'door_hqm']), 1);
+    else push('syringe', rInt(1, 2));
   } else if (isMilitary) {
-    push('scrap', rInt(35, 85));
-    push('hqm', rInt(8, 22));
-    push('gears', rInt(2, 5));
-    push('spring', rInt(1, 4));
-    push('ammo', rInt(20, 45));
-    push('syringe', rInt(1, 2));
-    if (Math.random() < 0.65) push(pick(['coffee_helmet', 'roadsign_jacket', 'roadsign_kilt', 'tact_gloves', 'boots', 'hazmat', 'metal_facemask', 'metal_chest']), 1);
-    // RARE UNCRAFTABLE MILITARY RIFLE KIT OR MILITARY WEAPON!
-    const rMil = Math.random();
-    if (rMil < 0.16) push('mil_rifle_kit', 1);
-    else if (rMil < 0.34) push(pick(['m4', 'mp5_mil', 'm249', 'l96']), 1);
-    else if (rMil < 0.72) push(pick(['revolver', 'shotgun', 'smg', 'ak47', 'bolt']), 1);
-    if (Math.random() < 0.22) push('c4raid', 1);
+    // Standard Military Radtown Crate: 3-4 compact items (NO uncraftable military guns!)
+    push('scrap', rInt(18, 36));
+    if (Math.random() < 0.65) push('hqm', rInt(3, 8));
+    push(Math.random() < 0.55 ? 'gears' : 'spring', rInt(1, 2));
+    if (Math.random() < 0.45) push('ammo', rInt(8, 18));
+    const r = Math.random();
+    if (r < 0.18) push(pick(['revolver', 'shotgun', 'smg']), 1);
+    else if (r < 0.45) push(pick(['coffee_helmet', 'roadsign_jacket', 'roadsign_kilt', 'tact_gloves', 'boots', 'hazmat']), 1);
   } else {
-    push('scrap', rInt(15, 40));
-    push('metal', rInt(30, 75));
-    if (Math.random() < 0.72) push('gears', rInt(1, 3));
-    if (Math.random() < 0.58) push('spring', rInt(1, 2));
-    if (Math.random() < 0.50) push('hqm', rInt(3, 9));
-    push('ammo', rInt(8, 20));
-    push(pick(['food_can', 'water_bottle', 'bandage']), rInt(1, 3));
-    if (Math.random() < 0.45) push(pick(['burlap_headwrap', 'wood_helmet', 'wood_chest', 'boots', 'coffee_helmet', 'codelock']), 1);
-    if (Math.random() < 0.35) push(pick(['hatchet', 'pickaxe', 'bow', 'revolver']), 1);
-    if (Math.random() < 0.14) push('card_green', 1);
+    // Regular Wooden Radtown Crate: 2-3 basic items!
+    push('scrap', rInt(8, 20));
+    if (Math.random() < 0.50) push(Math.random() < 0.6 ? 'gears' : 'spring', 1);
+    if (Math.random() < 0.65) push(pick(['food_can', 'water_bottle', 'bandage', 'cloth']), rInt(1, 2));
+    if (Math.random() < 0.22) push(pick(['hatchet', 'pickaxe', 'burlap_shirt', 'burlap_pants', 'wood_helmet', 'codelock']), 1);
+    if (Math.random() < 0.10) push('card_green', 1);
   }
+  return slots;
+}
+
+// OIL RIG 5-MINUTE LOCKED HACKABLE CRATE — THE ONLY PLACE FOR UNCRAFTABLE MILITARY WEAPONS!
+export function rollOilRigCrateLoot() {
+  const slots = new Array(12).fill(null);
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const rInt = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  let idx = 0;
+  const push = (id, qty = 1) => { if (idx < 12) slots[idx++] = { id, qty }; };
+
+  // Guaranteed Oil Rig Military Weapon or Military Rifle Kit!
+  if (Math.random() < 0.42) push('mil_rifle_kit', 1);
+  else push(pick(['m4', 'mp5_mil', 'm249', 'l96']), 1);
+  // Bonus 35% chance for a second military weapon!
+  if (Math.random() < 0.35) push(pick(['m4', 'mp5_mil', 'm249', 'l96']), 1);
+  push('ammo', rInt(45, 90));
+  push('hqm', rInt(25, 50));
+  push('scrap', rInt(90, 160));
+  push('gears', rInt(3, 6));
+  push('spring', rInt(3, 5));
+  push(pick(['metal_facemask', 'metal_chest', 'hazmat', 'door_hqm']), 1);
+  if (Math.random() < 0.65) push('c4raid', rInt(1, 2));
+  push('syringe', rInt(2, 4));
   return slots;
 }
 
 export function rollScientistLoot() {
   const slots = new Array(8).fill(null);
-  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const rInt = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
   let idx = 0;
   const push = (id, qty = 1) => { if (idx < 8) slots[idx++] = { id, qty }; };
-  push('scrap', rInt(28, 60));
-  push('hqm', rInt(6, 18));
-  push('gears', rInt(1, 3));
-  push('spring', rInt(1, 3));
-  push('ammo', rInt(18, 36));
-  push('syringe', rInt(1, 2));
-  const r = Math.random();
-  if (r < 0.22) push('mil_rifle_kit', 1);
-  else if (r < 0.42) push(pick(['mp5_mil', 'm4', 'hazmat', 'l96', 'm249']), 1);
-  if (Math.random() < 0.28) push(Math.random() < 0.7 ? 'card_blue' : 'card_green', 1);
+  push('scrap', rInt(15, 32));
+  if (Math.random() < 0.65) push('hqm', rInt(2, 7));
+  if (Math.random() < 0.60) push(Math.random() < 0.5 ? 'gears' : 'spring', 1);
+  push('ammo', rInt(10, 22));
+  if (Math.random() < 0.65) push('syringe', 1);
+  if (Math.random() < 0.22) push(Math.random() < 0.6 ? 'card_blue' : 'card_green', 1);
   return slots;
 }
 

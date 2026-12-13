@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Rust Island 3D — Онлайн выживание (15 игроков) | Solyrka's Games</title>
+  <title>Rust Island 3D (В разработке) — Онлайн выживание | Solyrka's Games</title>
   <link rel="icon" type="image/svg+xml" href="../../assets/icon-rust.svg" />
   <script type="importmap">
   {
@@ -536,13 +536,15 @@
     <div id="zone-banners">
       <div id="safezone-pill" class="zone-pill safe hidden">🛡️ МИРНАЯ ЗОНА (OUTPOST) — PvP ОТКЛЮЧЁН</div>
       <div id="wb-pill" class="zone-pill wb hidden">🛠️ Верстак Ур. 1</div>
+      <div id="boat-pill" class="zone-pill wb hidden">🚤 Лодка</div>
+      <div id="rig-crate-pill" class="zone-pill hidden" style="background:rgba(68,14,14,0.92);border:1.5px solid #ef4444;color:#fecaca;">🛢️ ВЗЛОМ ЯЩИКА: 5:00</div>
     </div>
 
     <div id="top-btns">
       <button type="button" class="hud-btn accent" id="btn-hud-craft">🎒 Инвентарь (Tab)</button>
       <button type="button" class="hud-btn" id="btn-hud-map">🗺️ Карта (M)</button>
       <button type="button" class="hud-btn" id="btn-hud-team">👥 Команда (P)</button>
-      <button type="button" class="hud-btn" id="btn-hud-cam" title="Переключить вид 1-е / 3-е лицо">📷 V</button>
+      <button type="button" class="hud-btn" id="btn-hud-admin" title="Админ-панель (код 0207 / F8)">🔐</button>
       <button type="button" class="hud-btn" id="btn-hud-pause">⏸</button>
     </div>
 
@@ -566,7 +568,7 @@
     </div>
 
     <div id="hud-hints">
-      <b>Tab</b> Инвентарь/Броня/Крафт • <b>E</b> Открыть ящик/дверь • <b>V</b> 1-е/3-е лицо • <b>M</b> Карта • <b>P</b> Команда • <b>Enter</b> Чат
+      <b>Tab</b> Инвентарь/Броня/Крафт • <b>E</b> Ящик/Дверь/Лодка • <b>M</b> Карта • <b>P</b> Команда • <b>F8</b> Админ • <b>Enter</b> Чат
     </div>
 
     <div id="hotbar"></div>
@@ -596,6 +598,6 @@
     <div class="modal" id="modal-box"></div>
   </div>
 
-  <script type="module" src="./game.js?v=8"></script>
+  <script type="module" src="./game.js?v=9"></script>
 </body>
 </html>

@@ -2,7 +2,7 @@
 // 6 Detailed Glass-Windowed Interior Radtowns, Visible 3D Armor & Rust Survivalist 3D Preview
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { MONUMENTS, OUTPOST_ZONE } from './items.js?v=8';
+import { MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE } from './items.js?v=9';
 
 export const ISLAND_SIZE = 2000; // -1000 .. +1000m (Giant 4.0 km² Rust Island!)
 export const RING_ROAD_R = 560;
@@ -617,18 +617,37 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
   terrain.receiveShadow = true;
   worldGroup.add(terrain);
 
-  // 2. Vast Animated Shimmering Ocean!
-  const waterNorm = getTex('water_norm').clone(); waterNorm.needsUpdate = true; waterNorm.repeat.set(240, 240);
+  // 2. Vast Animated Shimmering Ocean + 28 Drifting 3D Sky Clouds for richer atmosphere!
+  const waterNorm = getTex('water_norm').clone(); waterNorm.needsUpdate = true; waterNorm.repeat.set(280, 280);
   const oceanMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(4400, 4400, 32, 32),
+    new THREE.PlaneGeometry(5200, 5200, 32, 32),
     new THREE.MeshStandardMaterial({
-      color: 0x0b5d7a, normalMap: waterNorm, normalScale: new THREE.Vector2(0.85, 0.85),
-      roughness: 0.12, metalness: 0.65, envMapIntensity: 1.4, transparent: true, opacity: 0.92
+      color: 0x0a6282, normalMap: waterNorm, normalScale: new THREE.Vector2(0.95, 0.95),
+      roughness: 0.10, metalness: 0.70, envMapIntensity: 1.55, transparent: true, opacity: 0.93
     })
   );
   oceanMesh.rotation.x = -Math.PI / 2;
   oceanMesh.position.y = WATER_Y;
   worldGroup.add(oceanMesh);
+
+  // Volumetric-style Layered 3D Clouds high in the sky!
+  const cloudsGroup = new THREE.Group();
+  const cloudMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.95, metalness: 0.0, transparent: true, opacity: 0.86 });
+  const cRand = mulberry32(88421);
+  for (let i = 0; i < 28; i++) {
+    const cg = new THREE.Group();
+    const puffs = 3 + (i % 3);
+    for (let p = 0; p < puffs; p++) {
+      const r = 18 + cRand() * 22;
+      const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), cloudMat);
+      puff.scale.set(1.5 + cRand() * 0.7, 0.36 + cRand() * 0.16, 1.1 + cRand() * 0.5);
+      puff.position.set((p - puffs / 2) * 20, (cRand() - 0.5) * 4, (cRand() - 0.5) * 14);
+      cg.add(puff);
+    }
+    cg.position.set((cRand() - 0.5) * 2400, 145 + cRand() * 65, (cRand() - 0.5) * 2400);
+    cloudsGroup.add(cg);
+  }
+  worldGroup.add(cloudsGroup);
 
   // 3. Shared Architectural PBR Materials + REAL REFLECTIVE GLASS + INTERIORS!
   const concMat  = new THREE.MeshStandardMaterial({ map: getTex('concrete'), normalMap: getNorm('concrete'), normalScale: new THREE.Vector2(1.1, 1.1), roughness: 0.82 });
@@ -1515,7 +1534,225 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
   cliffInst.count = ci; cliffInst.castShadow = true; cliffInst.receiveShadow = true;
   worldGroup.add(cliffInst);
 
-  return { oceanMesh, waterNorm, lighthouseBeam, outpostVendors, scientistSpawnPoints, keycardDoors };
+  const addWalkDeck = (x, y, z, w, h, d, mat) => {
+    addBox(x, y - h, z, w, h, d, mat, false);
+    worldColliders.push({ minX: x - w / 2, maxX: x + w / 2, minY: y - h, maxY: y, minZ: z - d / 2, maxZ: z + d / 2, walkTop: true });
+  };
+  const addWalkStairs = (x0, y0, z0, x1, y1, z1, width, steps, mat) => {
+    for (let i = 0; i < steps; i++) {
+      const t0 = i / steps, t1 = (i + 1) / steps;
+      const sx = x0 + (x1 - x0) * ((t0 + t1) * 0.5);
+      const sz = z0 + (z1 - z0) * ((t0 + t1) * 0.5);
+      const sy = y0 + (y1 - y0) * t1;
+      const stepDx = Math.abs(x1 - x0) / steps + 0.35;
+      const stepDz = Math.abs(z1 - z0) / steps + 0.35;
+      const sw = Math.abs(x1 - x0) >= Math.abs(z1 - z0) ? stepDx : width;
+      const sd = Math.abs(z1 - z0) > Math.abs(x1 - x0) ? stepDz : width;
+      addWalkDeck(sx, sy, sz, sw, 0.28, sd, mat);
+    }
+  };
+
+  // ==================== OFFSHORE MONUMENT: 🛢️ НЕФТЯНАЯ ВЫШКА (OIL RIG — RED CARD + 5-MIN LOCKED CRATE!) ====================
+  let oilRigLockedCrate = null;
+  let oilRigBeacon = null;
+  {
+    const ox = OIL_RIG_ZONE.x, oz = OIL_RIG_ZONE.z;
+    const dockY = 0.85, lowY = 4.6, mainY = 9.2, heliY = 13.6;
+    const rigSteelMat = new THREE.MeshStandardMaterial({ map: getTex('hqm_armor'), color: 0x475569, roughness: 0.42, metalness: 0.72 });
+    const rigDeckMat  = new THREE.MeshStandardMaterial({ map: getTex('metal'), normalMap: getNorm('metal'), color: 0x334155, roughness: 0.52, metalness: 0.62 });
+    const rigYelMat   = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.44, metalness: 0.25 });
+    const rigPipeMat  = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.38, metalness: 0.55 });
+
+    // 4 Giant Offshore Steel Support Caissons anchored deep in the ocean!
+    [[-15, -13], [15, -13], [-15, 13], [15, 13]].forEach(([lx, lz]) => {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.7, 22, 16), rigSteelMat);
+      leg.position.set(ox + lx, 1.5, oz + lz); leg.castShadow = true; leg.receiveShadow = true;
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(2.55, 2.55, 1.4, 16), rigYelMat);
+      band.position.set(ox + lx, 2.0, oz + lz);
+      worldGroup.add(leg, band);
+      worldColliders.push({ minX: ox + lx - 2.3, maxX: ox + lx + 2.3, minY: -8, maxY: mainY, minZ: oz + lz - 2.3, maxZ: oz + lz + 2.3 });
+    });
+
+    // Boat Dock Platform (SW corner facing the island!) + Stairs up to Lower Deck!
+    addWalkDeck(ox - 20, dockY, oz + 12, 11, 0.8, 12, rigDeckMat);
+    addBox(ox - 25.2, dockY - 0.1, oz + 8, 0.5, 0.8, 1.2, drkMat, false);
+    addBox(ox - 25.2, dockY - 0.1, oz + 16, 0.5, 0.8, 1.2, drkMat, false);
+    addWalkStairs(ox - 16, dockY, oz + 14, ox - 16, lowY, oz + 4, 3.6, 12, rigSteelMat);
+
+    // Lower Industrial Deck (38x34m at y=4.6m) + Safety Railings + Containers + Oil Barrels!
+    addWalkDeck(ox, lowY, oz, 38, 0.55, 34, rigDeckMat);
+    [[-18.8, 0, 0.3, 1.1, 34], [18.8, 0, 0.3, 1.1, 34], [0, -16.8, 38, 1.1, 0.3], [6, 16.8, 26, 1.1, 0.3]].forEach(([rx, rz, rw, rh, rd]) => {
+      addBox(ox + rx, lowY, oz + rz, rw, rh, rd, rigYelMat, false);
+    });
+    addContainer(ox - 9, lowY, oz - 10, 0x991b1b, false);
+    addContainer(ox + 10, lowY, oz + 9, 0x1e40af, false);
+    addContainer(ox + 10, lowY, oz - 10, 0x166534, true);
+    // Oil storage tanks & industrial red pipelines on lower deck
+    [-4, 2].forEach((tx) => {
+      const tank = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.0, 4.2, 16), rigPipeMat);
+      tank.position.set(ox + tx, lowY + 2.1, oz - 11); tank.castShadow = true;
+      worldGroup.add(tank);
+      worldColliders.push({ minX: ox + tx - 2.0, maxX: ox + tx + 2.0, minY: lowY, maxY: lowY + 4.2, minZ: oz - 13, maxZ: oz - 9 });
+    });
+    spawnBarrel(ox - 4, oz + 10, true, lowY); spawnBarrel(ox - 2, oz + 11, true, lowY);
+    spawnLootCrate(ox + 10, lowY, oz + 4, true);
+    spawnLootCrate(ox - 11, lowY, oz - 3, true);
+
+    // Wide Steel Staircase from Lower Deck (4.6m) -> Main Operations Deck (9.2m)
+    addWalkStairs(ox - 11, lowY, oz + 12, ox + 1, mainY, oz + 12, 3.8, 13, rigSteelMat);
+
+    // Main Operations Deck (34x30m at y=9.2m)
+    addWalkDeck(ox, mainY, oz, 34, 0.55, 30, rigDeckMat);
+    [[-16.8, 0, 0.3, 1.1, 30], [16.8, 0, 0.3, 1.1, 30], [0, -14.8, 34, 1.1, 0.3]].forEach(([rx, rz, rw, rh, rd]) => {
+      addBox(ox + rx, mainY, oz + rz, rw, rh, rd, rigYelMat, false);
+    });
+    // Giant Lattice Drilling Derrick Tower + Flashing Red Aviation Beacon!
+    const derrick = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 4.2, 22, 4, 4, true), new THREE.MeshBasicMaterial({ color: 0xc2410c, wireframe: true }));
+    derrick.position.set(ox - 10, mainY + 11, oz - 8);
+    worldGroup.add(derrick);
+    oilRigBeacon = new THREE.Mesh(new THREE.SphereGeometry(0.65, 10, 8), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+    oilRigBeacon.position.set(ox - 10, mainY + 22.6, oz - 8);
+    const beaconLight = new THREE.PointLight(0xef4444, 2.2, 45);
+    beaconLight.position.copy(oilRigBeacon.position);
+    worldGroup.add(oilRigBeacon, beaconLight);
+
+    // Glass-Walled Control Room on Main Deck
+    const cbx = ox - 9, cbz = oz + 4;
+    addBox(cbx, mainY, cbz, 9.0, 0.2, 7.0, tileMat, false);
+    addBox(cbx, mainY, cbz - 3.3, 9.0, 3.6, 0.38, concMat, true);
+    addBox(cbx - 4.3, mainY, cbz, 0.38, 3.6, 7.0, concMat, true);
+    addBox(cbx + 4.3, mainY, cbz, 0.38, 1.0, 7.0, concMat, true);
+    addGlassWindow(cbx + 4.3, mainY + 1.1, cbz, 6.2, 2.2, true);
+    addBox(cbx, mainY + 3.6, cbz, 9.6, 0.38, 7.6, rustMat, false);
+    addDeskMonitor(cbx - 2.4, mainY + 0.2, cbz - 2.1, false);
+    addRecycler(cbx + 2.0, mainY + 0.2, cbz - 2.1);
+    addCeilingLamp(cbx, mainY + 3.4, cbz, 0xbae6fd);
+    spawnLootCrate(cbx - 2.2, mainY + 0.2, cbz + 1.4, true);
+
+    // 🟥 RED KEYCARD VAULT ROOM ON OIL RIG -> HOUSES THE 5-MINUTE LOCKED CHINOOK CRATE (ONLY SOURCE OF MILITARY GUNS!)
+    addKeycardRoom(ox + 9, mainY, oz - 5, 'card_red', '🟥 КРАСНАЯ КОМНАТА НЕФТЯНКИ (ЯЩИК 5 МИН)', (rx, ry, rz) => {
+      // Build detailed armored Chinook Locked Crate (5-minute timer!)
+      const cg = new THREE.Group();
+      const cBody = new THREE.Mesh(
+        new THREE.BoxGeometry(1.55, 0.92, 1.05),
+        new THREE.MeshStandardMaterial({ map: getTex('hqm_armor'), color: 0x365314, roughness: 0.36, metalness: 0.65 })
+      );
+      cBody.position.y = 0.46; cBody.castShadow = true; cBody.receiveShadow = true;
+      const cLid = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.16, 1.12), drkMat);
+      cLid.position.y = 0.98;
+      const screen = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.24, 0.08), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+      screen.position.set(0, 0.68, 0.54);
+      const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 0.72, 6), metMat);
+      ant.position.set(0.62, 1.38, -0.35);
+      const topLed = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+      topLed.position.set(0.62, 1.76, -0.35);
+      cg.add(cBody, cLid, screen, ant, topLed);
+      cg.position.set(rx, ry, rz - 0.8);
+      nodesGroup.add(cg);
+
+      oilRigLockedCrate = {
+        id: 'oilrig_locked_crate',
+        kind: 'locked_crate',
+        title: '🔐 Заблокированный ящик Нефтянки (Военные ганы!)',
+        x: rx, y: ry, z: rz - 0.8, r: 1.3,
+        alive: true, hp: 1, maxHp: 1, respawnT: 0,
+        state: 'locked', // 'locked' | 'hacking' | 'unlocked'
+        timer: 300,      // 5 MINUTES = 300 SECONDS!
+        mesh: cg, screenMat: screen.material, topLedMat: topLed.material,
+        slots: null
+      };
+      resourceNodes.push(oilRigLockedCrate);
+    });
+
+    // Upper Helipad Deck (14x14m at y=13.6m) with Painted Yellow 'H' & Landing Lights!
+    addWalkStairs(ox + 9, mainY, oz + 12, ox + 9, heliY, oz + 5, 3.2, 11, rigSteelMat);
+    addWalkDeck(ox + 9, heliY, oz + 7, 14, 0.45, 14, asphMat);
+    const hRing = new THREE.Mesh(new THREE.RingGeometry(4.4, 5.1, 24), new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide }));
+    hRing.rotation.x = -Math.PI / 2; hRing.position.set(ox + 9, heliY + 0.05, oz + 7);
+    worldGroup.add(hRing);
+    addBox(ox + 7.2, heliY + 0.04, oz + 7, 0.65, 0.04, 4.6, rigYelMat, false);
+    addBox(ox + 10.8, heliY + 0.04, oz + 7, 0.65, 0.04, 4.6, rigYelMat, false);
+    addBox(ox + 9.0, heliY + 0.04, oz + 7, 3.6, 0.04, 0.65, rigYelMat, false);
+
+    const spRig = makeSignSprite('🛢️ НЕФТЯНКА (🟥 КРАСНАЯ КАРТА • ЯЩИК 5:00 • ВОЕННЫЕ ГАНЫ)', 'rgba(18,10,10,0.92)', '#f87171');
+    spRig.scale.set(9.2, 1.45, 1);
+    spRig.position.set(ox, heliY + 12.0, oz); worldGroup.add(spRig);
+
+    // 5 Heavy Cobalt Blue Hazmat Scientists guarding Oil Rig Decks!
+    scientistSpawnPoints.push({ x: ox - 6, z: oz + 6,  homeX: ox, homeZ: oz, mon: 'Нефтянка', deckY: lowY,  patrolR: 9 });
+    scientistSpawnPoints.push({ x: ox + 6, z: oz - 4,  homeX: ox, homeZ: oz, mon: 'Нефтянка', deckY: lowY,  patrolR: 9 });
+    scientistSpawnPoints.push({ x: ox - 2, z: oz - 6,  homeX: ox, homeZ: oz, mon: 'Нефтянка', deckY: mainY, patrolR: 8 });
+    scientistSpawnPoints.push({ x: ox + 4, z: oz + 6,  homeX: ox, homeZ: oz, mon: 'Нефтянка', deckY: mainY, patrolR: 8 });
+    scientistSpawnPoints.push({ x: ox + 9, z: oz + 7,  homeX: ox + 9, homeZ: oz + 7, mon: 'Нефтянка', deckY: heliY, patrolR: 4 });
+  }
+
+  // ==================== 7 DETAILED 3D COASTAL MOTORBOATS (FUEL-POWERED TO REACH OIL RIG!) ====================
+  const boats = [];
+  const createBoatMesh = () => {
+    const g = new THREE.Group();
+    const hullMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.32, metalness: 0.15 });
+    const stripeM = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.35, metalness: 0.20 });
+    const deckM   = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.72, metalness: 0.25 });
+    const seatM   = new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.78 });
+    const glassM  = new THREE.MeshPhysicalMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.45, roughness: 0.08, metalness: 0.2 });
+
+    // Main sculpted hull + pointed bow
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.72, 4.4), hullMat);
+    hull.position.set(0, 0.22, 0); hull.castShadow = true; hull.receiveShadow = true;
+    const bow = new THREE.Mesh(new THREE.ConeGeometry(1.52, 1.85, 4), hullMat);
+    bow.rotation.set(-Math.PI / 2, Math.PI / 4, 0); bow.scale.set(1.0, 1.0, 0.48);
+    bow.position.set(0, 0.24, -3.0); bow.castShadow = true;
+    const stripeL = new THREE.Mesh(new THREE.BoxGeometry(2.22, 0.16, 4.3), stripeM);
+    stripeL.position.set(0, 0.42, 0);
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.12, 3.9), deckM);
+    floor.position.set(0, 0.46, 0.1);
+    // Console, windshield, wheel, seats & outboard motor!
+    const consoleB = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.72, 0.55), hullMat);
+    consoleB.position.set(0, 0.85, -0.55);
+    const wind = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.48, 0.08), glassM);
+    wind.position.set(0, 1.30, -0.78); wind.rotation.x = -0.32;
+    const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.03, 6, 14), drkMat);
+    wheel.position.set(0, 1.05, -0.22); wheel.rotation.x = -0.4;
+    const seat1 = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.34, 0.55), seatM);
+    seat1.position.set(0, 0.68, 0.65);
+    const seat2 = seat1.clone(); seat2.position.set(0, 0.68, -1.65);
+    const motor = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.85, 0.55), drkMat);
+    motor.position.set(0, 0.55, 2.38);
+    const prop = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.08, 8), metMat);
+    prop.rotation.x = Math.PI / 2; prop.position.set(0, 0.05, 2.55);
+    const navLed = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), new THREE.MeshBasicMaterial({ color: 0x4ade80 }));
+    navLed.position.set(0, 1.56, -0.78);
+
+    g.add(hull, bow, stripeL, floor, consoleB, wind, wheel, seat1, seat2, motor, prop, navLed);
+    return g;
+  };
+
+  // Spawn 6 boats around the island beaches (2 facing the Oil Rig in the NE!) + 1 docked at Oil Rig!
+  const boatAngles = [-0.62, -0.95, 0.45, 1.55, 2.65, -2.15];
+  boatAngles.forEach((ang, idx) => {
+    // Walk outward from island center until water edge (~WATER_Y)
+    let br = 815;
+    for (let r = 740; r <= 940; r += 8) {
+      if (getTerrainHeight(Math.cos(ang) * r, Math.sin(ang) * r) <= -0.45) { br = r + 8; break; }
+    }
+    const bx = Math.cos(ang) * br, bz = Math.sin(ang) * br;
+    const mesh = createBoatMesh();
+    mesh.position.set(bx, WATER_Y + 0.05, bz);
+    mesh.rotation.y = -ang + Math.PI / 2;
+    worldGroup.add(mesh);
+    boats.push({ id: 'boat_' + idx, x: bx, z: bz, yaw: -ang + Math.PI / 2, speed: 0, mesh });
+  });
+  // 7th Boat moored right at the Oil Rig dock so players can always return!
+  {
+    const bx = OIL_RIG_ZONE.x - 27, bz = OIL_RIG_ZONE.z + 12;
+    const mesh = createBoatMesh();
+    mesh.position.set(bx, WATER_Y + 0.05, bz);
+    mesh.rotation.y = Math.PI * 0.75;
+    worldGroup.add(mesh);
+    boats.push({ id: 'boat_oilrig', x: bx, z: bz, yaw: Math.PI * 0.75, speed: 0, mesh });
+  }
+
+  return { oceanMesh, waterNorm, cloudsGroup, lighthouseBeam, outpostVendors, scientistSpawnPoints, keycardDoors, oilRigLockedCrate, oilRigBeacon, boats };
 }
 
 // ==================== REAL HAZMAT SUIT MODEL STYLING (BLUE NPC SCIENTISTS & YELLOW PLAYER HAZMAT!) ====================
@@ -1916,7 +2153,38 @@ export function buildArmorAttachments(armorSlots, texLib) {
   return g;
 }
 
-// ==================== FIRST-PERSON ARMS + CUSTOM RUST TOOLS ====================
+// ==================== FIRST-PERSON ARMS + CUSTOM RUST TOOLS (AND CLEAN GUN HANDS!) ====================
+export function buildFirstPersonHands(armorSlots) {
+  const g = new THREE.Group();
+  const s = armorSlots || {};
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xdca882, roughness: 0.72 });
+  let sleeveCol = 0xdca882, hasSleeve = false;
+  if (s.suit?.id === 'hazmat') { sleeveCol = 0xeab308; hasSleeve = true; }
+  else if (s.chest?.id === 'metal_chest') { sleeveCol = 0x64748b; hasSleeve = true; }
+  else if (s.chest?.id === 'roadsign_jacket') { sleeveCol = 0x334155; hasSleeve = true; }
+  else if (s.chest?.id === 'wood_chest') { sleeveCol = 0x8b5a2b; hasSleeve = true; }
+  else if (s.chest?.id === 'burlap_shirt') { sleeveCol = 0xc9b38c; hasSleeve = true; }
+  const sleeveMat = hasSleeve
+    ? new THREE.MeshStandardMaterial({ color: sleeveCol, roughness: 0.72, metalness: s.chest?.id === 'metal_chest' ? 0.55 : 0.08 })
+    : skinMat;
+  const handMat = (s.hands?.id === 'tact_gloves' || s.suit?.id === 'hazmat')
+    ? new THREE.MeshStandardMaterial({ color: s.suit?.id === 'hazmat' ? 0x1e293b : 0x26313f, roughness: 0.65 })
+    : skinMat;
+
+  const rSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.056, 0.36, 10), sleeveMat);
+  rSleeve.rotation.set(1.22, 0, -0.26); rSleeve.position.set(0.32, -0.34, -0.20);
+  const rHand = new THREE.Mesh(new THREE.BoxGeometry(0.074, 0.074, 0.10), handMat);
+  rHand.position.set(0.20, -0.24, -0.36);
+
+  const lSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.054, 0.38, 10), sleeveMat);
+  lSleeve.rotation.set(1.18, 0.12, 0.38); lSleeve.position.set(-0.08, -0.34, -0.28);
+  const lHand = new THREE.Mesh(new THREE.BoxGeometry(0.074, 0.072, 0.10), handMat);
+  lHand.position.set(0.08, -0.24, -0.49);
+
+  g.add(rSleeve, rHand, lSleeve, lHand);
+  return g;
+}
+
 export function buildFirstPersonItemMesh(id, armorSlots, texLib) {
   const g = new THREE.Group();
   const s = armorSlots || {};

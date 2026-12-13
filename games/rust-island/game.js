@@ -4,14 +4,14 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import {
   SURVIVOR_SKINS, ARMOR_SLOT_DEFS, ITEMS, CRAFT_TABS, CRAFT_LIST, DOOR_DEFS,
-  BUILD_PIECES, BUILD_TIERS, MONUMENTS, OUTPOST_ZONE, OUTPOST_SHOPS, OUTPOST_SELL_OFFERS,
-  rollCrateLoot, rollScientistLoot, getItemSvg, getArmorSlotPlaceholderSvg
-} from './items.js?v=8';
+  BUILD_PIECES, BUILD_TIERS, MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE, OUTPOST_SHOPS, OUTPOST_SELL_OFFERS,
+  rollCrateLoot, rollOilRigCrateLoot, rollScientistLoot, getItemSvg, getArmorSlotPlaceholderSvg
+} from './items.js?v=9';
 import {
   ISLAND_SIZE, RING_ROAD_R, WATER_Y, getTerrainHeight, getBiomeAt,
   createTextureLibrary, createSkyEnvironment, createSkyDome, buildIslandWorld,
-  mountArmorOnCharacter, styleHazmatRig, styleScientistModel, buildFirstPersonItemMesh, createCharPreview3D
-} from './graphics.js?v=8';
+  mountArmorOnCharacter, styleHazmatRig, styleScientistModel, buildFirstPersonHands, buildFirstPersonItemMesh, createCharPreview3D
+} from './graphics.js?v=9';
 
 (function () {
   // ==================== CONSTANTS & SINGLE GLOBAL SERVER (MAX 15 REAL PLAYERS, ZERO BOTS!) ====================
@@ -254,7 +254,7 @@ import {
   const skyDome = createSkyDome();
   scene.add(skyDome);
 
-  const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.05, activeGfx.far);
+  const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.03, Math.max(activeGfx.far, 1500));
   scene.add(camera);
 
   // Tight Crisp Following Shadow Frustum (5x sharper shadows around the player!)
@@ -296,14 +296,14 @@ import {
   const resourceNodes = [];
   const lootBags = {};
 
-  const { oceanMesh, waterNorm, lighthouseBeam, outpostVendors, scientistSpawnPoints, keycardDoors } = buildIslandWorld({
+  const { oceanMesh, waterNorm, cloudsGroup, lighthouseBeam, outpostVendors, scientistSpawnPoints, keycardDoors, oilRigLockedCrate, oilRigBeacon, boats } = buildIslandWorld({
     worldGroup, nodesGroup, worldColliders, resourceNodes, texLib, rollCrateLoot
   });
 
   // Live 3D Character Preview for Tab Inventory!
   const charPreview3D = createCharPreview3D(texLib);
 
-  // ==================== READY-MADE 3D .GLB MODELS LOADER ====================
+  // ==================== READY-MADE 3D .GLB MODELS LOADER (9 UNIQUE GUN MODELS!) ====================
   const gltfLoader = new GLTFLoader();
   const loadedModels = {};
   const MODEL_URLS = {
@@ -311,18 +311,16 @@ import {
     rust_raider:    './models/rust_raider.glb',
     rust_scavenger: './models/rust_scavenger.glb',
     scientist:      './models/rust_scientist.glb',
-    v_ak47:    '../strike-force/models/cs_ak47.glb',
-    v_m4a1:    '../strike-force/models/cs_m4a1.glb',
-    v_nova:    '../strike-force/models/cs_nova.glb',
-    v_deagle:  '../strike-force/models/cs_deagle.glb',
-    v_mp9:     '../strike-force/models/cs_mp9.glb',
-    v_awp:     '../strike-force/models/cs_awp.glb',
-    w_ak47:    '../strike-force/models/w_ak47.glb',
-    w_m4a1:    '../strike-force/models/w_m4a1.glb',
-    w_nova:    '../strike-force/models/w_nova.glb',
-    w_deagle:  '../strike-force/models/w_deagle.glb',
-    w_mp9:     '../strike-force/models/w_mp9.glb',
-    w_awp:     '../strike-force/models/w_awp.glb'
+    // All 9 firearms have their OWN distinct 3D .glb model!
+    gun_revolver:   './models/weapons/gun_revolver.glb',
+    gun_shotgun:    '../strike-force/models/w_nova.glb',
+    gun_smg:        '../strike-force/models/w_mp9.glb',
+    gun_ak47:       '../strike-force/models/w_ak47.glb',
+    gun_bolt:       './models/weapons/gun_bolt.glb',
+    gun_m4:         '../strike-force/models/w_m4a1.glb',
+    gun_mp5:        './models/weapons/gun_mp5.glb',
+    gun_m249:       './models/weapons/gun_m249.glb',
+    gun_l96:        '../strike-force/models/w_awp.glb'
   };
   const loadingSet = new Set();
   function ensureModel(key, onDone) {
@@ -376,6 +374,11 @@ import {
     onGround: false,
     aiming: false,
     swingT: 0,
+    recoilT: 0,
+    activeBoat: null,
+    boatFuelAcc: 0,
+    adminUnlocked: false,
+    godMode: false,
     fireCd: 0,
     stepAcc: 0,
     geigerAcc: 0,
@@ -580,31 +583,55 @@ import {
       localCharGroup.add(body, head);
       mountArmorOnCharacter(localCharGroup, state.armorSlots, texLib);
     }
-    localCharGroup.visible = state.thirdPerson && state.phase === 'playing';
+    localCharGroup.visible = false;
   }
 
+  let vmGunPivot = null;
   function rebuildViewmodel() {
     while (vmRoot.children.length) vmRoot.remove(vmRoot.children[0]);
-    vmObj = null;
+    vmObj = null; vmGunPivot = null;
     const item = getCurItem();
     if (!item) return;
     if (item.glb && loadedModels[item.glb]) {
+      const wrap = new THREE.Group();
       const clone = SkeletonUtils.clone(loadedModels[item.glb].scene);
-      clone.traverse((ch) => { if (ch.isMesh) { ch.frustumCulled = false; ch.castShadow = false; } });
+      clone.updateMatrixWorld(true);
+      clone.traverse((ch) => {
+        if (ch.isMesh) {
+          ch.frustumCulled = false;
+          ch.castShadow = false;
+          ch.receiveShadow = false;
+        }
+      });
+      // Center EXACTLY on bounding-box midpoint BEFORE scaling so ZERO weapons ever clip or vanish!
       const box = new THREE.Box3().setFromObject(clone);
       const sz = new THREE.Vector3(); box.getSize(sz);
+      const ctr = new THREE.Vector3(); box.getCenter(ctr);
       const maxD = Math.max(sz.x, sz.y, sz.z) || 1;
-      clone.scale.setScalar(0.85 / maxD);
-      clone.rotation.y = Math.PI;
-      clone.position.set(0.18, -0.22, -0.45);
-      vmRoot.add(clone);
-      vmObj = clone;
+      const sc = (item.vmScale || 0.78) / maxD;
+
+      const centered = new THREE.Group();
+      clone.position.set(-ctr.x, -ctr.y, -ctr.z);
+      centered.add(clone);
+      centered.scale.setScalar(sc);
+      centered.rotation.y = item.vmRotY !== undefined ? item.vmRotY : Math.PI;
+
+      const pivot = new THREE.Group();
+      pivot.add(centered);
+      pivot.position.set(0.20, -0.20, -0.52);
+
+      // Pair every unique 3D gun cleanly with our survivor's hands & armor sleeves!
+      const hands = buildFirstPersonHands(state.armorSlots);
+      wrap.add(hands, pivot);
+      vmRoot.add(wrap);
+      vmObj = wrap;
+      vmGunPivot = pivot;
     } else {
       if (item.glb) ensureModel(item.glb);
       vmObj = buildFirstPersonItemMesh(item.id, state.armorSlots, texLib);
       vmRoot.add(vmObj);
     }
-    vmRoot.visible = !state.thirdPerson;
+    vmRoot.visible = true;
   }
 
   function onArmorChanged() {
@@ -1628,7 +1655,6 @@ import {
       <div class="rust-top-bar">
         <div class="logo" style="font-size:20px;">🎒 ИНВЕНТАРЬ ВЫЖИВШЕГО • ${escapeHtml(save.name)}</div>
         <div style="display:flex;gap:8px;align-items:center;">
-          <button type="button" class="btn sec sm" id="btn-cam-toggle">📷 Вид: ${state.thirdPerson ? '3-е лицо (V)' : '1-е лицо (V)'}</button>
           <button type="button" class="btn sm" id="close-inv">✕ Закрыть (Tab)</button>
         </div>
       </div>
@@ -1676,12 +1702,8 @@ import {
     const host = document.getElementById('char-preview-host');
     if (host) host.appendChild(charPreview3D.domElement);
 
-    // Wire Close & Camera Toggle
+    // Wire Close
     document.getElementById('close-inv').onclick = () => closeModal();
-    document.getElementById('btn-cam-toggle').onclick = () => {
-      toggleThirdPerson();
-      renderInventoryUI();
-    };
 
     // Wire Inspector Action Buttons
     const actEq = document.getElementById('act-equip');
@@ -1795,9 +1817,15 @@ import {
     if (c.type === 'node') {
       const hasAny = c.slots.some(Boolean);
       if (!hasAny) {
-        c.obj.alive = false;
-        c.obj.respawnT = 110;
-        if (c.obj.mesh) c.obj.mesh.visible = false;
+        if (c.obj.kind === 'locked_crate') {
+          c.obj.state = 'locked'; c.obj.timer = 300; c.obj.slots = null;
+          if (c.obj.screenMat) c.obj.screenMat.color.setHex(0xef4444);
+          if (c.obj.topLedMat) c.obj.topLedMat.color.setHex(0xef4444);
+        } else {
+          c.obj.alive = false;
+          c.obj.respawnT = 110;
+          if (c.obj.mesh) c.obj.mesh.visible = false;
+        }
       }
     }
     syncActiveContainerIfNeeded();
@@ -1851,13 +1879,15 @@ import {
   }
 
   (scientistSpawnPoints || []).forEach((sp, i) => {
-    const sy = getTerrainHeight(sp.x, sp.z);
+    const sy = sp.deckY !== undefined ? sp.deckY : getTerrainHeight(sp.x, sp.z);
     const sc = {
       id: 'sci_' + i, mon: sp.mon,
       homeX: sp.homeX, homeZ: sp.homeZ,
+      deckY: sp.deckY, patrolR: sp.patrolR || 14,
       x: sp.x, y: sy, z: sp.z, yaw: Math.random() * Math.PI * 2,
       patrolAng: Math.random() * Math.PI * 2,
-      hp: 150, maxHp: 150, alive: true, respawnT: 0,
+      hp: sp.mon === 'Нефтянка' ? 210 : 150, maxHp: sp.mon === 'Нефтянка' ? 210 : 150,
+      alive: true, respawnT: 0,
       shootCd: 1.2 + Math.random(), burstLeft: 0,
       mesh: null, mixer: null, actions: null, curAnim: 'idle'
     };
@@ -2162,13 +2192,14 @@ import {
   window.addEventListener('beforeunload', () => { if (mqttClient && mqttClient.connected) pub(`presence/${myId}`, '', true); });
 
   // ==================== INTERACTIVE ISLAND MAP (M / G) ====================
+  const MAP_SPAN = 2350; // Covers entire 2000m Island + Offshore Oil Rig in the NE ocean!
   function drawIslandMapCanvas() {
     const cvs = document.getElementById('island-map-canvas');
     if (!cvs) return;
     const g = cvs.getContext('2d');
     const S = cvs.width;
-    const toX = (x) => (x / ISLAND_SIZE + 0.5) * S;
-    const toY = (z) => (z / ISLAND_SIZE + 0.5) * S;
+    const toX = (x) => (x / MAP_SPAN + 0.5) * S;
+    const toY = (z) => (z / MAP_SPAN + 0.5) * S;
 
     if (!drawIslandMapCanvas.baseCvs) {
       const bc = document.createElement('canvas'); bc.width = S; bc.height = S;
@@ -2176,7 +2207,7 @@ import {
       const img = bg.createImageData(S, S);
       for (let py = 0; py < S; py++) {
         for (let px = 0; px < S; px++) {
-          const wx = (px / S - 0.5) * ISLAND_SIZE, wz = (py / S - 0.5) * ISLAND_SIZE;
+          const wx = (px / S - 0.5) * MAP_SPAN, wz = (py / S - 0.5) * MAP_SPAN;
           const h = getTerrainHeight(wx, wz), d = Math.hypot(wx, wz);
           const biome = getBiomeAt(wx, wz);
           const onRoad = (Math.abs(d - RING_ROAD_R) < 10 || ((Math.abs(wx) < 8 || Math.abs(wz) < 8) && d < RING_ROAD_R + 10)) && h > 1.5;
@@ -2221,12 +2252,30 @@ import {
     {
       const ox = toX(OUTPOST_ZONE.x), oy = toY(OUTPOST_ZONE.z);
       g.fillStyle = 'rgba(34, 197, 94, 0.28)';
-      g.beginPath(); g.arc(ox, oy, Math.max(16, (OUTPOST_ZONE.r / ISLAND_SIZE) * S), 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.arc(ox, oy, Math.max(15, (OUTPOST_ZONE.r / MAP_SPAN) * S), 0, Math.PI * 2); g.fill();
       g.strokeStyle = '#4ade80'; g.lineWidth = 2.4; g.stroke();
-      g.font = 'bold 12.5px Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = 'bold 12px Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillStyle = '#052e16'; g.fillText('🛡️ Мирный город (Outpost)', ox + 1, oy + 1);
       g.fillStyle = '#86efac'; g.fillText('🛡️ Мирный город (Outpost)', ox, oy);
     }
+
+    // Offshore Oil Rig Marker (RED CARD + 5:00 LOCKED CRATE)!
+    {
+      const rx = toX(OIL_RIG_ZONE.x), ry = toY(OIL_RIG_ZONE.z);
+      g.fillStyle = 'rgba(239, 68, 68, 0.32)';
+      g.beginPath(); g.arc(rx, ry, 18, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#ef4444'; g.lineWidth = 2.4; g.stroke();
+      g.font = 'bold 11.5px Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = '#0f172a'; g.fillText('🛢️ НЕФТЯНКА 🟥', rx + 1, ry + 1);
+      g.fillStyle = '#fecaca'; g.fillText('🛢️ НЕФТЯНКА 🟥', rx, ry);
+    }
+
+    // Coastal Motorboats markers on the map!
+    (boats || []).forEach((bt) => {
+      const bx = toX(bt.x), by = toY(bt.z);
+      g.fillStyle = '#38bdf8'; g.beginPath(); g.arc(bx, by, 4.5, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#0f172a'; g.lineWidth = 1.4; g.stroke();
+    });
 
     Object.values(worldPieces).forEach((p) => {
       if ((p.kind === 'bag' || p.kind === 'tc') && canAccessPiece(p)) {
@@ -2284,8 +2333,9 @@ import {
             ● Зелёная точка — Тиммейты<br/>
             ● Голубая/Фиолет. — Спальник / База<br/>
             ☢️ Салатовые круги — Радиация (только Сфера и Спутники)<br/>
-            🔵 Голубые круги — Безопасные РТ (Заправка/Магазин/Маяк — 🟩 карта)<br/>
-            🟩/🟦/🟥 — Комнаты с картами доступа (Спутники → Аэродром → Сфера)
+            🛢️ Красный круг в океане — Нефтянка (🟥 + 5 мин ящик с воен. ганами)<br/>
+            🔵 Голубые точки у берега — Моторные лодки (на Топливе ТНК)<br/>
+            🟩/🟦/🟥 — Комнаты с картами доступа (Спутники → Аэродром → Нефтянка)
           </div>
         </div>
       </div>
@@ -2552,7 +2602,8 @@ import {
       consumeItem('ammo', 1);
     }
     state.fireCd = item.rate || 0.5;
-    state.swingT = 1.0;
+    if (item.melee) state.swingT = 1.0;
+    else state.recoilT = 1.0;
 
     const o = camera.position;
     const pellets = item.pellets || 1;
@@ -2748,10 +2799,14 @@ import {
     let best = null, bestD = 3.8;
     for (const nd of resourceNodes) {
       if (!nd.alive) continue;
-      if (nd.kind !== 'hemp' && nd.kind !== 'crate' && nd.kind !== 'mil_crate' && nd.kind !== 'keycard_pickup') continue;
+      if (nd.kind !== 'hemp' && nd.kind !== 'crate' && nd.kind !== 'mil_crate' && nd.kind !== 'keycard_pickup' && nd.kind !== 'locked_crate') continue;
       const d = Math.hypot(nd.x - state.pos.x, nd.z - state.pos.z);
       if (d < bestD && Math.abs(nd.y - state.pos.y) < 3.0) { bestD = d; best = { type: 'node', obj: nd }; }
     }
+    (boats || []).forEach((bt) => {
+      const d = Math.hypot(bt.x - state.pos.x, bt.z - state.pos.z);
+      if (d < 5.8 && Math.abs(WATER_Y - state.pos.y) < 3.8) { bestD = d; best = { type: 'boat', obj: bt }; }
+    });
     (keycardDoors || []).forEach((kd) => {
       const d = Math.hypot(kd.x - state.pos.x, kd.z - state.pos.z);
       if (d < 3.6 && Math.abs(kd.y - state.pos.y) < 3.0) { bestD = d; best = { type: 'keycard_door', obj: kd }; }
@@ -2774,10 +2829,51 @@ import {
 
   // INTERACT [E] — OPENS CRATES, BOXES, FURNACES, CAMPFIRES & LOOT BAGS AS REAL INSPECTABLE CONTAINERS!
   function interactNearest() {
+    if (state.activeBoat) {
+      const b = state.activeBoat;
+      b.speed = 0;
+      state.activeBoat = null;
+      if (Math.hypot(b.x - OIL_RIG_ZONE.x, b.z - OIL_RIG_ZONE.z) < 36) {
+        // Step directly onto the Oil Rig Boat Dock!
+        state.pos.set(OIL_RIG_ZONE.x - 19, 1.15, OIL_RIG_ZONE.z + 12);
+      } else {
+        const dx = b.x + Math.cos(b.yaw) * 2.4, dz = b.z - Math.sin(b.yaw) * 2.4;
+        state.pos.set(dx, Math.max(WATER_Y + 0.6, getGroundAt(dx, dz, 2.0) + 0.3), dz);
+      }
+      state.vel.set(0, 0, 0);
+      addToast('🚤 Вы вышли из лодки', '');
+      return;
+    }
     const it = getNearestInteractable();
     if (!it) return;
+    if (it.type === 'boat') {
+      state.activeBoat = it.obj;
+      state.aiming = false;
+      sfx.door();
+      addToast('🚤 Вы за рулём лодки! W/S — плыть (нужно Топливо ТНК), A/D — руль, E — выйти', 'green', 'lowgrade');
+      return;
+    }
     if (it.type === 'node') {
       const nd = it.obj;
+      if (nd.kind === 'locked_crate') {
+        if (nd.state === 'locked') {
+          nd.state = 'hacking';
+          nd.timer = 300; // 5 MINUTES = 300 SECONDS!
+          if (nd.screenMat) nd.screenMat.color.setHex(0xf59e0b);
+          if (nd.topLedMat) nd.topLedMat.color.setHex(0xf59e0b);
+          sfx.buy();
+          addToast('🔐 ВЗЛОМ ЯЩИКА НЕФТЯНКИ ЗАПУЩЕН! Ждите 5:00 мин — удерживайте вышку от учёных!', 'green', 'mil_rifle_kit');
+          pushChat('НЕФТЯНКА', `${save.name} запустил взлом заблокированного ящика (5:00)!`, false);
+        } else if (nd.state === 'hacking') {
+          const m = Math.floor(nd.timer / 60), s = Math.floor(nd.timer % 60);
+          addToast(`⏳ Ящик ещё взламывается! Осталось ${m}:${String(s).padStart(2, '0')}`, '');
+        } else {
+          if (!Array.isArray(nd.slots)) nd.slots = rollOilRigCrateLoot();
+          sfx.door();
+          openInventoryModal({ type: 'node', obj: nd, title: '🎖️ РАЗБЛОКИРОВАННЫЙ ЯЩИК НЕФТЯНКИ (Воен. оружие)', slots: nd.slots });
+        }
+        return;
+      }
       if (nd.kind === 'hemp') {
         nd.alive = false; nd.respawnT = 100;
         if (nd.mesh) nd.mesh.visible = false;
@@ -2885,7 +2981,7 @@ import {
 
   // ==================== DAMAGE, DEATH, REAL ITEM LOOT BAG & SLEEPING BAG RESPAWN ====================
   function takeLocalDamage(dmg, sourceName, dmgType = 'bullet') {
-    if (state.phase !== 'playing') return;
+    if (state.phase !== 'playing' || state.godMode) return;
     if ((dmgType === 'bullet' || dmgType === 'melee') && isInSafeZone(state.pos.x, state.pos.z)) return;
     const prot = getArmorStats();
     const red = dmgType === 'rad' ? (prot.rad / 100) : (dmgType === 'melee' ? prot.melee / 100 : prot.bullet / 100);
@@ -2961,6 +3057,13 @@ import {
   // ==================== PHYSICS & COLLISIONS ====================
   function getGroundAt(x, z, curY) {
     let gY = getTerrainHeight(x, z);
+    for (let i = 0; i < worldColliders.length; i++) {
+      const c = worldColliders[i];
+      if (!c.walkTop) continue;
+      if (x >= c.minX - 0.3 && x <= c.maxX + 0.3 && z >= c.minZ - 0.3 && z <= c.maxZ + 0.3 && curY >= c.maxY - 0.72) {
+        gY = Math.max(gY, c.maxY);
+      }
+    }
     Object.values(worldPieces).forEach((p) => {
       (p.colliders || []).forEach((c) => {
         if (x < c.minX - 0.25 || x > c.maxX + 0.25 || z < c.minZ - 0.25 || z > c.maxZ + 0.25) return;
@@ -2994,7 +3097,7 @@ import {
     };
     worldColliders.forEach(testBox);
     Object.values(worldPieces).forEach((p) => (p.colliders || []).forEach(testBox));
-    const maxR = 925, dd = Math.hypot(pos.x, pos.z);
+    const maxR = 1550, dd = Math.hypot(pos.x, pos.z);
     if (dd > maxR) { pos.x = (pos.x / dd) * maxR; pos.z = (pos.z / dd) * maxR; }
   }
 
@@ -3248,6 +3351,140 @@ import {
     joinBtn.textContent = full ? `🔴 СЕРВЕР ПОЛОН (${cnt} / ${MAX_PLAYERS})` : '▶ ВОЙТИ НА СЕРВЕР RU #1';
   }
 
+  // ==================== ADMIN MODE (CODE: 0207) — GIVE ANY ITEM, GOD MODE & TELEPORTS ====================
+  function openAdminCodeModal() {
+    if (state.adminUnlocked) { openAdminPanel(); return; }
+    state.modalOpen = true; state.invOpen = false; state.mapOpen = false;
+    if (document.pointerLockElement) document.exitPointerLock();
+    let code = '';
+    const draw = () => {
+      showModal(`
+        <div class="m-head">
+          <div class="logo" style="font-size:21px;">🔐 АДМИНСКИЙ ДОСТУП</div>
+          <button type="button" class="btn sec sm" id="adm-close">✕ Отмена</button>
+        </div>
+        <div style="font-size:12.5px;color:#cbd5e1;text-align:center;">Введите 4-значный код администратора для выдачи любых предметов:</div>
+        <div class="keypad-disp">${code.padEnd(4, '•')}</div>
+        <div class="keypad-grid">
+          ${[1,2,3,4,5,6,7,8,9,'C',0,'OK'].map((k) => `<button type="button" class="kp-btn ${k === 'OK' ? 'ok' : (k === 'C' ? 'clr' : '')}" data-akp="${k}">${k}</button>`).join('')}
+        </div>
+      `, true);
+      document.getElementById('adm-close').onclick = () => (state.phase === 'menu' ? showMainMenu() : closeModal());
+      modalBox.querySelectorAll('[data-akp]').forEach((b) => {
+        b.onclick = () => {
+          const v = b.dataset.akp;
+          if (v === 'C') { code = ''; sfx.equip(); draw(); }
+          else if (v === 'OK') {
+            if (code === '0207') {
+              state.adminUnlocked = true;
+              sfx.buy();
+              addToast('🔓 Админский режим активирован!', 'green');
+              openAdminPanel();
+            } else {
+              sfx.geiger();
+              addToast('❌ Неверный код администратора!', 'red');
+              code = ''; draw();
+            }
+          } else if (code.length < 4) { code += v; sfx.equip(); draw(); }
+        };
+      });
+    };
+    draw();
+  }
+
+  function openAdminPanel(filterCat = 'all', query = '') {
+    state.modalOpen = true; state.invOpen = false; state.mapOpen = false;
+    if (document.pointerLockElement) document.exitPointerLock();
+    const cats = [
+      { id: 'all', n: 'Все' }, { id: 'weapon', n: 'Оружие' }, { id: 'armor', n: 'Броня' },
+      { id: 'res', n: 'Ресурсы/Карты' }, { id: 'build', n: 'Двери/База' }, { id: 'med', n: 'Мед/Патроны' }
+    ];
+    const q = query.trim().toLowerCase();
+    const list = Object.values(ITEMS).filter((it) => {
+      if (q && !it.name.toLowerCase().includes(q) && !it.id.toLowerCase().includes(q)) return false;
+      if (filterCat === 'all') return true;
+      if (filterCat === 'build') return it.cat === 'build' || it.cat === 'deploy' || it.cat === 'door' || it.cat === 'tool';
+      if (filterCat === 'med') return it.cat === 'med' || it.cat === 'ammo';
+      return it.cat === filterCat;
+    });
+
+    showModal(`
+      <div class="m-head">
+        <div class="logo" style="font-size:21px;">👑 АДМИН-ПАНЕЛЬ (КОД 0207)</div>
+        <button type="button" class="btn sm" id="adm-done">✕ Закрыть</button>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+        <button type="button" class="btn ${state.godMode ? 'green' : 'sec'} sm" id="adm-god">🛡️ Бессмертие: ${state.godMode ? 'ВКЛ' : 'ВЫКЛ'}</button>
+        <button type="button" class="btn green sm" id="adm-bp">🔓 Изучить все чертежи</button>
+        <button type="button" class="btn sec sm" id="adm-heal">❤️ Фулл ХП/Еда</button>
+        <button type="button" class="btn sec sm" id="adm-tp-rig">🛢️ ТП Нефтянка</button>
+        <button type="button" class="btn sec sm" id="adm-tp-boat">🚤 ТП к лодке</button>
+        <button type="button" class="btn sec sm" id="adm-tp-dome">🌐 ТП Сфера</button>
+        <button type="button" class="btn sec sm" id="adm-tp-out">🛡️ ТП Мирный город</button>
+        <button type="button" class="btn sec sm" id="adm-unlock-rig">🔓 Разблокать ящик Нефтянки</button>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;align-items:center;">
+        ${cats.map((c) => `<button type="button" class="ctab ${filterCat === c.id ? 'active' : ''}" data-acat="${c.id}">${c.n}</button>`).join('')}
+        <input type="text" id="adm-search" class="inp" style="flex:1;min-width:140px;padding:6px 10px;font-size:12px;" placeholder="Поиск предмета..." value="${escapeHtml(query)}" />
+      </div>
+      <div class="shop-grid" style="max-height:50vh;">
+        ${list.map((it) => `
+          <div class="shop-card can" style="padding:7px;">
+            <div class="craft-art" style="width:38px;height:38px;">${getItemSvg(it.id)}</div>
+            <div style="flex:1;min-width:0;">
+              <div style="font-size:12px;font-weight:850;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(it.name)}</div>
+              <div style="display:flex;gap:4px;margin-top:4px;">
+                <button type="button" class="btn green sm" style="padding:3px 7px;font-size:10.5px;" data-agive="${it.id}" data-aqty="1">+1</button>
+                ${it.stack > 1 ? `<button type="button" class="btn sec sm" style="padding:3px 7px;font-size:10.5px;" data-agive="${it.id}" data-aqty="${Math.min(10, it.stack)}">+${Math.min(10, it.stack)}</button>` : ''}
+                ${it.stack >= 50 ? `<button type="button" class="btn sec sm" style="padding:3px 7px;font-size:10.5px;" data-agive="${it.id}" data-aqty="${Math.min(250, it.stack)}">+${Math.min(250, it.stack)}</button>` : ''}
+              </div>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `, false);
+
+    document.getElementById('adm-done').onclick = () => (state.phase === 'menu' ? showMainMenu() : closeModal());
+    document.getElementById('adm-god').onclick = () => { state.godMode = !state.godMode; openAdminPanel(filterCat, query); };
+    document.getElementById('adm-bp').onclick = () => {
+      Object.keys(ITEMS).forEach((k) => { save.blueprints[k] = true; });
+      persistSave(); sfx.buy(); addToast('🔓 Все чертежи изучены!', 'green');
+    };
+    document.getElementById('adm-heal').onclick = () => {
+      state.hp = 100; state.hunger = 100; state.water = 100; state.rad = 0; updateHUD(); addToast('❤️ Здоровье и сытость 100%!', 'green');
+    };
+    const tpTo = (x, y, z, label) => {
+      state.activeBoat = null;
+      state.pos.set(x, y, z); state.vel.set(0, 0, 0);
+      addToast(`⚡ Телепорт: ${label}`, 'green');
+      if (state.phase === 'playing') closeModal();
+    };
+    document.getElementById('adm-tp-rig').onclick  = () => tpTo(OIL_RIG_ZONE.x - 16, 5.2, OIL_RIG_ZONE.z + 6, 'Нефтяная вышка');
+    document.getElementById('adm-tp-boat').onclick = () => { const b = boats[0]; if (b) tpTo(b.x, 1.5, b.z, 'Лодка на берегу'); };
+    document.getElementById('adm-tp-dome').onclick = () => tpTo(0, getTerrainHeight(0, -55) + 1.0, -55, 'Сфера (Dome)');
+    document.getElementById('adm-tp-out').onclick  = () => tpTo(OUTPOST_ZONE.x, getTerrainHeight(OUTPOST_ZONE.x, OUTPOST_ZONE.z) + 1.0, OUTPOST_ZONE.z + 18, 'Мирный город');
+    document.getElementById('adm-unlock-rig').onclick = () => {
+      if (oilRigLockedCrate) {
+        oilRigLockedCrate.state = 'unlocked'; oilRigLockedCrate.timer = 0;
+        oilRigLockedCrate.slots = rollOilRigCrateLoot();
+        if (oilRigLockedCrate.screenMat) oilRigLockedCrate.screenMat.color.setHex(0x22c55e);
+        if (oilRigLockedCrate.topLedMat) oilRigLockedCrate.topLedMat.color.setHex(0x22c55e);
+        sfx.buy(); addToast('🔓 Ящик Нефтянки мгновенно разблокирован!', 'green', 'mil_rifle_kit');
+      }
+    };
+    modalBox.querySelectorAll('[data-acat]').forEach((b) => { b.onclick = () => openAdminPanel(b.dataset.acat, query); });
+    const srch = document.getElementById('adm-search');
+    if (srch) srch.oninput = () => openAdminPanel(filterCat, srch.value);
+    modalBox.querySelectorAll('[data-agive]').forEach((b) => {
+      b.onclick = () => {
+        const id = b.dataset.agive, qty = Number(b.dataset.aqty) || 1;
+        addItem(id, qty, true); sfx.loot();
+        rebuildViewmodel(); updateHUD();
+        addToast(`👑 Выдано: ${ITEMS[id]?.name || id} ×${qty}`, 'green', id);
+      };
+    });
+  }
+
   function showMainMenu() {
     state.phase = 'menu'; state.modalOpen = true; state.invOpen = false; state.mapOpen = false;
     hud.classList.add('hidden');
@@ -3257,10 +3494,11 @@ import {
     showModal(`
       <div class="m-head">
         <div>
-          <div class="logo">RUST ISLAND 3D <span style="font-size:13px;vertical-align:middle;padding:2px 7px;border-radius:6px;background:rgba(74,222,128,0.18);border:1px solid #4ade80;color:#86efac;-webkit-text-fill-color:#86efac;">v7.0 RUST</span></div>
-          <div style="font-size:12px;color:#cbd5e1;font-weight:750;">Боты-Учёные • МВК-базы и двери • Кодовые замки • Треугольники • Шестерни/Пружины • Редкое воен. оружие</div>
+          <div class="logo">RUST ISLAND 3D <span style="font-size:12.5px;vertical-align:middle;padding:2px 8px;border-radius:6px;background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;-webkit-text-fill-color:#fde68a;">v8.0 • 🚧 В РАЗРАБОТКЕ</span></div>
+          <div style="font-size:12px;color:#cbd5e1;font-weight:750;">Нефтянка (🟥 + 5 мин ящик) • Лодки на топливе • 9 уникальных 3D-пушек • Химзащита • Карты доступа • Админ 0207</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn sec sm" id="m-admin">🔐 Админ</button>
           <button type="button" class="btn sec sm" id="m-gfx">⚡ Графика: ${activeGfx.name}</button>
           <button type="button" class="btn sec sm" id="m-touch">${isTouchOn() ? '📱 Тач: ВКЛ' : '💻 ПК-упр.'}</button>
           <a class="btn sec sm" href="../../index.html" style="text-decoration:none;">← На сайт</a>
@@ -3297,6 +3535,7 @@ import {
     `);
 
     updateLobbyServerStatus();
+    document.getElementById('m-admin').onclick = () => openAdminCodeModal();
     document.getElementById('m-gfx').onclick = () => {
       const order = ['high', 'medium', 'low'];
       save.gfx = order[(order.indexOf(activeGfx.id) + 1) % order.length];
@@ -3337,7 +3576,7 @@ import {
       <button type="button" class="btn" style="width:100%;margin-top:8px;" id="p-inv">🎒 Инвентарь, броня и крафт (Tab)</button>
       <button type="button" class="btn sec" style="width:100%;margin-top:8px;" id="p-map">🗺️ Открыть карту (M)</button>
       <button type="button" class="btn sec" style="width:100%;margin-top:8px;" id="p-team">👥 Команда / Клан (P)</button>
-      <button type="button" class="btn sec" style="width:100%;margin-top:8px;" id="p-cam">📷 Камера: ${state.thirdPerson ? '3-е лицо' : '1-е лицо'} (V)</button>
+      <button type="button" class="btn sec" style="width:100%;margin-top:8px;color:#fde68a;" id="p-admin">🔐 Админ-панель (код 0207)</button>
       <button type="button" class="btn sec" style="width:100%;margin-top:8px;" id="p-touch">${isTouchOn() ? '📱 Тач-управление: ВКЛ' : '💻 ПК-управление'}</button>
       <button type="button" class="btn sec" style="width:100%;margin-top:8px;" id="p-snd">${sfx.on ? '🔊 Звук: ВКЛ' : '🔇 Звук: ВЫКЛ'}</button>
       <button type="button" class="btn sec" style="width:100%;margin-top:8px;color:#fca5a5;" id="p-exit">🏠 Выйти с сервера</button>
@@ -3346,7 +3585,7 @@ import {
     document.getElementById('p-inv').onclick = () => openInventoryModal(null);
     document.getElementById('p-map').onclick = () => openMapModal();
     document.getElementById('p-team').onclick = () => openTeamModal();
-    document.getElementById('p-cam').onclick = () => { toggleThirdPerson(); showPauseModal(); };
+    document.getElementById('p-admin').onclick = () => openAdminCodeModal();
     document.getElementById('p-touch').onclick = () => {
       save.touch = isTouchOn() ? 'off' : 'on'; persistSave();
       document.body.classList.toggle('touch-ui', isTouchOn()); showPauseModal();
@@ -3534,8 +3773,8 @@ import {
     } else if (e.code === 'KeyP') {
       e.preventDefault();
       if (state.modalOpen && !state.invOpen && !state.mapOpen) closeModal(); else openTeamModal();
-    } else if (e.code === 'KeyV' && !state.modalOpen) {
-      toggleThirdPerson();
+    } else if (e.code === 'F8') {
+      e.preventDefault(); openAdminCodeModal();
     } else if (e.code === 'Enter' && !state.modalOpen) {
       e.preventDefault(); state.chatOpen = true;
       if (document.pointerLockElement) document.exitPointerLock();
@@ -3566,7 +3805,7 @@ import {
   document.getElementById('btn-hud-map').onclick   = () => { if (state.mapOpen) closeModal(); else openMapModal(); };
   document.getElementById('btn-hud-craft').onclick = () => { if (state.invOpen) closeModal(); else openInventoryModal(null); };
   document.getElementById('btn-hud-team').onclick  = () => { if (state.modalOpen) closeModal(); else openTeamModal(); };
-  document.getElementById('btn-hud-cam').onclick   = () => toggleThirdPerson();
+  document.getElementById('btn-hud-admin').onclick = () => openAdminCodeModal();
   document.getElementById('btn-hud-pause').onclick = () => showPauseModal();
 
   // Mobile Multi-Touch Wiring
@@ -3752,73 +3991,103 @@ import {
         if (Math.hypot(touchIn.mx, touchIn.my) > 0.08) { fwd += touchIn.my; str += touchIn.mx; }
       }
       const sprinting = Boolean(keys['ShiftLeft'] && fwd > 0 && state.hunger > 8);
-      const spd = sprinting ? 8.6 : 5.8;
-      const sin = Math.sin(state.yaw), cos = Math.cos(state.yaw);
-      let vx = -sin * fwd + cos * str, vz = -cos * fwd - sin * str;
-      const vl = Math.hypot(vx, vz);
-      if (vl > 0.01) { vx = (vx / vl) * spd; vz = (vz / vl) * spd; }
-
-      if (keys['Space'] && state.onGround && !state.modalOpen && !state.chatOpen) {
-        state.vel.y = 6.6; state.onGround = false;
-      }
-      state.vel.y -= 17.5 * dt;
-      state.pos.x += vx * dt; state.pos.z += vz * dt; state.pos.y += state.vel.y * dt;
-
-      const gY = getGroundAt(state.pos.x, state.pos.z, state.pos.y);
-      const minFloor = Math.max(gY, WATER_Y - 0.55);
-      if (state.pos.y <= minFloor) { state.pos.y = minFloor; state.vel.y = 0; state.onGround = true; }
-      resolveWorldCollisions(state.pos, 0.44);
-
-      if (vl > 0.6 && state.onGround) {
-        state.stepAcc += dt;
-        if (state.stepAcc >= (sprinting ? 0.30 : 0.42)) { state.stepAcc = 0; sfx.step(); }
-      }
-
-      // Sync Local 3D Character position/animation for 3rd-person view!
-      localCharGroup.position.copy(state.pos);
-      localCharGroup.rotation.y = state.yaw;
-      if (localCharMixer && localCharActions) {
-        const want = vl > 0.5 ? 'run' : 'idle';
-        if (want !== localCharAnim && localCharActions[want] && localCharActions[localCharAnim]) {
-          localCharActions[localCharAnim].fadeOut(0.16);
-          localCharActions[want].reset().fadeIn(0.16).play();
-          localCharAnim = want;
+      let vl = 0;
+      if (state.activeBoat) {
+        const b = state.activeBoat;
+        if (keys['Space'] && !state.modalOpen && !state.chatOpen) {
+          interactNearest();
+        } else {
+          const fuel = countItem('lowgrade');
+          if (Math.abs(fwd) > 0.1) {
+            if (fuel > 0) {
+              b.speed = Math.max(-6, Math.min(22, b.speed + fwd * 14 * dt));
+              state.boatFuelAcc += dt;
+              if (state.boatFuelAcc >= 1.35) {
+                state.boatFuelAcc = 0;
+                consumeItem('lowgrade', 1);
+              }
+            } else {
+              b.speed *= Math.exp(-dt * 2.5);
+              if (state.boatFuelAcc <= 0) {
+                addToast('⛽ Нет Топлива (ТНК)! Разбейте красные топливные бочки на дорогах!', 'red', 'lowgrade');
+                state.boatFuelAcc = 2.5;
+              } else state.boatFuelAcc -= dt;
+            }
+          } else {
+            b.speed *= Math.exp(-dt * 1.8);
+          }
+          b.yaw -= str * 1.45 * dt * (b.speed >= -0.5 ? 1 : -1);
+          const nx = b.x - Math.sin(b.yaw) * b.speed * dt;
+          const nz = b.z - Math.cos(b.yaw) * b.speed * dt;
+          const dRig = Math.hypot(nx - OIL_RIG_ZONE.x, nz - OIL_RIG_ZONE.z);
+          if (getTerrainHeight(nx, nz) < 0.25 && Math.hypot(nx, nz) < 1520 && dRig > 22) {
+            b.x = nx; b.z = nz;
+          } else {
+            b.speed *= -0.25;
+          }
+          b.mesh.position.set(b.x, WATER_Y + 0.06 + Math.sin(now * 0.004) * 0.07, b.z);
+          b.mesh.rotation.y = b.yaw;
+          b.mesh.rotation.z = Math.sin(now * 0.003) * 0.03 - str * 0.06;
+          state.pos.set(b.x, WATER_Y + 0.72, b.z);
+          state.vel.set(0, 0, 0);
+          vl = Math.abs(b.speed);
         }
-        localCharMixer.update(dt);
-      } else if (localCharGroup.userData.hazModel && localCharGroup.userData.hazModel.userData.hazBones) {
-        const hb = localCharGroup.userData.hazModel.userData.hazBones;
-        localCharGroup.userData.walkPh = (localCharGroup.userData.walkPh || 0) + dt * (vl > 0.5 ? 8.5 : 1.5);
-        const sw = Math.sin(localCharGroup.userData.walkPh) * (vl > 0.5 ? 0.52 : 0.02);
-        if (hb.bLUp) hb.bLUp.rotation.x = hb.lUpBaseX + sw;
-        if (hb.bRUp) hb.bRUp.rotation.x = hb.rUpBaseX - sw;
-        if (hb.bLLeg) hb.bLLeg.rotation.x = hb.lLegBaseX + (vl > 0.5 ? Math.max(0, -sw) * 0.7 : 0);
-        if (hb.bRLeg) hb.bRLeg.rotation.x = hb.rLegBaseX + (vl > 0.5 ? Math.max(0, sw) * 0.7 : 0);
+      } else {
+        const sprinting = (keys['ShiftLeft'] || keys['ShiftRight'] || Math.hypot(touchIn.mx, touchIn.my) > 0.85) && fwd > 0 && state.hunger > 8 && !state.aiming;
+        const spd = sprinting ? 8.6 : 5.8;
+        const sin = Math.sin(state.yaw), cos = Math.cos(state.yaw);
+        let vx = -sin * fwd + cos * str, vz = -cos * fwd - sin * str;
+        vl = Math.hypot(vx, vz);
+        if (vl > 0.01) { vx = (vx / vl) * spd; vz = (vz / vl) * spd; }
+
+        if (keys['Space'] && state.onGround && !state.modalOpen && !state.chatOpen) {
+          state.vel.y = 6.6; state.onGround = false;
+        }
+        state.vel.y -= 17.5 * dt;
+        state.pos.x += vx * dt; state.pos.z += vz * dt; state.pos.y += state.vel.y * dt;
+
+        const gY = getGroundAt(state.pos.x, state.pos.z, state.pos.y);
+        const minFloor = Math.max(gY, WATER_Y - 0.55);
+        if (state.pos.y <= minFloor) { state.pos.y = minFloor; state.vel.y = 0; state.onGround = true; }
+        resolveWorldCollisions(state.pos, 0.44);
+
+        if (vl > 0.6 && state.onGround) {
+          state.stepAcc += dt;
+          if (state.stepAcc >= (sprinting ? 0.30 : 0.42)) { state.stepAcc = 0; sfx.step(); }
+        }
       }
 
-      // Camera 1st-Person OR Over-the-Shoulder 3rd-Person (V)
-      const targetFov = state.aiming && !state.thirdPerson ? (item && item.scoped ? 28 : 54) : 75;
+      // First-Person Camera ONLY (3rd-person view removed!)
+      const targetFov = state.aiming ? (item && item.scoped ? 28 : 54) : 75;
       if (Math.abs(camera.fov - targetFov) > 0.15) {
         camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 12);
         camera.updateProjectionMatrix();
       }
-      if (state.thirdPerson) {
-        const dist = 3.5;
-        const cx = state.pos.x + Math.sin(state.yaw) * Math.cos(state.pitch) * dist + Math.cos(state.yaw) * 0.48;
-        const cz = state.pos.z + Math.cos(state.yaw) * Math.cos(state.pitch) * dist - Math.sin(state.yaw) * 0.48;
-        const desiredY = state.pos.y + 1.85 - Math.sin(state.pitch) * dist * 0.75;
-        const minCamY = getTerrainHeight(cx, cz) + 0.5;
-        camera.position.set(cx, Math.max(minCamY, desiredY), cz);
-        camera.rotation.set(state.pitch, state.yaw, 0, 'YXZ');
-      } else {
-        camera.position.set(state.pos.x, state.pos.y + 1.62, state.pos.z);
-        camera.rotation.set(state.pitch, state.yaw, 0, 'YXZ');
-      }
+      camera.position.set(state.pos.x, state.pos.y + 1.62, state.pos.z);
+      camera.rotation.set(state.pitch, state.yaw, 0, 'YXZ');
 
-      // Viewmodel swing, bob & Torch warm light
+      // Smooth Separated Viewmodel: Crisp Damped Gun Recoil + ADS Lerp (ZERO Jitter / ZERO Wild Swing!)
       state.swingT = Math.max(0, state.swingT - dt * 4.5);
-      const swingArc = Math.sin(state.swingT * Math.PI);
-      vmRoot.position.set(0, -Math.abs(Math.sin(now * 0.008)) * (vl > 0.5 ? 0.014 : 0), swingArc * 0.08);
-      vmRoot.rotation.set(-swingArc * 0.55, 0, swingArc * 0.25);
+      state.recoilT = Math.max(0, state.recoilT - dt * 8.5);
+      const bobY = (vl > 0.5 && !state.activeBoat && !state.aiming) ? -Math.abs(Math.sin(now * 0.009)) * 0.010 : 0;
+      const bobX = (vl > 0.5 && !state.activeBoat && !state.aiming) ? Math.cos(now * 0.0045) * 0.006 : 0;
+      if (item && item.glb && vmGunPivot) {
+        const rec = state.recoilT * state.recoilT;
+        const tx = state.aiming ? 0.0 : 0.20;
+        const ty = state.aiming ? -0.14 : -0.20;
+        const tz = state.aiming ? -0.44 : -0.52;
+        const lp = Math.min(1, dt * 16);
+        vmGunPivot.position.x += (tx - vmGunPivot.position.x) * lp;
+        vmGunPivot.position.y += (ty - vmGunPivot.position.y) * lp;
+        vmGunPivot.position.z += (tz + rec * 0.045 - vmGunPivot.position.z) * lp;
+        vmRoot.position.set(bobX, bobY, 0);
+        vmRoot.rotation.set(rec * 0.065, 0, 0);
+      } else {
+        const swingArc = Math.sin(state.swingT * Math.PI);
+        vmRoot.position.set(bobX, bobY, swingArc * 0.07);
+        vmRoot.rotation.set(-swingArc * 0.52, 0, swingArc * 0.22);
+      }
+      vmRoot.visible = !state.activeBoat;
       const hasTorch = item && item.light;
       torchLight.intensity = hasTorch ? (1.85 + Math.sin(now * 0.025) * 0.28) : 0;
       if (vmObj && vmObj.userData.flame) vmObj.userData.flame.scale.setScalar(0.9 + Math.sin(now * 0.03) * 0.18);
@@ -3852,11 +4121,17 @@ import {
       const inter = getNearestInteractable();
       const ipEl = document.getElementById('interact-prompt');
       if (inter && !state.modalOpen) {
-        if (inter.type === 'node') {
+        if (inter.type === 'boat') {
+          ipEl.textContent = `[E] Сесть в моторную лодку (нужно Топливо ТНК • у вас: ${countItem('lowgrade')})`;
+        } else if (inter.type === 'node') {
           const k = inter.obj.kind;
-          if (k === 'keycard_pickup') ipEl.textContent = `[E] Подобрать 💳 ${ITEMS[inter.obj.cardId]?.name || 'Карта доступа'}`;
+          if (k === 'locked_crate') {
+            if (inter.obj.state === 'locked') ipEl.textContent = '[E] 🔐 Запустить взлом ЯЩИКА НЕФТЯНКИ (5:00 мин — редкие военные ганы!)';
+            else if (inter.obj.state === 'hacking') ipEl.textContent = `⏳ Идёт взлом ящика Нефтянки: ${Math.floor(inter.obj.timer / 60)}:${String(Math.floor(inter.obj.timer % 60)).padStart(2, '0')}`;
+            else ipEl.textContent = '[E] 🔓 Открыть ЯЩИК НЕФТЯНКИ (военные ганы!)';
+          } else if (k === 'keycard_pickup') ipEl.textContent = `[E] Подобрать 💳 ${ITEMS[inter.obj.cardId]?.name || 'Карта доступа'}`;
           else if (k === 'hemp') ipEl.textContent = '[E] Собрать коноплю (+20 Ткань)';
-          else if (k === 'mil_crate') ipEl.textContent = inter.obj.elite ? '[E] Открыть 💎 ЭЛИТНЫЙ военный ящик' : '[E] Открыть 🎖️ ВОЕННЫЙ ящик (посмотреть лут)';
+          else if (k === 'mil_crate') ipEl.textContent = inter.obj.elite ? '[E] Открыть 💎 ЭЛИТНЫЙ ящик' : '[E] Открыть 🎖️ ВОЕННЫЙ ящик (посмотреть лут)';
           else ipEl.textContent = '[E] Открыть ящик (посмотреть лут)';
         } else if (inter.type === 'keycard_door') {
           const kd = inter.obj;
@@ -3936,6 +4211,24 @@ import {
         const wbPill = document.getElementById('wb-pill');
         if (wbLvl > 0) { wbPill.textContent = `🛠️ Верстак Ур. ${wbLvl} (крафт и изучение доступны)`; wbPill.classList.remove('hidden'); }
         else wbPill.classList.add('hidden');
+        const boatPill = document.getElementById('boat-pill');
+        if (boatPill) {
+          if (state.activeBoat) {
+            boatPill.textContent = `🚤 ЛОДКА • ${Math.round(Math.abs(state.activeBoat.speed) * 3.6)} км/ч • ⛽ ТНК: ${countItem('lowgrade')} • W/A/S/D • E — выйти`;
+            boatPill.classList.remove('hidden');
+          } else boatPill.classList.add('hidden');
+        }
+        const rigPill = document.getElementById('rig-crate-pill');
+        if (rigPill && oilRigLockedCrate) {
+          if (oilRigLockedCrate.state === 'hacking') {
+            const m = Math.floor(oilRigLockedCrate.timer / 60), s = Math.floor(oilRigLockedCrate.timer % 60);
+            rigPill.textContent = `🛢️ ВЗЛОМ ЯЩИКА НЕФТЯНКИ: ${m}:${String(s).padStart(2, '0')}`;
+            rigPill.classList.remove('hidden');
+          } else if (oilRigLockedCrate.state === 'unlocked') {
+            rigPill.textContent = '🔓 ЯЩИК НЕФТЯНКИ РАЗБЛОКИРОВАН!';
+            rigPill.classList.remove('hidden');
+          } else rigPill.classList.add('hidden');
+        }
         updateHUD();
         if (state.mapOpen) drawIslandMapCanvas();
       }
@@ -4002,10 +4295,11 @@ import {
           }
         }
       } else {
-        // Patrol slowly around home Radtown!
+        // Patrol slowly around home Radtown / Oil Rig deck!
         sc.patrolAng += dt * 0.25;
-        const tx = sc.homeX + Math.cos(sc.patrolAng) * 14;
-        const tz = sc.homeZ + Math.sin(sc.patrolAng) * 14;
+        const pr = sc.patrolR || 14;
+        const tx = sc.homeX + Math.cos(sc.patrolAng) * pr;
+        const tz = sc.homeZ + Math.sin(sc.patrolAng) * pr;
         const dx = tx - sc.x, dz = tz - sc.z;
         const dl = Math.hypot(dx, dz);
         if (dl > 0.6) {
@@ -4015,7 +4309,7 @@ import {
           wantAnim = 'walk';
         }
       }
-      sc.y = getTerrainHeight(sc.x, sc.z);
+      sc.y = sc.deckY !== undefined ? sc.deckY : getTerrainHeight(sc.x, sc.z);
       if (sc.mesh) {
         sc.mesh.position.set(sc.x, sc.y, sc.z);
         sc.mesh.rotation.y = sc.yaw;
@@ -4056,6 +4350,24 @@ import {
     for (const nd of resourceNodes) {
       if (nd.kind === 'keycard_pickup' && nd.alive && nd.mesh) nd.mesh.rotation.y += dt * 1.4;
     }
+    if (oilRigLockedCrate && oilRigLockedCrate.state === 'hacking') {
+      oilRigLockedCrate.timer -= dt;
+      if (oilRigLockedCrate.topLedMat) {
+        oilRigLockedCrate.topLedMat.color.setHex(Math.floor(now / 350) % 2 === 0 ? 0xf59e0b : 0x78350f);
+      }
+      if (oilRigLockedCrate.timer <= 0) {
+        oilRigLockedCrate.state = 'unlocked';
+        oilRigLockedCrate.timer = 0;
+        oilRigLockedCrate.slots = rollOilRigCrateLoot();
+        if (oilRigLockedCrate.screenMat) oilRigLockedCrate.screenMat.color.setHex(0x22c55e);
+        if (oilRigLockedCrate.topLedMat) oilRigLockedCrate.topLedMat.color.setHex(0x22c55e);
+        sfx.buy();
+        addToast('🔓 ЯЩИК НЕФТЯНКИ РАЗБЛОКИРОВАН! Внутри редкие военные ганы!', 'green', 'mil_rifle_kit');
+        pushChat('НЕФТЯНКА', '🔓 Заблокированный ящик на Нефтянке разблокирован!', false);
+      }
+    }
+    if (cloudsGroup) cloudsGroup.rotation.y += dt * 0.0025;
+    if (oilRigBeacon) oilRigBeacon.visible = Math.floor(now / 600) % 2 === 0;
 
     // Smoothly animate Remote Players
     Object.values(remotePlayers).forEach((rp) => {
