@@ -1683,7 +1683,10 @@
             { type: 'sign', x: 0, z: 8.6,  ry: 0,       text: 'БОЛЬШОЙ АМБАР' },
             { type: 'sign', x: 0, z: -8.6, ry: Math.PI, text: 'ПОЗИЦИЯ РАНЧО' },
             { type: 'bench', x: -25.8, z: 26.2, ry: Math.PI / 2 },
-            { type: 'bench', x: 25.8,  z: 26.2, ry: -Math.PI / 2 }
+            { type: 'bench', x: 25.8,  z: 26.2, ry: -Math.PI / 2 },
+            { type: 'well',     x: -20.5, z: 27.5, ry: 0.2 },
+            { type: 'wagon',    x:  19.2, z: 28.8, ry: 0.35 },
+            { type: 'woodpile', x: -39.7, z: 33.5, ry: Math.PI / 2 }
           ],
           barrels: [[-11,11],[11,11],[-11,-11],[11,-11],[-36,16],[36,-16]],
           waypoints: [
@@ -2370,7 +2373,7 @@
         const tex = new THREE.CanvasTexture(c);
         tex.colorSpace = THREE.SRGBColorSpace;
         return new THREE.Mesh(
-          new THREE.SphereGeometry(148, 36, 24),
+          new THREE.SphereGeometry(196, 36, 24),
           new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false })
         );
       }
@@ -2379,9 +2382,9 @@
       const IS_TOUCH_HW = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
       const IS_MOBILE_HW = IS_TOUCH_HW && Math.min(window.screen.width || window.innerWidth, window.screen.height || window.innerHeight) < 960;
       const GFX_PRESETS = {
-        high:   { id: 'high',   name: 'Высокая', dprMax: 2.0,  bloom: true,  shadowSize: 4096, shadowRad: 2.2, particles: 1.0,  maxDecals: 70, radarEvery: 2, far: 240 },
-        medium: { id: 'medium', name: 'Средняя', dprMax: 1.35, bloom: false, shadowSize: 1024, shadowRad: 1.5, particles: 0.40, maxDecals: 32, radarEvery: 3, far: 185 },
-        low:    { id: 'low',    name: 'Низкая',  dprMax: 1.0,  bloom: false, shadowSize: 512,  shadowRad: 1.0, particles: 0.22, maxDecals: 18, radarEvery: 4, far: 155 }
+        high:   { id: 'high',   name: 'Высокая', dprMax: 2.0,  bloom: true,  shadowSize: 4096, shadowRad: 2.4, particles: 1.0,  maxDecals: 70, radarEvery: 2, far: 265 },
+        medium: { id: 'medium', name: 'Средняя', dprMax: 1.35, bloom: false, shadowSize: 1024, shadowRad: 1.5, particles: 0.40, maxDecals: 32, radarEvery: 3, far: 225 },
+        low:    { id: 'low',    name: 'Низкая',  dprMax: 1.0,  bloom: false, shadowSize: 512,  shadowRad: 1.0, particles: 0.22, maxDecals: 18, radarEvery: 4, far: 210 }
       };
       let activeGfx = IS_MOBILE_HW ? GFX_PRESETS.medium : GFX_PRESETS.high;
       function getGfxPreset(pref) {
@@ -3935,9 +3938,9 @@
         worldGroup.add(makeSkyDome(m.skyTop, m.skyHor));
         updateEnvironmentMap(m.skyTop, m.skyHor);
 
-        // Cinema-grade 4096x4096 PCFSoft directional sunlight + cool bounce fill + hemisphere ambient!
-        const hemi = new THREE.HemisphereLight(m.sun, m.amb, 0.72);
-        const dir = new THREE.DirectionalLight(m.sun, 1.48);
+        // Cinema-grade 3-Point Realistic Daylight: Sun Key + Cool Sky Fill + Warm Ground Bounce + Hemisphere!
+        const hemi = new THREE.HemisphereLight(m.sun, m.amb, 0.78);
+        const dir = new THREE.DirectionalLight(m.sun, 1.58);
         dir.position.set(42, 68, 32);
         dir.castShadow = true;
         const smSize = Math.min(activeGfx.shadowSize, renderer.capabilities.maxTextureSize || 2048);
@@ -3945,13 +3948,15 @@
         dir.shadow.camera.near = 8; dir.shadow.camera.far = 190;
         dir.shadow.camera.left = -54; dir.shadow.camera.right = 54;
         dir.shadow.camera.top = 54; dir.shadow.camera.bottom = -54;
-        dir.shadow.bias = -0.00035;
-        dir.shadow.normalBias = 0.035;
+        dir.shadow.bias = -0.00032;
+        dir.shadow.normalBias = 0.032;
         dir.shadow.radius = activeGfx.shadowRad;
-        // Cool sky bounce fill from opposite azimuth so shadowed building walls look deeply sculpted
-        const fill = new THREE.DirectionalLight(mapId === 'inferno' ? 0x9bb8e8 : 0x8ec5fc, 0.42);
+        // Cool sky bounce fill from opposite azimuth + subtle warm low bounce for deep sculpted relief
+        const fill = new THREE.DirectionalLight(mapId === 'inferno' ? 0x9bb8e8 : (mapId === 'ranch' ? 0x93c5fd : 0x8ec5fc), 0.48);
         fill.position.set(-40, 28, -36);
-        worldGroup.add(hemi, dir, fill);
+        const rimBounce = new THREE.DirectionalLight(mapId === 'office' ? 0xcbd5e1 : 0xffd7a1, 0.28);
+        rimBounce.position.set(18, 12, -46);
+        worldGroup.add(hemi, dir, fill, rimBounce);
 
         // Volumetric Sun-Shaft / God-Ray Light Beams over iconic map landmarks!
         const rayCol = mapId === 'office' ? 0xdbeafe : (mapId === 'nuke' ? 0x93c5fd : 0xffe8b0);
@@ -4225,11 +4230,12 @@
             ops.forEach((op) => {
               if (op.a > cursor + 0.15) addWallSeg(side, cursor, op.a, 0, rm.h, true);
               if (op.type === 'door') {
-                // Overhead lintel above doorway + architectural doorframe trim
+                // Overhead lintel above doorway + architectural doorframe trim + metallic/oak floor threshold!
                 addWallSeg(side, op.a, op.b, doorH, rm.h, false);
                 addTrimBar(side, op.a, 0.18, 0, doorH);
                 addTrimBar(side, op.b, 0.18, 0, doorH);
                 addTrimBar(side, (op.a + op.b) / 2, op.b - op.a + 0.2, doorH - 0.14, doorH + 0.04);
+                addTrimBar(side, (op.a + op.b) / 2, op.b - op.a, 0.0, 0.045);
               } else {
                 // Shoot-through BREAKABLE GLASS WINDOW: lower sill + upper lintel + frame + breakable 3D reflective glass pane!
                 addWallSeg(side, op.a, op.b, 0, winBot, true);
@@ -4393,16 +4399,29 @@
           const cornerSE_x = rm.x + rm.w / 2 - 1.1, cornerSE_z = rm.z + rm.d / 2 - 1.1;
           const cornerNW_x = rm.x - rm.w / 2 + 1.1, cornerNW_z = rm.z - rm.d / 2 + 1.1;
 
+          // Wall-floor Ambient Occlusion shadow border + exterior stone foundation plinth (grounds every building realistically!)
+          const plinthMat = new THREE.MeshStandardMaterial({ color: mapId === 'office' ? 0x334155 : 0x57534e, roughness: 0.90 });
+          const aoBorderMat = new THREE.MeshBasicMaterial({ color: 0x05080f, transparent: true, opacity: 0.26, depthWrite: false });
+          const aoN = new THREE.Mesh(new THREE.PlaneGeometry(rm.w - 0.5, 0.55), aoBorderMat);
+          aoN.rotation.x = -Math.PI / 2; aoN.position.set(rm.x, 0.037, rm.z - rm.d / 2 + 0.62);
+          const aoS = aoN.clone(); aoS.position.z = rm.z + rm.d / 2 - 0.62;
+          const aoW = new THREE.Mesh(new THREE.PlaneGeometry(0.55, rm.d - 0.5), aoBorderMat);
+          aoW.rotation.x = -Math.PI / 2; aoW.position.set(rm.x - rm.w / 2 + 0.62, 0.037, rm.z);
+          const aoE = aoW.clone(); aoE.position.x = rm.x + rm.w / 2 - 0.62;
+          // Wall-mounted Light Switch + Ceiling HVAC Vent Grille
+          const swPlate = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.16, 0.04), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5 }));
+          swPlate.position.set(rm.x - rm.w / 2 + 1.15, 1.32, rm.z - rm.d / 2 + 0.40);
+          worldGroup.add(aoN, aoS, aoW, aoE, swPlate);
+
           if (mapId === 'dust') {
-            // Woven Persian Carpet + Clay Amphorae + Carved Bazaar Cabinet + Brass Lanterns!
+            // Woven Persian Carpet + Clay Amphorae + Carved Bazaar Cabinet + Low Brass Tea Table & Cushions!
             const rug = new THREE.Mesh(
               new THREE.PlaneGeometry(Math.min(5.6, rm.w * 0.46), Math.min(4.2, rm.d * 0.44)),
               new THREE.MeshStandardMaterial({ map: makeRugTex('dust'), roughness: 0.92 })
             );
-            rug.rotation.x = -Math.PI / 2; rug.position.set(rm.x, 0.036, rm.z); rug.receiveShadow = true;
+            rug.rotation.x = -Math.PI / 2; rug.position.set(rm.x, 0.038, rm.z); rug.receiveShadow = true;
             const clayMat = new THREE.MeshStandardMaterial({ color: 0xb97a56, roughness: 0.78 });
-            const brassMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.32, metalness: 0.78 });
-            // Clustered terracotta amphorae in SW corner
+            const brassMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.28, metalness: 0.82 });
             [0, 0.48].forEach((off, ai) => {
               const amph = new THREE.Mesh(new THREE.LatheGeometry([
                 new THREE.Vector2(0.12, 0), new THREE.Vector2(0.24, 0.32), new THREE.Vector2(0.18, 0.62), new THREE.Vector2(0.09, 0.78), new THREE.Vector2(0.14, 0.90)
@@ -4410,46 +4429,60 @@
               amph.position.set(cornerSW_x + off, 0, cornerSW_z - off * 0.4); amph.castShadow = true;
               worldGroup.add(amph);
             });
-            // Carved wooden bazaar cabinet in SE corner
             const cab = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.65, 0.62), new THREE.MeshStandardMaterial({ map: getTexture('ranch_wood'), color: 0x6b4226, roughness: 0.78 }));
             cab.position.set(cornerSE_x - 0.2, 0.82, cornerSE_z); cab.castShadow = true;
+            // Low Moroccan brass tray table with kettle in NE corner
+            const tray = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.40, 0.06, 14), brassMat);
+            tray.position.set(cornerNE_x, 0.36, cornerNE_z);
+            const tBase = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.26, 0.34, 8), new THREE.MeshStandardMaterial({ color: 0x5c3a1e, roughness: 0.8 }));
+            tBase.position.set(cornerNE_x, 0.17, cornerNE_z);
+            const kettle = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), brassMat);
+            kettle.position.set(cornerNE_x, 0.48, cornerNE_z);
             const pPot = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.18, 0.42, 10), clayMat);
             pPot.position.set(cornerNW_x, 0.21, cornerNW_z);
             const pLeaf = new THREE.Mesh(new THREE.DodecahedronGeometry(0.42, 1), new THREE.MeshStandardMaterial({ color: 0x3b6e2e, roughness: 0.85 }));
             pLeaf.position.set(cornerNW_x, 0.72, cornerNW_z);
-            worldGroup.add(rug, cab, pPot, pLeaf);
+            worldGroup.add(rug, cab, tray, tBase, kettle, pPot, pLeaf);
           } else if (mapId === 'inferno') {
-            // Tuscan Rug + Oak Wine Barrel Cradle with Iron Hoops + Warm Glowing Brick Hearth + Potted Olive Tree!
+            // Tuscan Rug + Oak Wine Barrel Cradle + Full Brick Fireplace & Chimney + Wine Table & Marble Vase Pedestal!
             const rug = new THREE.Mesh(
               new THREE.PlaneGeometry(Math.min(5.6, rm.w * 0.46), Math.min(4.2, rm.d * 0.44)),
               new THREE.MeshStandardMaterial({ map: makeRugTex('inferno'), roughness: 0.92 })
             );
-            rug.rotation.x = -Math.PI / 2; rug.position.set(rm.x, 0.036, rm.z); rug.receiveShadow = true;
+            rug.rotation.x = -Math.PI / 2; rug.position.set(rm.x, 0.038, rm.z); rug.receiveShadow = true;
             const oakMat = new THREE.MeshStandardMaterial({ map: getTexture('wood_floor'), color: 0x7c4a26, roughness: 0.82 });
-            // Oak Wine Barrel on wooden rack in SW corner!
             const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.05, 14), oakMat);
             barrel.rotation.z = Math.PI / 2; barrel.position.set(cornerSW_x + 0.15, 0.56, cornerSW_z); barrel.castShadow = true;
             const hoop1 = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.025, 6, 14), darkMetal);
             hoop1.rotation.y = Math.PI / 2; hoop1.position.set(cornerSW_x - 0.18, 0.56, cornerSW_z);
             const hoop2 = hoop1.clone(); hoop2.position.x = cornerSW_x + 0.48;
-            // Side table with green glass wine bottles in SE corner!
             const sTbl = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.08, 12), oakMat);
             sTbl.position.set(cornerSE_x, 0.76, cornerSE_z);
             const sLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 0.74, 8), oakMat);
             sLeg.position.set(cornerSE_x, 0.37, cornerSE_z);
             const botMat = new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.12, metalness: 0.35 });
-            [-0.14, 0.12].forEach((bo) => {
+            [-0.16, 0.04, 0.20].forEach((bo) => {
               const wb = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.06, 0.32, 8), botMat);
-              wb.position.set(cornerSE_x + bo, 0.96, cornerSE_z + bo * 0.5); worldGroup.add(wb);
+              wb.position.set(cornerSE_x + bo, 0.96, cornerSE_z + bo * 0.4); worldGroup.add(wb);
             });
-            // Warm glowing brick fireplace hearth in NW corner!
-            const hearth = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.35, 0.75), new THREE.MeshStandardMaterial({ map: getTexture('brick_wall'), roughness: 0.88 }));
-            hearth.position.set(cornerNW_x + 0.25, 0.68, cornerNW_z - 0.15); hearth.castShadow = true;
+            // Full Floor-to-Ceiling Brick Fireplace Hearth + Mantle + Glowing Firewood Logs!
+            const brickM = new THREE.MeshStandardMaterial({ map: getTexture('brick_wall'), roughness: 0.88 });
+            const hearth = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.38, 0.76), brickM);
+            hearth.position.set(cornerNW_x + 0.25, 0.69, cornerNW_z - 0.15); hearth.castShadow = true;
+            const mantle = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.12, 0.88), oakMat);
+            mantle.position.set(cornerNW_x + 0.25, 1.42, cornerNW_z - 0.12);
+            const flue = new THREE.Mesh(new THREE.BoxGeometry(0.95, Math.max(1.5, rm.h - 1.42), 0.58), brickM);
+            flue.position.set(cornerNW_x + 0.25, 1.42 + (rm.h - 1.42) / 2, cornerNW_z - 0.18);
             const embers = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.42, 0.18), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
             embers.position.set(cornerNW_x + 0.25, 0.36, cornerNW_z + 0.20);
-            worldGroup.add(rug, barrel, hoop1, hoop2, sTbl, sLeg, hearth, embers);
+            // Marble column pedestal + terracotta vase in NE corner
+            const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 1.05, 10), new THREE.MeshStandardMaterial({ color: 0xe7e5e4, roughness: 0.5 }));
+            ped.position.set(cornerNE_x, 0.52, cornerNE_z);
+            const vase = new THREE.Mesh(new THREE.SphereGeometry(0.20, 10, 8), roofMat);
+            vase.scale.set(0.9, 1.3, 0.9); vase.position.set(cornerNE_x, 1.24, cornerNE_z);
+            worldGroup.add(rug, barrel, hoop1, hoop2, sTbl, sLeg, hearth, mantle, flue, embers, ped, vase);
           } else if (mapId === 'office') {
-            // Water Cooler + Wall Clock with Hands + Potted Ficus + Office Copier/Printer + Trash Bin + Coat Rack!
+            // Water Cooler + Wall Clock + Office Copier + Espresso Coffee Counter + Tall Filing Cabinet + Green EXIT Sign!
             const cooler = new THREE.Mesh(new THREE.BoxGeometry(0.48, 1.05, 0.48), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4 }));
             cooler.position.set(cornerSW_x, 0.52, cornerSW_z); cooler.castShadow = true;
             const jug = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.52, 12), new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.68, roughness: 0.1, metalness: 0.2 }));
@@ -4460,23 +4493,31 @@
             cHand1.position.set(clock.position.x, 3.22, clock.position.z + 0.05);
             const cHand2 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.025, 0.02), darkMetal);
             cHand2.position.set(clock.position.x + 0.06, 3.15, clock.position.z + 0.05);
-            // Multi-function Office Copier/Printer in NW corner!
             const copier = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.05, 0.78), new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.42, metalness: 0.15 }));
             copier.position.set(cornerNW_x + 0.15, 0.52, cornerNW_z); copier.castShadow = true;
             const copLid = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.10, 0.72), darkMetal);
             copLid.position.set(cornerNW_x + 0.15, 1.09, cornerNW_z);
             const copLed = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.04, 0.04), new THREE.MeshBasicMaterial({ color: 0x4ade80 }));
             copLed.position.set(cornerNW_x + 0.42, 0.98, cornerNW_z + 0.39);
-            // Potted Ficus + Office Trash Bin in SE corner
+            // Tall Filing Cabinet + Espresso Machine Counter in NE corner!
+            const fCab = new THREE.Mesh(new THREE.BoxGeometry(0.58, 1.48, 0.62), new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.42, metalness: 0.55 }));
+            fCab.position.set(cornerNE_x, 0.74, cornerNE_z); fCab.castShadow = true;
+            const coffeeMaker = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.36, 0.28), darkMetal);
+            coffeeMaker.position.set(cornerNE_x, 1.66, cornerNE_z);
+            const cmLed = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.04, 0.04), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+            cmLed.position.set(cornerNE_x, 1.72, cornerNE_z + 0.15);
+            // Glowing green EXIT sign near ceiling!
+            const exitSign = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.24, 0.08), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
+            exitSign.position.set(rm.x, 3.55, rm.z + rm.d / 2 - 0.46);
             const fPot = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.25, 0.5, 10), darkMetal);
             fPot.position.set(cornerSE_x, 0.25, cornerSE_z);
             const fBush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.52, 1), new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.85 }));
             fBush.position.set(cornerSE_x, 0.92, cornerSE_z);
             const bin = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.38, 10), darkMetal);
             bin.position.set(cornerSE_x - 0.65, 0.19, cornerSE_z);
-            worldGroup.add(cooler, jug, clock, cHand1, cHand2, copier, copLid, copLed, fPot, fBush, bin);
+            worldGroup.add(cooler, jug, clock, cHand1, cHand2, copier, copLid, copLed, fCab, coffeeMaker, cmLed, exitSign, fPot, fBush, bin);
           } else if (mapId === 'nuke') {
-            // Overhead Colored Pipes with Red Valves + Glowing Nuclear Control Console + Pressurized Gas Cylinders + Amber Beacon!
+            // Overhead Pipes with Red Valves + Telemetry Control Console + Glowing Server/Reactor Rack + Gas Cylinders + Amber Beacon!
             const pMat1 = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.35, metalness: 0.68 });
             const pMat2 = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.35, metalness: 0.68 });
             const valveMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35, metalness: 0.5 });
@@ -4486,28 +4527,32 @@
             pipe2.rotation.z = Math.PI / 2; pipe2.position.set(rm.x, rm.h - 0.65, rm.z - rm.d / 2 + 0.85);
             const valve = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.032, 6, 12), valveMat);
             valve.position.set(rm.x - rm.w * 0.25, rm.h - 0.65, rm.z - rm.d / 2 + 1.02);
-            // Steel Locker in SE corner
             const locker = new THREE.Mesh(new THREE.BoxGeometry(0.95, 2.1, 0.65), new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.45, metalness: 0.55 }));
             locker.position.set(cornerSE_x, 1.05, cornerSE_z); locker.castShadow = true;
-            // Glowing Angled Industrial Control Console in SW corner!
+            // Tall Telemetry Rack with Illuminated Green/Blue/Red LED Strips in NE corner!
+            const rack = new THREE.Mesh(new THREE.BoxGeometry(0.88, 2.15, 0.68), darkMetal);
+            rack.position.set(cornerNE_x, 1.08, cornerNE_z); rack.castShadow = true;
+            [0.65, 1.10, 1.55, 1.88].forEach((ly, li) => {
+              const ledBar = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.05, 0.04), new THREE.MeshBasicMaterial({ color: li % 3 === 0 ? 0x22c55e : (li % 3 === 1 ? 0x38bdf8 : 0xf59e0b) }));
+              ledBar.position.set(cornerNE_x, ly, cornerNE_z + 0.35);
+              worldGroup.add(ledBar);
+            });
             const consBase = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.05, 0.72), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.6 }));
             consBase.position.set(cornerSW_x + 0.3, 0.52, cornerSW_z); consBase.castShadow = true;
             const consScr = new THREE.Mesh(new THREE.PlaneGeometry(1.22, 0.44), new THREE.MeshBasicMaterial({ map: getMonitorScreenTex() }));
             consScr.position.set(cornerSW_x + 0.3, 1.18, cornerSW_z - 0.12); consScr.rotation.x = -0.45;
-            // Pressurized Red & Green Gas Cylinders in NW corner!
             const cyl1 = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 1.38, 12), valveMat);
             cyl1.position.set(cornerNW_x, 0.69, cornerNW_z); cyl1.castShadow = true;
             const cyl2 = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 1.38, 12), new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.35, metalness: 0.55 }));
             cyl2.position.set(cornerNW_x + 0.38, 0.69, cornerNW_z); cyl2.castShadow = true;
-            // Glowing Amber Warning Beacon near ceiling
             const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.12, 0.22, 10), new THREE.MeshBasicMaterial({ color: 0xf59e0b }));
             beacon.position.set(rm.x + rm.w / 2 - 0.5, rm.h - 0.45, rm.z);
-            worldGroup.add(pipe1, pipe2, valve, locker, consBase, consScr, cyl1, cyl2, beacon);
+            worldGroup.add(pipe1, pipe2, valve, locker, rack, consBase, consScr, cyl1, cyl2, beacon);
           } else if (mapId === 'ranch') {
-            // Ranch Barn / Farmhouse Rich Interiors: Wooden Wagon Wheel, Stacked Burlap Grain Sacks, Oak Feed Barrel, Rustic Table & Pitchfork!
+            // Ranch Ultra-Rich Interiors: Wagon Wheel, Burlap Grain Sacks, Oak Barrel, Pitchfork, Cast-Iron Wood Stove & Overhead Hayloft Beams!
             const wdMat = new THREE.MeshStandardMaterial({ map: getTexture('ranch_wood'), roughness: 0.88 });
             const sackMat = new THREE.MeshStandardMaterial({ map: getTexture('dust_sand'), color: 0xc2a878, roughness: 0.94 });
-            // Wall-mounted Wooden Wagon Wheel (only placed on a verified solid wall segment, NEVER inside windows/doors!)
+            const hayMat = new THREE.MeshStandardMaterial({ map: getTexture('hay_tex'), roughness: 0.94 });
             const wheelGrp = new THREE.Group();
             const rim = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.06, 8, 16), wdMat);
             wheelGrp.add(rim);
@@ -4527,21 +4572,40 @@
               wheelGrp.rotation.y = wSpot.ry;
               worldGroup.add(wheelGrp);
             }
-            // Stacked Burlap Grain Sacks in SW corner!
+            // Big Barn Overhead Hayloft Deck + Stored Golden Hay Bales + Angled Timber Knee-Braces!
+            if (rm.w >= 16) {
+              [-rm.d / 2 + 1.8, rm.d / 2 - 1.8].forEach((lz) => {
+                const loftDeck = new THREE.Mesh(new THREE.BoxGeometry(rm.w - 1.2, 0.22, 2.6), wdMat);
+                loftDeck.position.set(rm.x, 3.65, rm.z + lz); loftDeck.castShadow = true;
+                worldGroup.add(loftDeck);
+                [-5.5, 5.5].forEach((hx) => {
+                  const hb = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.1, 1.4), hayMat);
+                  hb.position.set(rm.x + hx, 4.30, rm.z + lz); hb.rotation.y = hx * 0.06;
+                  worldGroup.add(hb);
+                });
+              });
+            } else {
+              // Cast-Iron Potbelly Wood Stove + Vertical Stovepipe in NE corner of Ranch Outbuildings!
+              const stove = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.38, 1.15, 12), darkMetal);
+              stove.position.set(cornerNE_x, 0.58, cornerNE_z); stove.castShadow = true;
+              const emberDoor = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.08), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
+              emberDoor.position.set(cornerNE_x - 0.24, 0.55, cornerNE_z + 0.24); emberDoor.rotation.y = -Math.PI / 4;
+              const sPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, rm.h - 1.1, 8), darkMetal);
+              sPipe.position.set(cornerNE_x, 1.15 + (rm.h - 1.1) / 2, cornerNE_z);
+              worldGroup.add(stove, emberDoor, sPipe);
+            }
             for (let si = 0; si < 3; si++) {
               const sack = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.42, 6, 10), sackMat);
               sack.rotation.z = Math.PI / 2; sack.scale.set(1, 1, 0.68);
               sack.position.set(cornerSW_x + (si % 2) * 0.55, 0.22 + Math.floor(si / 2) * 0.34, cornerSW_z - (si % 2) * 0.2);
               sack.castShadow = true; worldGroup.add(sack);
             }
-            // Oak Grain Barrel + Leaning Hay Pitchfork in SE corner!
             const gBar = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.36, 0.96, 12), wdMat);
             gBar.position.set(cornerSE_x, 0.48, cornerSE_z); gBar.castShadow = true;
             const pfHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.65, 6), wdMat);
             pfHandle.position.set(cornerSE_x - 0.52, 0.82, cornerSE_z); pfHandle.rotation.z = -0.18;
             const pfHead = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.06, 0.06), darkMetal);
             pfHead.position.set(cornerSE_x - 0.66, 1.62, cornerSE_z);
-            // Rustic Workbench / Red Toolbox in NW corner!
             const bench = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.84, 0.68), wdMat);
             bench.position.set(cornerNW_x + 0.3, 0.42, cornerNW_z); bench.castShadow = true;
             const tbox = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.24, 0.24), new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4, metalness: 0.5 }));
@@ -5018,6 +5082,18 @@
             bowl.position.y = 2.65; bowl.castShadow = true;
             const topW = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.08, 12), water);
             topW.position.y = 2.86;
+            // 4 Sparkling Translucent Water Fountain Jets + Center Plume!
+            const jetMat = new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.68 });
+            const plume = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.16, 0.95, 8), jetMat);
+            plume.position.y = 3.30;
+            g.add(plume);
+            for (let ji = 0; ji < 4; ji++) {
+              const ang = (ji / 4) * Math.PI * 2;
+              const arc = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.045, 6, 12, Math.PI * 0.72), jetMat);
+              arc.position.set(Math.cos(ang) * 0.9, 2.25, Math.sin(ang) * 0.9);
+              arc.rotation.y = -ang;
+              g.add(arc);
+            }
             g.add(base, pool, col, bowl, topW);
             worldGroup.add(g);
             colliders.push({ minX: pr.x - 2.8, maxX: pr.x + 2.8, minY: 0, maxY: 0.9, minZ: pr.z - 2.8, maxZ: pr.z + 2.8 });
@@ -5296,6 +5372,18 @@
               const p = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.75, 6), wood);
               p.position.set(px, 1.38, pz); g.add(p);
             });
+            // Colorful 3D Fruit & Spice Crates displayed on market stall counter!
+            const frCols = [0xf97316, 0x16a34a, 0xeab308];
+            [-1.0, 0, 1.0].forEach((fx, fi) => {
+              const box = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.24, 0.88), wood);
+              box.position.set(fx, 1.04, 0); g.add(box);
+              const fMat = new THREE.MeshStandardMaterial({ color: frCols[fi], roughness: 0.65 });
+              for (let k = 0; k < 4; k++) {
+                const fr = new THREE.Mesh(new THREE.SphereGeometry(0.14, 7, 6), fMat);
+                fr.position.set(fx + ((k % 2) - 0.5) * 0.34, 1.22, (Math.floor(k / 2) - 0.5) * 0.34);
+                g.add(fr);
+              }
+            });
             g.add(tbl, top);
             worldGroup.add(g);
             const c = Math.abs(Math.cos(pr.ry || 0)), s = Math.abs(Math.sin(pr.ry || 0));
@@ -5377,12 +5465,24 @@
             if (pr.gateSide === 'W') { addFenceSeg(xL, zN, xL, pr.z - gateW / 2); addFenceSeg(xL, pr.z + gateW / 2, xL, zS); } else addFenceSeg(xL, zN, xL, zS);
             if (pr.gateSide === 'E') { addFenceSeg(xR, zN, xR, pr.z - gateW / 2); addFenceSeg(xR, pr.z + gateW / 2, xR, zS); } else addFenceSeg(xR, zN, xR, zS);
 
-            // Tall timber archway + label sign above the pen gate!
+            // Tall timber overhead archway + crossbeam + label sign above the pen gate!
+            const gx = pr.gateSide === 'E' ? xR : (pr.gateSide === 'W' ? xL : pr.x);
+            const gz = pr.gateSide === 'N' ? zN : (pr.gateSide === 'S' ? zS : pr.z);
+            const archAlongZ = pr.gateSide === 'E' || pr.gateSide === 'W';
+            [-gateW / 2, gateW / 2].forEach((off) => {
+              const ap = new THREE.Mesh(new THREE.BoxGeometry(0.26, 2.95, 0.26), fenceWood);
+              ap.position.set(gx + (archAlongZ ? 0 : off), 1.48, gz + (archAlongZ ? off : 0));
+              ap.castShadow = true; worldGroup.add(ap);
+            });
+            const beam = new THREE.Mesh(
+              archAlongZ ? new THREE.BoxGeometry(0.28, 0.26, gateW + 0.5) : new THREE.BoxGeometry(gateW + 0.5, 0.26, 0.28),
+              fenceWood
+            );
+            beam.position.set(gx, 2.96, gz); beam.castShadow = true;
+            worldGroup.add(beam);
             if (pr.label) {
-              const gx = pr.gateSide === 'E' ? xR : (pr.gateSide === 'W' ? xL : pr.x);
-              const gz = pr.gateSide === 'N' ? zN : (pr.gateSide === 'S' ? zS : pr.z);
               const sp = makeNameSprite(pr.label, '#fde68a');
-              sp.position.set(gx, 2.75, gz);
+              sp.position.set(gx, 3.38, gz);
               worldGroup.add(sp);
             }
           } else if (pr.type === 'grain_silo') {
@@ -5520,31 +5620,117 @@
             g.add(box, fill);
             worldGroup.add(g);
             colliders.push({ minX: pr.x - 1.45, maxX: pr.x + 1.45, minY: 0, maxY: 0.7, minZ: pr.z - 0.55, maxZ: pr.z + 0.55 });
+          } else if (pr.type === 'wagon') {
+            // Classic Western Wooden Farm Wagon with 4 spoked wheels, plank bed & stacked hay bales!
+            const wd = new THREE.MeshStandardMaterial({ map: getTexture('ranch_wood'), roughness: 0.88 });
+            const hayM = new THREE.MeshStandardMaterial({ map: getTexture('hay_tex'), roughness: 0.94 });
+            const bed = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.14, 3.2), wd);
+            bed.position.y = 0.82; bed.castShadow = true;
+            const sideL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.62, 3.2), wd);
+            sideL.position.set(-0.82, 1.18, 0); sideL.castShadow = true;
+            const sideR = sideL.clone(); sideR.position.x = 0.82;
+            const backW = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.62, 0.12), wd);
+            backW.position.set(0, 1.18, -1.54);
+            const seat = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.14, 0.45), wd);
+            seat.position.set(0, 1.48, 1.25);
+            const hayLoad = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.82, 2.2), hayM);
+            hayLoad.position.set(0, 1.30, -0.32); hayLoad.castShadow = true;
+            [[-0.96, -1.05], [0.96, -1.05], [-0.96, 1.05], [0.96, 1.05]].forEach(([wx, wz]) => {
+              const wg = new THREE.Group();
+              const rim = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.065, 8, 14), wd);
+              rim.rotation.y = Math.PI / 2; wg.add(rim);
+              for (let s = 0; s < 4; s++) {
+                const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.2, 6), wd);
+                sp.rotation.x = (s / 4) * Math.PI; wg.add(sp);
+              }
+              wg.position.set(wx, 0.64, wz); wg.castShadow = true; g.add(wg);
+            });
+            const wAO = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 4.0), new THREE.MeshBasicMaterial({ map: getContactShadowTex(), transparent: true, opacity: 0.55, depthWrite: false }));
+            wAO.rotation.x = -Math.PI / 2; wAO.position.y = 0.026;
+            g.add(bed, sideL, sideR, backW, seat, hayLoad, wAO);
+            worldGroup.add(g);
+            colliders.push({ minX: pr.x - 1.45, maxX: pr.x + 1.45, minY: 0, maxY: 1.75, minZ: pr.z - 1.75, maxZ: pr.z + 1.75 });
+          } else if (pr.type === 'well') {
+            // Stone & Timber Countryside Wishing Well with pitched roof, crank & wooden bucket!
+            const stM = new THREE.MeshStandardMaterial({ map: getTexture('inf_cobble'), roughness: 0.86 });
+            const wd = new THREE.MeshStandardMaterial({ map: getTexture('ranch_wood'), roughness: 0.88 });
+            const base = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.05, 0.98, 12), stM);
+            base.position.y = 0.49; base.castShadow = true; base.receiveShadow = true;
+            const water = new THREE.Mesh(new THREE.CircleGeometry(0.75, 12), new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.08, metalness: 0.6 }));
+            water.rotation.x = -Math.PI / 2; water.position.y = 0.72;
+            const pL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.75, 0.14), wd);
+            pL.position.set(-0.82, 1.75, 0); pL.castShadow = true;
+            const pR = pL.clone(); pR.position.x = 0.82;
+            const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.75, 8), wd);
+            axle.rotation.z = Math.PI / 2; axle.position.y = 1.95;
+            const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.32, 8), wd);
+            bucket.position.set(0, 1.32, 0);
+            const roof = new THREE.Mesh(new THREE.ConeGeometry(1.52, 0.92, 4), roofMat);
+            roof.rotation.y = Math.PI / 4; roof.position.y = 2.95; roof.castShadow = true;
+            g.add(base, water, pL, pR, axle, bucket, roof);
+            worldGroup.add(g);
+            colliders.push({ minX: pr.x - 1.1, maxX: pr.x + 1.1, minY: 0, maxY: 2.5, minZ: pr.z - 1.1, maxZ: pr.z + 1.1 });
+          } else if (pr.type === 'woodpile') {
+            // Neat Split Firewood Log Stack under timber rain shed!
+            const wd = new THREE.MeshStandardMaterial({ map: getTexture('ranch_wood'), roughness: 0.92 });
+            const logMat = new THREE.MeshStandardMaterial({ color: 0x7c4a26, roughness: 0.92 });
+            for (let r = 0; r < 3; r++) {
+              for (let k = 0; k < 5; k++) {
+                const log = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.72, 7), logMat);
+                log.rotation.x = Math.PI / 2;
+                log.position.set(-0.78 + k * 0.39, 0.12 + r * 0.21, 0);
+                log.castShadow = true; g.add(log);
+              }
+            }
+            const shed = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.08, 0.95), wd);
+            shed.position.set(0, 0.98, 0); shed.rotation.x = 0.14; shed.castShadow = true;
+            g.add(shed);
+            worldGroup.add(g);
+            colliders.push({ minX: pr.x - 0.55, maxX: pr.x + 0.55, minY: 0, maxY: 1.0, minZ: pr.z - 1.15, maxZ: pr.z + 1.15 });
           }
         }
 
         // 360° Horizon City / Village / Industrial / Ranch Skyline surrounding the playable 98x98 map!
         function buildSkyline(style) {
           if (style === 'ranch') {
-            // Rolling sunlit green countryside hills, distant red barns, silos & wooden windmills!
-            const hillMat1 = new THREE.MeshStandardMaterial({ color: 0x527a34, roughness: 0.95 });
-            const hillMat2 = new THREE.MeshStandardMaterial({ color: 0x678f42, roughness: 0.95 });
+            // Rolling sunlit countryside hills placed STRICTLY OUTSIDE the 98x98 playable map (inner edge >= 75m > 69.3m corner!)
+            const hillMat1 = new THREE.MeshStandardMaterial({ color: 0x4e7532, roughness: 0.96 });
+            const hillMat2 = new THREE.MeshStandardMaterial({ color: 0x648c40, roughness: 0.96 });
             const barnM = new THREE.MeshStandardMaterial({ map: getTexture('barn_wood'), roughness: 0.85 });
             const wd = new THREE.MeshStandardMaterial({ map: getTexture('ranch_wood'), roughness: 0.9 });
-            for (let i = 0; i < 22; i++) {
-              const ang = (i / 22) * Math.PI * 2;
-              const dist = 68 + (i % 3) * 14;
+            const pineM = new THREE.MeshStandardMaterial({ color: 0x224c2a, roughness: 0.9 });
+            // Extended outer meadow apron strictly outside the 98x98 map so there's zero void beyond the fence!
+            const outerGrass = new THREE.Mesh(
+              new THREE.RingGeometry(48.5, 165, 32),
+              new THREE.MeshStandardMaterial({ color: 0x577a38, roughness: 0.96 })
+            );
+            outerGrass.rotation.x = -Math.PI / 2; outerGrass.position.y = -0.06;
+            worldGroup.add(outerGrass);
+
+            for (let i = 0; i < 24; i++) {
+              const ang = (i / 24) * Math.PI * 2;
+              const dist = 108 + (i % 3) * 14;
               const hx = Math.cos(ang) * dist, hz = Math.sin(ang) * dist;
-              const hill = new THREE.Mesh(new THREE.SphereGeometry(20 + (i % 4) * 6, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), i % 2 ? hillMat1 : hillMat2);
-              hill.scale.set(1.4, 0.48 + (i % 3) * 0.14, 1.2);
-              hill.position.set(hx, -1.5, hz);
+              const rad = 18 + (i % 4) * 3;
+              const hill = new THREE.Mesh(new THREE.SphereGeometry(rad, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), i % 2 ? hillMat1 : hillMat2);
+              hill.scale.set(1.05, 0.48 + (i % 3) * 0.14, 1.05);
+              hill.position.set(hx, -1.2, hz);
               worldGroup.add(hill);
-              if (i % 5 === 0) {
-                // Distant farm windmill with realistic 4-blade wooden sails!
+
+              // Distant horizon pine grove silhouettes strictly outside walls (dist 74..84m)
+              const pDist = 76 + (i % 3) * 5;
+              const px = Math.cos(ang + 0.08) * pDist, pz = Math.sin(ang + 0.08) * pDist;
+              const dPine = new THREE.Mesh(new THREE.ConeGeometry(2.8, 9.5 + (i % 3) * 2.5, 7), pineM);
+              dPine.position.set(px, 4.5, pz);
+              worldGroup.add(dPine);
+
+              if (i % 6 === 0) {
+                // Distant farm windmill with realistic 4-blade wooden sails at dist 82m!
+                const wx = Math.cos(ang) * 82, wz = Math.sin(ang) * 82;
                 const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 1.35, 18, 6), wd);
-                mast.position.set(hx * 0.88, 9, hz * 0.88);
+                mast.position.set(wx, 9, wz);
                 const hubGrp = new THREE.Group();
-                hubGrp.position.set(hx * 0.88, 17.2, hz * 0.88);
+                hubGrp.position.set(wx, 17.2, wz);
                 hubGrp.lookAt(0, 17.2, 0);
                 const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.7, 10), darkMetal);
                 hub.rotation.x = Math.PI / 2; hubGrp.add(hub);
@@ -5555,11 +5741,14 @@
                   hubGrp.add(blade);
                 }
                 worldGroup.add(mast, hubGrp);
-              } else if (i % 5 === 2) {
+              } else if (i % 6 === 3) {
+                const bx = Math.cos(ang) * 84, bz = Math.sin(ang) * 84;
                 const db = new THREE.Mesh(new THREE.BoxGeometry(11, 7, 8), barnM);
-                db.position.set(hx * 0.90, 3.5, hz * 0.90);
+                db.position.set(bx, 3.5, bz);
                 db.rotation.y = ang;
-                worldGroup.add(db);
+                const dr = new THREE.Mesh(new THREE.ConeGeometry(7.8, 4.2, 4), new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 }));
+                dr.rotation.y = ang + Math.PI / 4; dr.position.set(bx, 9.1, bz);
+                worldGroup.add(db, dr);
               }
             }
             return;
@@ -5635,11 +5824,34 @@
           }
         }
 
-        // Tall perimeter boundary facades (98x98 playable area)
-        addBox(0, -49, 100, 10, 2, m.wallStyle, 0, false, false);
-        addBox(0,  49, 100, 10, 2, m.wallStyle, 0, false, false);
-        addBox(-49, 0, 2, 10, 100, m.wallStyle, 0, false, false);
-        addBox(49,  0, 2, 10, 100, m.wallStyle, 0, false, false);
+        // Perimeter boundary: Open scenic timber-and-stone Ranch wall (3.6m) on cp_ranch so hills/windmills shine; tall urban walls on CS maps!
+        if (mapId === 'ranch') {
+          const perimH = 3.4;
+          addBox(0, -49, 100, perimH, 1.4, 'ranch_wood', 0, false, false);
+          addBox(0,  49, 100, perimH, 1.4, 'ranch_wood', 0, false, false);
+          addBox(-49, 0, 1.4, perimH, 100, 'ranch_wood', 0, false, false);
+          addBox(49,  0, 1.4, perimH, 100, 'ranch_wood', 0, false, false);
+          // Stone base plinth + sturdy wooden posts along ranch perimeter
+          const stPlinth = new THREE.MeshStandardMaterial({ map: getTexture('concrete_bunker'), color: 0x8b8175, roughness: 0.92 });
+          const postW = new THREE.MeshStandardMaterial({ map: getTexture('ranch_wood'), color: 0x6b4423, roughness: 0.9 });
+          for (let p = -46; p <= 46; p += 8) {
+            [[p, -48.3], [p, 48.3], [-48.3, p], [48.3, p]].forEach(([px, pz]) => {
+              const post = new THREE.Mesh(new THREE.BoxGeometry(0.55, 3.95, 0.55), postW);
+              post.position.set(px, 1.98, pz); post.castShadow = true;
+              worldGroup.add(post);
+            });
+          }
+          const pbN = new THREE.Mesh(new THREE.BoxGeometry(98, 0.72, 1.7), stPlinth); pbN.position.set(0, 0.36, -48.8);
+          const pbS = pbN.clone(); pbS.position.z = 48.8;
+          const pbW = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.72, 98), stPlinth); pbW.position.set(-48.8, 0.36, 0);
+          const pbE = pbW.clone(); pbE.position.x = 48.8;
+          worldGroup.add(pbN, pbS, pbW, pbE);
+        } else {
+          addBox(0, -49, 100, 10, 2, m.wallStyle, 0, false, false);
+          addBox(0,  49, 100, 10, 2, m.wallStyle, 0, false, false);
+          addBox(-49, 0, 2, 10, 100, m.wallStyle, 0, false, false);
+          addBox(49,  0, 2, 10, 100, m.wallStyle, 0, false, false);
+        }
 
         // Build Streets, Enterable Buildings/Rooms, Tunnels, Tactical Boxes, Props & 360° Skyline!
         (m.streets || []).forEach((st, stIdx) => addStreet(st, stIdx));
