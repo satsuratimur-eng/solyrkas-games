@@ -104,6 +104,16 @@
     #hitmarker::before { width: 2px; height: 24px; left: 11px; top: 0; }
     #hitmarker::after  { height: 2px; width: 24px; top: 11px; left: 0; }
 
+    #reload-hud {
+      position: absolute; top: calc(50% + 34px); left: 50%; transform: translateX(-50%);
+      text-align: center; width: 130px;
+    }
+    #reload-hud-lbl { font-size: 10.5px; font-weight: 850; color: var(--cs-amber); letter-spacing: 0.7px; text-transform: uppercase; text-shadow: 0 1px 3px #000; }
+    #reload-hud-bar { width: 100%; height: 5px; border-radius: 99px; background: rgba(0,0,0,0.65); border: 1px solid rgba(255,190,59,0.45); overflow: hidden; margin-top: 3px; }
+    #reload-hud-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #f59e0b, #fde047); }
+    #crosshair.ads .ch-line { opacity: 0.35; }
+    #crosshair.ads .ch-dot { width: 4px; height: 4px; left: 20px; top: 20px; border-radius: 50%; background: #ff3b3b; box-shadow: 0 0 6px #ff3b3b; }
+
     /* Sniper scope overlay (AWP) */
     #scope-overlay {
       position: fixed; inset: 0; pointer-events: none; z-index: 9;
@@ -382,6 +392,10 @@
       <div class="ch-dot"></div>
     </div>
     <div id="hitmarker"></div>
+    <div id="reload-hud" class="hidden">
+      <div id="reload-hud-lbl">ПЕРЕЗАРЯДКА</div>
+      <div id="reload-hud-bar"><div id="reload-hud-fill"></div></div>
+    </div>
 
     <div id="center-banner" class="hidden"></div>
     <div id="action-prompt" class="hidden">
@@ -401,7 +415,7 @@
     </div>
 
     <div id="hud-hints">
-      <b>WASD</b> бег • <b>Shift</b> шаг • <b>ЛКМ</b> огонь • <b>ПКМ</b> прицел • <b>R</b> перезарядка • <b>B</b> магазин • <b>1-4</b> слоты • <b>E</b> бомба • <b>T</b> чат • <b>TAB</b> счёт
+      <b>WASD</b> бег • <b>Shift</b> шаг • <b>ЛКМ</b> огонь • <b>ПКМ</b> прицел (все оружия) • <b>R</b> перезарядка • <b>B</b> магазин • <b>1-4</b> слоты • <b>E</b> бомба • <b>T</b> чат • <b>TAB</b> счёт
     </div>
 
     <div id="hud-bottom-right">
@@ -1120,7 +1134,7 @@
       }
 
       const scene = new THREE.Scene();
-      const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.06, 230);
+      const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.025, 230);
       scene.add(camera);
 
       const worldGroup = new THREE.Group();
@@ -1132,53 +1146,126 @@
       const fxGroup = new THREE.Group();
       scene.add(fxGroup);
 
-      // ==================== REAL 3D .GLB ASSET LOADER (SOLDIER + WEAPONS + SHELL) ====================
+      // ==================== REAL 3D .GLB ASSET LOADER (CT SAS, T PHOENIX & CS ANIMATED WEAPONS) ====================
       const gltfLoader = new GLTFLoader();
       const loadedModels = {};
-      const MODEL_FILES = {
-        soldier: 'models/soldier.glb',
-        ak47:    'models/ak47.glb',
-        m4a1:    'models/m4a1.glb',
-        awp:     'models/awp.glb',
-        deagle:  'models/deagle.glb',
-        shotgun: 'models/shotgun.glb',
-        smg:     'models/smg.glb',
-        usp:     'models/usp.glb',
-        p90:     'models/p90.glb',
-        sniper:  'models/sniper.glb',
-        shell:   'models/shell.glb'
-      };
-      const WEAPON_GLB_MAP = {
-        ak47:   { key: 'ak47',    len: 0.86, yaw: Math.PI,     pos: [0.24, -0.22, -0.46], muzzleZ: -0.44 },
-        m4a1s:  { key: 'm4a1',    len: 0.85, yaw: Math.PI,     pos: [0.24, -0.22, -0.46], muzzleZ: -0.44 },
-        famas:  { key: 'sniper',  len: 0.78, yaw: Math.PI,     pos: [0.24, -0.22, -0.45], muzzleZ: -0.40 },
-        awp:    { key: 'awp',     len: 0.96, yaw: 0,           pos: [0.24, -0.22, -0.48], muzzleZ: -0.50 },
-        deagle: { key: 'deagle',  len: 0.36, yaw: 0,           pos: [0.24, -0.21, -0.40], muzzleZ: -0.22 },
-        usp:    { key: 'usp',     len: 0.34, yaw: Math.PI / 2, pos: [0.24, -0.21, -0.40], muzzleZ: -0.20, tint: 0xd1d5db },
-        glock:  { key: 'usp',     len: 0.32, yaw: Math.PI / 2, pos: [0.24, -0.21, -0.40], muzzleZ: -0.19, tint: 0x334155 },
-        p250:   { key: 'usp',     len: 0.33, yaw: Math.PI / 2, pos: [0.24, -0.21, -0.40], muzzleZ: -0.19, tint: 0x64748b },
-        nova:   { key: 'shotgun', len: 0.86, yaw: Math.PI,     pos: [0.24, -0.22, -0.46], muzzleZ: -0.44 },
-        mp9:    { key: 'smg',     len: 0.56, yaw: Math.PI,     pos: [0.24, -0.21, -0.43], muzzleZ: -0.30 },
-        p90:    { key: 'p90',     len: 0.76, yaw: Math.PI,     pos: [0.24, -0.22, -0.45], muzzleZ: -0.39 }
+      const loadingInFlight = {};
+
+      // Core models preloaded immediately on page open (~18 MB total, fast & essential)
+      const CORE_MODELS = {
+        ct_sas:    'models/ct_sas.glb',
+        t_phoenix: 'models/t_phoenix.glb',
+        cs_c4:     'models/cs_c4.glb',
+        shell:     'models/shell.glb',
+        // World 3rd-person lightweight weapons (17-129 KB each!)
+        w_ak47:    'models/ak47.glb',
+        w_m4a1:    'models/m4a1.glb',
+        w_awp:     'models/awp.glb',
+        w_deagle:  'models/deagle.glb',
+        w_shotgun: 'models/shotgun.glb',
+        w_smg:     'models/smg.glb',
+        w_usp:     'models/usp.glb',
+        w_p90:     'models/p90.glb',
+        w_sniper:  'models/sniper.glb',
+        // Starting CS first-person animated viewmodels (hands + gun + draw/shoot/reload!)
+        v_usp:     'models/cs_usp.glb',
+        v_glock:   'models/cs_glock.glb',
+        v_knife:   'models/cs_knife.glb'
       };
 
-      let modelsLoadedCount = 0;
-      const modelsTotalCount = Object.keys(MODEL_FILES).length;
-      let allModelsReady = false;
+      // Additional CS first-person animated viewmodels (loaded right after core OR instantly on buy!)
+      const EXTRA_VIEWMODELS = {
+        v_ak47:   'models/cs_ak47.glb',
+        v_m4a1s:  'models/cs_m4a1.glb',
+        v_awp:    'models/cs_awp.glb',
+        v_deagle: 'models/cs_deagle.glb',
+        v_p250:   'models/cs_p250.glb',
+        v_nova:   'models/cs_nova.glb',
+        v_mp9:    'models/cs_mp9.glb',
+        v_p90:    'models/cs_p90.glb',
+        v_famas:  'models/cs_famas.glb',
+        v_he:     'models/cs_he.glb',
+        v_flash:  'models/cs_flash.glb'
+      };
+
+      const ALL_MODEL_URLS = Object.assign({}, CORE_MODELS, EXTRA_VIEWMODELS);
+
+      const WORLD_WEAPON_MAP = {
+        ak47:   { key: 'w_ak47',    len: 0.86, yaw: Math.PI },
+        m4a1s:  { key: 'w_m4a1',    len: 0.85, yaw: Math.PI },
+        famas:  { key: 'w_sniper',  len: 0.78, yaw: Math.PI },
+        awp:    { key: 'w_awp',     len: 0.96, yaw: 0 },
+        deagle: { key: 'w_deagle',  len: 0.36, yaw: 0 },
+        usp:    { key: 'w_usp',     len: 0.34, yaw: Math.PI / 2, tint: 0xd1d5db },
+        glock:  { key: 'w_usp',     len: 0.32, yaw: Math.PI / 2, tint: 0x334155 },
+        p250:   { key: 'w_usp',     len: 0.33, yaw: Math.PI / 2, tint: 0x64748b },
+        nova:   { key: 'w_shotgun', len: 0.86, yaw: Math.PI },
+        mp9:    { key: 'w_smg',     len: 0.56, yaw: Math.PI },
+        p90:    { key: 'w_p90',     len: 0.76, yaw: Math.PI }
+      };
+
+      const ADS_FOV_MAP = {
+        awp: 24, ak47: 50, m4a1s: 50, famas: 52, p90: 56, mp9: 58, nova: 60, deagle: 58, usp: 60, glock: 60, p250: 60
+      };
+
+      let coreLoadedCount = 0;
+      const coreTotalCount = Object.keys(CORE_MODELS).length;
+      let coreReady = false;
 
       function updateModelLoadUI() {
         const el = document.getElementById('glb-load-status');
         if (!el) return;
-        if (allModelsReady) {
-          el.textContent = `✓ Загружено ${modelsLoadedCount}/${modelsTotalCount} 3D-моделей (.glb)`;
+        const totalLoaded = Object.keys(loadedModels).length;
+        const totalAll = Object.keys(ALL_MODEL_URLS).length;
+        if (coreReady) {
+          el.textContent = `✓ Модели Спецназа (SAS), Террористов (Phoenix) и оружия готовы (${totalLoaded}/${totalAll})`;
           el.style.color = '#4ade80';
         } else {
-          el.textContent = `⏳ Загрузка 3D-моделей: ${modelsLoadedCount} / ${modelsTotalCount}…`;
+          el.textContent = `⏳ Загрузка 3D-моделей Спецназа, Террористов и оружия: ${coreLoadedCount} / ${coreTotalCount}…`;
         }
       }
 
+      function ensureModelLoaded(key, onLoaded = null) {
+        if (loadedModels[key]) { if (onLoaded) onLoaded(loadedModels[key]); return; }
+        const url = ALL_MODEL_URLS[key];
+        if (!url) return;
+        if (loadingInFlight[key]) {
+          if (onLoaded) loadingInFlight[key].push(onLoaded);
+          return;
+        }
+        loadingInFlight[key] = onLoaded ? [onLoaded] : [];
+        gltfLoader.load(
+          url,
+          (gltf) => {
+            loadedModels[key] = gltf;
+            if (CORE_MODELS[key]) {
+              coreLoadedCount++;
+              if (coreLoadedCount >= coreTotalCount) coreReady = true;
+            }
+            const cbs = loadingInFlight[key] || [];
+            delete loadingInFlight[key];
+            cbs.forEach((fn) => fn(gltf));
+            updateModelLoadUI();
+            if (state.phase === 'playing') {
+              if (key === 'ct_sas' || key === 't_phoenix') upgradeExistingActorsToGLB();
+              if (key === 'v_' + getCurrentWeaponId()) buildViewmodel(getCurrentWeaponId());
+              if (key === 'cs_c4') upgradeBombMeshToGLB();
+            }
+          },
+          undefined,
+          () => {
+            if (CORE_MODELS[key]) {
+              coreLoadedCount++;
+              if (coreLoadedCount >= coreTotalCount) coreReady = true;
+            }
+            delete loadingInFlight[key];
+            updateModelLoadUI();
+          }
+        );
+      }
+
       function cloneNormalizedWeapon(wId, targetLenOverride = null) {
-        const cfg = WEAPON_GLB_MAP[wId];
+        const cfg = WORLD_WEAPON_MAP[wId];
         if (!cfg || !loadedModels[cfg.key]) return null;
         const src = loadedModels[cfg.key].scene;
         const clone = src.clone(true);
@@ -1189,7 +1276,6 @@
         if (cfg.yaw) inner.rotation.y = cfg.yaw;
         wrap.add(inner);
 
-        // Compute exact bounding box after yaw rotation and normalize scale & center!
         wrap.updateMatrixWorld(true);
         const box = new THREE.Box3().setFromObject(inner);
         const size = box.getSize(new THREE.Vector3());
@@ -1201,7 +1287,6 @@
         inner.scale.setScalar(sc);
         inner.position.set(-center.x * sc, -center.y * sc, -center.z * sc);
 
-        // Enhance PBR material shading so metals gleam cleanly under PMREM environment
         clone.traverse((child) => {
           if (child.isMesh) {
             child.castShadow = true;
@@ -1222,40 +1307,25 @@
           }
         });
 
-        wrap.userData.muzzleZ = cfg.muzzleZ;
-        wrap.userData.vmPos = cfg.pos;
+        wrap.userData.muzzleZ = -desiredLen * 0.5;
         return wrap;
       }
 
       function preloadAllModels() {
-        const entries = Object.entries(MODEL_FILES);
-        entries.forEach(([key, url]) => {
-          gltfLoader.load(
-            url,
-            (gltf) => {
-              loadedModels[key] = gltf;
-              modelsLoadedCount++;
-              if (modelsLoadedCount >= modelsTotalCount) allModelsReady = true;
-              updateModelLoadUI();
-              // Refresh active viewmodel or actors if already in match
-              if (state.phase === 'playing') {
-                if (key !== 'soldier' && key !== 'shell') buildViewmodel(getCurrentWeaponId());
-                if (key === 'soldier') upgradeExistingActorsToGLB();
-              }
-            },
-            undefined,
-            () => {
-              modelsLoadedCount++;
-              if (modelsLoadedCount >= modelsTotalCount) allModelsReady = true;
-              updateModelLoadUI();
-            }
-          );
-        });
+        // Load core models first, then background-cache all extra CS weapons!
+        Object.keys(CORE_MODELS).forEach((key) => ensureModelLoaded(key));
+        setTimeout(() => {
+          Object.keys(EXTRA_VIEWMODELS).forEach((key, idx) => {
+            setTimeout(() => ensureModelLoaded(key), idx * 280);
+          });
+        }, 1200);
       }
 
       function upgradeExistingActorsToGLB() {
         Object.values(state.players).forEach((p) => {
-          if (p.isLocal || !p.mesh || p.mesh.userData.isRealSoldier) return;
+          if (p.isLocal || !p.mesh) return;
+          const wantKey = p.team === 'ct' ? 'ct_sas' : 't_phoenix';
+          if (p.mesh.userData.modelKey === wantKey || !loadedModels[wantKey]) return;
           actorsGroup.remove(p.mesh);
           p.mesh = createActorMesh(p.team, p.name, p.weapon);
           p.mesh.position.set(p.x, p.y, p.z);
@@ -1263,14 +1333,62 @@
         });
       }
 
-      // ==================== HIGH-DETAIL PBR WEAPONS & SCULPTED ARMS ====================
+      function upgradeBombMeshToGLB() {
+        if (!bombMesh || !loadedModels.cs_c4) return;
+        while (bombMesh.children.length) bombMesh.remove(bombMesh.children[0]);
+        const c4m = loadedModels.cs_c4.scene.clone(true);
+        c4m.scale.setScalar(1.0);
+        bombMesh.add(c4m);
+        const led = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff1e1e }));
+        led.position.set(0, 0.14, 0);
+        bombMesh.add(led);
+      }
+
+      // ==================== ANIMATED CS FIRST-PERSON VIEWMODEL (HANDS + RELOAD + DRAW + SHOOT + ADS!) ====================
       const vmPivot = new THREE.Group();
       camera.add(vmPivot);
       let vmMesh = null;
+      let vmMixer = null;
+      let vmActions = {};
+      let vmHipPos = new THREE.Vector3(0.18, -0.18, -0.10);
+      let vmAdsPos = new THREE.Vector3(0.0, -0.11, -0.05);
       let vmMuzzleSprite = null;
       const muzzleLight = new THREE.PointLight(0xffb84d, 0, 12);
       muzzleLight.position.set(0.24, -0.14, -0.95);
       camera.add(muzzleLight);
+
+      function playVmAnim(kind, durationOverride = null) {
+        if (!vmMixer || !vmActions) return;
+        let act = null;
+        if (kind === 'draw') act = vmActions.draw;
+        else if (kind === 'reload') act = vmActions.reload;
+        else if (kind === 'shoot') {
+          const list = vmActions.shoots || [];
+          act = list.length ? list[Math.floor(Math.random() * list.length)] : null;
+        } else if (kind === 'idle') act = vmActions.idle;
+        if (!act) return;
+
+        // Stop other actions cleanly and play requested clip
+        Object.values(vmActions).forEach((v) => {
+          if (Array.isArray(v)) v.forEach((a) => { if (a && a !== act) a.stop(); });
+          else if (v && v !== act) v.stop();
+        });
+
+        act.reset();
+        if (kind === 'idle') {
+          act.setLoop(THREE.LoopRepeat, Infinity);
+          act.timeScale = 1.0;
+        } else {
+          act.setLoop(THREE.LoopOnce, 1);
+          act.clampWhenFinished = false;
+          if (durationOverride && act.getClip().duration > 0.05) {
+            act.timeScale = act.getClip().duration / durationOverride;
+          } else {
+            act.timeScale = 1.0;
+          }
+        }
+        act.play();
+      }
 
       function buildDetailedGunMesh(wId, isFirstPerson = true) {
         const w = WEAPONS[wId] || WEAPONS.usp;
@@ -1453,15 +1571,184 @@
 
       function buildViewmodel(wId) {
         if (vmMesh) vmPivot.remove(vmMesh);
+        if (vmMixer) { vmMixer.stopAllAction(); vmMixer = null; }
+        vmActions = {};
         vmMuzzleSprite = null;
 
+        const w = WEAPONS[wId] || WEAPONS.usp;
+        const vKey = 'v_' + wId;
+        if (ALL_MODEL_URLS[vKey] && !loadedModels[vKey]) ensureModelLoaded(vKey);
+
+        // 1. REAL ANIMATED CS FIRST-PERSON VIEWMODEL (hands + gun + draw/shoot/reload clips!)
+        if (loadedModels[vKey]) {
+          const gltf = loadedModels[vKey];
+
+          // Static CS knife (knife_world.glb) with sculpted camo hand + slash animation
+          if (wId === 'knife') {
+            const g = new THREE.Group();
+            const kModel = gltf.scene.clone(true);
+            kModel.rotation.set(-0.35, Math.PI, 0.12);
+            kModel.scale.setScalar(1.35);
+            kModel.position.set(0.0, 0.02, -0.10);
+            kModel.traverse((c) => {
+              if (c.isMesh && c.material) {
+                const mats = Array.isArray(c.material) ? c.material : [c.material];
+                mats.forEach((m) => { if (m.isMeshStandardMaterial) m.envMapIntensity = 1.4; });
+              }
+            });
+            const lp = getLocalPlayer();
+            const camoKey = lp && lp.team === 't' ? 'camo_t' : 'camo_ct';
+            const sleeveMat = new THREE.MeshStandardMaterial({ map: getTexture(camoKey), normalMap: getNormal(camoKey), roughness: 0.85 });
+            const gloveMat = new THREE.MeshStandardMaterial({ color: 0x1b2028, roughness: 0.72, metalness: 0.14 });
+            const rArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.30, 8, 14), sleeveMat);
+            rArm.rotation.x = Math.PI / 2 - 0.25; rArm.rotation.z = 0.22; rArm.position.set(0.06, -0.14, 0.22);
+            const rHand = new THREE.Mesh(new THREE.CapsuleGeometry(0.032, 0.048, 6, 12), gloveMat);
+            rHand.rotation.x = Math.PI / 2; rHand.position.set(0.0, -0.05, 0.04);
+            g.add(kModel, rArm, rHand);
+            vmHipPos.set(0.22, -0.22, -0.44);
+            vmAdsPos.set(0.22, -0.22, -0.44);
+            g.position.copy(vmHipPos);
+            vmPivot.add(g);
+            vmMesh = g;
+            return;
+          }
+
+          const g = new THREE.Group();
+          const inner = new THREE.Group();
+          const vmScene = SkeletonUtils.clone(gltf.scene);
+
+          vmScene.traverse((child) => {
+            if (child.isMesh) {
+              child.frustumCulled = false;
+              child.castShadow = false;
+              child.receiveShadow = true;
+              const mats = Array.isArray(child.material) ? child.material : [child.material];
+              mats.forEach((m) => {
+                if (m && m.isMeshStandardMaterial) {
+                  m.envMapIntensity = 1.25;
+                }
+              });
+            }
+          });
+
+          inner.rotation.y = Math.PI; // Point CS +Z barrel forward along camera -Z
+          inner.add(vmScene);
+          g.add(inner);
+
+          // Bind AnimationMixer with draw, idle, shoot & reload clips (preferring silenced clips for USP/M4A1-S!)
+          const clips = gltf.animations || [];
+          vmMixer = new THREE.AnimationMixer(vmScene);
+          const pickClip = (pats, avoidUnsil = true) => {
+            const list = avoidUnsil ? clips.filter((c) => !c.name.toLowerCase().includes('unsil')) : clips;
+            const pool = list.length ? list : clips;
+            for (const p of pats) {
+              const found = pool.find((c) => c.name.toLowerCase().includes(p));
+              if (found) return found;
+            }
+            return null;
+          };
+
+          const drawClip = pickClip(['draw', 'deploy']);
+          const idleClip = pickClip(['idle']);
+          const reloadClip = pickClip(['reload', 'insert']);
+          let shootClips = clips.filter((c) => {
+            const n = c.name.toLowerCase();
+            return (n.includes('shoot') || n.includes('fire') || n.includes('throw'))
+              && !n.includes('unsil') && !n.includes('empty') && !n.includes('last');
+          });
+          if (!shootClips.length) {
+            shootClips = clips.filter((c) => {
+              const n = c.name.toLowerCase();
+              return n.includes('shoot') || n.includes('fire') || n.includes('throw');
+            });
+          }
+
+          vmActions = {
+            draw:   drawClip   ? vmMixer.clipAction(drawClip)   : null,
+            idle:   idleClip   ? vmMixer.clipAction(idleClip)   : null,
+            reload: reloadClip ? vmMixer.clipAction(reloadClip) : null,
+            shoots: shootClips.map((c) => vmMixer.clipAction(c))
+          };
+
+          vmMixer.addEventListener('finished', () => {
+            if (!state.local.reloading) playVmAnim('idle');
+          });
+
+          // Evaluate idle pose once to measure exact muzzle/barrel eye-space position & enforce right-handedness (cl_righthand 1)
+          if (vmActions.idle) {
+            vmActions.idle.play();
+            vmMixer.update(0.05);
+          }
+          g.updateMatrixWorld(true);
+
+          const muzzleNode = vmScene.getObjectByName('1');
+          const muzzlePos = new THREE.Vector3();
+          if (muzzleNode) {
+            muzzleNode.getWorldPosition(muzzlePos);
+            g.worldToLocal(muzzlePos);
+          } else {
+            const box = new THREE.Box3().setFromObject(inner);
+            box.getCenter(muzzlePos);
+            muzzlePos.z = box.min.z;
+          }
+
+          // Mirror X if model was authored left-handed so every CS weapon sits cleanly on the right side (+X)
+          if (muzzlePos.x < -0.015) {
+            inner.scale.x = -1;
+            vmScene.traverse((child) => {
+              if (child.isMesh && child.material) {
+                const mats = Array.isArray(child.material) ? child.material : [child.material];
+                mats.forEach((m) => { if (m) m.side = THREE.DoubleSide; });
+              }
+            });
+            g.updateMatrixWorld(true);
+            if (muzzleNode) {
+              muzzleNode.getWorldPosition(muzzlePos);
+              g.worldToLocal(muzzlePos);
+            } else {
+              muzzlePos.x = -muzzlePos.x;
+            }
+          }
+
+          // Compute crisp ADS (Aim Down Sights) position lining sights dead-center on crosshair!
+          vmHipPos.set(0, 0, 0);
+          if (w.cat !== 'melee' && w.cat !== 'nade') {
+            const absX = Math.max(0.085, Math.min(0.165, Math.abs(muzzlePos.x) || 0.12));
+            const adsY = Math.max(0.032, Math.min(0.105, -muzzlePos.y - 0.018));
+            const adsZ = w.cat === 'pistol' ? 0.085 : 0.06;
+            vmAdsPos.set(-absX, adsY, adsZ);
+          } else {
+            vmAdsPos.set(0, 0, 0);
+          }
+
+          // Attach muzzle flash sprite right at barrel tip
+          if (w.cat !== 'melee' && w.cat !== 'nade') {
+            const mfMat = new THREE.SpriteMaterial({ map: getTexture('muzzle_flash'), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+            const mf = new THREE.Sprite(mfMat);
+            const mz = Math.min(-0.38, muzzlePos.z || -0.58);
+            mf.position.set(muzzlePos.x || 0.12, muzzlePos.y || -0.09, mz - 0.04);
+            mf.scale.set(0.32, 0.32, 1);
+            mf.visible = false;
+            g.add(mf);
+            vmMuzzleSprite = mf;
+          }
+
+          if (vmActions.idle) vmActions.idle.stop();
+          if (vmActions.draw) playVmAnim('draw');
+          else if (vmActions.idle) playVmAnim('idle');
+
+          g.position.copy(vmHipPos);
+          vmPivot.add(g);
+          vmMesh = g;
+          return;
+        }
+
+        // 2. FAST FALLBACK WHILE CS VIEWMODEL IS DOWNLOADING (world .glb + sculpted arms + working ADS!)
         const glbGun = cloneNormalizedWeapon(wId);
         if (glbGun) {
           const g = new THREE.Group();
           g.add(glbGun);
 
-          // Add sculpted team-camo arms + gloved hands holding the real .glb firearm!
-          const w = WEAPONS[wId] || WEAPONS.usp;
           const lp = getLocalPlayer();
           const camoKey = lp && lp.team === 't' ? 'camo_t' : 'camo_ct';
           const sleeveMat = new THREE.MeshStandardMaterial({ map: getTexture(camoKey), normalMap: getNormal(camoKey), roughness: 0.85 });
@@ -1488,20 +1775,23 @@
           const mfMat = new THREE.SpriteMaterial({ map: getTexture('muzzle_flash'), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
           const mf = new THREE.Sprite(mfMat);
           mf.position.set(0, 0.02, (glbGun.userData.muzzleZ || -0.45) - 0.05);
-          mf.scale.set(0.38, 0.38, 1);
+          mf.scale.set(0.36, 0.36, 1);
           mf.visible = false;
           g.add(mf);
           vmMuzzleSprite = mf;
 
-          const p = glbGun.userData.vmPos || [0.24, -0.22, -0.44];
-          g.position.set(p[0], p[1], p[2]);
+          vmHipPos.set(0.24, -0.22, -0.44);
+          vmAdsPos.set(0.0, -0.14, -0.34);
+          g.position.copy(vmHipPos);
           vmPivot.add(g);
           vmMesh = g;
           return;
         }
 
         const g = buildDetailedGunMesh(wId, true);
-        g.position.set(0.26, -0.22, -0.42);
+        vmHipPos.set(0.26, -0.22, -0.42);
+        vmAdsPos.set(0.0, -0.135, -0.33);
+        g.position.copy(vmHipPos);
         vmPivot.add(g);
         vmMesh = g;
       }
@@ -1607,11 +1897,14 @@
         root.add(bodyPivot);
 
         const isCT = team === 'ct';
+        const modelKey = isCT ? 'ct_sas' : 't_phoenix';
 
-        // USE REAL HIGH-POLY RIGGED & ANIMATED SOLDIER.GLB WHEN LOADED!
-        if (loadedModels.soldier) {
-          const soldierModel = SkeletonUtils.clone(loadedModels.soldier.scene);
-          soldierModel.scale.setScalar(1.06); // ~1.88m realistic soldier height
+        // USE REAL AUTHENTIC CS MODELS: CT SAS (Спецназ) & T PHOENIX (Террористы) WITH SKELETAL ANIMATIONS!
+        if (loadedModels[modelKey]) {
+          const gltf = loadedModels[modelKey];
+          const soldierModel = SkeletonUtils.clone(gltf.scene);
+          soldierModel.rotation.y = Math.PI; // Model faces +Z in glTF; align to local -Z forward
+          soldierModel.scale.setScalar(0.97); // ~1.91m realistic soldier stature
 
           soldierModel.traverse((child) => {
             if (child.isMesh) {
@@ -1619,43 +1912,64 @@
               child.receiveShadow = true;
               child.frustumCulled = false;
               const mats = Array.isArray(child.material) ? child.material : [child.material];
-              const clonedMats = mats.map((mat) => {
-                if (!mat) return mat;
-                const nm = mat.clone();
-                const mName = (nm.name || '').toLowerCase();
-                if (mName.includes('visor')) {
-                  // Glowing reflective tactical visor (CT Blue vs T Fiery Amber!)
-                  nm.color = new THREE.Color(isCT ? 0x38bdf8 : 0xf97316);
-                  nm.emissive = new THREE.Color(isCT ? 0x0284c7 : 0xb45309);
-                  nm.emissiveIntensity = 0.55;
-                  nm.roughness = 0.08;
-                  nm.metalness = 0.92;
-                  nm.envMapIntensity = 1.6;
-                } else {
-                  // High-poly PBR armor & uniform tinted cleanly for CT vs T!
-                  nm.color = new THREE.Color(isCT ? 0x82b2ee : 0xe8a46c);
-                  nm.envMapIntensity = 1.15;
+              mats.forEach((mat) => {
+                if (mat && mat.isMeshStandardMaterial) {
+                  mat.envMapIntensity = 1.15;
                 }
-                return nm;
               });
-              child.material = Array.isArray(child.material) ? clonedMats : clonedMats[0];
             }
           });
 
-          // Skeletal AnimationMixer (Idle / Walk / Run!)
+          // ValveBiped Skeletal AnimationMixer: Idle / Walk / Run + Upper Rifle Aim Layer + Real Death1 Collapse!
           const mixer = new THREE.AnimationMixer(soldierModel);
-          const clips = loadedModels.soldier.animations || [];
-          const findClip = (n) => clips.find((c) => c.name.toLowerCase().includes(n)) || clips[0];
-          const actions = {
-            idle: clips.length ? mixer.clipAction(findClip('idle')) : null,
-            walk: clips.length ? mixer.clipAction(findClip('walk')) : null,
-            run:  clips.length ? mixer.clipAction(findClip('run'))  : null
+          const clips = gltf.animations || [];
+          const findExact = (names) => {
+            for (const n of names) {
+              const exact = clips.find((c) => c.name === n);
+              if (exact) return exact;
+            }
+            for (const n of names) {
+              const sub = clips.find((c) => c.name.toLowerCase().includes(n.toLowerCase()));
+              if (sub) return sub;
+            }
+            return clips[0] || null;
           };
+
+          const idleClip  = findExact(['Idle_lower', isCT ? 'Idle_Upper_M4' : 'Idle_Upper_AK', 'idle']);
+          const walkClip  = findExact(['a_WalkN', 'walk']);
+          const runClip   = findExact(['a_RunN', 'run']);
+          const deathClip = findExact(['Death1', 'death']);
+          const upperSrc  = findExact([isCT ? 'Idle_Upper_M4' : 'Idle_Upper_AK', 'Idle_Upper_M4', 'Idle_Upper_AK']);
+
+          // Filter upper-body aim clip to spine/arms/head bones so soldiers hold rifles while running!
+          let upperAction = null;
+          if (upperSrc) {
+            const upperTracks = upperSrc.tracks.filter((tr) =>
+              /Spine|Neck|Head|Clavicle|UpperArm|Forearm|Hand|Finger/i.test(tr.name)
+            );
+            if (upperTracks.length > 0) {
+              const upperClip = new THREE.AnimationClip(upperSrc.name + '_upper', upperSrc.duration, upperTracks);
+              upperAction = mixer.clipAction(upperClip);
+              upperAction.play();
+            }
+          }
+
+          const actions = {
+            idle:  idleClip  ? mixer.clipAction(idleClip)  : null,
+            walk:  walkClip  ? mixer.clipAction(walkClip)  : null,
+            run:   runClip   ? mixer.clipAction(runClip)   : null,
+            upper: upperAction,
+            death: deathClip ? mixer.clipAction(deathClip) : null
+          };
+          if (actions.death) {
+            actions.death.setLoop(THREE.LoopOnce, 1);
+            actions.death.clampWhenFinished = true;
+          }
           if (actions.idle) actions.idle.play();
 
-          // Attach real .glb weapon to combat ready socket + world muzzle flash
+          // Attach 3rd-person .glb weapon + muzzle flash
           const gunHolder = new THREE.Group();
-          gunHolder.position.set(0.24, 1.24, -0.36);
+          gunHolder.position.set(0.20, 1.24, -0.38);
           const worldGun = cloneNormalizedWeapon(weaponId || (isCT ? 'm4a1s' : 'ak47'), 0.85) || buildDetailedGunMesh(weaponId || (isCT ? 'm4a1s' : 'ak47'), false);
           gunHolder.add(worldGun);
 
@@ -1663,7 +1977,7 @@
             map: getTexture('muzzle_flash'), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false
           }));
           worldFlash.scale.set(0.58, 0.58, 1);
-          worldFlash.position.set(0.24, 1.26, -0.92);
+          worldFlash.position.set(0.20, 1.26, -0.92);
           worldFlash.visible = false;
 
           bodyPivot.add(soldierModel, gunHolder, worldFlash);
@@ -1671,11 +1985,13 @@
           root.add(label);
           root.userData = {
             isRealSoldier: true,
+            modelKey,
             bodyPivot,
             soldierModel,
             mixer,
             actions,
             curAnim: 'idle',
+            deathPlayed: false,
             prevX: 0,
             prevZ: 0,
             gunHolder,
@@ -2047,6 +2363,7 @@
         bombMesh.add(c4, led);
         bombMesh.visible = false;
         worldGroup.add(bombMesh);
+        if (loadedModels.cs_c4) upgradeBombMeshToGLB();
       }
 
       // ==================== COLLISIONS & RAYCASTING ====================
@@ -2303,7 +2620,10 @@
           fireCd: 0,
           reloading: false,
           reloadTimer: 0,
+          reloadTotal: 1,
           scoped: false,
+          aiming: false,
+          aimBlend: 0,
           recoilKick: 0,
           bobT: 0,
           stepAcc: 0,
@@ -2324,6 +2644,9 @@
       const damageFlash = document.getElementById('damage-flash');
       const blindFlash = document.getElementById('blind-flash');
       const hitmarker = document.getElementById('hitmarker');
+      const crosshairEl = document.getElementById('crosshair');
+      const reloadHud = document.getElementById('reload-hud');
+      const reloadHudFill = document.getElementById('reload-hud-fill');
       const centerBanner = document.getElementById('center-banner');
       const actionPrompt = document.getElementById('action-prompt');
       const actionText = document.getElementById('action-text');
@@ -2365,9 +2688,14 @@
         state.local.curSlot = slot;
         state.local.reloading = false;
         state.local.scoped = false;
+        state.local.aiming = false;
+        state.local.aimBlend = 0;
         camera.fov = 75; camera.updateProjectionMatrix();
         scopeOverlay.classList.add('hidden');
+        reloadHud.classList.add('hidden');
+        crosshairEl.classList.remove('ads');
         const wId = getCurrentWeaponId();
+        if (ALL_MODEL_URLS['v_' + wId]) ensureModelLoaded('v_' + wId);
         buildViewmodel(wId);
         const lp = getLocalPlayer();
         if (lp) lp.weapon = wId;
@@ -2523,9 +2851,19 @@
           if (p.mesh) {
             p.mesh.visible = true;
             p.mesh.position.set(p.x, p.y, p.z);
-            p.mesh.userData.fallT = 0;
-            p.mesh.userData.bodyPivot.rotation.set(0, 0, 0);
-            p.mesh.userData.bodyPivot.position.y = 0;
+            const ud = p.mesh.userData;
+            ud.fallT = 0;
+            ud.deathPlayed = false;
+            ud.bodyPivot.rotation.set(0, 0, 0);
+            ud.bodyPivot.position.y = 0;
+            if (ud.gunHolder) ud.gunHolder.visible = true;
+            if (ud.isRealSoldier && ud.actions) {
+              if (ud.actions.death) ud.actions.death.stop();
+              if (ud.actions.run) ud.actions.run.stop();
+              if (ud.actions.walk) ud.actions.walk.stop();
+              if (ud.actions.idle) { ud.actions.idle.reset().play(); ud.curAnim = 'idle'; }
+              if (ud.actions.upper) ud.actions.upper.reset().play();
+            }
           }
         });
 
@@ -2641,8 +2979,18 @@
           victim.alive = false;
           victim.deaths++;
           if (victim.mesh) {
-            victim.mesh.userData.fallT = 0.001; // Trigger realistic collapse onto ground!
-            victim.mesh.userData.label.visible = false;
+            const ud = victim.mesh.userData;
+            ud.fallT = 0.001; // Trigger realistic collapse onto ground!
+            ud.label.visible = false;
+            if (ud.isRealSoldier && ud.actions && ud.actions.death && !ud.deathPlayed) {
+              ud.deathPlayed = true;
+              if (ud.actions.idle) ud.actions.idle.stop();
+              if (ud.actions.walk) ud.actions.walk.stop();
+              if (ud.actions.run) ud.actions.run.stop();
+              if (ud.actions.upper) ud.actions.upper.stop();
+              ud.actions.death.reset().play();
+              if (ud.gunHolder) ud.gunHolder.visible = false;
+            }
           }
           if (killer && killer.id !== victim.id) {
             killer.kills++;
@@ -2658,8 +3006,13 @@
           );
           if (victim.isLocal) {
             state.local.scoped = false;
+            state.local.aiming = false;
+            state.local.aimBlend = 0;
+            state.local.reloading = false;
             camera.fov = 75; camera.updateProjectionMatrix();
             scopeOverlay.classList.add('hidden');
+            reloadHud.classList.add('hidden');
+            crosshairEl.classList.remove('ads');
             showBanner('ВЫ УБИТЫ — НАБЛЮДЕНИЕ ЗА КОМАНДОЙ', 3.0);
           }
           checkRoundConditions();
@@ -2691,10 +3044,12 @@
         }
 
         state.local.fireCd = 60 / w.rpm;
-        state.local.recoilKick = w.id === 'awp' ? 0.19 : (w.cat === 'pistol' ? 0.085 : 0.06);
-        state.local.pitch = Math.min(1.45, state.local.pitch + (w.id === 'awp' ? 0.06 : 0.013));
-        state.local.spreadAdd = Math.min(0.055, state.local.spreadAdd + 0.0085);
+        const aimRecoilMul = state.local.aiming && !w.scoped ? 0.55 : 1.0;
+        state.local.recoilKick = (w.id === 'awp' ? 0.19 : (w.cat === 'pistol' ? 0.08 : 0.055)) * aimRecoilMul;
+        state.local.pitch = Math.min(1.45, state.local.pitch + (w.id === 'awp' ? 0.06 : 0.012 * aimRecoilMul));
+        state.local.spreadAdd = Math.min(0.055, state.local.spreadAdd + 0.008 * aimRecoilMul);
 
+        playVmAnim('shoot');
         if (w.cat !== 'melee') {
           muzzleLight.intensity = (w.id === 'usp' || w.id === 'm4a1s') ? 1.0 : 3.2;
           if (vmMuzzleSprite && w.id !== 'usp' && w.id !== 'm4a1s') {
@@ -2710,7 +3065,10 @@
         const ox = state.local.pos.x, oy = state.local.pos.y + 1.62, oz = state.local.pos.z;
         const pellets = w.pellets || 1;
         const moveSpread = Math.hypot(state.local.vel.x, state.local.vel.z) > 1.2 ? 0.018 : 0;
-        const spread = (state.local.scoped ? 0.001 : w.spread + state.local.spreadAdd + moveSpread);
+        const rawSpread = w.spread + state.local.spreadAdd + moveSpread;
+        const spread = state.local.scoped
+          ? 0.001
+          : (state.local.aiming ? rawSpread * 0.34 : rawSpread);
 
         for (let i = 0; i < pellets; i++) {
           const dir = new THREE.Vector3(
@@ -2757,8 +3115,10 @@
           }
         }
 
-        if (w.scoped && state.local.scoped) {
+        if (w.scoped && (state.local.scoped || state.local.aiming)) {
           state.local.scoped = false;
+          state.local.aiming = false;
+          state.local.aimBlend = 0;
           camera.fov = 75; camera.updateProjectionMatrix();
           scopeOverlay.classList.add('hidden');
         }
@@ -2771,8 +3131,16 @@
         if (!w || w.mag <= 0 || state.local.reloading) return;
         const am = state.local.ammo[wId];
         if (!am || am.cur >= w.mag || am.res <= 0) return;
+        state.local.aiming = false;
+        state.local.scoped = false;
+        scopeOverlay.classList.add('hidden');
+        crosshairEl.classList.remove('ads');
         state.local.reloading = true;
         state.local.reloadTimer = w.reload;
+        state.local.reloadTotal = w.reload;
+        reloadHudFill.style.width = '0%';
+        reloadHud.classList.remove('hidden');
+        playVmAnim('reload', w.reload);
         sfx.reload();
         updateHUD();
       }
@@ -3286,9 +3654,9 @@
             <a class="back-btn" href="../../index.html">← На сайт</a>
           </div>
           <div class="sub-txt">
-            Тактический 3D-шутер в духе Counter-Strike 1.6: 4 культовые карты (de_dust2, de_inferno, cs_office, de_nuke), готовые 3D-модели бойцов со скелетной анимацией и 3D-модели оружия (.glb), кровь, мощные звуки выстрелов, магазин (B), боты и сетевой подбор матчей!
+            Тактический 3D-шутер в духе Counter-Strike 1.6: 4 культовые карты (de_dust2, de_inferno, cs_office, de_nuke), отдельные 3D-модели Спецназа (CT SAS) и Террористов (T Phoenix), CS-модели оружия с руками, анимация перезарядки (R), прицеливание со всех видов оружия (ПКМ), кровь, боты и сетевой подбор матчей!
           </div>
-          <div id="glb-load-status" class="status-line" style="margin:-6px 0 10px;text-align:left;">⏳ Загрузка 3D-моделей: ${modelsLoadedCount} / ${modelsTotalCount}…</div>
+          <div id="glb-load-status" class="status-line" style="margin:-6px 0 10px;text-align:left;">⏳ Загрузка 3D-моделей Спецназа, Террористов и оружия: ${coreLoadedCount} / ${coreTotalCount}…</div>
 
           <div class="row-2">
             <div>
@@ -3379,6 +3747,10 @@
         const lp = getLocalPlayer();
         if (!lp || !lp.alive || state.phase !== 'playing') return;
         state.shopOpen = true;
+        state.local.aiming = false;
+        state.local.scoped = false;
+        scopeOverlay.classList.add('hidden');
+        crosshairEl.classList.remove('ads');
         if (document.pointerLockElement) document.exitPointerLock();
 
         const makeCard = (w) => {
@@ -3492,11 +3864,8 @@
         if (e.button === 0) { mouseDown = true; fireLocalWeapon(); }
         else if (e.button === 2) {
           const w = WEAPONS[getCurrentWeaponId()];
-          if (w && w.scoped) {
-            state.local.scoped = !state.local.scoped;
-            camera.fov = state.local.scoped ? 25 : 75;
-            camera.updateProjectionMatrix();
-            scopeOverlay.classList.toggle('hidden', !state.local.scoped);
+          if (w && w.cat !== 'melee' && w.cat !== 'nade' && !state.local.reloading) {
+            state.local.aiming = !state.local.aiming;
           }
         }
       });
@@ -3505,7 +3874,9 @@
 
       document.addEventListener('mousemove', (e) => {
         if (!state.pointerLocked) return;
-        const sens = state.local.scoped ? 0.00085 : 0.0021;
+        const w = WEAPONS[getCurrentWeaponId()];
+        const adsSens = (w && w.scoped) ? 0.00075 : 0.00125;
+        const sens = 0.0021 * (1 - state.local.aimBlend) + adsSens * state.local.aimBlend;
         state.local.yaw -= e.movementX * sens;
         state.local.pitch = Math.max(-1.45, Math.min(1.45, state.local.pitch - e.movementY * sens));
       });
@@ -3637,12 +4008,18 @@
 
             if (state.local.reloading) {
               state.local.reloadTimer -= dt;
+              const pct = Math.max(0, Math.min(100, (1 - state.local.reloadTimer / (state.local.reloadTotal || 1)) * 100));
+              reloadHudFill.style.width = `${pct.toFixed(1)}%`;
               if (state.local.reloadTimer <= 0) {
                 state.local.reloading = false;
+                reloadHud.classList.add('hidden');
                 const am = state.local.ammo[w.id];
                 if (am) { const need = Math.min(w.mag - am.cur, am.res); am.cur += need; am.res -= need; }
+                playVmAnim('idle');
                 updateHUD();
               }
+            } else {
+              reloadHud.classList.add('hidden');
             }
 
             // Bomb plant / defuse
@@ -3691,26 +4068,54 @@
             camera.rotation.y = state.local.yaw;
             camera.rotation.x = state.local.pitch;
 
-            // Viewmodel bob & recoil
-            if (vmMesh) {
-              vmMesh.visible = !state.local.scoped;
-              if (vl > 0.5 && state.local.onGround) state.local.bobT += dt * (quiet ? 6.5 : 10);
-              state.local.recoilKick = Math.max(0, state.local.recoilKick - dt * 0.72);
-              vmPivot.position.set(
-                Math.cos(state.local.bobT) * 0.011,
-                -Math.abs(Math.sin(state.local.bobT)) * 0.014 - (state.local.reloading ? 0.16 : 0),
-                state.local.recoilKick
-              );
-              vmPivot.rotation.x = state.local.recoilKick * 2.4 - (state.local.reloading ? 0.5 : 0);
+            // Smooth Universal ADS (All Firearms!) + CS First-Person Viewmodel AnimationMixer
+            const canAim = Boolean(state.local.aiming && !state.local.reloading && w.cat !== 'melee' && w.cat !== 'nade');
+            const targetAim = canAim ? 1 : 0;
+            state.local.aimBlend += (targetAim - state.local.aimBlend) * Math.min(1, dt * 13);
+            if (Math.abs(state.local.aimBlend - targetAim) < 0.004) state.local.aimBlend = targetAim;
+
+            const adsFov = ADS_FOV_MAP[w.id] || 56;
+            const desiredFov = 75 + (adsFov - 75) * state.local.aimBlend;
+            if (Math.abs(camera.fov - desiredFov) > 0.08) {
+              camera.fov = desiredFov;
+              camera.updateProjectionMatrix();
             }
 
-            const gap = Math.round((state.local.spreadAdd * 185) + (vl > 0.5 ? 4 : 0));
+            const isSniperScoped = Boolean(w.scoped && state.local.aimBlend > 0.72);
+            state.local.scoped = isSniperScoped;
+            scopeOverlay.classList.toggle('hidden', !isSniperScoped);
+            crosshairEl.classList.toggle('ads', !w.scoped && state.local.aimBlend > 0.45);
+
+            if (vmMixer) vmMixer.update(dt);
+
+            if (vmMesh) {
+              vmMesh.visible = !isSniperScoped;
+              // Smoothly slide viewmodel from hip-fire to centered iron-sight ADS!
+              vmMesh.position.lerpVectors(vmHipPos, vmAdsPos, w.scoped ? state.local.aimBlend * 0.55 : state.local.aimBlend);
+
+              if (vl > 0.5 && state.local.onGround) state.local.bobT += dt * (quiet ? 6.5 : 10);
+              state.local.recoilKick = Math.max(0, state.local.recoilKick - dt * 0.72);
+              const bobScale = 1 - state.local.aimBlend * 0.78;
+              const fallbackReloadDrop = (state.local.reloading && !vmActions.reload) ? 0.16 : 0;
+              const fallbackReloadTilt = (state.local.reloading && !vmActions.reload) ? 0.52 : 0;
+              const recoilVisual = vmActions.shoots && vmActions.shoots.length ? state.local.recoilKick * 0.35 : state.local.recoilKick;
+
+              vmPivot.position.set(
+                Math.cos(state.local.bobT) * 0.009 * bobScale,
+                -Math.abs(Math.sin(state.local.bobT)) * 0.011 * bobScale - fallbackReloadDrop,
+                recoilVisual
+              );
+              vmPivot.rotation.x = recoilVisual * 1.6 - fallbackReloadTilt;
+            }
+
+            const gap = Math.round(((state.local.spreadAdd * 185) + (vl > 0.5 ? 4 : 0)) * (1 - state.local.aimBlend * 0.72));
             document.querySelector('.ch-t').style.transform = `translateY(${-gap}px)`;
             document.querySelector('.ch-b').style.transform = `translateY(${gap}px)`;
             document.querySelector('.ch-l').style.transform = `translateX(${-gap}px)`;
             document.querySelector('.ch-r').style.transform = `translateX(${gap}px)`;
           } else {
             actionPrompt.classList.add('hidden');
+            reloadHud.classList.add('hidden');
             if (vmMesh) vmMesh.visible = false;
             const allies = Object.values(state.players).filter((p) => p.alive && lp && p.team === lp.team);
             const sp = allies[0];
@@ -3762,11 +4167,25 @@
               ud.label.visible = lp && (p.team === lp.team || Math.hypot(p.x - lp.x, p.z - lp.z) < 15);
             } else {
               p.mesh.visible = true;
-              p.mesh.userData.fallT = Math.min(1, (p.mesh.userData.fallT || 0.01) + dt * 3.2);
-              const k = 1 - Math.pow(1 - p.mesh.userData.fallT, 3);
-              p.mesh.userData.bodyPivot.rotation.x = k * (Math.PI / 2);
-              p.mesh.userData.bodyPivot.position.y = k * 0.18;
-              p.mesh.userData.label.visible = false;
+              const ud = p.mesh.userData;
+              if (ud.isRealSoldier && ud.mixer && ud.actions && ud.actions.death) {
+                if (!ud.deathPlayed) {
+                  ud.deathPlayed = true;
+                  if (ud.actions.idle) ud.actions.idle.stop();
+                  if (ud.actions.walk) ud.actions.walk.stop();
+                  if (ud.actions.run) ud.actions.run.stop();
+                  if (ud.actions.upper) ud.actions.upper.stop();
+                  ud.actions.death.reset().play();
+                  if (ud.gunHolder) ud.gunHolder.visible = false;
+                }
+                ud.mixer.update(dt);
+              } else {
+                ud.fallT = Math.min(1, (ud.fallT || 0.01) + dt * 3.2);
+                const k = 1 - Math.pow(1 - ud.fallT, 3);
+                ud.bodyPivot.rotation.x = k * (Math.PI / 2);
+                ud.bodyPivot.position.y = k * 0.18;
+              }
+              ud.label.visible = false;
             }
           });
 
