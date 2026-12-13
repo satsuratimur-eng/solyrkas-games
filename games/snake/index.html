@@ -1,0 +1,4219 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <link rel="icon" type="image/svg+xml" href="../../assets/icon-snake.svg" />
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Змейка Pro — HD Maps, Models &amp; Boss Worm v12</title>
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<style>
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    height: 100dvh;
+    background: #0b0e11;
+    color: #fff;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    overflow: hidden;
+    touch-action: manipulation;
+  }
+  /* Полное разрешение на ВСЕХ устройствах (ПК, планшеты, телефоны) */
+  #game-wrapper {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: #14181c;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+  #top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #1b1e23;
+    padding: 6px 12px;
+    gap: 8px;
+    flex-wrap: wrap;
+    border-bottom: 1px solid #2e333b;
+    flex-shrink: 0;
+    z-index: 5;
+  }
+  .hud-group {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 14px;
+    font-weight: 700;
+    flex-wrap: wrap;
+  }
+  .hud-coins { color: #ffd54f; }
+  .hud-session { color: #80deea; }
+  .hud-map { color: #a5d6a7; font-weight: 500; font-size: 13px; }
+  .btn-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  button {
+    border: none;
+    border-radius: 7px;
+    color: #fff;
+    font-family: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.08s ease, filter 0.15s ease;
+    touch-action: manipulation;
+  }
+  button:hover:not(:disabled) { filter: brightness(1.12); }
+  button:active:not(:disabled) { transform: scale(0.96); }
+  button:disabled { opacity: 0.6; cursor: default; }
+  .top-btn {
+    padding: 6px 11px;
+    font-size: 13px;
+    background: #323740;
+    position: relative;
+  }
+  .top-btn.green { background: #2e7d32; }
+  .top-btn.purple { background: #4527a0; }
+  .top-btn.teal { background: #00796b; }
+  .top-btn.cyan { background: #00838f; }
+  .top-btn.hidden { display: none; }
+
+  .chat-badge {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    background: #ff1744;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 800;
+    min-width: 17px;
+    height: 17px;
+    line-height: 17px;
+    border-radius: 99px;
+    padding: 0 4px;
+    text-align: center;
+  }
+  .chat-badge.hidden { display: none; }
+
+  #canvas-container {
+    position: relative;
+    width: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #0d1910;
+    overflow: hidden;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: #18331c;
+    touch-action: none;
+  }
+
+  /* Уведомление об убийстве врага */
+  #kill-toast {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(20, 24, 30, 0.92);
+    border: 2px solid #ffca28;
+    border-radius: 99px;
+    padding: 6px 16px;
+    font-size: 14px;
+    font-weight: 800;
+    color: #ffd54f;
+    z-index: 22;
+    pointer-events: none;
+    white-space: nowrap;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+  }
+  #kill-toast.hidden { display: none; }
+
+  /* Соревновательная таблица лидеров матча */
+  #ranked-board {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    background: rgba(16, 20, 26, 0.85);
+    border: 1px solid rgba(255, 213, 79, 0.5);
+    border-radius: 8px;
+    padding: 7px 11px;
+    font-size: 13px;
+    min-width: 165px;
+    z-index: 15;
+    pointer-events: none;
+  }
+  #ranked-board.hidden { display: none; }
+  .rb-title {
+    color: #ffd54f;
+    font-weight: 800;
+    font-size: 11.5px;
+    margin-bottom: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .rb-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 2px 0;
+  }
+  .rb-row.me { color: #80deea; font-weight: 800; }
+
+  /* Сенсорные кнопки — появляются ТОЛЬКО во время игры */
+  #mobile-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 24px calc(10px + env(safe-area-inset-bottom, 0px));
+    background: #171a20;
+    border-top: 1px solid #2c313a;
+    flex-shrink: 0;
+    touch-action: none;
+    gap: 16px;
+  }
+  #mobile-controls.hidden { display: none; }
+  .dpad {
+    display: grid;
+    grid-template-columns: repeat(3, 62px);
+    grid-template-rows: repeat(2, 54px);
+    gap: 7px;
+    align-items: center;
+    justify-items: center;
+  }
+  .ctrl-btn {
+    width: 62px;
+    height: 54px;
+    border-radius: 12px;
+    background: linear-gradient(180deg, #343b48, #242932);
+    border: 2px solid #495264;
+    color: #fff;
+    font-size: 24px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 3px 0 #14171c;
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .ctrl-btn.pressed {
+    background: #43a047;
+    border-color: #8bc34a;
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 #14171c;
+  }
+  #btn-up    { grid-column: 2; grid-row: 1; }
+  #btn-left  { grid-column: 1; grid-row: 2; }
+  #btn-down  { grid-column: 2; grid-row: 2; }
+  #btn-right { grid-column: 3; grid-row: 2; }
+
+  .controls-center {
+    text-align: center;
+    font-size: 12px;
+    color: #8b94a3;
+    line-height: 1.4;
+  }
+
+  .turbo-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+  #btn-turbo {
+    width: 102px;
+    height: 102px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #ffca28, #f57c00 70%, #e65100);
+    border: 3px solid #ffe082;
+    color: #1a1200;
+    font-size: 15px;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 5px 16px rgba(255, 160, 0, 0.35), 0 4px 0 #8d3200;
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #btn-turbo .bolt { font-size: 28px; line-height: 1; }
+  #btn-turbo.pressed {
+    background: radial-gradient(circle at 35% 30%, #ffff8d, #ffab00 70%, #ff6f00);
+    transform: scale(0.94) translateY(2px);
+    box-shadow: 0 0 24px rgba(255, 235, 59, 0.75);
+  }
+
+  /* Онлайн-чат */
+  #chat-box {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    width: 320px;
+    max-width: calc(100% - 24px);
+    height: 280px;
+    max-height: calc(100% - 24px);
+    background: rgba(20, 24, 30, 0.94);
+    border: 2px solid #00acc1;
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    z-index: 25;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.65);
+    overflow: hidden;
+  }
+  #chat-box.hidden { display: none; }
+  .chat-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 11px;
+    background: #172329;
+    border-bottom: 1px solid #263842;
+    font-size: 14px;
+    font-weight: 700;
+    color: #80deea;
+  }
+  .chat-close {
+    background: transparent;
+    color: #cfd8dc;
+    font-size: 16px;
+    padding: 2px 7px;
+  }
+  #chat-messages {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 13.5px;
+    line-height: 1.35;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  .chat-msg {
+    word-break: break-word;
+    background: rgba(255,255,255,0.06);
+    padding: 5px 8px;
+    border-radius: 6px;
+  }
+  .chat-msg.sys {
+    background: transparent;
+    color: #90a4ae;
+    font-style: italic;
+    font-size: 12px;
+    padding: 2px 4px;
+  }
+  .chat-author {
+    font-weight: 700;
+    color: #ffd54f;
+    margin-right: 5px;
+  }
+  .chat-input-row {
+    display: flex;
+    gap: 5px;
+    padding: 6px;
+    background: #15191f;
+    border-top: 1px solid #263238;
+  }
+  #chat-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    text-align: left;
+    padding: 7px 9px;
+    font-size: 14px;
+  }
+  #chat-send {
+    background: #00acc1;
+    padding: 7px 12px;
+    font-size: 14px;
+  }
+
+  #chat-toast {
+    position: absolute;
+    left: 12px;
+    bottom: 12px;
+    max-width: 340px;
+    background: rgba(18, 22, 28, 0.9);
+    border-left: 3px solid #00e5ff;
+    border-radius: 6px;
+    padding: 7px 11px;
+    font-size: 13.5px;
+    color: #fff;
+    z-index: 20;
+    pointer-events: none;
+  }
+  #chat-toast.hidden { display: none; }
+
+  /* Overlay */
+  #overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(10, 14, 12, 0.78);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+    padding: 10px;
+  }
+  #overlay.hidden { display: none; }
+
+  .panel {
+    background: #1c1f24;
+    border: 2px solid #343a44;
+    border-radius: 14px;
+    padding: 18px 22px;
+    width: 470px;
+    max-width: 96%;
+    max-height: 94%;
+    overflow-y: auto;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.65);
+    text-align: center;
+  }
+  .panel h1 {
+    margin: 0 0 6px;
+    font-size: 28px;
+    color: #8bc34a;
+    letter-spacing: 1px;
+  }
+  .panel h2 {
+    margin: 0 0 6px;
+    font-size: 21px;
+    color: #4db6ac;
+  }
+  .rank-pill {
+    display: inline-block;
+    background: rgba(255, 213, 79, 0.14);
+    border: 1px solid rgba(255, 213, 79, 0.5);
+    color: #ffd54f;
+    padding: 4px 14px;
+    border-radius: 99px;
+    font-size: 13.5px;
+    font-weight: 700;
+    margin-bottom: 10px;
+  }
+  .sub-coins {
+    color: #ffd54f;
+    font-weight: 700;
+    margin-bottom: 10px;
+    font-size: 15.5px;
+  }
+  .input-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  input[type="text"] {
+    background: #2a2f38;
+    border: 1px solid #3f4754;
+    color: #fff;
+    padding: 8px 11px;
+    border-radius: 7px;
+    font-size: 15px;
+    outline: none;
+    text-align: center;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  input[type="text"]:focus { border-color: #8bc34a; }
+
+  .menu-btn {
+    width: 100%;
+    padding: 9.5px 12px;
+    margin: 3.5px 0;
+    font-size: 14.5px;
+  }
+  .btn-play { background: #43a047; font-size: 16px; padding: 11px; }
+  .btn-ranked { background: linear-gradient(90deg, #f57f17, #ff8f00); color: #1a1000; font-weight: 800; }
+  .btn-newyear { background: linear-gradient(90deg, #b71c1c, #1b5e20); border: 1px solid #ffd54f; font-weight: 800; }
+  .btn-zombie { background: linear-gradient(90deg, #2e3b1f, #4a148c); border: 1px solid #76ff03; color: #ccff90; font-weight: 800; }
+  .action-btns { display: flex; align-items: center; gap: 10px; }
+  #btn-fire {
+    width: 82px;
+    height: 82px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #ff5252, #c62828 70%, #7f0000);
+    border: 3px solid #ff8a80;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 900;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 5px 16px rgba(255, 23, 68, 0.4), 0 4px 0 #5a0000;
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #btn-fire.hidden { display: none; }
+  #btn-fire .gun { font-size: 24px; line-height: 1; }
+  #btn-fire.pressed { transform: scale(0.93) translateY(2px); filter: brightness(1.2); }
+  .btn-online { background: #00acc1; }
+  .btn-session { background: #00838f; }
+  .btn-mode { background: #6a1b9a; }
+  .btn-diff { background: #3949ab; }
+  .btn-shop { background: #00897b; }
+  .btn-upg { background: #0277bd; }
+  .btn-codes { background: #ad1457; }
+  .btn-lead { background: #ef6c00; }
+  .btn-back { background: #454c57; margin-top: 10px; }
+  .btn-danger { background: #c62828; }
+
+  .hint {
+    margin-top: 8px;
+    font-size: 12.5px;
+    color: #9aa2b1;
+    line-height: 1.35;
+  }
+
+  .item-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #262b33;
+    padding: 8px 10px;
+    border-radius: 8px;
+    margin: 6px 0;
+    text-align: left;
+    gap: 8px;
+  }
+  .item-left {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+  .swatch {
+    width: 36px;
+    height: 18px;
+    border-radius: 10px;
+    border: 2px solid #fff;
+    flex-shrink: 0;
+  }
+  .item-title { font-weight: 700; font-size: 14px; }
+  .item-desc { font-size: 11.5px; color: #aeb6c2; }
+  .item-btn {
+    padding: 7px 11px;
+    font-size: 12.5px;
+    min-width: 96px;
+  }
+  .btn-buy { background: #f57c00; }
+  .btn-select { background: #1976d2; }
+  .btn-active { background: #43a047; }
+
+  .lb-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 6px 10px;
+    background: #252a32;
+    border-radius: 6px;
+    margin: 4px 0;
+    font-family: Consolas, monospace;
+    font-size: 13px;
+  }
+  .lb-row.top1 { color: #ffd54f; font-weight: 700; }
+
+  .room-code-box {
+    background: #121518;
+    border: 2px dashed #00e5ff;
+    border-radius: 8px;
+    padding: 9px;
+    margin: 8px 0;
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: 4px;
+    color: #00e5ff;
+  }
+  .lobby-player {
+    background: #262b33;
+    padding: 6px 10px;
+    border-radius: 6px;
+    margin: 4px 0;
+    display: flex;
+    justify-content: space-between;
+    font-size: 14px;
+  }
+  .status-msg {
+    font-size: 13.5px;
+    color: #ffd54f;
+    margin: 7px 0;
+    min-height: 18px;
+  }
+  .status-msg.ok { color: #69f0ae; }
+  .status-msg.err { color: #ff5252; }
+
+  /* Адаптация под ПЛАНШЕТЫ (iPad, Android-планшеты в любой ориентации) */
+  @media (min-width: 761px) and (max-width: 1280px) and (pointer: coarse) {
+    #top-bar { padding: 8px 14px; }
+    .hud-group { font-size: 16px; gap: 14px; }
+    .top-btn { padding: 8px 13px; font-size: 14px; }
+    .panel { width: 540px; padding: 22px 26px; }
+    .panel h1 { font-size: 32px; }
+    .menu-btn { font-size: 16.5px; padding: 12px 16px; margin: 5px 0; }
+    .btn-play { font-size: 18px; padding: 14px; }
+    #mobile-controls { padding: 12px 32px calc(14px + env(safe-area-inset-bottom, 0px)); }
+    .dpad { grid-template-columns: repeat(3, 74px); grid-template-rows: repeat(2, 64px); gap: 8px; }
+    .ctrl-btn { width: 74px; height: 64px; font-size: 28px; border-radius: 14px; }
+    #btn-turbo { width: 118px; height: 118px; font-size: 16px; }
+    #btn-turbo .bolt { font-size: 32px; }
+  }
+
+  /* Крупный и чёткий интерфейс на телефонах в вертикальном положении */
+  @media (max-width: 760px) and (orientation: portrait) {
+    #top-bar { padding: 7px 8px; gap: 6px; }
+    .hud-group { font-size: 14.5px; gap: 9px; }
+    .hud-map { display: none; }
+    .top-btn { padding: 7px 9px; font-size: 13px; }
+    .panel { width: 96%; padding: 18px 16px; }
+    .panel h1 { font-size: 30px; }
+    .panel h2 { font-size: 22px; }
+    .rank-pill { font-size: 14.5px; padding: 5px 14px; }
+    .sub-coins { font-size: 16.5px; }
+    input[type="text"] { font-size: 16px; padding: 10px 12px; }
+    .menu-btn { font-size: 16px; padding: 11px 14px; margin: 5px 0; }
+    .btn-play { font-size: 18px; padding: 13px; }
+    .item-title { font-size: 15.5px; }
+    .item-desc { font-size: 13px; }
+    .item-btn { font-size: 14px; padding: 8px 12px; min-width: 104px; }
+    .hint { font-size: 13.5px; }
+    .lb-row { font-size: 14px; padding: 8px 10px; }
+    #mobile-controls { padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px)); }
+    .controls-center { display: none; }
+    .dpad { grid-template-columns: repeat(3, 64px); grid-template-rows: repeat(2, 58px); gap: 7px; }
+    .ctrl-btn { width: 64px; height: 58px; font-size: 26px; border-radius: 13px; }
+    #btn-turbo { width: 100px; height: 100px; font-size: 15px; }
+    #btn-turbo .bolt { font-size: 28px; }
+    #chat-box { width: calc(100% - 16px); right: 8px; bottom: 8px; height: 260px; }
+    #chat-messages { font-size: 15px; }
+    #chat-input { font-size: 16px; }
+    #ranked-board { font-size: 13.5px; min-width: 165px; }
+    #kill-toast { font-size: 15px; padding: 7px 16px; }
+  }
+
+  /* Компактный ландшафтный режим на телефоне */
+  @media (max-height: 500px) and (orientation: landscape) {
+    #top-bar { padding: 3px 8px; }
+    .top-btn { padding: 3px 6px; font-size: 11px; }
+    .hud-group { font-size: 11.5px; }
+    .hud-map { display: none; }
+    #mobile-controls { padding: 4px 14px; }
+    .controls-center { display: none; }
+    .dpad { grid-template-columns: repeat(3, 46px); grid-template-rows: repeat(2, 38px); gap: 4px; }
+    .ctrl-btn { width: 46px; height: 38px; font-size: 17px; }
+    #btn-turbo { width: 70px; height: 70px; font-size: 11.5px; }
+    #btn-turbo .bolt { font-size: 19px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="game-wrapper">
+  <div id="top-bar">
+    <div class="hud-group">
+      <span id="hud-score">Счёт: 0</span>
+      <span id="hud-coins" class="hud-coins">Очки: 0</span>
+      <span id="hud-session" class="hud-session">∞ Беск.</span>
+      <span id="hud-map" class="hud-map">Карта: Зелёный луг</span>
+      <span id="hud-ping" class="hud-map" style="color:#69f0ae;display:none;">📶 -- мс</span>
+      <span id="hud-fps" class="hud-map" style="color:#b0bec5;">60 FPS</span>
+    </div>
+    <div class="btn-group">
+      <button id="btn-chat" class="top-btn cyan hidden" title="Чат комнаты">
+        💬 Чат <span id="chat-badge" class="chat-badge hidden">0</span>
+      </button>
+      <button id="btn-ctrl-toggle" class="top-btn teal" title="Вкл/выкл экранные кнопки во время игры">🎮 Кнопки</button>
+      <button id="btn-sound" class="top-btn green">Звук: ВКЛ</button>
+      <button id="btn-track" class="top-btn purple">🎵 Ретро Аркада</button>
+      <button id="btn-pause" class="top-btn">Пауза</button>
+      <button id="btn-fs" class="top-btn" title="Во весь экран">⛶</button>
+      <button id="btn-menu" class="top-btn">Меню</button>
+    </div>
+  </div>
+
+  <div id="canvas-container">
+    <canvas id="game"></canvas>
+
+    <div id="kill-toast" class="hidden"></div>
+    <div id="ranked-board" class="hidden"></div>
+
+    <div id="overlay">
+      <div id="panel" class="panel"></div>
+    </div>
+
+    <div id="chat-toast" class="hidden"></div>
+
+    <div id="chat-box" class="hidden">
+      <div class="chat-header">
+        <span>💬 Онлайн-чат</span>
+        <button id="chat-close" class="chat-close" aria-label="Закрыть чат">✕</button>
+      </div>
+      <div id="chat-messages"></div>
+      <div class="chat-input-row">
+        <input type="text" id="chat-input" maxlength="100" placeholder="Написать сообщение...">
+        <button id="chat-send">➤</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="mobile-controls" class="hidden">
+    <div class="dpad">
+      <button class="ctrl-btn" id="btn-up" data-dir="Up" aria-label="Вверх">▲</button>
+      <button class="ctrl-btn" id="btn-left" data-dir="Left" aria-label="Влево">◀</button>
+      <button class="ctrl-btn" id="btn-down" data-dir="Down" aria-label="Вниз">▼</button>
+      <button class="ctrl-btn" id="btn-right" data-dir="Right" aria-label="Вправо">▶</button>
+    </div>
+    <div class="controls-center">
+      Сенсорное управление (Телефон / Планшет)<br>
+      Свайпы по полю тоже работают<br>
+      Удерживайте <b>ТУРБО</b> для ускорения
+    </div>
+    <div class="action-btns">
+      <button id="btn-fire" class="hidden" aria-label="Выстрел">
+        <span class="gun">🔫</span>
+        <span>ОГОНЬ</span>
+      </button>
+      <div class="turbo-wrap">
+        <button id="btn-turbo" aria-label="Ускорение">
+          <span class="bolt">⚡</span>
+          <span>ТУРБО</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==================== КОНСТАНТЫ И ПОЛЕ 60x38 ====================
+const CELL = 20;
+const COLS = 60;
+const ROWS = 38;
+const WIDTH = CELL * COLS;   // 1200
+const HEIGHT = CELL * ROWS;  // 760
+const FOOD_COUNT = 15;
+const STORAGE_KEY = 'snake_pro_online_save_v12';
+
+const MQTT_BROKERS = [
+  'wss://broker.emqx.io:8084/mqtt',
+  'wss://broker.hivemq.com:8884/mqtt'
+];
+const RANKED_MM_TOPIC = 'snake_pro_v12/ranked_mm';
+
+const DIFFICULTIES = {
+  'Легко':     { base: 205, min: 92, step: 3 },
+  'Нормально': { base: 170, min: 68, step: 4 },
+  'Сложно':    { base: 135, min: 50, step: 5 },
+};
+
+const SESSIONS = [
+  { id: 'endless', name: 'Бесконечная', type: 'endless', value: 0, bonus: 0 },
+  { id: 'blitz',   name: 'Блиц (45 сек)', type: 'timed', value: 45, bonus: 10 },
+  { id: 'timed90', name: 'На время (90 сек)', type: 'timed', value: 90, bonus: 20 },
+  { id: 'race25',  name: 'До 25 яблок', type: 'target', value: 25, bonus: 25 },
+];
+
+// Промокоды (включая новый 2222 на 6000 очков!)
+const PROMO_CODES = {
+  '0207': { type: 'coins', amount: 100, label: '+100 очков' },
+  '2013': { type: 'skin', skinId: 'rainbow', label: 'скин «Радужная призма» (самый дорогой)' },
+  '1987': { type: 'coins', amount: 40, label: '+40 очков' },
+  '2027': { type: 'skin', skinId: 'xmas_tree', label: 'новогодний скин «🎄 Новогодняя ёлка»' },
+  '2016': { type: 'coins', amount: 50, label: '+50 очков' },
+  '1988': { type: 'coins', amount: 30, label: '+30 очков' },
+  '2023': { type: 'coins', amount: 60, label: '+60 очков' },
+  '2222': { type: 'coins', amount: 6000, label: '+6000 очков' },
+  '1993': { type: 'skin', skinId: 'hazmat', label: 'зомби-скин «☣️ Биозащита»' },
+};
+
+// 14 скинов
+const SKINS = {
+  classic: {
+    name: 'Классика', price: 0,
+    head: '#8bc34a', body1: '#4caf50', body2: '#66bb6a',
+    outline: '#1b5e20', highlight: '#dcedc8', eye: '#ffffff', accent: null
+  },
+  neon: {
+    name: 'Кибер-Неон', price: 15,
+    head: '#00e5ff', body1: '#1a237e', body2: '#283593',
+    outline: '#00e5ff', highlight: '#84ffff', eye: '#ff4081', accent: 'neon'
+  },
+  ice: {
+    name: 'Ледяной кристалл', price: 20,
+    head: '#e1f5fe', body1: '#0288d1', body2: '#29b6f6',
+    outline: '#b3e5fc', highlight: '#ffffff', eye: '#01579b', accent: 'ice'
+  },
+  emerald: {
+    name: 'Изумрудный змей', price: 25,
+    head: '#00e676', body1: '#00695c', body2: '#00897b',
+    outline: '#69f0ae', highlight: '#b9f6ca', eye: '#fff176', accent: 'emerald'
+  },
+  lava: {
+    name: 'Магма', price: 30,
+    head: '#ffca28', body1: '#bf360c', body2: '#e64a19',
+    outline: '#ff6f00', highlight: '#ffe082', eye: '#fff176', accent: 'lava'
+  },
+  toxic: {
+    name: 'Токсик', price: 35,
+    head: '#c6ff00', body1: '#4a148c', body2: '#6a1b9a',
+    outline: '#76ff03', highlight: '#eeff41', eye: '#ff1744', accent: 'toxic'
+  },
+  santa: {
+    name: '🎅 Дед Мороз', price: 40,
+    head: '#d32f2f', body1: '#c62828', body2: '#ffffff',
+    outline: '#ffd54f', highlight: '#ffcdd2', eye: '#ffffff', accent: 'santa'
+  },
+  sakura: {
+    name: 'Сакура', price: 45,
+    head: '#f8bbd0', body1: '#ec407a', body2: '#f48fb1',
+    outline: '#ad1457', highlight: '#fce4ec', eye: '#ffffff', accent: 'sakura'
+  },
+  gold: {
+    name: 'Золотой дракон', price: 50,
+    head: '#ffd700', body1: '#f57f17', body2: '#fbc02d',
+    outline: '#fff59d', highlight: '#ffff8d', eye: '#d50000', accent: 'gold'
+  },
+  snowman: {
+    name: '⛄ Снеговик', price: 55,
+    head: '#ffffff', body1: '#e1f5fe', body2: '#b3e5fc',
+    outline: '#4fc3f7', highlight: '#ffffff', eye: '#263238', accent: 'snowman'
+  },
+  shadow: {
+    name: 'Ночная тень', price: 65,
+    head: '#263238', body1: '#111417', body2: '#21262d',
+    outline: '#ff1744', highlight: '#78909c', eye: '#ff1744', accent: 'shadow'
+  },
+  space: {
+    name: 'Галактика', price: 75,
+    head: '#ce93d8', body1: '#311b92', body2: '#512da8',
+    outline: '#ea80fc', highlight: '#f3e5f5', eye: '#80d8ff', accent: 'stars'
+  },
+  xmas_tree: {
+    name: '🎄 Новогодняя ёлка', price: 85,
+    head: '#2e7d32', body1: '#1b5e20', body2: '#2e7d32',
+    outline: '#ffd54f', highlight: '#a5d6a7', eye: '#fff176', accent: 'xmas'
+  },
+  zombie: {
+    name: '🧟 Зомби-червь', price: 45,
+    head: '#9ccc65', body1: '#558b2f', body2: '#689f38',
+    outline: '#33691e', highlight: '#c5e1a5', eye: '#ff1744', accent: 'zombie'
+  },
+  survivor: {
+    name: '🪖 Выживший', price: 60,
+    head: '#8d6e63', body1: '#4e5d3b', body2: '#607246',
+    outline: '#263238', highlight: '#d7ccc8', eye: '#ffffff', accent: 'camo'
+  },
+  hazmat: {
+    name: '☣️ Биозащита', price: 90,
+    head: '#ffee58', body1: '#fbc02d', body2: '#37474f',
+    outline: '#76ff03', highlight: '#fff9c4', eye: '#00e5ff', accent: 'hazmat'
+  },
+  rainbow: {
+    name: 'Радужная призма', price: 100,
+    head: '#ff4081', body1: '#ff5252', body2: '#448aff',
+    outline: '#ffffff', highlight: '#ffffff', eye: '#ffffff', accent: 'rainbow'
+  }
+};
+
+const BOT_SKINS = [
+  { head: '#42a5f5', body1: '#1565c0', body2: '#1e88e5', outline: '#90caf9', highlight: '#bbdefb', eye: '#ffffff', accent: null },
+  { head: '#ff7043', body1: '#d84315', body2: '#f4511e', outline: '#ffab91', highlight: '#ffccbc', eye: '#ffffff', accent: null },
+  { head: '#ab47bc', body1: '#6a1b9a', body2: '#8e24aa', outline: '#e1bee7', highlight: '#f3e5f5', eye: '#ffffff', accent: null },
+  { head: '#26a69a', body1: '#00695c', body2: '#00897b', outline: '#80cbc4', highlight: '#b2dfdb', eye: '#ffffff', accent: null }
+];
+
+const BOT_NAMES = ['Бот-Макс', 'Бот-Алиса', 'Бот-Кибер', 'Бот-Гром'];
+
+// 7 улучшений червя
+const UPGRADES = {
+  magnet:    { name: 'Магнит еды',     desc: 'Притягивает яблоки/пряники рядом',        prices: [15, 35, 70] },
+  shield:    { name: 'Энергощит',      desc: '+1 спасение от удара за игру',            prices: [20, 45, 85] },
+  greed:     { name: 'Жадность',       desc: 'Шанс получить x2 очка за еду',            prices: [20, 40, 80] },
+  turbo:     { name: 'Эко-Турбо',      desc: 'Ускорение тратит меньше очков',           prices: [15, 30, 60] },
+  hunter:    { name: 'Охотник',        desc: 'Больше яблок и очков за убийство врагов', prices: [25, 50, 90] },
+  headstart: { name: 'Бонус-старт',    desc: 'Стартуешь длиннее и с запасом счёта',     prices: [20, 45, 80] },
+  slowbots:  { name: 'Заморозка ботов',desc: 'Вражеские боты двигаются медленнее',      prices: [25, 55, 95] },
+  pistol:    { name: '🔫 Пистолет (Зомби)', desc: 'Стрельба по зомби (Пробел / кнопка ОГОНЬ)', prices: [30, 65, 110] },
+  rapidfire: { name: '🔥 Скорострельность', desc: 'Быстрее перезарядка пистолета в Зомби-режиме', prices: [25, 55, 95] },
+};
+
+// 6 обычных карт + Новогодняя карта
+const MAPS = [
+  { id: 'meadow',  name: 'Зелёный луг',          tile1: '#1b3822', tile2: '#214229', obsFill: '#5d4037', obsOut: '#3e2723', obsGlow: null },
+  { id: 'ruins',   name: 'Каменные руины',       tile1: '#2e2b24', tile2: '#36322a', obsFill: '#78909c', obsOut: '#37474f', obsGlow: null },
+  { id: 'ice',     name: 'Ледяная арена',        tile1: '#162e3d', tile2: '#1c3a4d', obsFill: '#81d4fa', obsOut: '#0288d1', obsGlow: 'rgba(129,212,250,0.35)' },
+  { id: 'volcano', name: 'Вулканический кратер', tile1: '#261717', tile2: '#301d1d', obsFill: '#424242', obsOut: '#ff5722', obsGlow: 'rgba(255,87,34,0.35)' },
+  { id: 'cyber',   name: 'Кибер-Сити',           tile1: '#111426', tile2: '#171b33', obsFill: '#1e1b4b', obsOut: '#00e5ff', obsGlow: 'rgba(0,229,255,0.4)' },
+  { id: 'desert',  name: 'Песчаный оазис',       tile1: '#423522', tile2: '#4d3e28', obsFill: '#c49048', obsOut: '#7d541f', obsGlow: null },
+];
+
+const NEW_YEAR_MAP = {
+  id: 'newyear',
+  name: '🎄 Зимняя сказка',
+  tile1: '#163047',
+  tile2: '#1d3d59',
+  obsFill: '#2e7d32',
+  obsOut: '#ffd54f',
+  obsGlow: 'rgba(255, 241, 118, 0.32)'
+};
+
+const ZOMBIE_MAP = {
+  id: 'zombie_city',
+  name: '☣️ Мёртвый город',
+  tile1: '#1c211d',
+  tile2: '#232924',
+  obsFill: '#455a64',
+  obsOut: '#76ff03',
+  obsGlow: 'rgba(118, 255, 3, 0.22)'
+};
+
+const ZOMBIE_BOT_SKINS = [
+  { head: '#9ccc65', body1: '#33691e', body2: '#558b2f', outline: '#1b5e20', highlight: '#dce775', eye: '#ff1744', accent: 'zombie' },
+  { head: '#7cb342', body1: '#2e4a21', body2: '#426b2f', outline: '#76ff03', highlight: '#aed581', eye: '#ffeb3b', accent: 'zombie' }
+];
+
+const BOSS_SKIN = {
+  head: '#ff1744', body1: '#880e4f', body2: '#b71c1c',
+  outline: '#ffd54f', highlight: '#ff8a80', eye: '#ffeb3b', accent: 'boss'
+};
+
+// 9 саундтреков
+const TRACKS = [
+  {
+    name: 'Ретро Аркада', stepMs: 170, leadType: 'triangle',
+    melody: [523.25,0,659.25,783.99,659.25,0,587.33,523.25, 440,0,523.25,659.25,587.33,0,523.25,493.88,
+             523.25,0,659.25,783.99,880,0,783.99,659.25, 587.33,659.25,523.25,440,493.88,0,392,0],
+    bass:   [130.81,130.81,196,130.81,130.81,130.81,196,130.81, 110,110,164.81,110,146.83,146.83,196,146.83,
+             130.81,130.81,196,130.81,174.61,174.61,220,174.61, 146.83,146.83,196,146.83,196,196,146.83,196]
+  },
+  {
+    name: 'Кибер-Синт', stepMs: 145, leadType: 'triangle',
+    melody: [440,523.25,659.25,523.25,440,0,392,440, 349.23,440,523.25,440,392,0,329.63,392,
+             440,523.25,659.25,783.99,659.25,0,523.25,659.25, 587.33,523.25,440,392,329.63,0,392,0],
+    bass:   [110,110,220,110,110,110,220,110, 87.31,87.31,174.61,87.31,98,98,196,98,
+             110,110,220,110,130.81,130.81,261.63,130.81, 146.83,146.83,196,146.83,164.81,164.81,196,164.81]
+  },
+  {
+    name: 'Космо-Чилл', stepMs: 240, leadType: 'sine',
+    melody: [392,0,440,523.25,0,659.25,587.33,0, 523.25,0,440,392,0,329.63,293.66,0,
+             329.63,0,392,523.25,0,587.33,659.25,0, 523.25,0,440,392,0,329.63,261.63,0],
+    bass:   [130.81,0,130.81,0,196,0,196,0, 110,0,110,0,164.81,0,164.81,0,
+             174.61,0,174.61,0,196,0,196,0, 130.81,0,130.81,0,130.81,0,130.81,0]
+  },
+  {
+    name: 'Неон-Драйв', stepMs: 135, leadType: 'sawtooth',
+    melody: [329.63,329.63,493.88,0,440,392,329.63,0, 392,392,587.33,0,523.25,493.88,440,0,
+             659.25,0,587.33,523.25,493.88,0,440,392, 440,493.88,523.25,493.88,440,392,329.63,0],
+    bass:   [82.41,82.41,164.81,82.41,82.41,82.41,164.81,82.41, 98,98,196,98,98,98,196,98,
+             130.81,130.81,261.63,130.81,123.47,123.47,246.94,123.47, 110,110,220,110,123.47,123.47,164.81,123.47]
+  },
+  {
+    name: '8-Бит Битва', stepMs: 120, leadType: 'square',
+    melody: [587.33,0,587.33,698.46,880,0,783.99,698.46, 659.25,0,523.25,659.25,587.33,0,440,0,
+             587.33,659.25,698.46,783.99,880,0,987.77,880, 783.99,698.46,659.25,523.25,587.33,0,0,0],
+    bass:   [146.83,146.83,220,146.83,146.83,146.83,220,146.83, 130.81,130.81,196,130.81,146.83,146.83,220,146.83,
+             116.54,116.54,174.61,116.54,130.81,130.81,196,130.81, 146.83,146.83,220,146.83,146.83,110,146.83,0]
+  },
+  {
+    name: 'Тропик Фанк', stepMs: 160, leadType: 'triangle',
+    melody: [523.25,659.25,0,783.99,659.25,0,880,783.99, 0,659.25,587.33,523.25,0,587.33,659.25,0,
+             698.46,880,0,783.99,659.25,0,587.33,523.25, 0,440,523.25,587.33,659.25,0,523.25,0],
+    bass:   [130.81,0,196,130.81,0,164.81,196,0, 146.83,0,220,146.83,0,174.61,220,0,
+             174.61,0,220,174.61,0,196,164.81,0, 196,0,146.83,196,130.81,0,196,0]
+  },
+  {
+    name: '🎄 Jingle Bells', stepMs: 175, leadType: 'triangle', festive: true,
+    melody: [
+      659.25,659.25,659.25,0, 659.25,659.25,659.25,0,
+      659.25,783.99,523.25,587.33, 659.25,0,0,0,
+      698.46,698.46,698.46,698.46, 698.46,659.25,659.25,659.25,
+      659.25,587.33,587.33,659.25, 587.33,0,783.99,0
+    ],
+    bass: [
+      130.81,0,196,0, 130.81,0,196,0,
+      130.81,0,196,0, 130.81,164.81,196,0,
+      174.61,0,220,0, 130.81,0,196,0,
+      146.83,0,196,0, 196,0,196,0
+    ]
+  },
+  {
+    name: '❄️ В лесу родилась ёлочка', stepMs: 210, leadType: 'sine', festive: true,
+    melody: [
+      392,659.25,659.25,587.33, 659.25,523.25,392,392,
+      392,659.25,659.25,698.46, 880,783.99,0,0,
+      783.99,587.33,587.33,698.46, 659.25,587.33,523.25,0,
+      392,659.25,659.25,587.33, 659.25,523.25,0,0
+    ],
+    bass: [
+      130.81,0,196,0, 130.81,0,196,0,
+      130.81,0,174.61,0, 196,0,196,0,
+      196,0,146.83,0, 196,0,130.81,0,
+      130.81,0,196,0, 130.81,0,130.81,0
+    ]
+  },
+  {
+    name: '🔔 Новогодний вальс', stepMs: 185, leadType: 'triangle', festive: true,
+    melody: [
+      392,523.25,523.25,587.33, 523.25,493.88,440,440,
+      440,587.33,587.33,659.25, 587.33,523.25,493.88,392,
+      392,659.25,659.25,698.46, 659.25,587.33,523.25,440,
+      392,392,440,587.33, 493.88,523.25,0,0
+    ],
+    bass: [
+      130.81,0,196,0, 174.61,0,174.61,0,
+      146.83,0,220,0, 196,0,196,0,
+      164.81,0,196,0, 174.61,0,174.61,0,
+      146.83,0,196,0, 130.81,0,130.81,0
+    ]
+  }
+];
+
+function getRankInfo(mmr) {
+  if (mmr >= 1600) return { name: '👑 Легенда', color: '#ff80ab' };
+  if (mmr >= 1350) return { name: '💎 Алмаз', color: '#40c4ff' };
+  if (mmr >= 1150) return { name: '🔷 Платина', color: '#80cbc4' };
+  if (mmr >= 950)  return { name: '🥇 Золото', color: '#ffd54f' };
+  if (mmr >= 750)  return { name: '🥈 Серебро', color: '#cfd8dc' };
+  return { name: '🥉 Бронза', color: '#ffab91' };
+}
+
+class SoundEngine {
+  constructor() {
+    this.ctx = null;
+    this.enabled = true;
+    this.trackIdx = 0;
+    this.stepIdx = 0;
+    this.timer = null;
+  }
+  init() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) this.ctx = new AudioCtx();
+    }
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+  }
+  startMusic() {
+    this.stopMusic();
+    if (!this.enabled) return;
+    this.init();
+    if (!this.ctx) return;
+    const track = TRACKS[this.trackIdx];
+    this.timer = setInterval(() => {
+      if (!this.enabled || !this.ctx || this.ctx.state !== 'running') return;
+      const m = track.melody[this.stepIdx % track.melody.length];
+      const b = track.bass[this.stepIdx % track.bass.length];
+      const dur = track.stepMs / 1000;
+      const leadVol = (track.leadType === 'square' || track.leadType === 'sawtooth') ? 0.042 : 0.072;
+      if (m > 0) this.playTone(m, dur * 0.82, track.leadType || 'triangle', leadVol);
+      if (b > 0) this.playTone(b, dur * 0.88, 'sine', 0.10);
+      this.stepIdx++;
+    }, track.stepMs);
+  }
+  stopMusic() {
+    if (this.timer) { clearInterval(this.timer); this.timer = null; }
+  }
+  playTone(freq, dur, type = 'sine', vol = 0.08) {
+    if (!this.ctx || !this.enabled) return;
+    try {
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(vol, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
+    } catch (e) {}
+  }
+  sfxEat() { this.init(); this.playTone(880, 0.08, 'sine', 0.11); setTimeout(() => this.playTone(1174, 0.09, 'sine', 0.09), 50); }
+  sfxKill() { this.init(); this.playTone(523, 0.08, 'triangle', 0.12); setTimeout(() => this.playTone(784, 0.09, 'triangle', 0.12), 60); setTimeout(() => this.playTone(1046, 0.14, 'triangle', 0.13), 120); }
+  sfxShield() { this.init(); this.playTone(300, 0.15, 'sawtooth', 0.09); setTimeout(() => this.playTone(600, 0.2, 'triangle', 0.11), 70); }
+  sfxGameOver() { this.init(); this.playTone(220, 0.18, 'sawtooth', 0.11); setTimeout(() => this.playTone(146, 0.35, 'sawtooth', 0.11), 140); }
+  sfxChat() { this.init(); this.playTone(660, 0.06, 'sine', 0.07); }
+  sfxShoot() { this.init(); this.playTone(520, 0.05, 'square', 0.09); setTimeout(() => this.playTone(180, 0.07, 'sawtooth', 0.08), 30); }
+  sfxBoss() { this.init(); this.playTone(130, 0.25, 'sawtooth', 0.13); setTimeout(() => this.playTone(98, 0.35, 'sawtooth', 0.14), 160); }
+}
+
+const sound = new SoundEngine();
+window.addEventListener('touchstart', () => sound.init(), { once: true, passive: true });
+window.addEventListener('pointerdown', () => sound.init(), { once: true, passive: true });
+
+// ==================== СОХРАНЕНИЯ ====================
+function loadSave() {
+  const def = {
+    playerName: 'Игрок',
+    coins: 0,
+    mmr: 600,
+    unlockedSkins: ['classic'],
+    selectedSkin: 'classic',
+    upgrades: { magnet: 0, shield: 0, greed: 0, turbo: 0, hunter: 0, headstart: 0, slowbots: 0, pistol: 0, rapidfire: 0 },
+    usedCodes: [],
+    leaderboard: []
+  };
+  try {
+    const raw =
+      localStorage.getItem(STORAGE_KEY) ||
+      localStorage.getItem('snake_pro_online_save_v11') ||
+      localStorage.getItem('snake_pro_online_save_v10') ||
+      localStorage.getItem('snake_pro_online_save_v9') ||
+      localStorage.getItem('snake_pro_online_save_v8') ||
+      localStorage.getItem('snake_pro_online_save_v7') ||
+      localStorage.getItem('snake_pro_online_save_v6') ||
+      localStorage.getItem('snake_pro_online_save_v5') ||
+      localStorage.getItem('snake_pro_online_save_v4') ||
+      localStorage.getItem('snake_pro_online_save_v3') ||
+      localStorage.getItem('snake_pro_online_save_v2') ||
+      localStorage.getItem('snake_pro_online_save_v1');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        ...def,
+        ...parsed,
+        mmr: typeof parsed.mmr === 'number' ? parsed.mmr : 600,
+        upgrades: { ...def.upgrades, ...(parsed.upgrades || {}) },
+        usedCodes: Array.isArray(parsed.usedCodes) ? parsed.usedCodes : []
+      };
+    }
+  } catch (e) {}
+  return def;
+}
+function persistSave(data) {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (e) {}
+}
+
+// ==================== КАРТЫ, СНЕГ И ПРЕПЯТСТВИЯ ====================
+function buildObstacles(mapId) {
+  const set = new Set();
+  const add = (gx, gy) => set.add(`${gx * CELL},${gy * CELL}`);
+  if (mapId === 'ruins') {
+    for (const [cx, cy] of [[15, 9], [COLS - 17, 9], [15, ROWS - 11], [COLS - 17, ROWS - 11]]) {
+      for (let dx = 0; dx < 2; dx++) for (let dy = 0; dy < 2; dy++) add(cx + dx, cy + dy);
+    }
+  } else if (mapId === 'ice') {
+    for (let y = 9; y < ROWS - 9; y++) {
+      if (Math.abs(y - Math.floor(ROWS / 2)) > 2) {
+        add(20, y);
+        add(COLS - 21, y);
+      }
+    }
+  } else if (mapId === 'volcano') {
+    const rocks = [
+      [13,7],[14,7],[45,7],[46,7],
+      [29,18],[30,18],[29,19],[30,19],
+      [13,29],[14,29],[45,29],[46,29]
+    ];
+    for (const [rx, ry] of rocks) add(rx, ry);
+  } else if (mapId === 'cyber') {
+    for (let x = 25; x <= 34; x++) {
+      if (x !== 29 && x !== 30) { add(x, 12); add(x, ROWS - 13); }
+    }
+    for (let y = 14; y <= 23; y++) {
+      if (y !== 18 && y !== 19) { add(14, y); add(COLS - 15, y); }
+    }
+  } else if (mapId === 'desert') {
+    const centers = [[18, 12], [41, 12], [30, 26]];
+    for (const [cx, cy] of centers) {
+      add(cx, cy - 1);
+      add(cx - 1, cy); add(cx, cy); add(cx + 1, cy);
+      add(cx, cy + 1);
+    }
+  } else if (mapId === 'newyear') {
+    const trees = [
+      [16, 10], [43, 10], [16, 27], [43, 27],
+      [29, 18], [30, 18], [29, 19], [30, 19]
+    ];
+    for (const [tx, ty] of trees) add(tx, ty);
+  } else if (mapId === 'zombie_city') {
+    // Разрушенные баррикады и блоки
+    for (let x = 14; x <= 18; x++) add(x, 10);
+    for (let x = 41; x <= 45; x++) add(x, 10);
+    for (let x = 14; x <= 18; x++) add(x, 27);
+    for (let x = 41; x <= 45; x++) add(x, 27);
+    for (let y = 15; y <= 22; y++) {
+      if (y !== 18 && y !== 19) { add(29, y); add(30, y); }
+    }
+  }
+  return set;
+}
+
+const snowflakes = Array.from({ length: 70 }, () => ({
+  x: Math.random() * WIDTH,
+  y: Math.random() * HEIGHT,
+  r: 1.5 + Math.random() * 2.5,
+  vy: 25 + Math.random() * 45,
+  vx: (Math.random() - 0.5) * 18
+}));
+
+function updateAndDrawSnow(dtSec) {
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+  for (const s of snowflakes) {
+    s.y += s.vy * dtSec;
+    s.x += s.vx * dtSec;
+    if (s.y > HEIGHT) { s.y = -4; s.x = Math.random() * WIDTH; }
+    if (s.x < 0) s.x = WIDTH;
+    if (s.x > WIDTH) s.x = 0;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+// ==================== ЧАСТИЦЫ ====================
+let particles = [];
+function spawnParticles(x, y, color, count = 8) {
+  if (particles.length > 140) return;
+  for (let i = 0; i < count; i++) {
+    const ang = Math.random() * Math.PI * 2;
+    const spd = 45 + Math.random() * 120;
+    particles.push({
+      x, y,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd,
+      life: 0.35 + Math.random() * 0.25,
+      maxLife: 0.6,
+      r: 2 + Math.random() * 2.6,
+      color
+    });
+  }
+}
+
+function updateAndDrawParticles(dtSec) {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx * dtSec;
+    p.y += p.vy * dtSec;
+    p.life -= dtSec;
+    if (p.life <= 0) {
+      particles.splice(i, 1);
+      continue;
+    }
+    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ==================== ЭЛЕМЕНТЫ И СОСТОЯНИЕ ====================
+const wrapper = document.getElementById('game-wrapper');
+const canvasContainer = document.getElementById('canvas-container');
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const overlay = document.getElementById('overlay');
+const panel = document.getElementById('panel');
+const mobileControls = document.getElementById('mobile-controls');
+
+const hudScore = document.getElementById('hud-score');
+const hudCoins = document.getElementById('hud-coins');
+const hudSession = document.getElementById('hud-session');
+const hudMap = document.getElementById('hud-map');
+const hudPing = document.getElementById('hud-ping');
+const hudFps = document.getElementById('hud-fps');
+const btnFire = document.getElementById('btn-fire');
+const killToast = document.getElementById('kill-toast');
+const rankedBoard = document.getElementById('ranked-board');
+
+const btnChat = document.getElementById('btn-chat');
+const chatBadge = document.getElementById('chat-badge');
+const chatBox = document.getElementById('chat-box');
+const chatClose = document.getElementById('chat-close');
+const chatMessagesEl = document.getElementById('chat-messages');
+const chatInput = document.getElementById('chat-input');
+const chatSend = document.getElementById('chat-send');
+const chatToast = document.getElementById('chat-toast');
+
+const btnCtrlToggle = document.getElementById('btn-ctrl-toggle');
+const btnSound = document.getElementById('btn-sound');
+const btnTrack = document.getElementById('btn-track');
+const btnPause = document.getElementById('btn-pause');
+const btnFs = document.getElementById('btn-fs');
+const btnMenu = document.getElementById('btn-menu');
+
+let saveData = loadSave();
+let difficulty = 'Нормально';
+let mode = '1P'; // '1P', '2P', 'RANKED', 'NEWYEAR', 'ONLINE_HOST', 'ONLINE_CLIENT'
+let isRankedOnline = false;
+let sessionIdx = 0;
+let lobbyMapId = 'random'; // 'random' или id конкретной карты (meadow, ruins, ice, volcano, cyber, desert, newyear)
+const LOBBY_MAP_OPTIONS = [
+  { id: 'random', name: '🎲 Случайная карта' },
+  ...MAPS.map(m => ({ id: m.id, name: m.name })),
+  { id: NEW_YEAR_MAP.id, name: NEW_YEAR_MAP.name }
+];
+function getLobbyMapName(id) {
+  const found = LOBBY_MAP_OPTIONS.find(m => m.id === id);
+  return found ? found.name : '🎲 Случайная карта';
+}
+let controlsUserEnabled = true;
+
+let running = false;
+let paused = false;
+let gameOver = false;
+let currentMap = MAPS[0];
+let isFestiveMatch = false;
+let isZombieMatch = false;
+let bullets = [];
+let lastShotAt = 0;
+let fpsFrames = 0;
+let fpsLastTime = performance.now();
+let obstacles = new Set();
+let foods = [];
+let players = [];
+let bots = [];
+let pressedKeys = new Set();
+let touchTurboActive = false;
+let sessionTimeLeft = 0;
+let lastFrameTime = performance.now();
+let endBanner = null;
+let killToastTimer = null;
+
+// Полное разрешение и HiDPI-камера (телефон, планшет, ПК)
+let viewW = WIDTH;
+let viewH = HEIGHT;
+let isPortraitPhone = false;
+let isTouchDevice = window.matchMedia('(pointer: coarse)').matches || ('ontouchstart' in window);
+let camX = WIDTH / 2;
+let camY = HEIGHT / 2;
+
+function resizeCanvas() {
+  const rect = canvasContainer.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  isPortraitPhone = window.innerHeight > window.innerWidth && window.innerWidth <= 760;
+
+  viewW = Math.round(rect.width);
+  viewH = Math.round(rect.height);
+  canvas.width = Math.round(viewW * dpr);
+  canvas.height = Math.round(viewH * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', resizeCanvas);
+new ResizeObserver(resizeCanvas).observe(canvasContainer);
+
+// Онлайн, матчмейкинг и чат
+let mqttClient = null;
+let myClientId = 'p_' + Math.random().toString(36).slice(2, 10);
+let roomCode = '';
+let hostPeers = new Map();
+let lobbyPlayers = [];
+let netLastSend = 0;
+let netDirty = false;
+let foodsDirty = true;
+let netPacketSeq = 0;
+let clientState = null;
+let clientFoods = [];
+let clientEntityCache = new Map(); // id -> { prevBody, currBody, dir, stepAt, delay, predictedSteps, localNextDir }
+let lastClientSeq = 0;
+let lastSentInputKey = '';
+let clientPingMs = null;
+let lastHudScoreTxt = '';
+let lastHudCoinsTxt = '';
+let lastHudSessTxt = '';
+let lastHudSessColor = '';
+let lastRankedHtml = '';
+
+// Предрендеренные спрайты яблока и пряника (убирает ~1000 createRadialGradient в секунду!)
+const appleSprite = document.createElement('canvas');
+appleSprite.width = 32; appleSprite.height = 32;
+(function buildAppleSprite() {
+  const c = appleSprite.getContext('2d');
+  const cx = 16, cy = 17, r = 7.8;
+  c.fillStyle = 'rgba(255, 82, 82, 0.16)';
+  c.beginPath(); c.arc(cx, cy, r + 4, 0, Math.PI * 2); c.fill();
+  c.fillStyle = 'rgba(0,0,0,0.38)';
+  c.beginPath(); c.ellipse(cx, 24.5, 7, 2.8, 0, 0, Math.PI * 2); c.fill();
+  const grad = c.createRadialGradient(cx - 2.5, cy - 2.5, 1, cx, cy, r);
+  grad.addColorStop(0, '#ff8a80');
+  grad.addColorStop(0.35, '#e53935');
+  grad.addColorStop(1, '#9a0007');
+  c.fillStyle = grad;
+  c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.fill();
+  c.strokeStyle = '#5d4037'; c.lineWidth = 1.6;
+  c.beginPath(); c.moveTo(cx, 10); c.lineTo(cx + 1, 7); c.stroke();
+  c.fillStyle = '#66bb6a';
+  c.beginPath(); c.ellipse(cx + 3.5, 9.5, 4.2, 2.2, -0.45, 0, Math.PI * 2); c.fill();
+})();
+
+const cookieSprite = document.createElement('canvas');
+cookieSprite.width = 32; cookieSprite.height = 32;
+(function buildCookieSprite() {
+  const c = cookieSprite.getContext('2d');
+  const cx = 16, cy = 17, r = 7.8;
+  c.fillStyle = 'rgba(255, 213, 79, 0.20)';
+  c.beginPath(); c.arc(cx, cy, r + 4, 0, Math.PI * 2); c.fill();
+  c.fillStyle = 'rgba(0,0,0,0.35)';
+  c.beginPath(); c.ellipse(cx, 24.5, 7.5, 2.8, 0, 0, Math.PI * 2); c.fill();
+  const g = c.createRadialGradient(cx - 2, cy - 2, 1, cx, cy, r);
+  g.addColorStop(0, '#e09f5a');
+  g.addColorStop(0.6, '#b56727');
+  g.addColorStop(1, '#7a3e0d');
+  c.fillStyle = g; c.strokeStyle = '#fff8e1'; c.lineWidth = 1.7;
+  c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.fill(); c.stroke();
+  c.fillStyle = '#ffffff';
+  c.beginPath(); c.arc(cx - 2.6, cy - 2, 1.2, 0, Math.PI * 2); c.fill();
+  c.beginPath(); c.arc(cx + 2.6, cy - 2, 1.2, 0, Math.PI * 2); c.fill();
+  c.fillStyle = '#ff1744';
+  c.beginPath(); c.arc(cx - 2, cy + 2.5, 1.3, 0, Math.PI * 2); c.fill();
+  c.fillStyle = '#00e676';
+  c.beginPath(); c.arc(cx + 2.2, cy + 2.5, 1.3, 0, Math.PI * 2); c.fill();
+})();
+
+const canSprite = document.createElement('canvas');
+canSprite.width = 32; canSprite.height = 32;
+(function buildCanSprite() {
+  const c = canSprite.getContext('2d');
+  // Тень
+  c.fillStyle = 'rgba(0,0,0,0.4)';
+  c.beginPath(); c.ellipse(16, 25, 8, 3, 0, 0, Math.PI * 2); c.fill();
+  // Банка консервов (металл + этикетка)
+  c.fillStyle = '#90a4ae';
+  c.strokeStyle = '#37474f';
+  c.lineWidth = 1.5;
+  c.fillRect(9, 10, 14, 14);
+  c.strokeRect(9, 10, 14, 14);
+  // Этикетка
+  c.fillStyle = '#d84315';
+  c.fillRect(10, 13, 12, 8);
+  c.fillStyle = '#ffd54f';
+  c.fillRect(12, 16, 8, 2);
+  // Крышка сверху
+  c.fillStyle = '#cfd8dc';
+  c.beginPath(); c.ellipse(16, 10, 7, 2.6, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+  c.fillStyle = '#607d8b';
+  c.beginPath(); c.arc(16, 10, 1.4, 0, Math.PI * 2); c.fill();
+})();
+
+// Офскрин-буфер фона (1 drawImage вместо 2280 fillRect каждый кадр!)
+const bgCanvas = document.createElement('canvas');
+bgCanvas.width = WIDTH;
+bgCanvas.height = HEIGHT;
+const bgCtx = bgCanvas.getContext('2d');
+let bgDirty = true;
+
+function packBody(body) {
+  const out = new Array(body.length * 2);
+  for (let i = 0; i < body.length; i++) {
+    out[i * 2] = (body[i][0] / CELL) | 0;
+    out[i * 2 + 1] = (body[i][1] / CELL) | 0;
+  }
+  return out;
+}
+function unpackBody(flat) {
+  const out = [];
+  if (!flat) return out;
+  for (let i = 0; i < flat.length; i += 2) {
+    out.push([flat[i] * CELL, flat[i + 1] * CELL]);
+  }
+  return out;
+}
+let joinTimeout = null;
+let hostHeartbeat = null;
+let clientHeartbeat = null;
+let mmSearchTimer = null;
+let mmAdvertiseTimer = null;
+let mmCountdownTimer = null;
+let mmCountdownSec = 0;
+let chatUnread = 0;
+let chatToastTimer = null;
+
+function showKillToast(text) {
+  killToast.textContent = text;
+  killToast.classList.remove('hidden');
+  if (killToastTimer) clearTimeout(killToastTimer);
+  killToastTimer = setTimeout(() => killToast.classList.add('hidden'), 2400);
+}
+
+function syncControlsVisibility() {
+  const inActiveMatch = running && !gameOver && overlay.classList.contains('hidden');
+  const shouldShow = controlsUserEnabled && inActiveMatch;
+  mobileControls.classList.toggle('hidden', !shouldShow);
+  btnCtrlToggle.classList.toggle('teal', controlsUserEnabled);
+
+  const isOnline = mode === 'ONLINE_HOST' || mode === 'ONLINE_CLIENT';
+  btnChat.classList.toggle('hidden', !isOnline);
+  hudPing.style.display = (mode === 'ONLINE_CLIENT') ? 'inline' : 'none';
+  if (!isOnline) {
+    chatBox.classList.add('hidden');
+    chatToast.classList.add('hidden');
+  }
+  const showRanked = inActiveMatch && (mode === 'RANKED' || isRankedOnline);
+  rankedBoard.classList.toggle('hidden', !showRanked);
+  const hasPistol = (saveData.upgrades.pistol || 0) > 0;
+  btnFire.classList.toggle('hidden', !(inActiveMatch && mode === 'ZOMBIE' && hasPistol));
+  setTimeout(resizeCanvas, 20);
+}
+
+// ==================== ОНЛАЙН-ЧАТ ====================
+function resetChat() {
+  chatMessagesEl.innerHTML = '';
+  chatUnread = 0;
+  updateChatBadge();
+  chatBox.classList.add('hidden');
+  chatToast.classList.add('hidden');
+}
+
+function updateChatBadge() {
+  if (chatUnread > 0) {
+    chatBadge.textContent = chatUnread > 9 ? '9+' : String(chatUnread);
+    chatBadge.classList.remove('hidden');
+  } else {
+    chatBadge.classList.add('hidden');
+  }
+}
+
+function toggleChat(forceOpen = null) {
+  if (mode !== 'ONLINE_HOST' && mode !== 'ONLINE_CLIENT') return;
+  const open = forceOpen !== null ? forceOpen : chatBox.classList.contains('hidden');
+  chatBox.classList.toggle('hidden', !open);
+
+  // АФК-пауза и прозрачность червяка в онлайне, пока открыт чат
+  if (mode === 'ONLINE_HOST' && players[0]) {
+    players[0].afk = open;
+    netDirty = true;
+  } else if (mode === 'ONLINE_CLIENT') {
+    clientPublish({ t: 'afk', id: myClientId, v: open });
+    const me = clientEntityCache.get('p_' + myClientId);
+    if (me) me.afk = open;
+  }
+
+  if (open) {
+    chatUnread = 0;
+    updateChatBadge();
+    chatToast.classList.add('hidden');
+    chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
+    setTimeout(() => chatInput.focus(), 40);
+  } else {
+    chatInput.blur();
+  }
+}
+
+function appendChatMessage(author, text, isSystem = false) {
+  const div = document.createElement('div');
+  div.className = 'chat-msg' + (isSystem ? ' sys' : '');
+  if (isSystem) {
+    div.textContent = text;
+  } else {
+    div.innerHTML = `<span class="chat-author">${escapeHtml(author)}:</span>${escapeHtml(text)}`;
+  }
+  chatMessagesEl.appendChild(div);
+  while (chatMessagesEl.children.length > 60) {
+    chatMessagesEl.removeChild(chatMessagesEl.firstChild);
+  }
+  chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
+
+  if (chatBox.classList.contains('hidden') && !isSystem) {
+    chatUnread++;
+    updateChatBadge();
+    sound.sfxChat();
+    chatToast.innerHTML = `<span class="chat-author">${escapeHtml(author)}:</span>${escapeHtml(text)}`;
+    chatToast.classList.remove('hidden');
+    if (chatToastTimer) clearTimeout(chatToastTimer);
+    chatToastTimer = setTimeout(() => chatToast.classList.add('hidden'), 4000);
+  }
+}
+
+function sendChatMessage() {
+  const txt = chatInput.value.trim().slice(0, 100);
+  if (!txt) return;
+  chatInput.value = '';
+  if (mode === 'ONLINE_HOST') {
+    const payload = { t: 'chat', n: saveData.playerName, m: txt };
+    appendChatMessage(saveData.playerName, txt);
+    hostPublish(payload);
+  } else if (mode === 'ONLINE_CLIENT') {
+    clientPublish({ t: 'chat', id: myClientId, n: saveData.playerName, m: txt });
+  }
+}
+
+btnChat.onclick = () => toggleChat();
+chatClose.onclick = () => toggleChat(false);
+chatSend.onclick = () => sendChatMessage();
+chatInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); sendChatMessage(); }
+  else if (e.key === 'Escape') toggleChat(false);
+});
+
+// ==================== УПРАВЛЕНИЕ HUD ====================
+btnCtrlToggle.onclick = () => {
+  controlsUserEnabled = !controlsUserEnabled;
+  syncControlsVisibility();
+};
+btnSound.onclick = () => {
+  sound.enabled = !sound.enabled;
+  btnSound.textContent = sound.enabled ? 'Звук: ВКЛ' : 'Звук: ВЫКЛ';
+  btnSound.className = 'top-btn ' + (sound.enabled ? 'green' : '');
+  if (sound.enabled) sound.startMusic();
+  else sound.stopMusic();
+};
+btnTrack.onclick = () => {
+  sound.trackIdx = (sound.trackIdx + 1) % TRACKS.length;
+  btnTrack.textContent = '🎵 ' + TRACKS[sound.trackIdx].name;
+  if (sound.enabled) sound.startMusic();
+};
+btnPause.onclick = () => togglePause();
+btnFs.onclick = () => {
+  if (!document.fullscreenElement) {
+    (wrapper.requestFullscreen || document.documentElement.requestFullscreen)?.call(wrapper).catch(() => {});
+  } else {
+    document.exitFullscreen?.().catch(() => {});
+  }
+};
+btnMenu.onclick = () => {
+  disconnectOnline();
+  showMenu();
+};
+
+function updateRankedBoard() {
+  if (!running || !(mode === 'RANKED' || isRankedOnline)) return;
+  const entries = [];
+  if (mode === 'ONLINE_CLIENT' && clientState) {
+    for (const p of (clientState.p || [])) entries.push({ name: p.n, score: p.sc, me: p.i === myClientId });
+    for (const b of (clientState.bt || [])) entries.push({ name: b.n || 'Бот', score: b.sc || 0, me: false });
+  } else {
+    for (const p of players) entries.push({ name: p.name, score: p.score, me: p.id === 'p1' || p.id === myClientId });
+    for (const b of bots) entries.push({ name: b.name, score: b.score || 0, me: false });
+  }
+  entries.sort((a, b) => b.score - a.score);
+  const rows = entries.slice(0, 5).map((e, i) => `
+    <div class="rb-row ${e.me ? 'me' : ''}">
+      <span>${i + 1}. ${escapeHtml(e.name)}</span>
+      <span>${e.score}</span>
+    </div>
+  `).join('');
+  const nextHtml = `<div class="rb-title">🏆 Топ матча</div>${rows}`;
+  if (nextHtml !== lastRankedHtml) {
+    lastRankedHtml = nextHtml;
+    rankedBoard.innerHTML = nextHtml;
+  }
+}
+
+function setHudText(scoreTxt, coinsTxt, sessTxt, sessColor) {
+  if (scoreTxt !== lastHudScoreTxt) { lastHudScoreTxt = scoreTxt; hudScore.textContent = scoreTxt; }
+  if (coinsTxt !== lastHudCoinsTxt) { lastHudCoinsTxt = coinsTxt; hudCoins.textContent = coinsTxt; }
+  if (sessTxt !== lastHudSessTxt) { lastHudSessTxt = sessTxt; hudSession.textContent = sessTxt; }
+  if (sessColor !== lastHudSessColor) { lastHudSessColor = sessColor; hudSession.style.color = sessColor; }
+}
+
+function updateHUD() {
+  const coinsTxt = `Очки: ${saveData.coins}`;
+  if (mode === 'ONLINE_CLIENT' && clientState) {
+    const me = clientState.p.find(p => p.i === myClientId);
+    const scoreTxt = me
+      ? `Счёт: ${me.sc}${me.sh > 0 ? ` | 🛡️${me.sh}` : ''} (${clientState.p.filter(x=>x.a).length} жив.)`
+      : `Онлайн (${clientState.p.length})`;
+    if (isRankedOnline) {
+      const secs = Math.max(0, Math.ceil(clientState.tl || 0));
+      const m = String(Math.floor(secs / 60)).padStart(2, '0');
+      const s = String(secs % 60).padStart(2, '0');
+      setHudText(scoreTxt, coinsTxt, `🏆 ${m}:${s}`, secs <= 15 ? '#ff5252' : '#ffd54f');
+      updateRankedBoard();
+    } else {
+      const sess = SESSIONS[clientState.si] || SESSIONS[0];
+      const [stxt, scol] = formatSessionHUD(sess, clientState.tl, clientState.p.map(x => ({ score: x.sc })));
+      setHudText(scoreTxt, coinsTxt, stxt, scol);
+    }
+    return;
+  }
+
+  let scoreTxt = lastHudScoreTxt || 'Счёт: 0';
+  if ((mode === '1P' || mode === 'RANKED' || mode === 'NEWYEAR' || mode === 'ZOMBIE') && players[0]) {
+    const p = players[0];
+    const sh = p.shields > 0 ? ` | 🛡️${p.shields}` : '';
+    const icon = isZombieMatch ? '🥫' : (isFestiveMatch ? '🍪' : 'Счёт:');
+    const killsTxt = isZombieMatch ? ` | 🧟${p.kills || 0}` : '';
+    scoreTxt = `${icon} ${p.score}${killsTxt}${sh}`;
+  } else if (mode === '2P' && players.length >= 2) {
+    scoreTxt = `P1: ${players[0].score}  |  P2: ${players[1].score}`;
+  } else if (mode === 'ONLINE_HOST' && players[0]) {
+    const p = players[0];
+    const sh = p.shields > 0 ? ` | 🛡️${p.shields}` : '';
+    scoreTxt = `Счёт: ${p.score}${sh} (${players.filter(x=>x.alive).length} жив.)`;
+  }
+
+  if (mode === 'RANKED' || isRankedOnline) {
+    const secs = Math.max(0, Math.ceil(sessionTimeLeft));
+    const m = String(Math.floor(secs / 60)).padStart(2, '0');
+    const s = String(secs % 60).padStart(2, '0');
+    setHudText(scoreTxt, coinsTxt, `🏆 ${m}:${s}`, secs <= 15 ? '#ff5252' : '#ffd54f');
+    updateRankedBoard();
+  } else {
+    const [stxt, scol] = formatSessionHUD(SESSIONS[sessionIdx], sessionTimeLeft, players);
+    setHudText(scoreTxt, coinsTxt, stxt, scol);
+  }
+}
+
+function formatSessionHUD(sess, timeLeft, plist) {
+  if (sess.type === 'timed') {
+    const secs = Math.max(0, Math.ceil(timeLeft));
+    const m = String(Math.floor(secs / 60)).padStart(2, '0');
+    const s = String(secs % 60).padStart(2, '0');
+    return [`⏱ ${m}:${s}`, secs <= 10 ? '#ff5252' : '#80deea'];
+  } else if (sess.type === 'target') {
+    const best = plist.reduce((acc, p) => Math.max(acc, p.score || 0), 0);
+    return [`🎯 ${best}/${sess.value}`, '#80deea'];
+  } else {
+    return [isZombieMatch ? '☣️ Выживание' : (isFestiveMatch ? '🎄 Новогодняя' : '∞ Беск.'), isZombieMatch ? '#76ff03' : (isFestiveMatch ? '#ffd54f' : '#80deea')];
+  }
+}
+
+// ==================== СЕНСОРНЫЕ КНОПКИ И СВАЙПЫ ====================
+function applyPlayerDirection(dir) {
+  if (!dir || gameOver || !running || paused) return;
+
+  if (mode === 'ONLINE_CLIENT') {
+    sendClientInput(dir, isBoostWantedLocal());
+    return;
+  }
+  const p1 = players[0];
+  if (p1 && OPPOSITES[dir] !== p1.dir) {
+    p1.nextDir = dir;
+  }
+}
+
+function isBoostWantedLocal() {
+  return touchTurboActive || pressedKeys.has('ShiftLeft') || pressedKeys.has('ShiftRight');
+}
+
+document.querySelectorAll('.ctrl-btn').forEach(btn => {
+  const dir = btn.dataset.dir;
+  const onDown = (e) => {
+    e.preventDefault();
+    sound.init();
+    btn.classList.add('pressed');
+    applyPlayerDirection(dir);
+  };
+  const onUp = (e) => {
+    e.preventDefault();
+    btn.classList.remove('pressed');
+  };
+  btn.addEventListener('pointerdown', onDown);
+  btn.addEventListener('pointerup', onUp);
+  btn.addEventListener('pointerleave', onUp);
+  btn.addEventListener('pointercancel', onUp);
+});
+
+const btnTurbo = document.getElementById('btn-turbo');
+const setTurboPressed = (active, e) => {
+  if (e) e.preventDefault();
+  sound.init();
+  touchTurboActive = active;
+  btnTurbo.classList.toggle('pressed', active);
+  if (mode === 'ONLINE_CLIENT' && running) {
+    sendClientInput(null, isBoostWantedLocal());
+  }
+};
+btnTurbo.addEventListener('pointerdown', (e) => {
+  btnTurbo.setPointerCapture?.(e.pointerId);
+  setTurboPressed(true, e);
+});
+btnTurbo.addEventListener('pointerup', (e) => setTurboPressed(false, e));
+btnTurbo.addEventListener('pointercancel', (e) => setTurboPressed(false, e));
+btnTurbo.addEventListener('lostpointercapture', () => setTurboPressed(false));
+
+btnFire.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  btnFire.classList.add('pressed');
+  firePistol();
+});
+btnFire.addEventListener('pointerup', () => btnFire.classList.remove('pressed'));
+btnFire.addEventListener('pointercancel', () => btnFire.classList.remove('pressed'));
+btnFire.addEventListener('pointerleave', () => btnFire.classList.remove('pressed'));
+
+let swipeStartX = 0, swipeStartY = 0;
+canvas.addEventListener('touchstart', (e) => {
+  if (e.touches.length !== 1) return;
+  swipeStartX = e.touches[0].clientX;
+  swipeStartY = e.touches[0].clientY;
+  if (gameOver) restartCurrentMode();
+}, { passive: true });
+
+canvas.addEventListener('touchmove', (e) => {
+  if (!running || paused || e.touches.length !== 1) return;
+  const dx = e.touches[0].clientX - swipeStartX;
+  const dy = e.touches[0].clientY - swipeStartY;
+  if (Math.abs(dx) < 20 && Math.abs(dy) < 20) return;
+  if (Math.abs(dx) > Math.abs(dy)) {
+    applyPlayerDirection(dx > 0 ? 'Right' : 'Left');
+  } else {
+    applyPlayerDirection(dy > 0 ? 'Down' : 'Up');
+  }
+  swipeStartX = e.touches[0].clientX;
+  swipeStartY = e.touches[0].clientY;
+}, { passive: true });
+
+canvas.addEventListener('click', () => {
+  if (gameOver) restartCurrentMode();
+});
+
+function restartCurrentMode() {
+  if (mode === '1P' || mode === '2P') startLocalGame();
+  else if (mode === 'RANKED') startRankedOfflineGame();
+  else if (mode === 'NEWYEAR') startNewYearGame();
+  else if (mode === 'ZOMBIE') startZombieGame();
+  else if (mode === 'ONLINE_HOST') startOnlineHostGame();
+}
+
+// ==================== МЕНЮ И ЭКРАНЫ ====================
+function showOverlay(html) {
+  panel.innerHTML = html;
+  overlay.classList.remove('hidden');
+  syncControlsVisibility();
+}
+function hideOverlay() {
+  overlay.classList.add('hidden');
+  syncControlsVisibility();
+}
+
+function showMenu() {
+  running = false;
+  paused = false;
+  gameOver = false;
+  endBanner = null;
+  isFestiveMatch = false;
+  isZombieMatch = false;
+  isRankedOnline = false;
+  touchTurboActive = false;
+  btnTurbo.classList.remove('pressed');
+  killToast.classList.add('hidden');
+  if (mode !== '1P' && mode !== '2P') mode = '1P';
+
+  const sess = SESSIONS[sessionIdx];
+  const rank = getRankInfo(saveData.mmr);
+  const modeLabel = mode === '1P' ? 'Обычный: 1 Игрок (с умными ботами)' : 'Обычный: 2 Игрока (на 1 ПК)';
+
+  showOverlay(`
+    <h1>ЗМЕЙКА PRO</h1>
+    <div class="rank-pill">${rank.name} • ${saveData.mmr} 🏆</div>
+    <div class="input-row">
+      <label style="color:#ccc;font-size:14px;">Имя:</label>
+      <input type="text" id="inp-name" maxlength="14" value="${escapeHtml(saveData.playerName)}">
+    </div>
+    <button class="menu-btn btn-play" id="m-play">▶ Играть (${mode === '1P' ? '1P' : '2P'})</button>
+    <button class="menu-btn btn-ranked" id="m-ranked">🏆 Соревновательный ОНЛАЙН (Поиск матча)</button>
+    <button class="menu-btn btn-newyear" id="m-newyear">🎄 Новогодний режим (Пряники + Снег)</button>
+    <button class="menu-btn btn-zombie" id="m-zombie">🧟 Зомби-режим (Консервы + Пистолет)</button>
+    <button class="menu-btn btn-online" id="m-online">🌐 Онлайн с друзьями (Комната + Чат)</button>
+    <button class="menu-btn btn-session" id="m-session">⏱ Сессия: ${sess.name}</button>
+    <button class="menu-btn btn-mode" id="m-mode">${modeLabel}</button>
+    <button class="menu-btn btn-diff" id="m-diff">Сложность: ${difficulty}</button>
+    <button class="menu-btn btn-shop" id="m-shop">🎨 Скины (${saveData.coins} очк. | ${Object.keys(SKINS).length} шт.)</button>
+    <button class="menu-btn btn-upg" id="m-upg">⚡ Улучшения (${Object.keys(UPGRADES).length} шт.)</button>
+    <button class="menu-btn btn-codes" id="m-codes">🎁 Коды</button>
+    <button class="menu-btn btn-lead" id="m-lead">🏆 Таблица лидеров</button>
+    <div class="hint">Полное разрешение на ПК, планшетах и телефонах • Умные НПС</div>
+  `);
+
+  const saveName = () => {
+    const v = document.getElementById('inp-name').value.trim();
+    if (v) { saveData.playerName = v.slice(0, 14); persistSave(saveData); }
+  };
+
+  document.getElementById('m-play').onclick = () => { saveName(); sound.startMusic(); startLocalGame(); };
+  document.getElementById('m-ranked').onclick = () => { saveName(); sound.startMusic(); startRankedMatchmaking(); };
+  document.getElementById('m-newyear').onclick = () => { saveName(); startNewYearGame(); };
+  document.getElementById('m-zombie').onclick = () => { saveName(); sound.startMusic(); startZombieGame(); };
+  document.getElementById('m-online').onclick = () => { saveName(); sound.startMusic(); showOnlineMenu(); };
+  document.getElementById('m-session').onclick = () => { saveName(); sessionIdx = (sessionIdx + 1) % SESSIONS.length; showMenu(); };
+  document.getElementById('m-mode').onclick = () => { saveName(); mode = mode === '1P' ? '2P' : '1P'; showMenu(); };
+  document.getElementById('m-diff').onclick = () => {
+    saveName();
+    const keys = Object.keys(DIFFICULTIES);
+    difficulty = keys[(keys.indexOf(difficulty) + 1) % keys.length];
+    showMenu();
+  };
+  document.getElementById('m-shop').onclick = () => { saveName(); showShop(); };
+  document.getElementById('m-upg').onclick = () => { saveName(); showUpgrades(); };
+  document.getElementById('m-codes').onclick = () => { saveName(); showCodes(); };
+  document.getElementById('m-lead').onclick = () => { saveName(); showLeaderboard(); };
+  updateHUD();
+}
+
+function showCodes(statusText = '', statusType = '') {
+  const usedList = saveData.usedCodes || [];
+  const usedHtml = usedList.length
+    ? `<div class="hint" style="margin-top:10px;">Активированные коды: <b>${usedList.map(escapeHtml).join(', ')}</b></div>`
+    : `<div class="hint" style="margin-top:10px;">Введите секретный код, чтобы получить бонусные очки или редкий скин.</div>`;
+
+  showOverlay(`
+    <h2 style="color:#f48fb1">🎁 ПРОМОКОДЫ</h2>
+    <div class="sub-coins">Ваши очки: ${saveData.coins}</div>
+    <div class="input-row">
+      <input type="text" id="inp-promo" maxlength="16" placeholder="Введите код..." style="width:185px;font-weight:700;letter-spacing:2px;">
+      <button class="item-btn btn-play" id="btn-redeem" style="padding:9px 14px;font-size:14px;">Активировать</button>
+    </div>
+    <div id="promo-status" class="status-msg ${statusType}">${escapeHtml(statusText)}</div>
+    ${usedHtml}
+    <button class="menu-btn btn-back" id="c-back">← Назад в меню</button>
+  `);
+
+  const redeem = () => {
+    const raw = document.getElementById('inp-promo').value.trim();
+    if (!raw) { showCodes('Введите код в поле выше.', 'err'); return; }
+    const reward = PROMO_CODES[raw];
+    if (!reward) { showCodes('Неверный код! Проверьте цифры и попробуйте снова.', 'err'); return; }
+    if (saveData.usedCodes.includes(raw)) { showCodes(`Код «${raw}» уже был активирован ранее.`, 'err'); return; }
+
+    saveData.usedCodes.push(raw);
+    if (reward.type === 'coins') {
+      saveData.coins += reward.amount;
+      persistSave(saveData);
+      updateHUD();
+      sound.sfxEat();
+      showCodes(`Успешно! Вы получили ${reward.label}!`, 'ok');
+    } else if (reward.type === 'skin') {
+      const sid = reward.skinId;
+      if (!saveData.unlockedSkins.includes(sid)) saveData.unlockedSkins.push(sid);
+      saveData.selectedSkin = sid;
+      persistSave(saveData);
+      updateHUD();
+      sound.sfxKill();
+      showCodes(`Успешно! Открыт и выбран ${reward.label}!`, 'ok');
+    }
+  };
+
+  document.getElementById('btn-redeem').onclick = redeem;
+  document.getElementById('inp-promo').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); redeem(); }
+  });
+  document.getElementById('c-back').onclick = showMenu;
+}
+
+function showShop() {
+  let rows = '';
+  for (const [id, sk] of Object.entries(SKINS)) {
+    const unlocked = saveData.unlockedSkins.includes(id);
+    const selected = saveData.selectedSkin === id;
+    let btnHtml = '';
+    if (selected) btnHtml = `<button class="item-btn btn-active" disabled>Выбран</button>`;
+    else if (unlocked) btnHtml = `<button class="item-btn btn-select" data-sel="${id}">Выбрать</button>`;
+    else btnHtml = `<button class="item-btn btn-buy" data-buy="${id}">Купить (${sk.price})</button>`;
+
+    const swatchBg = sk.accent === 'rainbow'
+      ? 'linear-gradient(90deg, #ff1744, #ffea00, #00e676, #00e5ff, #d500f9)'
+      : `linear-gradient(90deg, ${sk.body1}, ${sk.head})`;
+
+    rows += `
+      <div class="item-row">
+        <div class="item-left">
+          <div class="swatch" style="background:${swatchBg};border-color:${sk.outline}"></div>
+          <div class="item-title">${sk.name}</div>
+        </div>
+        ${btnHtml}
+      </div>`;
+  }
+  showOverlay(`
+    <h2>🎨 МАГАЗИН СКИНОВ</h2>
+    <div class="sub-coins">Ваши очки: ${saveData.coins}</div>
+    ${rows}
+    <button class="menu-btn btn-back" id="s-back">← Назад в меню</button>
+  `);
+  document.getElementById('s-back').onclick = showMenu;
+  panel.querySelectorAll('[data-sel]').forEach(b => b.onclick = () => {
+    saveData.selectedSkin = b.dataset.sel;
+    persistSave(saveData);
+    showShop();
+  });
+  panel.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => {
+    const id = b.dataset.buy;
+    const price = SKINS[id].price;
+    if (saveData.coins >= price) {
+      saveData.coins -= price;
+      saveData.unlockedSkins.push(id);
+      saveData.selectedSkin = id;
+      persistSave(saveData);
+      showShop();
+    } else {
+      alert(`Недостаточно очков! Нужно ещё ${price - saveData.coins}.`);
+    }
+  });
+}
+
+function showUpgrades() {
+  let rows = '';
+  for (const [id, u] of Object.entries(UPGRADES)) {
+    const lvl = saveData.upgrades[id] || 0;
+    const btnHtml = lvl >= 3
+      ? `<button class="item-btn btn-active" disabled>МАКС.</button>`
+      : `<button class="item-btn btn-select" data-upg="${id}">Улучш. (${u.prices[lvl]})</button>`;
+    rows += `
+      <div class="item-row">
+        <div>
+          <div class="item-title">${u.name} [Ур. ${lvl}/3]</div>
+          <div class="item-desc">${u.desc}</div>
+        </div>
+        ${btnHtml}
+      </div>`;
+  }
+  showOverlay(`
+    <h2 style="color:#4fc3f7">⚡ УЛУЧШЕНИЯ ЧЕРВЯ</h2>
+    <div class="sub-coins">Ваши очки: ${saveData.coins}</div>
+    ${rows}
+    <button class="menu-btn btn-back" id="u-back">← Назад в меню</button>
+  `);
+  document.getElementById('u-back').onclick = showMenu;
+  panel.querySelectorAll('[data-upg]').forEach(b => b.onclick = () => {
+    const id = b.dataset.upg;
+    const lvl = saveData.upgrades[id] || 0;
+    const price = UPGRADES[id].prices[lvl];
+    if (saveData.coins >= price) {
+      saveData.coins -= price;
+      saveData.upgrades[id] = lvl + 1;
+      persistSave(saveData);
+      showUpgrades();
+    } else {
+      alert(`Недостаточно очков! Нужно ещё ${price - saveData.coins}.`);
+    }
+  });
+}
+
+function showLeaderboard() {
+  const rank = getRankInfo(saveData.mmr);
+  let rows = '';
+  if (!saveData.leaderboard.length) {
+    rows = `<div style="color:#aaa;margin:18px 0;">Пока нет рекордов. Сыграйте первую партию!</div>`;
+  } else {
+    saveData.leaderboard.slice(0, 10).forEach((e, i) => {
+      const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i + 1}.`;
+      rows += `
+        <div class="lb-row ${i === 0 ? 'top1' : ''}">
+          <span>${medal} ${escapeHtml(e.name)}</span>
+          <span>${e.score} очк. [${escapeHtml(e.session || 'Беск.')}]</span>
+        </div>`;
+    });
+  }
+  showOverlay(`
+    <h2 style="color:#ffb74d">🏆 ТАБЛИЦА ЛИДЕРОВ</h2>
+    <div class="rank-pill">Ваш ранг: ${rank.name} (${saveData.mmr} 🏆)</div>
+    ${rows}
+    <button class="menu-btn btn-back" id="l-back">← Назад в меню</button>
+  `);
+  document.getElementById('l-back').onclick = showMenu;
+}
+
+// ==================== ОНЛАЙН + ОНЛАЙН-СОРЕВНОВАТЕЛЬНЫЙ МАТЧМЕЙКИНГ ====================
+function topicHostIn(code) { return `snake_pro_v12/${code}/in`; }
+function topicHostOut(code) { return `snake_pro_v12/${code}/out`; }
+
+function clearMMTimers() {
+  if (mmSearchTimer) { clearTimeout(mmSearchTimer); mmSearchTimer = null; }
+  if (mmAdvertiseTimer) { clearInterval(mmAdvertiseTimer); mmAdvertiseTimer = null; }
+  if (mmCountdownTimer) { clearInterval(mmCountdownTimer); mmCountdownTimer = null; }
+}
+
+function disconnectOnline() {
+  clearMMTimers();
+  if (joinTimeout) { clearTimeout(joinTimeout); joinTimeout = null; }
+  if (hostHeartbeat) { clearInterval(hostHeartbeat); hostHeartbeat = null; }
+  if (clientHeartbeat) { clearInterval(clientHeartbeat); clientHeartbeat = null; }
+  if (mqttClient) {
+    try {
+      if (mode === 'ONLINE_CLIENT' && roomCode) {
+        mqttClient.publish(topicHostIn(roomCode), JSON.stringify({ t: 'leave', id: myClientId }), { qos: 0 });
+      } else if (mode === 'ONLINE_HOST' && roomCode) {
+        mqttClient.publish(topicHostOut(roomCode), JSON.stringify({ t: 'closed' }), { qos: 0 });
+      }
+      mqttClient.end(true);
+    } catch (e) {}
+    mqttClient = null;
+  }
+  hostPeers.clear();
+  clientState = null;
+  clientFoods = [];
+  clientEntityCache.clear();
+  lobbyPlayers = [];
+  roomCode = '';
+  lastSentInputKey = '';
+  isRankedOnline = false;
+  resetChat();
+}
+
+function connectMqtt(onReady, onFail, brokerIdx = 0) {
+  if (typeof mqtt === 'undefined') {
+    onFail('Библиотека онлайн-связи не загрузилась (проверьте интернет).');
+    return;
+  }
+  const url = MQTT_BROKERS[brokerIdx];
+  let settled = false;
+  const client = mqtt.connect(url, {
+    clientId: 'sp12_' + Math.random().toString(16).slice(2, 10),
+    clean: true,
+    keepalive: 20,
+    connectTimeout: 5500,
+    reconnectPeriod: 0
+  });
+
+  const failFallback = () => {
+    if (settled) return;
+    settled = true;
+    try { client.end(true); } catch (e) {}
+    if (brokerIdx + 1 < MQTT_BROKERS.length) {
+      connectMqtt(onReady, onFail, brokerIdx + 1);
+    } else {
+      onFail('Не удалось подключиться к онлайн-серверу. Проверьте интернет.');
+    }
+  };
+
+  const timer = setTimeout(failFallback, 6000);
+  client.on('connect', () => {
+    if (settled) return;
+    settled = true;
+    clearTimeout(timer);
+    mqttClient = client;
+    onReady(client);
+  });
+  client.on('error', failFallback);
+}
+
+// Соревновательный ОНЛАЙН матчмейкинг!
+function startRankedMatchmaking() {
+  disconnectOnline();
+  isRankedOnline = true;
+  const rank = getRankInfo(saveData.mmr);
+
+  showOverlay(`
+    <h2 style="color:#ffd54f">🏆 ПОИСК ОНЛАЙН-МАТЧА</h2>
+    <div class="rank-pill">${rank.name} • ${saveData.mmr} 🏆</div>
+    <div id="mm-status" class="status-msg">Подключение к рейтинговому серверу...</div>
+    <div class="hint">Ищем реальных игроков онлайн. Недостающие места заполнят умные боты.</div>
+    <button class="menu-btn btn-danger" id="mm-cancel" style="margin-top:12px;">Отмена</button>
+  `);
+  document.getElementById('mm-cancel').onclick = () => { disconnectOnline(); showMenu(); };
+
+  connectMqtt((client) => {
+    const stEl = document.getElementById('mm-status');
+    if (stEl) stEl.textContent = 'Поиск открытых соревновательных матчей...';
+
+    let foundRoom = false;
+    client.subscribe(RANKED_MM_TOPIC, { qos: 0 });
+
+    const onMMMessage = (topic, payload) => {
+      if (topic !== RANKED_MM_TOPIC || foundRoom) return;
+      let msg;
+      try { msg = JSON.parse(payload.toString()); } catch (e) { return; }
+      if (msg.t === 'open_ranked' && msg.code && msg.hostId !== myClientId && (msg.count || 1) < 4) {
+        foundRoom = true;
+        clearMMTimers();
+        client.off('message', onMMMessage);
+        client.unsubscribe(RANKED_MM_TOPIC);
+        joinRankedRoomExisting(client, msg.code);
+      }
+    };
+    client.on('message', onMMMessage);
+
+    // Через 3.2 секунды, если никто не хостит, сами становимся хостом и ждём игроков 7 секунд
+    mmSearchTimer = setTimeout(() => {
+      if (foundRoom) return;
+      foundRoom = true;
+      client.off('message', onMMMessage);
+      client.unsubscribe(RANKED_MM_TOPIC);
+      becomeRankedHost(client);
+    }, 3200);
+  }, () => {
+    // Если нет интернета — запускаем оффлайн-соревновательный с умными ботами
+    isRankedOnline = false;
+    startRankedOfflineGame();
+  });
+}
+
+function becomeRankedHost(client) {
+  mode = 'ONLINE_HOST';
+  isRankedOnline = true;
+  roomCode = 'R' + Math.floor(1000 + Math.random() * 9000);
+  hostPeers.clear();
+  resetChat();
+  appendChatMessage('', `Рейтинговое лобби ${roomCode} создано. Ждём соперников...`, true);
+
+  client.subscribe(topicHostIn(roomCode), { qos: 0 });
+  client.on('message', (topic, payload) => {
+    if (topic !== topicHostIn(roomCode)) return;
+    try { handleHostMessage(JSON.parse(payload.toString())); } catch (e) {}
+  });
+
+  // Объявляем комнату в общий канал матчмейкинга каждые 1.2 сек
+  const advertise = () => {
+    if (running || mode !== 'ONLINE_HOST') return;
+    try {
+      client.publish(RANKED_MM_TOPIC, JSON.stringify({
+        t: 'open_ranked',
+        code: roomCode,
+        hostId: myClientId,
+        count: 1 + hostPeers.size
+      }), { qos: 0 });
+    } catch (e) {}
+  };
+  advertise();
+  mmAdvertiseTimer = setInterval(advertise, 1200);
+
+  mmCountdownSec = 7;
+  renderRankedHostLobby();
+  mmCountdownTimer = setInterval(() => {
+    mmCountdownSec--;
+    if (mmCountdownSec <= 0 || hostPeers.size >= 3) {
+      clearMMTimers();
+      startOnlineHostGame();
+    } else {
+      renderRankedHostLobby();
+    }
+  }, 1000);
+}
+
+function renderRankedHostLobby() {
+  const list = getLobbyList();
+  const playersHtml = list.map(p => `
+    <div class="lobby-player">
+      <span>🏆 ${escapeHtml(p.name)}</span>
+      <span style="color:#ffd54f">${SKINS[p.skinId]?.name || 'Классика'}</span>
+    </div>
+  `).join('');
+
+  showOverlay(`
+    <h2 style="color:#ffd54f">🏆 СОРЕВНОВАТЕЛЬНЫЙ ОНЛАЙН</h2>
+    <div class="status-msg">Старт матча через ${mmCountdownSec} сек... (Игроков: ${list.length}/4)</div>
+    ${playersHtml}
+    <div class="hint">Пустые слоты автоматически заполнят умные боты.</div>
+    <button class="menu-btn btn-play" id="rm-start" style="margin-top:8px;">▶ Начать прямо сейчас</button>
+    <button class="menu-btn btn-online" id="rm-chat">💬 Чат лобби</button>
+    <button class="menu-btn btn-danger" id="rm-leave">Выйти</button>
+  `);
+  document.getElementById('rm-start').onclick = () => { clearMMTimers(); startOnlineHostGame(); };
+  document.getElementById('rm-chat').onclick = () => toggleChat(true);
+  document.getElementById('rm-leave').onclick = () => { disconnectOnline(); showMenu(); };
+}
+
+function joinRankedRoomExisting(client, code) {
+  mode = 'ONLINE_CLIENT';
+  isRankedOnline = true;
+  roomCode = code;
+  resetChat();
+  attachClientListeners(client, code);
+}
+
+function showOnlineMenu(statusMsg = '') {
+  disconnectOnline();
+  const mqttOk = typeof mqtt !== 'undefined';
+  showOverlay(`
+    <h2 style="color:#00e5ff">🌐 ОНЛАЙН (ПК + ПЛАНШЕТ + ТЕЛЕФОН)</h2>
+    <div class="hint" style="margin-top:0;margin-bottom:10px;">
+      Создайте комнату для друзей, общайтесь в чате и играйте вместе по Wi-Fi или 4G/5G!
+    </div>
+    ${!mqttOk ? '<div class="status-msg err">⚠ Нет подключения к интернету.</div>' : ''}
+    <button class="menu-btn btn-play" id="on-host" ${!mqttOk ? 'disabled' : ''}>➕ Создать комнату</button>
+    <div style="margin:10px 0 6px;color:#aaa;font-size:13px;">— или войти к другу —</div>
+    <div class="input-row">
+      <input type="text" id="inp-code" inputmode="numeric" maxlength="6" placeholder="Код (напр. 4829)" style="width:170px;font-weight:700;letter-spacing:2px;">
+      <button class="item-btn btn-select" id="on-join" ${!mqttOk ? 'disabled' : ''}>Войти</button>
+    </div>
+    <div id="on-status" class="status-msg">${escapeHtml(statusMsg)}</div>
+    <button class="menu-btn btn-back" id="on-back">← Назад в меню</button>
+  `);
+
+  document.getElementById('on-back').onclick = showMenu;
+  if (mqttOk) {
+    document.getElementById('on-host').onclick = createOnlineRoom;
+    document.getElementById('on-join').onclick = () => {
+      const code = document.getElementById('inp-code').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (code.length < 4) {
+        document.getElementById('on-status').textContent = 'Введите 4-значный код комнаты!';
+        return;
+      }
+      joinOnlineRoom(code);
+    };
+  }
+}
+
+function createOnlineRoom() {
+  const st = document.getElementById('on-status');
+  if (st) st.textContent = 'Подключение к серверу...';
+
+  isRankedOnline = false;
+  roomCode = String(Math.floor(1000 + Math.random() * 9000));
+  connectMqtt((client) => {
+    mode = 'ONLINE_HOST';
+    hostPeers.clear();
+    resetChat();
+    appendChatMessage('', `Комната ${roomCode} создана. Чат готов!`, true);
+    client.subscribe(topicHostIn(roomCode), { qos: 0 });
+    client.on('message', (topic, payload) => {
+      if (topic !== topicHostIn(roomCode)) return;
+      try { handleHostMessage(JSON.parse(payload.toString())); } catch (e) {}
+    });
+
+    hostHeartbeat = setInterval(() => {
+      const now = Date.now();
+      let changed = false;
+      for (const [cid, info] of hostPeers.entries()) {
+        if (now - info.lastSeen > 15000) {
+          hostPeers.delete(cid);
+          appendChatMessage('', `${info.name} отключился.`, true);
+          hostPublish({ t: 'sys', m: `${info.name} отключился.` });
+          changed = true;
+        }
+      }
+      if (changed && !running) {
+        broadcastLobby();
+        if (isRankedOnline) renderRankedHostLobby(); else renderHostLobby();
+      }
+    }, 3000);
+
+    renderHostLobby();
+  }, (errText) => showOnlineMenu(errText));
+}
+
+function hostPublish(obj) {
+  if (!mqttClient || !roomCode) return;
+  try { mqttClient.publish(topicHostOut(roomCode), JSON.stringify(obj), { qos: 0 }); } catch (e) {}
+}
+
+function handleHostMessage(msg) {
+  if (!msg || !msg.id) return;
+  const cid = msg.id;
+  if (msg.t === 'join') {
+    if (!hostPeers.has(cid) && hostPeers.size >= 3) {
+      hostPublish({ t: 'error', to: cid, text: 'Комната заполнена (макс. 4 игрока).' });
+      return;
+    }
+    const isNew = !hostPeers.has(cid);
+    const pname = String(msg.n || 'Игрок').slice(0, 14);
+    hostPeers.set(cid, {
+      name: pname,
+      skinId: SKINS[msg.sk] ? msg.sk : 'neon',
+      upgrades: msg.u || { magnet: 0, shield: 0, greed: 0, turbo: 0, hunter: 0, headstart: 0, slowbots: 0 },
+      dir: null,
+      dirQueue: [],
+      boosting: false,
+      lastSeen: Date.now()
+    });
+    if (isNew) {
+      appendChatMessage('', `${pname} вошёл в комнату.`, true);
+      hostPublish({ t: 'sys', m: `${pname} вошёл в комнату.` });
+    }
+    broadcastLobby();
+    if (!running) {
+      if (isRankedOnline) renderRankedHostLobby();
+      else renderHostLobby();
+    }
+  } else if (msg.t === 'leave') {
+    const info = hostPeers.get(cid);
+    if (hostPeers.delete(cid)) {
+      if (info) {
+        appendChatMessage('', `${info.name} вышел из комнаты.`, true);
+        hostPublish({ t: 'sys', m: `${info.name} вышел из комнаты.` });
+      }
+      if (!running) {
+        broadcastLobby();
+        if (isRankedOnline) renderRankedHostLobby(); else renderHostLobby();
+      }
+    }
+  } else if (msg.t === 'ping') {
+    const entry = hostPeers.get(cid);
+    if (entry) entry.lastSeen = Date.now();
+    if (msg.ts) hostPublish({ t: 'pong', to: cid, ts: msg.ts });
+  } else if (msg.t === 'in') {
+    const entry = hostPeers.get(cid);
+    if (entry) {
+      entry.lastSeen = Date.now();
+      if (msg.d) {
+        entry.dir = msg.d;
+        if (!entry.dirQueue) entry.dirQueue = [];
+        if (entry.dirQueue.length < 3 && entry.dirQueue[entry.dirQueue.length - 1] !== msg.d) {
+          entry.dirQueue.push(msg.d);
+        }
+      }
+      if (typeof msg.b === 'boolean') entry.boosting = msg.b;
+    }
+  } else if (msg.t === 'afk') {
+    const entry = hostPeers.get(cid);
+    if (entry) {
+      entry.lastSeen = Date.now();
+      entry.afk = !!msg.v;
+    }
+    const pl = players.find(x => x.id === cid);
+    if (pl) {
+      pl.afk = !!msg.v;
+      netDirty = true;
+    }
+  } else if (msg.t === 'chat') {
+    const entry = hostPeers.get(cid);
+    const author = entry ? entry.name : String(msg.n || 'Игрок').slice(0, 14);
+    const txt = String(msg.m || '').trim().slice(0, 100);
+    if (txt) {
+      appendChatMessage(author, txt);
+      hostPublish({ t: 'chat', n: author, m: txt });
+    }
+  }
+}
+
+function getLobbyList() {
+  const list = [{ id: myClientId, name: saveData.playerName + ' (Хост)', skinId: saveData.selectedSkin }];
+  for (const [cid, info] of hostPeers.entries()) {
+    list.push({ id: cid, name: info.name, skinId: info.skinId });
+  }
+  return list;
+}
+
+function broadcastLobby() {
+  hostPublish({ t: 'lobby', players: getLobbyList(), sessionIdx, difficulty, ranked: isRankedOnline, mapId: lobbyMapId });
+}
+
+function renderHostLobby() {
+  const list = getLobbyList();
+  const sess = SESSIONS[sessionIdx];
+  const playersHtml = list.map(p => `
+    <div class="lobby-player">
+      <span>🐍 ${escapeHtml(p.name)}</span>
+      <span style="color:#80deea">${SKINS[p.skinId]?.name || 'Классика'}</span>
+    </div>
+  `).join('');
+
+  showOverlay(`
+    <h2 style="color:#00e5ff">КОМНАТА СОЗДАНА</h2>
+    <div style="font-size:13px;color:#aaa;">Отправьте код друзьям:</div>
+    <div class="room-code-box">${roomCode}</div>
+    <div class="input-row" style="margin-bottom:8px;">
+      <button class="item-btn btn-select" id="lb-copy">📋 Копировать</button>
+      <button class="item-btn btn-online" id="lb-chat">💬 Открыть чат</button>
+    </div>
+    <div style="text-align:left;font-size:13.5px;color:#ccc;margin-bottom:4px;">Игроки (${list.length}/4):</div>
+    ${playersHtml}
+    <button class="menu-btn btn-session" id="lb-sess" style="margin-top:8px;">⏱ Сессия: ${sess.name}</button>
+    <button class="menu-btn btn-mode" id="lb-map">🗺️ Карта: ${getLobbyMapName(lobbyMapId)}</button>
+    <button class="menu-btn btn-diff" id="lb-diff">Сложность: ${difficulty}</button>
+    <button class="menu-btn btn-play" id="lb-start">▶ Начать онлайн-матч!</button>
+    <button class="menu-btn btn-danger" id="lb-leave">Закрыть комнату</button>
+  `);
+
+  document.getElementById('lb-copy').onclick = () => {
+    navigator.clipboard?.writeText(roomCode);
+    document.getElementById('lb-copy').textContent = '✅ Скопировано!';
+  };
+  document.getElementById('lb-chat').onclick = () => toggleChat(true);
+  document.getElementById('lb-sess').onclick = () => {
+    sessionIdx = (sessionIdx + 1) % SESSIONS.length;
+    broadcastLobby();
+    renderHostLobby();
+  };
+  document.getElementById('lb-map').onclick = () => {
+    const idx = LOBBY_MAP_OPTIONS.findIndex(m => m.id === lobbyMapId);
+    lobbyMapId = LOBBY_MAP_OPTIONS[(idx + 1) % LOBBY_MAP_OPTIONS.length].id;
+    broadcastLobby();
+    renderHostLobby();
+  };
+  document.getElementById('lb-diff').onclick = () => {
+    const keys = Object.keys(DIFFICULTIES);
+    difficulty = keys[(keys.indexOf(difficulty) + 1) % keys.length];
+    broadcastLobby();
+    renderHostLobby();
+  };
+  document.getElementById('lb-start').onclick = () => startOnlineHostGame();
+  document.getElementById('lb-leave').onclick = () => { disconnectOnline(); showMenu(); };
+}
+
+function joinOnlineRoom(code) {
+  const st = document.getElementById('on-status');
+  if (st) st.textContent = `Подключение к комнате ${code}...`;
+
+  isRankedOnline = false;
+  roomCode = code;
+  connectMqtt((client) => {
+    mode = 'ONLINE_CLIENT';
+    resetChat();
+    attachClientListeners(client, code);
+  }, (errText) => showOnlineMenu(errText));
+}
+
+function attachClientListeners(client, code) {
+  let joined = false;
+
+  client.subscribe(topicHostOut(code), { qos: 0 }, () => {
+    clientPublish({
+      t: 'join',
+      id: myClientId,
+      n: saveData.playerName,
+      sk: saveData.selectedSkin,
+      u: saveData.upgrades
+    });
+  });
+
+  joinTimeout = setTimeout(() => {
+    if (!joined) {
+      if (isRankedOnline) {
+        disconnectOnline();
+        startRankedOfflineGame();
+      } else {
+        showOnlineMenu(`Комната ${code} не отвечает. Проверьте код и убедитесь, что хост в лобби.`);
+      }
+    }
+  }, 6500);
+
+  clientHeartbeat = setInterval(() => {
+    if (mode === 'ONLINE_CLIENT') {
+      clientPublish({ t: 'ping', id: myClientId, ts: Date.now() });
+    }
+  }, 2500);
+
+  client.on('message', (topic, payload) => {
+    if (topic !== topicHostOut(code)) return;
+    let msg;
+    try { msg = JSON.parse(payload.toString()); } catch (e) { return; }
+    if (msg.to && msg.to !== myClientId) return;
+
+    if (msg.t === 'error') {
+      showOnlineMenu(msg.text || 'Ошибка входа в комнату.');
+    } else if (msg.t === 'closed') {
+      showOnlineMenu('Хост закрыл комнату.');
+    } else if (msg.t === 'lobby') {
+      joined = true;
+      if (joinTimeout) { clearTimeout(joinTimeout); joinTimeout = null; }
+      lobbyPlayers = msg.players || [];
+      sessionIdx = msg.sessionIdx || 0;
+      difficulty = msg.difficulty || 'Нормально';
+      isRankedOnline = !!msg.ranked;
+      lobbyMapId = msg.mapId || 'random';
+      running = false;
+      gameOver = false;
+      renderClientLobby();
+    } else if (msg.t === 'start') {
+      joined = true;
+      if (joinTimeout) { clearTimeout(joinTimeout); joinTimeout = null; }
+      isFestiveMatch = msg.m === 'newyear';
+      isRankedOnline = !!msg.rk;
+      currentMap = isFestiveMatch ? NEW_YEAR_MAP : (MAPS.find(m => m.id === msg.m) || MAPS[0]);
+      obstacles = buildObstacles(currentMap.id);
+      bgDirty = true;
+      clientEntityCache.clear();
+      clientFoods = [];
+      lastClientSeq = 0;
+      hudMap.textContent = 'Карта: ' + currentMap.name;
+      running = true;
+      paused = false;
+      gameOver = false;
+      endBanner = null;
+      lastSentInputKey = '';
+      toggleChat(false);
+      hideOverlay();
+    } else if (msg.t === 'pong') {
+      if (msg.ts) {
+        clientPingMs = Math.max(1, Date.now() - msg.ts);
+        hudPing.textContent = `📶 ${clientPingMs} мс`;
+        hudPing.style.color = clientPingMs < 90 ? '#69f0ae' : (clientPingMs < 180 ? '#ffd54f' : '#ff5252');
+      }
+    } else if (msg.t === 'st') {
+      if (msg.q && msg.q < lastClientSeq) return;
+      if (msg.q) lastClientSeq = msg.q;
+
+      const recvNow = performance.now();
+      clientState = msg;
+      if (msg.f) clientFoods = unpackBody(msg.f);
+
+      const activeIds = new Set();
+      const reconcile = (key, flatBody, dir, delay) => {
+        activeIds.add(key);
+        const nextBody = unpackBody(flatBody);
+        if (!nextBody.length) return;
+        const c = clientEntityCache.get(key);
+        const dl = delay || 150;
+        if (!c || !c.currBody.length) {
+          clientEntityCache.set(key, {
+            prevBody: nextBody, currBody: nextBody, dir: dir || 'Right',
+            stepAt: recvNow, delay: dl, predictedSteps: 0, localNextDir: null
+          });
+          return;
+        }
+
+        const [nx, ny] = nextBody[0];
+        const [cx, cy] = c.currBody[0];
+        const [px, py] = c.prevBody[0] || [cx, cy];
+
+        // Случай 1: наш клиентский прогноз ТОЧНО совпал с хостом — не сбрасываем таймер (0 рывков!)
+        if (nx === cx && ny === cy) {
+          c.currBody = nextBody;
+          c.dir = dir || c.dir;
+          c.delay = dl;
+          c.predictedSteps = 0;
+          return;
+        }
+        // Случай 2: мы уже плавно предсказали на 1 шаг вперёд по тому же направлению — не откатываем назад!
+        if (nx === px && ny === py && c.dir === dir && c.predictedSteps <= 2) {
+          c.delay = dl;
+          c.predictedSteps = Math.max(0, c.predictedSteps - 1);
+          return;
+        }
+        // Случай 3: змейка повернула — плавно переходим от текущей визуальной точки без телепорта
+        const curAlpha = Math.min(1, Math.max(0, (recvNow - c.stepAt) / (c.delay || 150)));
+        const visualNow = interpolateBody(c.prevBody, c.currBody, curAlpha);
+        c.prevBody = visualNow;
+        c.currBody = nextBody;
+        c.dir = dir || c.dir;
+        c.stepAt = recvNow;
+        c.delay = dl;
+        c.predictedSteps = 0;
+      };
+
+      for (const p of (msg.p || [])) { if (p.a) reconcile('p_' + p.i, p.b, p.d, p.dl); }
+      for (const b of (msg.bt || [])) { reconcile('b_' + b.x, b.b, b.d, b.dl); }
+      for (const k of clientEntityCache.keys()) { if (!activeIds.has(k)) clientEntityCache.delete(k); }
+
+      if (msg.eb) {
+        endBanner = msg.eb;
+        gameOver = true;
+        running = false;
+        syncControlsVisibility();
+      }
+      updateHUD();
+    } else if (msg.t === 'coins') {
+      saveData.coins = Math.max(0, saveData.coins + (msg.d || 0));
+      persistSave(saveData);
+      updateHUD();
+    } else if (msg.t === 'mmr') {
+      saveData.mmr = Math.max(0, saveData.mmr + (msg.d || 0));
+      persistSave(saveData);
+    } else if (msg.t === 'sfx') {
+      if (msg.n === 'eat') sound.sfxEat();
+      else if (msg.n === 'kill') sound.sfxKill();
+      else if (msg.n === 'shield') sound.sfxShield();
+      else if (msg.n === 'over') sound.sfxGameOver();
+    } else if (msg.t === 'chat') {
+      appendChatMessage(msg.n || 'Игрок', msg.m || '');
+    } else if (msg.t === 'sys') {
+      appendChatMessage('', msg.m || '', true);
+    }
+  });
+}
+
+function clientPublish(obj) {
+  if (!mqttClient || !roomCode) return;
+  try { mqttClient.publish(topicHostIn(roomCode), JSON.stringify(obj), { qos: 0 }); } catch (e) {}
+}
+
+function sendClientInput(dir, boosting) {
+  if (mode !== 'ONLINE_CLIENT') return;
+  if (dir) {
+    const me = clientEntityCache.get('p_' + myClientId);
+    if (me && OPPOSITES[dir] !== me.dir) me.localNextDir = dir;
+  }
+  const key = `${dir || ''}_${boosting ? 1 : 0}`;
+  if (key === lastSentInputKey) return;
+  lastSentInputKey = key;
+  const payload = { t: 'in', id: myClientId, b: !!boosting };
+  if (dir) payload.d = dir;
+  clientPublish(payload);
+}
+
+function advanceClientPrediction(c, now) {
+  const dl = Math.max(36, c.delay || 160);
+  while (now - c.stepAt >= dl && c.predictedSteps < 3 && !gameOver) {
+    const nextDir = (c.localNextDir && OPPOSITES[c.localNextDir] !== c.dir) ? c.localNextDir : c.dir;
+    let [hx, hy] = c.currBody[0];
+    if (nextDir === 'Up') hy -= CELL;
+    else if (nextDir === 'Down') hy += CELL;
+    else if (nextDir === 'Left') hx -= CELL;
+    else if (nextDir === 'Right') hx += CELL;
+
+    if (hx < 0 || hx >= WIDTH || hy < 0 || hy >= HEIGHT || obstacles.has(`${hx},${hy}`)) {
+      c.predictedSteps = 3;
+      break;
+    }
+
+    const nextBody = [[hx, hy]];
+    for (let i = 0; i < c.currBody.length - 1; i++) nextBody.push(c.currBody[i]);
+    c.prevBody = c.currBody;
+    c.currBody = nextBody;
+    c.dir = nextDir;
+    c.localNextDir = null;
+    c.stepAt += dl;
+    c.predictedSteps++;
+  }
+}
+
+function renderClientLobby() {
+  const sess = SESSIONS[sessionIdx] || SESSIONS[0];
+  const playersHtml = lobbyPlayers.map(p => `
+    <div class="lobby-player">
+      <span>${isRankedOnline ? '🏆' : '🐍'} ${escapeHtml(p.name)}</span>
+      <span style="color:#80deea">${SKINS[p.skinId]?.name || 'Классика'}</span>
+    </div>
+  `).join('');
+
+  showOverlay(`
+    <h2 style="color:${isRankedOnline ? '#ffd54f' : '#00e5ff'}">${isRankedOnline ? '🏆 СОРЕВНОВАТЕЛЬНЫЙ ОНЛАЙН' : 'КОМНАТА ' + roomCode}</h2>
+    <div class="status-msg">Вы в комнате! Ожидание старта от хоста...</div>
+    <button class="menu-btn btn-online" id="cl-chat" style="margin-bottom:8px;">💬 Открыть чат</button>
+    <div style="text-align:left;font-size:13.5px;color:#ccc;margin-bottom:4px;">Игроки (${lobbyPlayers.length}/4):</div>
+    ${playersHtml}
+    <div class="hint" style="margin-top:8px;">
+      ${isRankedOnline ? 'Рейтинговый матч на 90 секунд!' : `Сессия: <b>${sess.name}</b> | Сложность: <b>${difficulty}</b><br>Карта: <b>${getLobbyMapName(lobbyMapId)}</b>`}
+    </div>
+    <button class="menu-btn btn-danger" id="cl-leave" style="margin-top:10px;">Выйти из комнаты</button>
+  `);
+  document.getElementById('cl-chat').onclick = () => toggleChat(true);
+  document.getElementById('cl-leave').onclick = () => { disconnectOnline(); showMenu(); };
+}
+
+// ==================== ЗАПУСК РЕЖИМОВ ====================
+function getSpawnPoint(idx, extraSegs = 0) {
+  const spawns = [
+    { x: 8, y: Math.floor(ROWS / 2), dir: 'Right' },
+    { x: COLS - 9, y: Math.floor(ROWS / 2), dir: 'Left' },
+    { x: 8, y: 6, dir: 'Right' },
+    { x: COLS - 9, y: ROWS - 7, dir: 'Left' },
+    { x: COLS - 9, y: 6, dir: 'Left' },
+    { x: 8, y: ROWS - 7, dir: 'Right' }
+  ];
+  const s = spawns[idx % spawns.length];
+  const dx = s.dir === 'Right' ? -1 : 1;
+  const totalLen = 3 + extraSegs;
+  const body = [];
+  for (let i = 0; i < totalLen; i++) {
+    body.push([(s.x + dx * i) * CELL, s.y * CELL]);
+  }
+  return { dir: s.dir, body };
+}
+
+function makePlayerObj(id, name, spawnIdx, skinId, upgrades, now, isHost = false) {
+  const hs = (upgrades && upgrades.headstart) || 0;
+  const sp = getSpawnPoint(spawnIdx, hs);
+  return {
+    id, name,
+    body: sp.body, prevBody: cloneBody(sp.body),
+    dir: sp.dir, nextDir: sp.dir,
+    skinId,
+    upgrades: upgrades || {},
+    score: hs * 2,
+    kills: 0,
+    alive: true,
+    afk: false,
+    shields: (upgrades && upgrades.shield) || 0,
+    invulnUntil: 0, boosting: false, boostTimer: 0, lastStep: now,
+    isHost
+  };
+}
+
+function makeBotObj(idx, now, festive = false) {
+  const sp = getSpawnPoint(idx + 2, 0);
+  const festiveSkins = [SKINS.santa, SKINS.snowman, SKINS.xmas_tree, SKINS.ice];
+  return {
+    name: BOT_NAMES[idx % BOT_NAMES.length],
+    body: sp.body,
+    prevBody: cloneBody(sp.body),
+    dir: sp.dir,
+    skin: festive ? festiveSkins[idx % festiveSkins.length] : BOT_SKINS[idx % BOT_SKINS.length],
+    score: 0,
+    lastStep: now
+  };
+}
+
+function startLocalGame() {
+  isFestiveMatch = false;
+  isRankedOnline = false;
+  initMatchCommon(MAPS[Math.floor(Math.random() * MAPS.length)], SESSIONS[sessionIdx].type === 'timed' ? SESSIONS[sessionIdx].value : 0);
+  const now = performance.now();
+
+  players = [makePlayerObj('p1', saveData.playerName, 0, saveData.selectedSkin, saveData.upgrades, now)];
+  bots = [];
+  if (mode === '2P') {
+    const p2Skin = saveData.selectedSkin !== 'neon' ? 'neon' : 'lava';
+    players.push(makePlayerObj('p2', 'Игрок 2', 1, p2Skin, saveData.upgrades, now));
+  } else {
+    bots = [makeBotObj(0, now), makeBotObj(1, now), makeBotObj(2, now)];
+    maybeSpawnBoss(now, false);
+  }
+
+  camX = players[0].body[0][0];
+  camY = players[0].body[0][1];
+  spawnFoods();
+  updateHUD();
+}
+
+function startRankedOfflineGame() {
+  mode = 'RANKED';
+  isRankedOnline = false;
+  isFestiveMatch = false;
+  initMatchCommon(MAPS[Math.floor(Math.random() * MAPS.length)], 90);
+  const now = performance.now();
+
+  players = [makePlayerObj('p1', saveData.playerName, 0, saveData.selectedSkin, saveData.upgrades, now)];
+  bots = [makeBotObj(0, now), makeBotObj(1, now), makeBotObj(2, now), makeBotObj(3, now)];
+  maybeSpawnBoss(now, false);
+
+  camX = players[0].body[0][0];
+  camY = players[0].body[0][1];
+  spawnFoods();
+  updateHUD();
+}
+
+function startNewYearGame() {
+  mode = 'NEWYEAR';
+  isRankedOnline = false;
+  isFestiveMatch = true;
+  const festiveIndices = TRACKS.map((t, i) => t.festive ? i : -1).filter(i => i >= 0);
+  if (festiveIndices.length) {
+    sound.trackIdx = festiveIndices[Math.floor(Math.random() * festiveIndices.length)];
+    btnTrack.textContent = '🎵 ' + TRACKS[sound.trackIdx].name;
+    if (sound.enabled) sound.startMusic();
+  }
+
+  const sess = SESSIONS[sessionIdx];
+  initMatchCommon(NEW_YEAR_MAP, sess.type === 'timed' ? sess.value : 0);
+  const now = performance.now();
+
+  players = [makePlayerObj('p1', saveData.playerName, 0, saveData.selectedSkin, saveData.upgrades, now)];
+  bots = [makeBotObj(0, now, true), makeBotObj(1, now, true), makeBotObj(2, now, true)];
+  maybeSpawnBoss(now, false);
+
+  camX = players[0].body[0][0];
+  camY = players[0].body[0][1];
+  spawnFoods();
+  updateHUD();
+}
+
+function startZombieGame() {
+  mode = 'ZOMBIE';
+  isRankedOnline = false;
+  isFestiveMatch = false;
+  isZombieMatch = true;
+  bullets = [];
+  lastShotAt = 0;
+
+  const sess = SESSIONS[sessionIdx];
+  initMatchCommon(ZOMBIE_MAP, sess.type === 'timed' ? sess.value : 0);
+  const now = performance.now();
+
+  players = [makePlayerObj('p1', saveData.playerName, 0, saveData.selectedSkin, saveData.upgrades, now)];
+  bots = [
+    makeZombieBot(0, now),
+    makeZombieBot(1, now),
+    makeZombieBot(2, now),
+    makeZombieBot(3, now)
+  ];
+  maybeSpawnBoss(now, true);
+
+  camX = players[0].body[0][0];
+  camY = players[0].body[0][1];
+  spawnFoods();
+  updateHUD();
+  if ((saveData.upgrades.pistol || 0) > 0) {
+    showKillToast('🔫 Пистолет готов! Пробел или кнопка ОГОНЬ — стрелять');
+  } else {
+    showKillToast('☣️ Убегай от зомби! Купи 🔫 Пистолет в Улучшениях');
+  }
+}
+
+function makeZombieBot(idx, now) {
+  const sp = getSpawnPoint(idx + 1, 1);
+  return {
+    name: 'Зомби-' + (idx + 1),
+    body: sp.body,
+    prevBody: cloneBody(sp.body),
+    dir: sp.dir,
+    skin: ZOMBIE_BOT_SKINS[idx % ZOMBIE_BOT_SKINS.length],
+    score: 0,
+    isZombie: true,
+    lastStep: now
+  };
+}
+
+function maybeSpawnBoss(now, isZombie = false) {
+  if (Math.random() >= 0.40) return false; // 40% вероятность появления Босса-червяка
+  const occ = allOccupiedSet();
+  let startX = Math.floor(COLS / 2);
+  let startY = 4;
+  // Ищем безопасную горизонтальную полосу для длинного босса
+  for (let tryY of [4, ROWS - 5, 6, ROWS - 7, Math.floor(ROWS / 2)]) {
+    let ok = true;
+    for (let dx = 0; dx < 12; dx++) {
+      if (occ.has(`${(startX - dx) * CELL},${tryY * CELL}`)) { ok = false; break; }
+    }
+    if (ok) { startY = tryY; break; }
+  }
+  const body = [];
+  for (let i = 0; i < 11; i++) {
+    body.push([((startX - i + COLS) % COLS) * CELL, startY * CELL]);
+  }
+  bots.push({
+    name: isZombie ? '👑 ЗОМБИ-БОСС' : '👑 БОСС-ЧЕРВЯК',
+    body,
+    prevBody: cloneBody(body),
+    dir: 'Right',
+    skin: BOSS_SKIN,
+    score: 10,
+    isZombie,
+    isBoss: true,
+    hp: 5,
+    maxHp: 5,
+    lastStep: now
+  });
+  sound.sfxBoss();
+  showKillToast('⚠️ ПОЯВИЛСЯ БОСС-ЧЕРВЯК! Убей его за мега-награду!');
+  return true;
+}
+
+function firePistol() {
+  if (mode !== 'ZOMBIE' || !running || paused || gameOver) return;
+  const p = players[0];
+  if (!p || !p.alive) return;
+  const pistolLvl = (saveData.upgrades.pistol || 0);
+  if (pistolLvl <= 0) return;
+  const rapidLvl = (saveData.upgrades.rapidfire || 0);
+  const cooldown = Math.max(160, 520 - rapidLvl * 110 - (pistolLvl - 1) * 60);
+  const now = performance.now();
+  if (now - lastShotAt < cooldown) return;
+  lastShotAt = now;
+
+  const [hx, hy] = p.body[0];
+  const spd = 620;
+  let vx = 0, vy = 0;
+  if (p.dir === 'Right') vx = spd;
+  else if (p.dir === 'Left') vx = -spd;
+  else if (p.dir === 'Up') vy = -spd;
+  else vy = spd;
+
+  bullets.push({ x: hx + CELL / 2, y: hy + CELL / 2, vx, vy, pierce: pistolLvl >= 3 ? 2 : 1 });
+  if (pistolLvl >= 2) {
+    // 2-й и 3-й уровень: дополнительная пуля чуть позади для мощного залпа
+    bullets.push({ x: hx + CELL / 2 - vx * 0.03, y: hy + CELL / 2 - vy * 0.03, vx, vy, pierce: 1 });
+  }
+  sound.sfxShoot();
+  spawnParticles(hx + CELL / 2, hy + CELL / 2, '#ffeb3b', 4);
+}
+
+function updateAndDrawBullets(dtSec) {
+  if (!bullets.length) return;
+  ctx.fillStyle = '#ffeb3b';
+  for (let i = bullets.length - 1; i >= 0; i--) {
+    const b = bullets[i];
+    b.x += b.vx * dtSec;
+    b.y += b.vy * dtSec;
+
+    if (b.x < 0 || b.x >= WIDTH || b.y < 0 || b.y >= HEIGHT) {
+      bullets.splice(i, 1);
+      continue;
+    }
+    const gx = Math.floor(b.x / CELL) * CELL;
+    const gy = Math.floor(b.y / CELL) * CELL;
+    if (obstacles.has(`${gx},${gy}`)) {
+      spawnParticles(b.x, b.y, '#cfd8dc', 4);
+      bullets.splice(i, 1);
+      continue;
+    }
+
+    // Проверка попадания в зомби-червячка
+    let hitZombie = false;
+    for (let zi = bots.length - 1; zi >= 0; zi--) {
+      const z = bots[zi];
+      const hitRad = z.isBoss ? 19 : 14;
+      if (z.body.some(s => Math.abs(s[0] + CELL / 2 - b.x) < hitRad && Math.abs(s[1] + CELL / 2 - b.y) < hitRad)) {
+        if (z.isBoss && z.hp > 1) {
+          z.hp--;
+          spawnParticles(b.x, b.y, '#ffd54f', 10);
+          sound.sfxShield();
+          showKillToast(`👑 БОСС РАНЕН! Осталось HP: ${z.hp}/${z.maxHp}`);
+        } else {
+          dropFoodFromSnake(z.body, players[0], !!z.isBoss);
+          if (z.isBoss) {
+            bots.splice(zi, 1);
+          } else {
+            respawnBot(z);
+          }
+          spawnParticles(b.x, b.y, z.isBoss ? '#ffd54f' : '#76ff03', z.isBoss ? 24 : 12);
+        }
+        b.pierce--;
+        hitZombie = true;
+        break;
+      }
+    }
+    if (hitZombie && b.pierce <= 0) {
+      bullets.splice(i, 1);
+      continue;
+    }
+
+    // Отрисовка пули
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function startOnlineHostGame() {
+  clearMMTimers();
+  toggleChat(false);
+  isFestiveMatch = false;
+  const allMaps = isRankedOnline ? MAPS : [...MAPS, NEW_YEAR_MAP];
+  let chosenMap;
+  if (!isRankedOnline && lobbyMapId !== 'random') {
+    chosenMap = allMaps.find(m => m.id === lobbyMapId) || allMaps[0];
+  } else {
+    chosenMap = allMaps[Math.floor(Math.random() * allMaps.length)];
+  }
+  if (chosenMap.id === 'newyear') isFestiveMatch = true;
+
+  const timerVal = isRankedOnline ? 90 : (SESSIONS[sessionIdx].type === 'timed' ? SESSIONS[sessionIdx].value : 0);
+  initMatchCommon(chosenMap, timerVal);
+  const now = performance.now();
+
+  players = [makePlayerObj(myClientId, saveData.playerName, 0, saveData.selectedSkin, saveData.upgrades, now, true)];
+  let idx = 1;
+  for (const [cid, info] of hostPeers.entries()) {
+    const p = makePlayerObj(cid, info.name, idx++, info.skinId, info.upgrades, now, false);
+    info.dir = p.dir;
+    info.dirQueue = [];
+    info.boosting = false;
+    players.push(p);
+  }
+
+  bots = [];
+  if (isRankedOnline) {
+    // Добираем умными ботами до 4 участников в рейтинговом матче
+    const needBots = Math.max(1, 4 - players.length);
+    for (let i = 0; i < needBots; i++) bots.push(makeBotObj(i, now, false));
+  } else if (players.length === 1) {
+    bots.push(makeBotObj(0, now, isFestiveMatch));
+  }
+  maybeSpawnBoss(now, false);
+
+  camX = players[0].body[0][0];
+  camY = players[0].body[0][1];
+  spawnFoods();
+  hostPublish({ t: 'start', m: currentMap.id, rk: isRankedOnline });
+  updateHUD();
+}
+
+function initMatchCommon(mapObj, timerSec) {
+  currentMap = mapObj;
+  obstacles = buildObstacles(currentMap.id);
+  bgDirty = true;
+  foodsDirty = true;
+  netDirty = true;
+  netPacketSeq = 0;
+  hudMap.textContent = 'Карта: ' + currentMap.name;
+  sessionTimeLeft = timerSec;
+  foods = [];
+  particles = [];
+  pressedKeys.clear();
+  touchTurboActive = false;
+  btnTurbo.classList.remove('pressed');
+  killToast.classList.add('hidden');
+  running = true;
+  paused = false;
+  gameOver = false;
+  endBanner = null;
+  btnPause.textContent = 'Пауза';
+  lastFrameTime = performance.now();
+  hideOverlay();
+}
+
+function cloneBody(b) { return b.map(seg => [seg[0], seg[1]]); }
+
+function allOccupiedSet() {
+  const occ = new Set(obstacles);
+  for (const p of players) if (p.alive && !p.afk) for (const s of p.body) occ.add(`${s[0]},${s[1]}`);
+  for (const b of bots) for (const s of b.body) occ.add(`${s[0]},${s[1]}`);
+  return occ;
+}
+
+function spawnFoods() {
+  const occ = allOccupiedSet();
+  const fset = new Set(foods.map(f => `${f[0]},${f[1]}`));
+  let tries = 0;
+  while (foods.length < FOOD_COUNT && tries < 600) {
+    tries++;
+    const x = Math.floor(Math.random() * COLS) * CELL;
+    const y = Math.floor(Math.random() * ROWS) * CELL;
+    const k = `${x},${y}`;
+    if (!occ.has(k) && !fset.has(k)) {
+      foods.push([x, y]);
+      fset.add(k);
+      foodsDirty = true;
+    }
+  }
+}
+
+function dropFoodFromSnake(body, killerPlayer = null, isBossKill = false) {
+  const fset = new Set(foods.map(f => `${f[0]},${f[1]}`));
+  const hunterLvl = (killerPlayer && killerPlayer.upgrades && killerPlayer.upgrades.hunter) || 0;
+  const maxDrops = isBossKill ? Math.min(body.length, 11) : Math.min(body.length, 4 + hunterLvl * 2);
+  let dropped = 0;
+
+  for (let i = 0; i < body.length && dropped < maxDrops; i++) {
+    if (hunterLvl === 0 && i % 2 === 1 && body.length > 4) continue;
+    const [bx, by] = body[i];
+    const k = `${bx},${by}`;
+    if (bx >= 0 && bx < WIDTH && by >= 0 && by < HEIGHT && !obstacles.has(k) && !fset.has(k)) {
+      foods.push([bx, by]);
+      fset.add(k);
+      foodsDirty = true;
+      dropped++;
+      spawnParticles(bx + CELL / 2, by + CELL / 2, isFestiveMatch ? '#ffb74d' : '#ff5252', 4);
+    }
+  }
+
+  if (killerPlayer) {
+    killerPlayer.kills = (killerPlayer.kills || 0) + 1;
+    const bonusCoins = isBossKill ? (25 + hunterLvl * 10) : (2 + hunterLvl * 2);
+    if (killerPlayer.isHost || mode !== 'ONLINE_HOST') {
+      saveData.coins += bonusCoins;
+      persistSave(saveData);
+      sound.sfxKill();
+      const treat = isFestiveMatch ? 'пряники' : 'яблоки';
+      showKillToast(isBossKill ? `👑 БОСС ПОВЕРЖЕН! +${bonusCoins} очк. и гора еды!` : `⚔️ Враг уничтожен! +${bonusCoins} очк. и выпали ${treat}!`);
+    } else {
+      hostPublish({ t: 'coins', to: killerPlayer.id, d: bonusCoins });
+      hostPublish({ t: 'sfx', to: killerPlayer.id, n: 'kill' });
+    }
+    updateHUD();
+  }
+}
+
+function respawnBot(bot) {
+  const occ = allOccupiedSet();
+  for (let t = 0; t < 100; t++) {
+    const x = (3 + Math.floor(Math.random() * (COLS - 8))) * CELL;
+    const y = (3 + Math.floor(Math.random() * (ROWS - 6))) * CELL;
+    const body = [[x, y], [x + CELL, y], [x + CELL * 2, y]];
+    if (body.every(s => !occ.has(`${s[0]},${s[1]}`))) {
+      bot.body = body;
+      bot.prevBody = cloneBody(body);
+      bot.dir = 'Left';
+      return;
+    }
+  }
+}
+
+function entityDelayMs(score, boosting, isBot = false) {
+  const d = DIFFICULTIES[difficulty] || DIFFICULTIES['Нормально'];
+  let ms = Math.max(d.min, d.base - score * d.step);
+  if (boosting) ms = Math.max(34, Math.floor(ms * 0.52));
+  if (isBot && players[0]) {
+    const slowLvl = (players[0].upgrades && players[0].upgrades.slowbots) || 0;
+    if (slowLvl > 0) ms = Math.round(ms * (1 + slowLvl * 0.09));
+  }
+  return ms;
+}
+
+function togglePause() {
+  if (!running || gameOver || mode === 'ONLINE_HOST' || mode === 'ONLINE_CLIENT') return;
+  paused = !paused;
+  btnPause.textContent = paused ? 'Продолжить' : 'Пауза';
+  if (!paused) {
+    const now = performance.now();
+    lastFrameTime = now;
+    players.forEach(p => p.lastStep = now);
+    bots.forEach(b => b.lastStep = now);
+  }
+}
+
+// ==================== ВВОД С КЛАВИАТУРЫ ====================
+const OPPOSITES = { Up: 'Down', Down: 'Up', Left: 'Right', Right: 'Left' };
+const KEY_MAP_WASD = { KeyW: 'Up', KeyS: 'Down', KeyA: 'Left', KeyD: 'Right' };
+const KEY_MAP_ARR = { ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right' };
+
+window.addEventListener('keydown', (e) => {
+  const activeTag = document.activeElement ? document.activeElement.tagName : '';
+  if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
+
+  if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) {
+    e.preventDefault();
+  }
+  pressedKeys.add(e.code);
+
+  if (e.code === 'Escape' && running) { togglePause(); return; }
+  if (gameOver && (e.code === 'Space' || e.code === 'Enter')) {
+    restartCurrentMode();
+    return;
+  }
+  if (!running || paused) return;
+  if (mode === 'ZOMBIE' && (e.code === 'Space' || e.code === 'KeyF')) {
+    firePistol();
+    return;
+  }
+
+  if (mode === 'ONLINE_CLIENT') {
+    const nd = KEY_MAP_WASD[e.code] || KEY_MAP_ARR[e.code];
+    if (nd) sendClientInput(nd, isBoostWantedLocal());
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') sendClientInput(null, true);
+    return;
+  }
+
+  if (mode === '2P') {
+    const d1 = KEY_MAP_WASD[e.code];
+    const d2 = KEY_MAP_ARR[e.code];
+    if (d1 && players[0] && OPPOSITES[d1] !== players[0].dir) players[0].nextDir = d1;
+    if (d2 && players[1] && OPPOSITES[d2] !== players[1].dir) players[1].nextDir = d2;
+  } else {
+    const nd = KEY_MAP_WASD[e.code] || KEY_MAP_ARR[e.code];
+    const p1 = players[0];
+    if (p1 && nd && OPPOSITES[nd] !== p1.dir) p1.nextDir = nd;
+  }
+});
+
+window.addEventListener('keyup', (e) => {
+  pressedKeys.delete(e.code);
+  if (mode === 'ONLINE_CLIENT' && (e.code === 'ShiftLeft' || e.code === 'ShiftRight')) {
+    sendClientInput(null, isBoostWantedLocal());
+  }
+});
+
+// ==================== ЛОГИКА ШАГОВ И УМНЫЙ ИИ НПС ====================
+function updateBoosts(dtSec) {
+  for (const p of players) {
+    if (!p.alive || p.afk) { p.boosting = false; continue; }
+    let want = false;
+    if (mode === '2P') want = p.id === 'p1' ? (pressedKeys.has('ShiftLeft') || touchTurboActive) : pressedKeys.has('ShiftRight');
+    else if (mode === 'ONLINE_HOST') {
+      if (p.isHost) want = isBoostWantedLocal();
+      else {
+        const entry = hostPeers.get(p.id);
+        want = entry ? entry.boosting : false;
+      }
+    } else {
+      want = isBoostWantedLocal();
+    }
+
+    const turboLvl = (p.upgrades && p.upgrades.turbo) || 0;
+    const costInterval = 0.8 + turboLvl * 0.45;
+    const canAfford = (p.isHost || mode !== 'ONLINE_HOST') ? saveData.coins > 0 : true;
+
+    if (want && canAfford) {
+      p.boosting = true;
+      p.boostTimer += dtSec;
+      if (p.boostTimer >= costInterval) {
+        p.boostTimer -= costInterval;
+        if (p.isHost || mode !== 'ONLINE_HOST') {
+          saveData.coins = Math.max(0, saveData.coins - 1);
+          persistSave(saveData);
+        } else {
+          hostPublish({ t: 'coins', to: p.id, d: -1 });
+        }
+        updateHUD();
+      }
+    } else {
+      p.boosting = false;
+      p.boostTimer = 0;
+    }
+  }
+}
+
+function stepPlayer(p, now) {
+  if (mode === 'ONLINE_HOST' && !p.isHost) {
+    const entry = hostPeers.get(p.id);
+    if (entry) {
+      if (entry.dirQueue && entry.dirQueue.length) {
+        while (entry.dirQueue.length) {
+          const nd = entry.dirQueue.shift();
+          if (OPPOSITES[nd] !== p.dir && nd !== p.dir) {
+            p.nextDir = nd;
+            break;
+          }
+        }
+      } else if (entry.dir && OPPOSITES[entry.dir] !== p.dir) {
+        p.nextDir = entry.dir;
+      }
+    }
+  }
+
+  p.prevBody = cloneBody(p.body);
+  p.dir = p.nextDir;
+  let [hx, hy] = p.body[0];
+
+  if (p.dir === 'Up') hy -= CELL;
+  else if (p.dir === 'Down') hy += CELL;
+  else if (p.dir === 'Left') hx -= CELL;
+  else if (p.dir === 'Right') hx += CELL;
+
+  const out = hx < 0 || hx >= WIDTH || hy < 0 || hy >= HEIGHT;
+  const key = `${hx},${hy}`;
+
+  // Таран на Турбо или Щите убивает бота
+  for (let bi = bots.length - 1; bi >= 0; bi--) {
+    const b = bots[bi];
+    if (b.body[0][0] === hx && b.body[0][1] === hy && (p.boosting || now < p.invulnUntil)) {
+      dropFoodFromSnake(b.body, p, !!b.isBoss);
+      if (b.isBoss) bots.splice(bi, 1);
+      else respawnBot(b);
+      break;
+    }
+  }
+
+  let killer = null;
+  let hit = out || obstacles.has(key);
+  if (!hit) {
+    for (const op of players) {
+      if (!op.alive || op.afk) continue;
+      if (op.body.some(s => s[0] === hx && s[1] === hy)) {
+        hit = true;
+        if (op.id !== p.id) killer = op;
+        break;
+      }
+    }
+  }
+  if (!hit) {
+    for (const b of bots) {
+      if (b.body.some(s => s[0] === hx && s[1] === hy)) {
+        hit = true;
+        break;
+      }
+    }
+  }
+
+  if (hit) {
+    if (now < p.invulnUntil) {
+      hx = ((hx % WIDTH) + WIDTH) % WIDTH;
+      hy = ((hy % HEIGHT) + HEIGHT) % HEIGHT;
+    } else if (p.shields > 0) {
+      p.shields--;
+      p.invulnUntil = now + 1800;
+      hx = ((hx % WIDTH) + WIDTH) % WIDTH;
+      hy = ((hy % HEIGHT) + HEIGHT) % HEIGHT;
+      spawnParticles(hx + CELL / 2, hy + CELL / 2, '#40c4ff', 14);
+      notifySfx(p, 'shield');
+      updateHUD();
+    } else {
+      p.alive = false;
+      dropFoodFromSnake(p.body, killer);
+      notifySfx(p, 'over');
+      return;
+    }
+  }
+
+  p.body.unshift([hx, hy]);
+
+  const magLvl = (p.upgrades && p.upgrades.magnet) || 0;
+  let eatenIdx = foods.findIndex(f => f[0] === hx && f[1] === hy);
+  if (eatenIdx === -1 && magLvl > 0) {
+    const range = CELL * (magLvl >= 3 ? 2 : 1);
+    eatenIdx = foods.findIndex(f => Math.abs(f[0] - hx) <= range && Math.abs(f[1] - hy) <= range);
+  }
+
+  if (eatenIdx !== -1) {
+    const [fx, fy] = foods[eatenIdx];
+    foods.splice(eatenIdx, 1);
+    spawnParticles(fx + CELL / 2, fy + CELL / 2, isFestiveMatch ? '#ffb74d' : '#ff5252', 9);
+    p.score++;
+    const greedLvl = (p.upgrades && p.upgrades.greed) || 0;
+    const bonus = (greedLvl > 0 && Math.random() < greedLvl * 0.25) ? 2 : 1;
+    if (p.isHost || mode !== 'ONLINE_HOST') {
+      saveData.coins += bonus;
+      persistSave(saveData);
+    } else {
+      hostPublish({ t: 'coins', to: p.id, d: bonus });
+    }
+    notifySfx(p, 'eat');
+    updateHUD();
+    spawnFoods();
+  } else {
+    p.body.pop();
+  }
+}
+
+function notifySfx(p, name) {
+  if (p.isHost || mode !== 'ONLINE_HOST') {
+    if (name === 'eat') sound.sfxEat();
+    else if (name === 'kill') sound.sfxKill();
+    else if (name === 'shield') sound.sfxShield();
+    else if (name === 'over') sound.sfxGameOver();
+  } else {
+    hostPublish({ t: 'sfx', to: p.id, n: name });
+  }
+}
+
+// Быстрый BFS для оценки свободного пространства (чтобы НПС не заходили в тупики!)
+function measureFreeSpace(startX, startY, occ, limit = 24) {
+  const visited = new Set([`${startX},${startY}`]);
+  const queue = [[startX, startY]];
+  let count = 0;
+  const dirs = [[CELL,0],[-CELL,0],[0,CELL],[0,-CELL]];
+  while (queue.length && count < limit) {
+    const [cx, cy] = queue.shift();
+    count++;
+    for (const [dx, dy] of dirs) {
+      const nx = cx + dx, ny = cy + dy;
+      if (nx < 0 || nx >= WIDTH || ny < 0 || ny >= HEIGHT) continue;
+      const k = `${nx},${ny}`;
+      if (!visited.has(k) && !occ.has(k)) {
+        visited.add(k);
+        queue.push([nx, ny]);
+      }
+    }
+  }
+  return count;
+}
+
+// Умный ИИ НПС: избегает тупиков, оценивает угрозы, охотится за скоплениями еды
+function stepBot(bot) {
+  const occ = allOccupiedSet();
+  bot.prevBody = cloneBody(bot.body);
+  const [hx, hy] = bot.body[0];
+
+  // В зомби-режиме зомби-червячки преследуют игрока!
+  let target = [WIDTH / 2, HEIGHT / 2];
+  if (bot.isZombie && players[0] && players[0].alive) {
+    target = players[0].body[0];
+  } else if (foods.length) {
+    let bestVal = Infinity;
+    for (const f of foods) {
+      const dist = Math.abs(hx - f[0]) + Math.abs(hy - f[1]);
+      // Подсчёт соседей-яблок (например, выпавших из убитой змейки)
+      let cluster = 0;
+      for (const f2 of foods) {
+        if (Math.abs(f[0] - f2[0]) + Math.abs(f[1] - f2[1]) <= CELL * 3) cluster++;
+      }
+      const val = dist - cluster * 18;
+      if (val < bestVal) { bestVal = val; target = f; }
+    }
+  }
+
+  const moves = { Up: [0, -CELL], Down: [0, CELL], Left: [-CELL, 0], Right: [CELL, 0] };
+
+  // Оценка каждого доступного хода
+  const cands = [];
+  for (const [d, [dx, dy]] of Object.entries(moves)) {
+    if (OPPOSITES[d] === bot.dir) continue;
+    const nx = hx + dx, ny = hy + dy;
+    if (nx < 0 || nx >= WIDTH || ny < 0 || ny >= HEIGHT) continue;
+    if (occ.has(`${nx},${ny}`)) continue;
+
+    // 1. Проверка свободного пространства (BFS), чтобы не залезть в ловушку
+    const freeSpace = measureFreeSpace(nx, ny, occ, 22);
+
+    // 2. Штраф за опасную близость к головам игроков (особенно на Турбо)
+    let dangerPenalty = 0;
+    if (!bot.isZombie) for (const p of players) {
+      if (!p.alive || p.afk) continue;
+      const [phx, phy] = p.body[0];
+      const pd = Math.abs(nx - phx) + Math.abs(ny - phy);
+      if (pd <= CELL * 2) dangerPenalty += p.boosting ? 260 : 120;
+      else if (pd <= CELL * 4 && p.boosting) dangerPenalty += 60;
+    }
+
+    // 3. Небольшой штраф за движение вплотную к краю карты
+    const edgePenalty = (nx === 0 || nx === WIDTH - CELL || ny === 0 || ny === HEIGHT - CELL) ? 25 : 0;
+
+    // 4. Расстояние до цели (еды)
+    const distToFood = Math.abs(nx - target[0]) + Math.abs(ny - target[1]);
+
+    // 5. Главный приоритет — выжить (freeSpace), затем еда
+    const trapPenalty = freeSpace < 10 ? (10 - freeSpace) * 95 : 0;
+    const score = distToFood + dangerPenalty + edgePenalty + trapPenalty + Math.random() * 6;
+
+    cands.push({ score, d, nx, ny });
+  }
+
+  // Если бот реально зажат в тупик — он погибает и роняет яблоки!
+  if (!cands.length) {
+    let killer = null;
+    let bestPD = 180;
+    for (const p of players) {
+      if (!p.alive) continue;
+      for (const s of p.body) {
+        const d = Math.abs(s[0] - hx) + Math.abs(s[1] - hy);
+        if (d < bestPD) { bestPD = d; killer = p; }
+      }
+    }
+    dropFoodFromSnake(bot.body, killer, !!bot.isBoss);
+    if (bot.isBoss) {
+      const idx = bots.indexOf(bot);
+      if (idx !== -1) bots.splice(idx, 1);
+    } else {
+      respawnBot(bot);
+    }
+    return;
+  }
+
+  cands.sort((a, b) => a.score - b.score);
+  const best = cands[0];
+  bot.dir = best.d;
+  bot.body.unshift([best.nx, best.ny]);
+
+  const fi = foods.findIndex(f => f[0] === best.nx && f[1] === best.ny);
+  if (fi !== -1) {
+    foods.splice(fi, 1);
+    bot.score = (bot.score || 0) + 1;
+    spawnFoods();
+  } else {
+    bot.body.pop();
+  }
+}
+
+function finishGame(sessionCompleted = false, winnerPlayer = null) {
+  gameOver = true;
+  running = false;
+  touchTurboActive = false;
+  btnTurbo.classList.remove('pressed');
+  syncControlsVisibility();
+
+  const sess = SESSIONS[sessionIdx];
+  let title = 'ИГРА ОКОНЧЕНА';
+  let subtitle = '';
+  let gold = sessionCompleted;
+
+  if (mode === 'RANKED' || isRankedOnline) {
+    const all = [
+      ...players.map(p => ({ id: p.id, name: p.name, score: p.score, alive: p.alive, isHuman: true, isHost: p.isHost })),
+      ...bots.map(b => ({ id: null, name: b.name, score: b.score || 0, alive: true, isHuman: false }))
+    ];
+    all.sort((a, b) => b.score - a.score);
+
+    // Начисляем рейтинг и награды каждому реальному игроку
+    for (let idx = 0; idx < all.length; idx++) {
+      const e = all[idx];
+      if (!e.isHuman) continue;
+      const place = idx + 1;
+      let mmrDelta = 0, coinReward = 0;
+      if (!e.alive) {
+        mmrDelta = place <= 2 ? 5 : -18;
+        coinReward = place === 1 ? 15 : 0;
+      } else if (place === 1) { mmrDelta = 35; coinReward = 30; }
+      else if (place === 2)   { mmrDelta = 18; coinReward = 15; }
+      else if (place === 3)   { mmrDelta = 5;  coinReward = 5;  }
+      else                    { mmrDelta = -12; }
+
+      if (e.isHost || mode === 'RANKED') {
+        saveData.mmr = Math.max(0, saveData.mmr + mmrDelta);
+        saveData.coins += coinReward;
+        if (place === 1) gold = true;
+        const sign = mmrDelta >= 0 ? '+' : '';
+        const rank = getRankInfo(saveData.mmr);
+        title = place === 1 ? '🏆 1-Е МЕСТО В МАТЧЕ!' : `МЕСТО: #${place} ИЗ ${all.length}`;
+        subtitle = `Рейтинг: ${sign}${mmrDelta} 🏆 (${rank.name})  |  +${coinReward} очк.`;
+        if (e.score > 0) {
+          saveData.leaderboard.push({ name: saveData.playerName, score: e.score, session: isRankedOnline ? 'Рейтинг 🌐' : 'Рейтинг 🏆' });
+          saveData.leaderboard.sort((a, b) => b.score - a.score);
+          saveData.leaderboard = saveData.leaderboard.slice(0, 10);
+        }
+      } else if (mode === 'ONLINE_HOST') {
+        hostPublish({ t: 'mmr', to: e.id, d: mmrDelta });
+        if (coinReward > 0) hostPublish({ t: 'coins', to: e.id, d: coinReward });
+      }
+    }
+  } else if (mode === '1P' || mode === 'NEWYEAR' || mode === 'ZOMBIE') {
+    let bonusText = '';
+    if (sessionCompleted && sess.bonus > 0) {
+      saveData.coins += sess.bonus;
+      bonusText = ` (+${sess.bonus} бонус!)`;
+    }
+    const sc = players[0].score;
+    title = sessionCompleted ? 'СЕССИЯ ПРОЙДЕНА!' : (mode === 'ZOMBIE' ? '☣️ ЗОМБИ ПОБЕДИЛИ!' : (mode === 'NEWYEAR' ? '🎄 С НОВЫМ ГОДОМ!' : 'ИГРА ОКОНЧЕНА'));
+    subtitle = `Счёт: ${sc}${bonusText}  |  Убито врагов: ${players[0].kills || 0}`;
+    if (sc > 0) {
+      saveData.leaderboard.push({
+        name: saveData.playerName,
+        score: sc,
+        session: mode === 'ZOMBIE' ? '🧟 Зомби' : (mode === 'NEWYEAR' ? '🎄 Новый год' : sess.name)
+      });
+      saveData.leaderboard.sort((a, b) => b.score - a.score);
+      saveData.leaderboard = saveData.leaderboard.slice(0, 10);
+    }
+  } else {
+    let bonusText = '';
+    if (sessionCompleted && sess.bonus > 0) {
+      saveData.coins += sess.bonus;
+      bonusText = ` (+${sess.bonus} бонус!)`;
+      if (mode === 'ONLINE_HOST') hostPublish({ t: 'coins', d: sess.bonus });
+    }
+    let win = winnerPlayer;
+    if (!win) {
+      const alive = players.filter(p => p.alive);
+      if (alive.length === 1 && !sessionCompleted) win = alive[0];
+      else {
+        const sorted = [...players].sort((a, b) => b.score - a.score);
+        if (sorted.length >= 2 && sorted[0].score > sorted[1].score) win = sorted[0];
+      }
+    }
+    title = win ? `ПОБЕДИЛ ${win.name.toUpperCase()}!` : 'НИЧЬЯ!';
+    subtitle = players.map(p => `${p.name}: ${p.score}`).join('  |  ') + bonusText;
+  }
+
+  persistSave(saveData);
+  updateHUD();
+  endBanner = { title, subtitle, gold };
+
+  if (mode === 'ONLINE_HOST') broadcastHostState(performance.now());
+}
+
+function broadcastHostState(now, forceAll = false) {
+  const topScore = players.reduce((m, p) => Math.max(m, p.score), 0);
+  const botDelay = entityDelayMs(topScore, false, true);
+  netPacketSeq++;
+  const includeFoods = forceAll || foodsDirty || (netPacketSeq % 12 === 0);
+  if (includeFoods) foodsDirty = false;
+
+  const pkt = {
+    t: 'st',
+    q: netPacketSeq,
+    si: sessionIdx,
+    tl: Math.round(sessionTimeLeft * 10) / 10,
+    p: players.map(p => ({
+      i: p.id, n: p.name, sk: p.skinId,
+      b: packBody(p.body), d: p.dir,
+      sc: p.score, a: p.alive ? 1 : 0, af: p.afk ? 1 : 0, sh: p.shields,
+      sd: (p.shields > 0 || now < p.invulnUntil) ? 1 : 0,
+      bs: p.boosting ? 1 : 0,
+      dl: entityDelayMs(p.score, p.boosting, false)
+    })),
+    bt: bots.map((b, idx) => ({
+      x: idx, n: b.name, sc: b.score || 0,
+      bs: b.isBoss ? 1 : 0, hp: b.hp || 0,
+      b: packBody(b.body), d: b.dir,
+      dl: botDelay
+    }))
+  };
+  if (includeFoods) pkt.f = packBody(foods);
+  if (endBanner) pkt.eb = endBanner;
+  hostPublish(pkt);
+}
+
+// ==================== ОТРИСОВКА (60 FPS + FULLSCREEN) ====================
+function rebuildBackgroundCache() {
+  // 1. Базовая плитка с мягкой текстурой
+  for (let x = 0; x < COLS; x++) {
+    for (let y = 0; y < ROWS; y++) {
+      bgCtx.fillStyle = (x + y) % 2 === 0 ? currentMap.tile1 : currentMap.tile2;
+      bgCtx.fillRect(x * CELL, y * CELL, CELL, CELL);
+      // Детерминированные декоративные детали по координатам
+      const hash = ((x * 73856093) ^ (y * 19349663)) & 255;
+      const px = x * CELL, py = y * CELL;
+      if (currentMap.id === 'meadow' && hash < 24) {
+        bgCtx.fillStyle = hash < 8 ? 'rgba(255, 241, 118, 0.45)' : 'rgba(129, 199, 132, 0.25)';
+        bgCtx.beginPath(); bgCtx.arc(px + 6 + (hash % 8), py + 6 + ((hash >> 2) % 8), hash < 8 ? 2.1 : 1.6, 0, Math.PI * 2); bgCtx.fill();
+      } else if (currentMap.id === 'ruins' && hash < 22) {
+        bgCtx.strokeStyle = 'rgba(0,0,0,0.22)';
+        bgCtx.lineWidth = 1;
+        bgCtx.beginPath(); bgCtx.moveTo(px + 3, py + 4); bgCtx.lineTo(px + 11, py + 10); bgCtx.lineTo(px + 16, py + 15); bgCtx.stroke();
+      } else if (currentMap.id === 'ice' && hash < 20) {
+        bgCtx.strokeStyle = 'rgba(225, 245, 254, 0.22)';
+        bgCtx.lineWidth = 1;
+        bgCtx.beginPath(); bgCtx.moveTo(px + 2, py + 16); bgCtx.lineTo(px + 16, py + 2); bgCtx.stroke();
+      } else if (currentMap.id === 'volcano' && hash < 18) {
+        bgCtx.fillStyle = 'rgba(255, 87, 34, 0.28)';
+        bgCtx.beginPath(); bgCtx.arc(px + 10, py + 10, 2.2, 0, Math.PI * 2); bgCtx.fill();
+      } else if (currentMap.id === 'desert' && hash < 26) {
+        bgCtx.fillStyle = 'rgba(255, 224, 178, 0.16)';
+        bgCtx.fillRect(px + 3, py + 9, 12, 2);
+      } else if (currentMap.id === 'zombie_city' && hash < 20) {
+        bgCtx.fillStyle = hash < 7 ? 'rgba(118, 255, 3, 0.14)' : 'rgba(0, 0, 0, 0.24)';
+        bgCtx.beginPath(); bgCtx.arc(px + 10, py + 10, 3.2, 0, Math.PI * 2); bgCtx.fill();
+      }
+    }
+  }
+
+  // 2. Тематическая сетка и освещение арены
+  if (currentMap.id === 'cyber') {
+    bgCtx.strokeStyle = 'rgba(0, 229, 255, 0.09)';
+    bgCtx.lineWidth = 1;
+    bgCtx.beginPath();
+    for (let x = 0; x <= WIDTH; x += CELL * 2) { bgCtx.moveTo(x, 0); bgCtx.lineTo(x, HEIGHT); }
+    for (let y = 0; y <= HEIGHT; y += CELL * 2) { bgCtx.moveTo(0, y); bgCtx.lineTo(WIDTH, y); }
+    bgCtx.stroke();
+  }
+
+  // Мягкая виньетка по краям карты для глубины
+  const vig = bgCtx.createRadialGradient(WIDTH / 2, HEIGHT / 2, Math.min(WIDTH, HEIGHT) * 0.35, WIDTH / 2, HEIGHT / 2, Math.max(WIDTH, HEIGHT) * 0.7);
+  vig.addColorStop(0, 'rgba(0,0,0,0)');
+  vig.addColorStop(1, 'rgba(0,0,0,0.34)');
+  bgCtx.fillStyle = vig;
+  bgCtx.fillRect(0, 0, WIDTH, HEIGHT);
+
+  // 3. Детализированные 3D-препятствия с тенями
+  for (const key of obstacles) {
+    const [ox, oy] = key.split(',').map(Number);
+    // Тень под препятствием
+    bgCtx.fillStyle = 'rgba(0,0,0,0.42)';
+    bgCtx.fillRect(ox + 4, oy + 5, CELL - 2, CELL - 2);
+
+    if (currentMap.id === 'newyear') {
+      bgCtx.fillStyle = 'rgba(255, 213, 79, 0.22)';
+      bgCtx.beginPath(); bgCtx.arc(ox + CELL / 2, oy + CELL / 2, CELL * 0.72, 0, Math.PI * 2); bgCtx.fill();
+      bgCtx.fillStyle = '#1b5e20';
+      bgCtx.strokeStyle = '#66bb6a';
+      bgCtx.lineWidth = 1.5;
+      bgCtx.beginPath();
+      bgCtx.moveTo(ox + CELL / 2, oy + 1);
+      bgCtx.lineTo(ox + CELL - 1, oy + CELL - 2);
+      bgCtx.lineTo(ox + 1, oy + CELL - 2);
+      bgCtx.closePath();
+      bgCtx.fill(); bgCtx.stroke();
+      bgCtx.fillStyle = '#ffd54f';
+      bgCtx.beginPath(); bgCtx.arc(ox + CELL / 2, oy + 3, 2.5, 0, Math.PI * 2); bgCtx.fill();
+      bgCtx.fillStyle = '#ff1744';
+      bgCtx.beginPath(); bgCtx.arc(ox + 7, oy + 12, 1.9, 0, Math.PI * 2); bgCtx.fill();
+      bgCtx.fillStyle = '#40c4ff';
+      bgCtx.beginPath(); bgCtx.arc(ox + 13, oy + 14, 1.9, 0, Math.PI * 2); bgCtx.fill();
+      continue;
+    }
+
+    if (currentMap.obsGlow) {
+      bgCtx.fillStyle = currentMap.obsGlow;
+      bgCtx.fillRect(ox - 2, oy - 2, CELL + 4, CELL + 4);
+    }
+    bgCtx.fillStyle = currentMap.obsFill;
+    bgCtx.strokeStyle = currentMap.obsOut;
+    bgCtx.lineWidth = 2;
+    bgCtx.fillRect(ox + 1.5, oy + 1.5, CELL - 3, CELL - 3);
+    bgCtx.strokeRect(ox + 1.5, oy + 1.5, CELL - 3, CELL - 3);
+    // Верхняя фаска (3D-эффект)
+    bgCtx.fillStyle = 'rgba(255,255,255,0.26)';
+    bgCtx.fillRect(ox + 3, oy + 3, CELL - 6, 3.5);
+    bgCtx.fillStyle = 'rgba(0,0,0,0.25)';
+    bgCtx.fillRect(ox + 3, oy + CELL - 6, CELL - 6, 3);
+
+    if (currentMap.id === 'zombie_city') {
+      // Предупреждающие жёлто-чёрные полосы на баррикадах
+      bgCtx.fillStyle = 'rgba(255, 235, 59, 0.55)';
+      bgCtx.fillRect(ox + 4, oy + 8, 4, 4);
+      bgCtx.fillRect(ox + 12, oy + 8, 4, 4);
+    }
+  }
+  bgDirty = false;
+}
+
+function drawBackground() {
+  if (bgDirty) rebuildBackgroundCache();
+  ctx.drawImage(bgCanvas, 0, 0);
+}
+
+function drawTreats(foodList, nowSec) {
+  const spr = isZombieMatch ? canSprite : (isFestiveMatch ? cookieSprite : appleSprite);
+  const s = 32 + Math.sin(nowSec * 5.2) * 1.4;
+  const half = s / 2;
+  for (let i = 0; i < foodList.length; i++) {
+    const f = foodList[i];
+    ctx.drawImage(spr, f[0] + CELL / 2 - half, f[1] + CELL / 2 - half, s, s);
+  }
+}
+
+function interpolateBody(prevBody, currBody, alpha) {
+  const pts = [];
+  const plen = prevBody.length;
+  for (let i = 0; i < currBody.length; i++) {
+    const [cx, cy] = currBody[i];
+    const [px, py] = i < plen ? prevBody[i] : prevBody[plen - 1];
+    if (Math.abs(cx - px) > CELL * 2 || Math.abs(cy - py) > CELL * 2) {
+      pts.push([cx, cy]);
+    } else {
+      pts.push([px + (cx - px) * alpha, py + (cy - py) * alpha]);
+    }
+  }
+  return pts;
+}
+
+function drawSnake(prevBody, currBody, dir, skin, alpha, nowSec, boosting, shielded, labelName, isAfk = false, isBoss = false) {
+  const pts = interpolateBody(prevBody, currBody, alpha);
+  if (!pts.length) return;
+  if (isAfk) { ctx.save(); ctx.globalAlpha = 0.42; }
+
+  const isRainbow = skin.accent === 'rainbow';
+  const tracePath = (ox, oy) => {
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0] + CELL / 2 + ox, pts[0][1] + CELL / 2 + oy);
+    for (let i = 1; i < pts.length; i++) {
+      ctx.lineTo(pts[i][0] + CELL / 2 + ox, pts[i][1] + CELL / 2 + oy);
+    }
+  };
+
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  if (pts.length >= 2) {
+    tracePath(2.5, 4);
+    ctx.strokeStyle = 'rgba(0,0,0,0.40)';
+    ctx.lineWidth = CELL - 2;
+    ctx.stroke();
+  }
+
+  if (boosting && pts.length >= 2) {
+    tracePath(0, 0);
+    ctx.strokeStyle = 'rgba(255, 235, 59, 0.32)';
+    ctx.lineWidth = CELL + 8;
+    ctx.stroke();
+    if (Math.random() < 0.35) {
+      const tail = pts[pts.length - 1];
+      spawnParticles(tail[0] + CELL / 2, tail[1] + CELL / 2, '#ffeb3b', 1);
+    }
+  }
+
+  const bodyScale = isBoss ? 1.32 : 1.0;
+  if (pts.length >= 2) {
+    if (isBoss) {
+      tracePath(0, 0);
+      ctx.strokeStyle = 'rgba(255, 23, 68, 0.30)';
+      ctx.lineWidth = CELL * bodyScale + 10;
+      ctx.stroke();
+    }
+    tracePath(0, 0);
+    ctx.strokeStyle = skin.outline;
+    ctx.lineWidth = CELL * bodyScale;
+    ctx.stroke();
+
+    tracePath(0, 0);
+    ctx.strokeStyle = isRainbow ? `hsl(${(nowSec * 120) % 360}, 85%, 52%)` : skin.body1;
+    ctx.lineWidth = CELL * bodyScale - 4.5;
+    ctx.stroke();
+  }
+
+  const n = pts.length;
+  for (let i = n - 1; i >= 0; i--) {
+    const [x, y] = pts[i];
+    const cx = x + CELL / 2;
+    const cy = y + CELL / 2;
+
+    if (i === 0) {
+      const tLen = Math.max(0, Math.sin(nowSec * 11) * 7.5);
+      if (tLen > 1.0) {
+        ctx.strokeStyle = '#ff1744';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        let tx = cx, ty = cy, fx1 = 0, fy1 = 0, fx2 = 0, fy2 = 0;
+        if (dir === 'Right') {
+          ctx.moveTo(x + CELL, cy); tx = x + CELL + tLen; ty = cy;
+          fx1 = tx + 3; fy1 = ty - 2.5; fx2 = tx + 3; fy2 = ty + 2.5;
+        } else if (dir === 'Left') {
+          ctx.moveTo(x, cy); tx = x - tLen; ty = cy;
+          fx1 = tx - 3; fy1 = ty - 2.5; fx2 = tx - 3; fy2 = ty + 2.5;
+        } else if (dir === 'Up') {
+          ctx.moveTo(cx, y); tx = cx; ty = y - tLen;
+          fx1 = tx - 2.5; fy1 = ty - 3; fx2 = tx + 2.5; fy2 = ty - 3;
+        } else {
+          ctx.moveTo(cx, y + CELL); tx = cx; ty = y + CELL + tLen;
+          fx1 = tx - 2.5; fy1 = ty + 3; fx2 = tx + 2.5; fy2 = ty + 3;
+        }
+        ctx.lineTo(tx, ty);
+        ctx.moveTo(tx, ty); ctx.lineTo(fx1, fy1);
+        ctx.moveTo(tx, ty); ctx.lineTo(fx2, fy2);
+        ctx.stroke();
+      }
+
+      const headColor = isRainbow ? `hsl(${(nowSec * 120) % 360}, 90%, 58%)` : skin.head;
+      ctx.fillStyle = headColor;
+      ctx.strokeStyle = skin.outline;
+      ctx.lineWidth = 2;
+      const rx = ((dir === 'Left' || dir === 'Right') ? CELL / 2 + 2.5 : CELL / 2 + 0.8) * bodyScale;
+      const ry = ((dir === 'Up' || dir === 'Down') ? CELL / 2 + 2.5 : CELL / 2 + 0.8) * bodyScale;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Корона Босса-червяка
+      if (isBoss) {
+        ctx.fillStyle = '#ffd54f';
+        ctx.strokeStyle = '#ff6f00';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(cx - 8, cy - ry + 2);
+        ctx.lineTo(cx - 9, cy - ry - 8);
+        ctx.lineTo(cx - 3, cy - ry - 3);
+        ctx.lineTo(cx, cy - ry - 11);
+        ctx.lineTo(cx + 3, cy - ry - 3);
+        ctx.lineTo(cx + 9, cy - ry - 8);
+        ctx.lineTo(cx + 8, cy - ry + 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = 'rgba(255,255,255,0.42)';
+      ctx.beginPath();
+      ctx.ellipse(cx - 2, cy - 4, 4.5, 2.2, -0.35, 0, Math.PI * 2);
+      ctx.fill();
+
+      let eyes = [];
+      let px = 0, py = 0;
+      if (dir === 'Right') { eyes = [[x + CELL - 5.5, y + 5], [x + CELL - 5.5, y + CELL - 5]]; px = 1.2; }
+      else if (dir === 'Left') { eyes = [[x + 5.5, y + 5], [x + 5.5, y + CELL - 5]]; px = -1.2; }
+      else if (dir === 'Up') { eyes = [[x + 5, y + 5.5], [x + CELL - 5, y + 5.5]]; py = -1.2; }
+      else { eyes = [[x + 5, y + CELL - 5.5], [x + CELL - 5, y + CELL - 5.5]]; py = 1.2; }
+
+      for (const [ex, ey] of eyes) {
+        ctx.fillStyle = skin.eye;
+        ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(ex, ey, 3.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+        ctx.fillStyle = '#111';
+        ctx.beginPath(); ctx.arc(ex + px, ey + py, 1.75, 0, Math.PI * 2); ctx.fill();
+
+        ctx.fillStyle = '#fff';
+        ctx.beginPath(); ctx.arc(ex + px - 0.6, ey + py - 0.6, 0.7, 0, Math.PI * 2); ctx.fill();
+      }
+
+      if (shielded) {
+        const shR = CELL / 2 + 5 + Math.sin(nowSec * 7) * 1.2;
+        ctx.strokeStyle = '#40c4ff';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(cx, cy, shR, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      const finalLabel = isAfk ? `💤 ${labelName || ''} [AFK]` : labelName;
+      if (finalLabel) {
+        ctx.font = isPortraitPhone ? 'bold 14px Segoe UI' : 'bold 12px Segoe UI';
+        ctx.textAlign = 'center';
+        const ty = y < 20 ? y + CELL + 15 : y - 8;
+        ctx.lineWidth = 3.2;
+        ctx.strokeStyle = 'rgba(0,0,0,0.82)';
+        ctx.strokeText(finalLabel, cx, ty);
+        ctx.fillStyle = isAfk ? '#80deea' : '#ffffff';
+        ctx.fillText(finalLabel, cx, ty);
+      }
+    } else {
+      const distFromTail = n - 1 - i;
+      const taper = distFromTail === 0 ? 4.4 : distFromTail === 1 ? 3.2 : 2.0;
+      const r = Math.max(3.5, (CELL / 2 - taper) * bodyScale);
+
+      const segColor = isRainbow
+        ? `hsl(${(nowSec * 120 + i * 20) % 360}, 90%, 55%)`
+        : (i % 2 === 0 ? skin.body1 : skin.body2);
+
+      ctx.fillStyle = segColor;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = skin.highlight;
+      ctx.globalAlpha = 0.28;
+      ctx.beginPath();
+      ctx.arc(cx - 2, cy - 2, r * 0.42, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      if (skin.accent === 'xmas') {
+        const lights = ['#ff1744', '#ffd54f', '#00e5ff', '#ff4081'];
+        const cIdx = (i + Math.floor(nowSec * 3)) % lights.length;
+        ctx.fillStyle = lights[cIdx];
+        ctx.beginPath(); ctx.arc(cx, cy, 2.7, 0, Math.PI * 2); ctx.fill();
+      } else if (skin.accent === 'santa' && i % 2 === 1) {
+        ctx.fillStyle = '#ffd54f';
+        ctx.fillRect(cx - 2.2, cy - 2.2, 4.4, 4.4);
+      } else if (skin.accent === 'snowman' && i % 2 === 1) {
+        ctx.fillStyle = '#ff6d00';
+        ctx.beginPath(); ctx.arc(cx, cy, 2.1, 0, Math.PI * 2); ctx.fill();
+      } else if (skin.accent === 'stars' && i % 2 === 1) {
+        ctx.fillStyle = '#fff';
+        ctx.beginPath(); ctx.arc(cx, cy, 2, 0, Math.PI * 2); ctx.fill();
+      } else if (skin.accent === 'neon') {
+        ctx.fillStyle = '#00e5ff';
+        ctx.beginPath(); ctx.arc(cx, cy, 2.2, 0, Math.PI * 2); ctx.fill();
+      } else if (skin.accent === 'ice' && i % 2 === 0) {
+        ctx.fillStyle = '#e1f5fe';
+        ctx.fillRect(cx - 2, cy - 2, 4, 4);
+      } else if (skin.accent === 'emerald' && i % 2 === 1) {
+        ctx.fillStyle = '#69f0ae';
+        ctx.beginPath(); ctx.arc(cx, cy, 2.2, 0, Math.PI * 2); ctx.fill();
+      } else if (skin.accent === 'toxic' && i % 2 === 1) {
+        ctx.fillStyle = '#c6ff00';
+        ctx.beginPath(); ctx.arc(cx, cy, 2.5, 0, Math.PI * 2); ctx.fill();
+      } else if (skin.accent === 'sakura' && i % 2 === 1) {
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(cx, cy, 2.1, 0, Math.PI * 2); ctx.fill();
+      } else if (skin.accent === 'shadow') {
+        ctx.fillStyle = '#ff1744';
+        ctx.beginPath(); ctx.arc(cx, cy, 2, 0, Math.PI * 2); ctx.fill();
+      } else if (skin.accent === 'lava' && i % 2 === 0) {
+        ctx.fillStyle = '#ffca28';
+        ctx.beginPath(); ctx.arc(cx, cy, 2.2, 0, Math.PI * 2); ctx.fill();
+      } else if (skin.accent === 'zombie' && i % 2 === 1) {
+        ctx.fillStyle = '#76ff03';
+        ctx.beginPath(); ctx.arc(cx, cy, 2.1, 0, Math.PI * 2); ctx.fill();
+      } else if (skin.accent === 'hazmat' && i % 2 === 0) {
+        ctx.fillStyle = '#263238';
+        ctx.fillRect(cx - 2.5, cy - 2.5, 5, 5);
+      } else if (skin.accent === 'boss') {
+        ctx.fillStyle = '#ffd54f';
+        ctx.beginPath(); ctx.arc(cx, cy, 3.2, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  }
+  if (isAfk) ctx.restore();
+}
+
+function drawEndBannerScreenSpace() {
+  if (!endBanner) return;
+  const bw = Math.min(viewW - 24, 540);
+  const bh = isPortraitPhone ? 178 : 162;
+  const bx = (viewW - bw) / 2;
+  const by = (viewH - bh) / 2;
+
+  ctx.fillStyle = 'rgba(22, 25, 30, 0.95)';
+  ctx.strokeStyle = endBanner.gold ? '#ffd54f' : '#4caf50';
+  ctx.lineWidth = 2.5;
+  ctx.fillRect(bx, by, bw, bh);
+  ctx.strokeRect(bx, by, bw, bh);
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = endBanner.gold ? '#ffd54f' : '#ffffff';
+  ctx.font = isPortraitPhone ? 'bold 22px Segoe UI' : 'bold 26px Segoe UI';
+  ctx.fillText(endBanner.title, viewW / 2, by + 48, bw - 24);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = isPortraitPhone ? 'bold 15.5px Segoe UI' : 'bold 15.5px Segoe UI';
+  ctx.fillText(endBanner.subtitle, viewW / 2, by + 94, bw - 24);
+
+  ctx.fillStyle = '#b0bec5';
+  ctx.font = isPortraitPhone ? '14px Segoe UI' : '13.5px Segoe UI';
+  const tip = mode === 'ONLINE_CLIENT'
+    ? 'Ожидание рестарта от хоста... | Меню сверху'
+    : 'Нажмите на экран или Пробел — заново';
+  ctx.fillText(tip, viewW / 2, by + bh - 26, bw - 24);
+}
+
+// ==================== ГЛАВНЫЙ ЦИКЛ 60 FPS ====================
+function getFocusPoint() {
+  if (mode === 'ONLINE_CLIENT') {
+    const c = clientEntityCache.get('p_' + myClientId);
+    if (c && c.currBody && c.currBody.length) return c.currBody[0];
+  } else if (players[0] && players[0].alive && players[0].body.length) {
+    return players[0].body[0];
+  }
+  return [WIDTH / 2, HEIGHT / 2];
+}
+
+function mainLoop(now) {
+  fpsFrames++;
+  if (now - fpsLastTime >= 1000) {
+    hudFps.textContent = fpsFrames + ' FPS';
+    hudFps.style.color = fpsFrames >= 40 ? '#69f0ae' : '#ff5252';
+    fpsFrames = 0;
+    fpsLastTime = now;
+  }
+  const dtSec = Math.min(0.1, (now - lastFrameTime) / 1000);
+  lastFrameTime = now;
+  const nowSec = now / 1000;
+
+  if (mode !== 'ONLINE_CLIENT' && running && !paused && !gameOver) {
+    updateBoosts(dtSec);
+
+    const sess = SESSIONS[sessionIdx];
+    const timedMode = mode === 'RANKED' || isRankedOnline || sess.type === 'timed';
+    if (timedMode) {
+      sessionTimeLeft -= dtSec;
+      updateHUD();
+      if (sessionTimeLeft <= 0) {
+        finishGame(true);
+      }
+    }
+
+    if (!gameOver) {
+      for (const p of players) {
+        if (!p.alive || p.afk) continue;
+        const delay = entityDelayMs(p.score, p.boosting, false);
+        if (now - p.lastStep >= delay) {
+          stepPlayer(p, now);
+          p.lastStep = now;
+          netDirty = true;
+          if (!isRankedOnline && mode !== 'RANKED' && sess.type === 'target' && p.score >= sess.value) {
+            finishGame(true, p);
+            break;
+          }
+        }
+      }
+    }
+
+    if (!gameOver) {
+      const topScore = players.reduce((m, p) => Math.max(m, p.score), 0);
+      const botDelay = entityDelayMs(topScore, false, true);
+      for (const b of bots) {
+        if (now - b.lastStep >= botDelay) {
+          stepBot(b);
+          b.lastStep = now;
+          netDirty = true;
+        }
+      }
+
+      const alive = players.filter(p => p.alive);
+      if ((players.length === 1 && alive.length === 0) || (players.length >= 2 && alive.length <= 1 && !isRankedOnline)) {
+        finishGame(false);
+      } else if (isRankedOnline && alive.length === 0) {
+        finishGame(false);
+      }
+    }
+
+    // Отправляем пакет только при реальном шаге (до ~15 Гц) или раз в 450 мс для таймера
+    if (mode === 'ONLINE_HOST' && ((netDirty && now - netLastSend >= 75) || (now - netLastSend >= 450))) {
+      broadcastHostState(now);
+      netLastSend = now;
+      netDirty = false;
+    }
+  }
+
+  ctx.fillStyle = '#0d1810';
+  ctx.fillRect(0, 0, viewW, viewH);
+
+  ctx.save();
+  if (isPortraitPhone && running) {
+    const [fx, fy] = getFocusPoint();
+    camX += (fx + CELL / 2 - camX) * Math.min(1, dtSec * 8);
+    camY += (fy + CELL / 2 - camY) * Math.min(1, dtSec * 8);
+
+    const scale = Math.max(viewW / 540, viewH / 620);
+    const halfW = viewW / (2 * scale);
+    const halfH = viewH / (2 * scale);
+    const clampedX = Math.max(halfW, Math.min(WIDTH - halfW, camX));
+    const clampedY = Math.max(halfH, Math.min(HEIGHT - halfH, camY));
+
+    ctx.translate(viewW / 2, viewH / 2);
+    ctx.scale(scale, scale);
+    ctx.translate(-clampedX, -clampedY);
+  } else {
+    const scale = Math.min(viewW / WIDTH, viewH / HEIGHT);
+    const ox = (viewW - WIDTH * scale) / 2;
+    const oy = (viewH - HEIGHT * scale) / 2;
+    ctx.translate(ox, oy);
+    ctx.scale(scale, scale);
+  }
+
+  drawBackground();
+
+  if (mode === 'ONLINE_CLIENT') {
+    if (clientState) {
+      drawTreats(clientFoods, nowSec);
+      for (const b of (clientState.bt || [])) {
+        const c = clientEntityCache.get('b_' + b.x);
+        if (!c) continue;
+        if (running && !gameOver) advanceClientPrediction(c, now);
+        const smoothAlpha = Math.min(1, Math.max(0, (now - c.stepAt) / (c.delay || 160)));
+        const isBoss = !!b.bs;
+        const bLabel = isBoss ? (b.n || '👑 БОСС') : (isRankedOnline ? `${b.n || 'Бот'} (${b.sc || 0})` : null);
+        const bSkin = isBoss ? BOSS_SKIN : BOT_SKINS[b.x % BOT_SKINS.length];
+        drawSnake(c.prevBody, c.currBody, c.dir || b.d, bSkin, smoothAlpha, nowSec, isBoss, false, bLabel, false, isBoss);
+      }
+      for (const p of (clientState.p || [])) {
+        if (!p.a) continue;
+        const c = clientEntityCache.get('p_' + p.i);
+        if (!c) continue;
+        const isAfk = !!p.af || (p.i === myClientId && !!c.afk);
+        if (running && !gameOver && !isAfk) advanceClientPrediction(c, now);
+        const smoothAlpha = isAfk ? 1 : Math.min(1, Math.max(0, (now - c.stepAt) / (c.delay || 160)));
+        drawSnake(c.prevBody, c.currBody, c.dir || p.d, SKINS[p.sk] || SKINS.classic, smoothAlpha, nowSec, !!p.bs, !!p.sd, p.n, isAfk);
+      }
+    }
+  } else {
+    drawTreats(foods, nowSec);
+    const topScore = players.reduce((m, p) => Math.max(m, p.score), 0);
+    const botDelay = entityDelayMs(topScore, false, true);
+    for (const b of bots) {
+      const alpha = paused || gameOver ? 1 : Math.min(1, Math.max(0, (now - b.lastStep) / botDelay));
+      const botLabel = b.isBoss ? `${b.name}${b.hp ? ` [${b.hp}❤]` : ''}` : ((mode === 'RANKED' || isRankedOnline) ? `${b.name} (${b.score || 0})` : null);
+      drawSnake(b.prevBody, b.body, b.dir, b.skin, alpha, nowSec, !!b.isBoss, false, botLabel, false, !!b.isBoss);
+    }
+    for (const p of players) {
+      if (!p.alive) continue;
+      const pDelay = entityDelayMs(p.score, p.boosting, false);
+      const alpha = (paused || gameOver || p.afk) ? 1 : Math.min(1, Math.max(0, (now - p.lastStep) / pDelay));
+      drawSnake(
+        p.prevBody, p.body, p.dir, SKINS[p.skinId] || SKINS.classic,
+        alpha, nowSec, p.boosting, (p.shields > 0 || now < p.invulnUntil), p.name, !!p.afk
+      );
+    }
+  }
+
+  if (mode === 'ZOMBIE') updateAndDrawBullets(dtSec);
+  updateAndDrawParticles(dtSec);
+  if (isFestiveMatch) updateAndDrawSnow(dtSec);
+
+  ctx.strokeStyle = isFestiveMatch ? '#ffd54f' : 'rgba(255,255,255,0.28)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(2, 2, WIDTH - 4, HEIGHT - 4);
+
+  ctx.restore();
+
+  if (paused) {
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.fillRect(0, 0, viewW, viewH);
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 42px Segoe UI';
+    ctx.textAlign = 'center';
+    ctx.fillText('ПАУЗА', viewW / 2, viewH / 2);
+  }
+
+  drawEndBannerScreenSpace();
+  requestAnimationFrame(mainLoop);
+}
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, s => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[s]));
+}
+
+// Старт
+resizeCanvas();
+showMenu();
+requestAnimationFrame(mainLoop);
+</script>
+
+<style id="solyrka-game-switcher-style">
+  #solyrka-top-switcher {
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    z-index: 99999;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(11, 19, 30, 0.92);
+    border: 1px solid rgba(125, 211, 252, 0.45);
+    border-radius: 12px;
+    padding: 6px 10px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+    font-family: Inter, 'Segoe UI', system-ui, sans-serif;
+    font-size: 12.5px;
+    backdrop-filter: blur(6px);
+  }
+  #solyrka-top-switcher a, #solyrka-top-switcher select {
+    color: #f1f5f9;
+    background: #152438;
+    border: 1px solid #2b4564;
+    border-radius: 8px;
+    padding: 5px 9px;
+    text-decoration: none;
+    font-weight: 700;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  #solyrka-top-switcher a:hover, #solyrka-top-switcher select:hover {
+    border-color: #38bdf8;
+    color: #7dd3fc;
+  }
+</style>
+
+
+<div id="solyrka-top-switcher">
+  <a href="../../index.html" title="Вернуться на главную страницу Solyrka's Games">🏠 Solyrka's Games</a>
+  <label for="solyrka-game-select" style="color:#9fb3c8;font-weight:700;">Игра:</label>
+  <select id="solyrka-game-select" onchange="if(this.value) window.location.href=this.value;">
+    <option value="../snake/index.html" selected>🐍 Змейка Pro v12</option>
+    <option value="../logistics-inc/index.html">🚚 Logistics Inc.</option>
+  </select>
+</div>
+
+</body>
+</html>

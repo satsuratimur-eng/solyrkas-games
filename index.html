@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Solyrka's Games — Играть онлайн в браузере</title>
+  <link rel="icon" type="image/svg+xml" href="assets/icon-brand.svg" />
+  <style>
+    :root {
+      --bg: #0b131e;
+      --bg-2: #111d2d;
+      --card: #152438;
+      --card-2: #1a2d45;
+      --border: #2a4361;
+      --text: #f1f5f9;
+      --muted: #9fb3c8;
+      --accent: #38bdf8;
+      --accent-2: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: Inter, 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 20% 0%, #163252 0%, var(--bg) 52%, #070d14 100%);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.55;
+    }
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 28px 20px 64px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 18px 22px;
+      background: rgba(17, 29, 45, 0.88);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      margin-bottom: 28px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .brand img {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      border: 1px solid rgba(125, 211, 252, 0.35);
+    }
+    .brand-title {
+      font-size: 22px;
+      font-weight: 900;
+      letter-spacing: 0.4px;
+    }
+    .brand-sub {
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .nav-links {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .nav-btn {
+      text-decoration: none;
+      color: var(--text);
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      font-weight: 700;
+      transition: 0.15s ease;
+    }
+    .nav-btn:hover {
+      border-color: var(--accent);
+      background: var(--card-2);
+    }
+    .hero {
+      background: linear-gradient(135deg, rgba(28, 57, 92, 0.92), rgba(14, 25, 40, 0.95));
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 32px 28px;
+      margin-bottom: 34px;
+    }
+    .hero h1 {
+      font-size: clamp(26px, 4vw, 40px);
+      font-weight: 900;
+      margin-bottom: 10px;
+      line-height: 1.15;
+    }
+    .hero p {
+      color: var(--muted);
+      max-width: 720px;
+      font-size: 15.5px;
+    }
+    .section-title {
+      font-size: 22px;
+      font-weight: 800;
+      margin-bottom: 18px;
+    }
+    .games-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 22px;
+      margin-bottom: 38px;
+    }
+    .game-card {
+      background: linear-gradient(180deg, var(--card) 0%, var(--bg-2) 100%);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 18px;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.35);
+    }
+    .game-top {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .game-icon {
+      width: 68px;
+      height: 68px;
+      border-radius: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      flex-shrink: 0;
+      background: #0d1b2a;
+    }
+    .game-name {
+      font-size: 20px;
+      font-weight: 850;
+      line-height: 1.2;
+    }
+    .game-tag {
+      display: inline-block;
+      margin-top: 5px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #7dd3fc;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      padding: 2px 9px;
+      border-radius: 999px;
+    }
+    .game-desc {
+      color: #cbd5e1;
+      font-size: 14.5px;
+    }
+    .game-meta {
+      background: rgba(9, 17, 28, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .game-meta strong {
+      color: var(--text);
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .btn-primary {
+      flex: 2 1 200px;
+      text-align: center;
+      text-decoration: none;
+      background: linear-gradient(135deg, #38bdf8, #0284c7);
+      color: #04121e;
+      font-weight: 850;
+      font-size: 15px;
+      padding: 13px 18px;
+      border-radius: 11px;
+      border: none;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(56, 189, 248, 0.25);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+    .btn-primary:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+    .btn-secondary {
+      flex: 1 1 130px;
+      text-align: center;
+      text-decoration: none;
+      background: rgba(26, 45, 69, 0.65);
+      color: var(--muted);
+      font-weight: 650;
+      font-size: 13px;
+      padding: 13px 14px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+    .btn-secondary:hover {
+      border-color: var(--accent-2);
+      color: #fde68a;
+    }
+    .howto {
+      background: rgba(17, 29, 45, 0.9);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 24px;
+    }
+    .howto ol {
+      padding-left: 20px;
+      color: #cbd5e1;
+      font-size: 14.5px;
+    }
+    .howto li {
+      margin-bottom: 10px;
+    }
+    footer {
+      margin-top: 34px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <img src="assets/icon-brand.svg" alt="Solyrka's Games" />
+        <div>
+          <div class="brand-title">Solyrka's Games</div>
+          <div class="brand-sub">Браузерные игры онлайн</div>
+        </div>
+      </div>
+      <nav class="nav-links">
+        <a class="nav-btn" href="#games">Игры онлайн</a>
+        <a class="nav-btn" href="#how-to-run">Скачать (.zip)</a>
+      </nav>
+    </header>
+
+    <section class="hero">
+      <h1>Solyrka's Games</h1>
+      <p>
+        Запускайте игры прямо в браузере без установки и регистрации — работают на ПК, планшетах и телефонах.
+        При желании каждую игру также можно скачать в виде готового ZIP-архива.
+      </p>
+    </section>
+
+    <h2 id="games" class="section-title">Играть онлайн</h2>
+    <section class="games-grid">
+      <article class="game-card">
+        <div>
+          <div class="game-top">
+            <img class="game-icon" src="assets/icon-logistics.svg" alt="Иконка Logistics Inc." />
+            <div>
+              <div class="game-name">Logistics Inc.</div>
+              <span class="game-tag">Стратегия • Логистика</span>
+            </div>
+          </div>
+          <p class="game-desc" style="margin-top:14px;">
+            <strong>Про что игра:</strong> управляйте транспортно-логистической компанией на реальной карте мира.
+            Выбирайте стартовую страну, прокладывайте наземные, морские и авиамаршруты с учётом спроса на товары,
+            стройте 3D-склады, развивайте флот и обходите конкурента MegaCorp.
+          </p>
+        </div>
+        <div>
+          <div class="game-meta" style="margin-bottom:14px;">
+            <strong>Онлайн-запуск:</strong> открывается сразу в браузере (поддерживается полноэкранный режим и саундтрек).
+          </div>
+          <div class="actions">
+            <a class="btn-primary" href="games/logistics-inc/index.html">▶ Играть онлайн</a>
+            <a class="btn-secondary" href="downloads/logistics-inc.zip" download="logistics-inc.zip">⬇ Скачать .zip</a>
+          </div>
+        </div>
+      </article>
+
+      <article class="game-card">
+        <div>
+          <div class="game-top">
+            <img class="game-icon" src="assets/icon-snake.svg" alt="Иконка Змейка Pro" />
+            <div>
+              <div class="game-name">Змейка Pro</div>
+              <span class="game-tag">Аркада • Онлайн-мультиплеер</span>
+            </div>
+          </div>
+          <p class="game-desc" style="margin-top:14px;">
+            <strong>Про что игра:</strong> современная Змейка с 8 картами, 17 скинами, прокачкой, умными ботами,
+            игрой вдвоём на одном ПК, новогодним и зомби-режимами (с Боссом-червём), а также соревновательным онлайном и комнатами с друзьями.
+          </p>
+        </div>
+        <div>
+          <div class="game-meta" style="margin-bottom:14px;">
+            <strong>Онлайн-запуск:</strong> работает на ПК и телефонах, есть онлайн-матчмейкинг, чат и автосохранение прогресса.
+          </div>
+          <div class="actions">
+            <a class="btn-primary" href="games/snake/index.html">▶ Играть онлайн</a>
+            <a class="btn-secondary" href="downloads/snake.zip" download="snake.zip">⬇ Скачать .zip</a>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <section id="how-to-run" class="howto">
+      <h2 class="section-title">Дополнительно: запуск скачанной версии (.zip)</h2>
+      <ol>
+        <li>Для игры прямо на сайте ничего скачивать не нужно — просто нажмите <strong>«▶ Играть онлайн»</strong> на карточке нужной игры.</li>
+        <li>Если хотите сохранить копию себе на компьютер, нажмите <strong>«⬇ Скачать .zip»</strong> и распакуйте архив (<code>logistics-inc.zip</code> или <code>snake.zip</code>) в любую папку.</li>
+        <li>Запустите <code>start_game.bat</code> (Windows) или <code>start_game.sh</code> (macOS/Linux), чтобы открыть игру на локальном сервере в браузере.</li>
+      </ol>
+    </section>
+
+    <footer>
+      Solyrka's Games • Игры про логистику и Змейка
+    </footer>
+  </div>
+</body>
+</html>

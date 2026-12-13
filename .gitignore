@@ -1,0 +1,5 @@
+# Распакованные копии для сборки архивов не нужны на GitHub Pages (сайт раздаёт только .zip)
+downloads/logistics-inc/
+downloads/snake/
+.DS_Store
+Thumbs.db
