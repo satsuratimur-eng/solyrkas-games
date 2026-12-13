@@ -87,8 +87,23 @@
 
     #res-bar {
       position: absolute; top: 10px; left: 12px;
-      display: flex; flex-wrap: wrap; gap: 5px; max-width: 360px;
+      display: flex; flex-wrap: wrap; gap: 5px; max-width: 440px;
     }
+    .keypad-disp {
+      background: #06090e; border: 2px solid #334155; border-radius: 10px;
+      padding: 12px; text-align: center; font-family: Consolas, monospace;
+      font-size: 28px; font-weight: 950; letter-spacing: 10px; color: #4ade80;
+      margin: 10px 0 12px;
+    }
+    .keypad-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .kp-btn {
+      background: #1a212d; border: 1.5px solid rgba(255,255,255,0.16); color: #fff;
+      border-radius: 10px; padding: 14px 0; font-size: 20px; font-weight: 900;
+      font-family: Consolas, monospace; cursor: pointer;
+    }
+    .kp-btn:hover { border-color: #f97316; background: #263042; }
+    .kp-btn.ok { background: linear-gradient(135deg, #22c55e, #15803d); color: #052e16; }
+    .kp-btn.clr { background: rgba(127, 29, 29, 0.75); color: #fecaca; }
     .res-pill {
       background: rgba(14, 16, 20, 0.84); border: 1px solid var(--border);
       border-radius: 8px; padding: 3px 8px 3px 5px; font-size: 12px; font-weight: 850;
@@ -505,6 +520,9 @@
       <div class="res-pill"><span class="res-ico" id="ri-sulfur"></span><span id="r-sulfur">0</span></div>
       <div class="res-pill"><span class="res-ico" id="ri-cloth"></span><span id="r-cloth">0</span></div>
       <div class="res-pill"><span class="res-ico" id="ri-scrap"></span><span id="r-scrap">0</span></div>
+      <div class="res-pill" title="МВК"><span class="res-ico" id="ri-hqm"></span><span id="r-hqm">0</span></div>
+      <div class="res-pill" title="Шестерни"><span class="res-ico" id="ri-gears"></span><span id="r-gears">0</span></div>
+      <div class="res-pill" title="Пружины"><span class="res-ico" id="ri-spring"></span><span id="r-spring">0</span></div>
     </div>
 
     <div id="top-bar">
@@ -576,6 +594,6 @@
     <div class="modal" id="modal-box"></div>
   </div>
 
-  <script type="module" src="./game.js?v=5"></script>
+  <script type="module" src="./game.js?v=6"></script>
 </body>
 </html>

@@ -2,7 +2,7 @@
 // 6 Detailed Glass-Windowed Interior Radtowns, Visible 3D Armor & Rust Survivalist 3D Preview
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { MONUMENTS, OUTPOST_ZONE } from './items.js?v=5';
+import { MONUMENTS, OUTPOST_ZONE } from './items.js?v=6';
 
 export const ISLAND_SIZE = 1200; // -600 .. +600m (9x larger area than before!)
 export const WATER_Y = 0.0;
@@ -348,6 +348,38 @@ export function createTextureLibrary(renderer) {
         g.fillStyle = 'rgba(60,42,18,0.18)'; g.fillRect(rand() * S, rand() * S, 12 + rand() * 34, 8 + rand() * 24);
       }
       fineNoise(1600, 2, 0.10);
+    } else if (kind === 'sci_blue') {
+      // Iconic Cobalt Blue Rust NPC Scientist Hazmat Suit texture!
+      g.fillStyle = '#1d4ed8'; g.fillRect(0, 0, S, S);
+      for (let y = 0; y < S; y += 64) {
+        g.fillStyle = 'rgba(10,20,48,0.28)'; g.fillRect(0, y, S, 4);
+        g.fillStyle = 'rgba(147,197,253,0.16)'; g.fillRect(0, y + 4, S, 3);
+      }
+      g.fillStyle = '#0f172a'; g.fillRect(0, 210, S, 34);
+      g.fillStyle = '#38bdf8'; g.fillRect(0, 222, S, 8);
+      fineNoise(1500, 2, 0.12);
+    } else if (kind === 'hqm_armor') {
+      // Heavy Armored HQM Bunker Steel Plate Texture (chamfered welded armor plates + hex bolts!)
+      g.fillStyle = '#2d3748'; g.fillRect(0, 0, S, S);
+      for (let r = 0; r < 2; r++) {
+        for (let col = 0; col < 2; col++) {
+          const px = col * 256 + 6, py = r * 256 + 6, pw = 244, ph = 244;
+          const gr = g.createLinearGradient(px, py, px + pw, py + ph);
+          gr.addColorStop(0, '#4a5568'); gr.addColorStop(0.5, '#374151'); gr.addColorStop(1, '#1f2937');
+          g.fillStyle = gr; g.fillRect(px, py, pw, ph);
+          g.strokeStyle = '#94a3b8'; g.lineWidth = 3; g.strokeRect(px + 2, py + 2, pw - 4, ph - 4);
+          g.strokeStyle = '#0f172a'; g.lineWidth = 4; g.strokeRect(px, py, pw, ph);
+          // Diagonal steel reinforcement bar
+          g.strokeStyle = 'rgba(15,23,42,0.45)'; g.lineWidth = 14;
+          g.beginPath(); g.moveTo(px + 20, py + ph - 20); g.lineTo(px + pw - 20, py + 20); g.stroke();
+          // Corner heavy hex bolts
+          [[px + 18, py + 18], [px + pw - 18, py + 18], [px + 18, py + ph - 18], [px + pw - 18, py + ph - 18]].forEach(([bx, by]) => {
+            g.fillStyle = '#0f172a'; g.beginPath(); g.arc(bx, by, 7, 0, Math.PI * 2); g.fill();
+            g.fillStyle = '#cbd5e1'; g.beginPath(); g.arc(bx - 1.5, by - 1.5, 3, 0, Math.PI * 2); g.fill();
+          });
+        }
+      }
+      fineNoise(1800, 2, 0.14);
     } else if (kind === 'water_norm') {
       g.fillStyle = '#808080'; g.fillRect(0, 0, S, S);
       for (let y = 0; y < S; y += 8) {
@@ -585,6 +617,19 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     pt.position.set(x, y - 0.25, z);
     worldGroup.add(pt);
   };
+  // Detailed Shipping Container (walkable or stacked industrial cover!) & Road Hazard Barricades!
+  const addContainer = (x, y, z, colorHex = 0x991b1b, alongZ = false) => {
+    const cMat = new THREE.MeshStandardMaterial({ map: getTex('metal'), normalMap: getNorm('metal'), color: colorHex, roughness: 0.48, metalness: 0.62 });
+    const w = alongZ ? 2.7 : 6.4, d = alongZ ? 6.4 : 2.7;
+    addBox(x, y, z, w, 2.7, d, cMat, true);
+    addBox(x, y + 2.7, z, w + 0.08, 0.10, d + 0.08, drkMat, false);
+  };
+  const addRoadBarrier = (x, y, z, alongZ = false) => {
+    const w = alongZ ? 0.55 : 2.6, d = alongZ ? 2.6 : 0.55;
+    addBox(x, y, z, w, 0.95, d, concMat, true);
+    addBox(x, y + 0.72, z, w + 0.04, 0.22, d + 0.04, new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.5 }), false);
+  };
+  const scientistSpawnPoints = [];
 
   // Detailed 3D Loot Crates
   const woodCrateMat = new THREE.MeshStandardMaterial({ map: getTex('crate_wood'), normalMap: getNorm('crate_wood'), roughness: 0.78 });
@@ -681,6 +726,14 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     spawnLootCrate(mx,     by + 0.1, mz - 12, false);
     spawnBarrel(mx - 18, mz + 20, true); spawnBarrel(mx + 18, mz + 18, false);
     spawnBarrel(mx - 18, mz - 18, false); spawnBarrel(mx + 18, mz - 18, true);
+    // Industrial Shipping Containers, Road Barriers & 3 Hostile NPC Scientists guarding The Dome!
+    addContainer(mx + 17, by + 0.1, mz + 8, 0x991b1b, true);
+    addContainer(mx + 17, by + 2.9, mz + 8, 0x1e40af, true);
+    addRoadBarrier(mx - 16, by + 0.1, mz - 14, false);
+    addRoadBarrier(mx + 14, by + 0.1, mz + 20, false);
+    scientistSpawnPoints.push({ x: mx + 12, z: mz + 16, homeX: mx, homeZ: mz, mon: 'Сфера' });
+    scientistSpawnPoints.push({ x: mx - 16, z: mz - 8, homeX: mx, homeZ: mz, mon: 'Сфера' });
+    scientistSpawnPoints.push({ x: mx + 14, z: mz - 14, homeX: mx, homeZ: mz, mon: 'Сфера' });
   }
 
   // ==================== MONUMENT 2: ⛽ ЗАПРАВКА OXUM (-265, -215) — GLASS STOREFRONT + GARAGE + INTERIOR ====================
@@ -731,6 +784,9 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     spawnLootCrate(sx + 4.6, by + 0.3, sz + 4.2, false);
     spawnLootCrate(mx - 13, by + 0.1, mz - 9, true);
     spawnBarrel(mx - 16, mz + 10, true); spawnBarrel(mx - 14, mz + 11, false); spawnBarrel(mx + 17, mz + 10, false);
+    addContainer(mx - 14, by + 0.1, mz - 11, 0x166534, false);
+    addRoadBarrier(mx - 16, by + 0.1, mz + 14, false);
+    scientistSpawnPoints.push({ x: mx - 11, z: mz - 6, homeX: mx, homeZ: mz, mon: 'Заправка' });
   }
 
   // ==================== MONUMENT 3: 🛒 СУПЕРМАРКЕТ (275, -200) — GLASS WINDOWS, AISLES, OFFICE & BACKROOM ====================
@@ -772,6 +828,9 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     spawnLootCrate(mx, by + 0.3, mz - 0.5, false);       // middle aisle
     spawnLootCrate(mx + 8.2, by + 0.3, mz + 5.5, false);
     spawnBarrel(mx - 15, mz + 12, false); spawnBarrel(mx + 15, mz + 12, true);
+    addContainer(mx - 15, by + 0.1, mz - 10, 0x1d4ed8, true);
+    addRoadBarrier(mx + 14, by + 0.1, mz + 13, false);
+    scientistSpawnPoints.push({ x: mx + 12, z: mz + 11, homeX: mx, homeZ: mz, mon: 'Супермаркет' });
   }
 
   // ==================== MONUMENT 4: 📡 СПУТНИКИ (-285, 235) — 2 DISHES + 2 GLASS RESEARCH TRAILERS ====================
@@ -818,6 +877,10 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     spawnLootCrate(mx + 14, by + 0.1, mz - 10, true);
     spawnLootCrate(mx - 14, by + 0.1, mz + 1, false);
     spawnBarrel(mx - 4, mz + 16, true); spawnBarrel(mx + 4, mz + 16, false);
+    addContainer(mx + 17, by + 0.1, mz - 12, 0x9a3412, true);
+    addRoadBarrier(mx - 16, by + 0.1, mz + 14, false);
+    scientistSpawnPoints.push({ x: mx + 14, z: mz - 4, homeX: mx, homeZ: mz, mon: 'Спутники' });
+    scientistSpawnPoints.push({ x: mx - 14, z: mz + 4, homeX: mx, homeZ: mz, mon: 'Спутники' });
   }
 
   // ==================== MONUMENT 5: ✈️ АЭРОДРОМ (280, 245) — HANGAR + GLASS CONTROL TOWER ====================
@@ -875,6 +938,14 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     spawnLootCrate(tx + 1.5, by + 0.3, tz + 1.5, true); // inside glass tower lobby!
     spawnLootCrate(mx + 6,  by + 0.1, mz - 14, false);
     spawnBarrel(mx - 22, mz + 14, true); spawnBarrel(mx - 20, mz + 15, false); spawnBarrel(mx + 22, mz + 12, true);
+    addContainer(mx - 22, by + 0.1, mz - 12, 0x166534, false);
+    addContainer(mx - 22, by + 2.9, mz - 12, 0x991b1b, false);
+    addContainer(mx + 4, by + 0.1, mz + 11, 0x1e40af, false);
+    addRoadBarrier(mx + 14, by + 0.1, mz + 15, false);
+    addRoadBarrier(mx - 14, by + 0.1, mz + 15, false);
+    scientistSpawnPoints.push({ x: mx - 6, z: mz + 13, homeX: mx, homeZ: mz, mon: 'Аэродром' });
+    scientistSpawnPoints.push({ x: mx + 11, z: mz + 8, homeX: mx, homeZ: mz, mon: 'Аэродром' });
+    scientistSpawnPoints.push({ x: mx - 18, z: mz - 6, homeX: mx, homeZ: mz, mon: 'Аэродром' });
   }
 
   // ==================== MONUMENT 6: ⚓ МАЯК (-455, -15) — TOWER + GLASS KEEPER'S COTTAGE + PIER ====================
@@ -1160,7 +1231,60 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
   rockInst.count = ri; rockInst.receiveShadow = true;
   worldGroup.add(rockInst);
 
-  return { oceanMesh, waterNorm, lighthouseBeam, outpostVendors };
+  return { oceanMesh, waterNorm, lighthouseBeam, outpostVendors, scientistSpawnPoints };
+}
+
+// ==================== RUST BLUE HAZMAT SCIENTIST NPC APPEARANCE ====================
+export function styleScientistModel(modelRoot, texLib) {
+  if (!modelRoot) return;
+  const blueTex = texLib ? texLib.getTex('sci_blue') : null;
+  const sciMat = new THREE.MeshStandardMaterial({ map: blueTex, color: 0x2563eb, roughness: 0.36, metalness: 0.18 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35, metalness: 0.65 });
+  const visorMat = new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x0891b2, emissiveIntensity: 0.9, roughness: 0.08, metalness: 0.85 });
+
+  modelRoot.traverse((ch) => {
+    if (ch.isMesh) {
+      ch.material = sciMat;
+      ch.castShadow = true;
+      ch.receiveShadow = true;
+      ch.frustumCulled = false;
+    }
+  });
+
+  // Mount Blue Hazmat Hood + Glowing Cyan Visor + Twin Respirator Filters + Rifle onto Mixamo bones!
+  const bHead = findRigBone(modelRoot, ['mixamorig:head', 'head']);
+  const bSpine = findRigBone(modelRoot, ['mixamorig:spine2', 'spine_02', 'chest']);
+  const bHandR = findRigBone(modelRoot, ['mixamorig:righthand', 'hand_r']);
+  const sc = bHead ? 100 : 1; // Soldier.glb uses cm bone space (root scale = 0.01)!
+
+  if (bHead) {
+    const hd = new THREE.Group();
+    const hood = new THREE.Mesh(new THREE.SphereGeometry(0.16 * sc, 14, 12), sciMat);
+    hood.position.set(0, 0.11 * sc, 0);
+    const visor = new THREE.Mesh(new THREE.CylinderGeometry(0.155 * sc, 0.15 * sc, 0.10 * sc, 16, 1, true, -0.95, 1.9), visorMat);
+    visor.position.set(0, 0.12 * sc, 0.02 * sc);
+    [-0.07, 0.07].forEach((fx) => {
+      const flt = new THREE.Mesh(new THREE.CylinderGeometry(0.036 * sc, 0.036 * sc, 0.06 * sc, 10), darkMat);
+      flt.rotation.x = Math.PI / 2; flt.position.set(fx * sc, 0.04 * sc, 0.14 * sc);
+      hd.add(flt);
+    });
+    hd.add(hood, visor);
+    bHead.add(hd);
+  }
+  if (bSpine) {
+    const tank = new THREE.Mesh(new THREE.CapsuleGeometry(0.08 * sc, 0.28 * sc, 6, 10), darkMat);
+    tank.position.set(0, 0.08 * sc, -0.18 * sc);
+    bSpine.add(tank);
+  }
+  if (bHandR) {
+    const gun = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.06 * sc, 0.11 * sc, 0.56 * sc), darkMat);
+    body.position.set(0, 0.04 * sc, 0.22 * sc);
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.016 * sc, 0.016 * sc, 0.34 * sc, 8), darkMat);
+    barrel.rotation.x = Math.PI / 2; barrel.position.set(0, 0.06 * sc, 0.58 * sc);
+    gun.add(body, barrel);
+    bHandR.add(gun);
+  }
 }
 
 // ==================== BONE-MOUNTED ANATOMICAL SCULPTED 3D ARMOR (ZERO CUBES — PERFECT RIG FIT!) ====================

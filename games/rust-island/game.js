@@ -5,13 +5,13 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import {
   SURVIVOR_SKINS, ARMOR_SLOT_DEFS, ITEMS, CRAFT_TABS, CRAFT_LIST,
   BUILD_PIECES, BUILD_TIERS, MONUMENTS, OUTPOST_ZONE, OUTPOST_SHOPS, OUTPOST_SELL_OFFERS,
-  rollCrateLoot, getItemSvg, getArmorSlotPlaceholderSvg
-} from './items.js?v=5';
+  rollCrateLoot, rollScientistLoot, getItemSvg, getArmorSlotPlaceholderSvg
+} from './items.js?v=6';
 import {
   ISLAND_SIZE, WATER_Y, getTerrainHeight, getBiomeAt,
   createTextureLibrary, createSkyEnvironment, createSkyDome, buildIslandWorld,
-  mountArmorOnCharacter, buildFirstPersonItemMesh, createCharPreview3D
-} from './graphics.js?v=5';
+  mountArmorOnCharacter, styleScientistModel, buildFirstPersonItemMesh, createCharPreview3D
+} from './graphics.js?v=6';
 
 (function () {
   // ==================== CONSTANTS & SINGLE GLOBAL SERVER (MAX 15 REAL PLAYERS, ZERO BOTS!) ====================
@@ -24,7 +24,7 @@ import {
   ];
   const GRID_STEP = 3.2;
   const TC_RADIUS = 26;
-  const STRUCTURAL_KINDS = new Set(['foundation', 'wall', 'doorway', 'window', 'floor', 'stairs']);
+  const STRUCTURAL_KINDS = new Set(['foundation', 'tri_foundation', 'wall', 'doorway', 'window', 'floor', 'tri_floor', 'stairs']);
 
   const IS_TOUCH_HW = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
   const IS_MOBILE_HW = IS_TOUCH_HW && Math.min(window.screen.width || window.innerWidth, window.screen.height || window.innerHeight) < 960;
@@ -296,7 +296,7 @@ import {
   const resourceNodes = [];
   const lootBags = {};
 
-  const { oceanMesh, waterNorm, lighthouseBeam, outpostVendors } = buildIslandWorld({
+  const { oceanMesh, waterNorm, lighthouseBeam, outpostVendors, scientistSpawnPoints } = buildIslandWorld({
     worldGroup, nodesGroup, worldColliders, resourceNodes, texLib, rollCrateLoot
   });
 
@@ -310,6 +310,7 @@ import {
     rust_survivor:  './models/rust_survivor.glb',
     rust_raider:    './models/rust_raider.glb',
     rust_scavenger: './models/rust_scavenger.glb',
+    scientist:      './models/rust_scientist.glb',
     v_ak47:    '../strike-force/models/cs_ak47.glb',
     v_m4a1:    '../strike-force/models/cs_m4a1.glb',
     v_nova:    '../strike-force/models/cs_nova.glb',
@@ -337,12 +338,14 @@ import {
         rebuildLocalCharacter();
         charPreview3D.rebuild(save.skin, state.armorSlots, loadedModels);
       }
+      if (key === 'scientist') rebuildAllScientistMeshes();
       Object.values(remotePlayers).forEach((rp) => {
         if (!rp.hasRealModel && rp.skin === key) upgradeRemoteMesh(rp);
       });
     }, undefined, () => {});
   }
   SURVIVOR_SKINS.forEach((s) => ensureModel(s.id));
+  ensureModel('scientist');
 
   // ==================== UNIFIED SLOT-BASED PLAYER & WORLD STATE ====================
   const myId = 'rust_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
@@ -590,20 +593,36 @@ import {
   scene.add(ghostGroup);
   let ghostSnap = null;
 
-  function makePieceGeometryGroup(kind, tierIdx = 0, isGhost = false, openDoor = false) {
+  function makePieceGeometryGroup(kind, tierIdx = 0, isGhost = false, openDoor = false, pieceData = null) {
     const tier = BUILD_TIERS[tierIdx] || BUILD_TIERS[0];
     const mat = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({
-      map: getTex(tier.tex), normalMap: getNorm(tier.tex), normalScale: new THREE.Vector2(1.15, 1.15),
-      roughness: tier.id === 'metal' ? 0.38 : 0.84,
-      metalness: tier.id === 'metal' ? 0.68 : 0.05
+      map: getTex(tier.tex), normalMap: getNorm(tier.tex), normalScale: new THREE.Vector2(1.2, 1.2),
+      roughness: tier.id === 'hqm' ? 0.30 : (tier.id === 'metal' ? 0.38 : 0.84),
+      metalness: tier.id === 'hqm' ? 0.82 : (tier.id === 'metal' ? 0.68 : 0.05)
     });
     const g = new THREE.Group();
     const S = GRID_STEP, H = 2.95, T = 0.26;
     let doorPivot = null;
 
+    const makeTriPrism = (depth) => {
+      const sh = new THREE.Shape();
+      const hTri = S * 0.866;
+      sh.moveTo(-S / 2, -hTri / 3);
+      sh.lineTo(S / 2, -hTri / 3);
+      sh.lineTo(0, hTri * 2 / 3);
+      sh.closePath();
+      const geo = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false });
+      geo.rotateX(Math.PI / 2);
+      return geo;
+    };
+
     if (kind === 'foundation') {
       const m = new THREE.Mesh(new THREE.BoxGeometry(S, 1.5, S), mat);
       m.position.y = -0.55; if (!isGhost) { m.castShadow = true; m.receiveShadow = true; }
+      g.add(m);
+    } else if (kind === 'tri_foundation') {
+      const m = new THREE.Mesh(makeTriPrism(1.5), mat);
+      m.position.y = 0.20; if (!isGhost) { m.castShadow = true; m.receiveShadow = true; }
       g.add(m);
     } else if (kind === 'wall') {
       const m = new THREE.Mesh(new THREE.BoxGeometry(S, H, T), mat);
@@ -617,19 +636,30 @@ import {
       top.position.set(0, H - 0.36, -S / 2 + T / 2);
       doorPivot = new THREE.Group();
       doorPivot.position.set(-0.6, 0, -S / 2 + T / 2);
+      const doorTexKey = tierIdx >= 4 ? 'hqm_armor' : (tierIdx >= 2 ? 'metal' : 'wood');
       const doorMat = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({
-        map: getTex(tierIdx >= 2 ? 'metal' : 'wood'), normalMap: getNorm(tierIdx >= 2 ? 'metal' : 'wood'),
-        color: tierIdx >= 2 ? 0x64748b : 0x8a5a32, roughness: 0.48, metalness: tierIdx >= 2 ? 0.65 : 0.1
+        map: getTex(doorTexKey), normalMap: getNorm(doorTexKey),
+        color: tierIdx >= 4 ? 0x3b4858 : (tierIdx >= 2 ? 0x64748b : 0x8a5a32),
+        roughness: tierIdx >= 4 ? 0.28 : 0.48, metalness: tierIdx >= 4 ? 0.85 : (tierIdx >= 2 ? 0.65 : 0.1)
       });
-      const doorMesh = new THREE.Mesh(new THREE.BoxGeometry(1.18, 2.22, 0.12), doorMat);
+      const doorMesh = new THREE.Mesh(new THREE.BoxGeometry(1.18, 2.22, tierIdx >= 4 ? 0.16 : 0.12), doorMat);
       doorMesh.position.set(0.59, 1.11, 0);
       if (!isGhost) {
         doorMesh.castShadow = true; doorMesh.receiveShadow = true;
-        const lock = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.22, 0.18), new THREE.MeshStandardMaterial({ color: 0x111827 }));
-        lock.position.set(1.02, 1.15, 0);
-        const led = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.20), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
-        led.position.set(1.02, 1.22, 0);
-        doorPivot.add(lock, led);
+        // HQM Armored Door horizontal viewport hatch!
+        if (tierIdx >= 4) {
+          const hatch = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.22, 0.20), new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8, roughness: 0.3 }));
+          hatch.position.set(0.59, 1.56, 0);
+          doorPivot.add(hatch);
+        }
+        if (pieceData && pieceData.codeLock) {
+          const lock = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.26, 0.22), new THREE.MeshStandardMaterial({ color: 0x111827 }));
+          lock.position.set(1.02, 1.15, 0);
+          const hasPin = Boolean(pieceData.pin);
+          const led = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.24), new THREE.MeshBasicMaterial({ color: hasPin ? (canAccessPiece(pieceData) ? 0x22c55e : 0xef4444) : 0xfacc15 }));
+          led.position.set(1.02, 1.23, 0);
+          doorPivot.add(lock, led);
+        }
       }
       doorPivot.add(doorMesh);
       doorPivot.rotation.y = openDoor ? -Math.PI * 0.48 : 0;
@@ -645,6 +675,10 @@ import {
     } else if (kind === 'floor') {
       const m = new THREE.Mesh(new THREE.BoxGeometry(S, 0.24, S), mat);
       m.position.y = H; if (!isGhost) { m.castShadow = true; m.receiveShadow = true; }
+      g.add(m);
+    } else if (kind === 'tri_floor') {
+      const m = new THREE.Mesh(makeTriPrism(0.24), mat);
+      m.position.y = H + 0.12; if (!isGhost) { m.castShadow = true; m.receiveShadow = true; }
       g.add(m);
     } else if (kind === 'stairs') {
       for (let i = 0; i < 8; i++) {
@@ -717,9 +751,9 @@ import {
     const S = GRID_STEP, H = 2.95, T = 0.30;
     const ry = (p.rot || 0) * (Math.PI / 2);
     const cols = [];
-    if (p.kind === 'foundation') {
+    if (p.kind === 'foundation' || p.kind === 'tri_foundation') {
       cols.push({ minX: p.x - S / 2, maxX: p.x + S / 2, minY: p.y - 1.5, maxY: p.y + 0.22, minZ: p.z - S / 2, maxZ: p.z + S / 2, walkTop: true });
-    } else if (p.kind === 'floor') {
+    } else if (p.kind === 'floor' || p.kind === 'tri_floor') {
       cols.push({ minX: p.x - S / 2, maxX: p.x + S / 2, minY: p.y + H - 0.12, maxY: p.y + H + 0.16, minZ: p.z - S / 2, maxZ: p.z + S / 2, walkTop: true });
     } else if (p.kind === 'wall' || p.kind === 'window' || (p.kind === 'doorway' && !p.open)) {
       const sin = Math.sin(ry), cos = Math.cos(ry);
@@ -740,7 +774,7 @@ import {
   function upsertWorldPiece(data) {
     if (!data || !data.id) return;
     if (worldPieces[data.id]) buildsGroup.remove(worldPieces[data.id].mesh);
-    const mesh = makePieceGeometryGroup(data.kind, data.tier || 0, false, Boolean(data.open));
+    const mesh = makePieceGeometryGroup(data.kind, data.tier || 0, false, Boolean(data.open), data);
     mesh.position.set(data.x, data.y, data.z);
     mesh.rotation.y = (data.rot || 0) * (Math.PI / 2);
     buildsGroup.add(mesh);
@@ -774,6 +808,8 @@ import {
     if (!p) return false;
     if (p.ownerId === myId) return true;
     if (state.teamId && p.teamId && p.teamId === state.teamId) return true;
+    if (Array.isArray(p.auth) && p.auth.includes(myId)) return true;
+    if (!p.codeLock && p.kind === 'box') return true;
     return false;
   }
 
@@ -781,7 +817,69 @@ import {
     const out = { id: p.id, kind: p.kind, x: p.x, y: p.y, z: p.z, rot: p.rot, tier: p.tier, hp: p.hp, maxHp: p.maxHp, ownerId: p.ownerId, teamId: p.teamId, open: p.open };
     if (p.slots) out.slots = p.slots;
     if (p.lit !== undefined) out.lit = p.lit;
+    if (p.codeLock) { out.codeLock = true; out.pin = p.pin || null; out.auth = p.auth || []; }
     return out;
+  }
+
+  function openCodeLockModal(piece, mode = 'enter') {
+    state.modalOpen = true; state.invOpen = false; state.mapOpen = false;
+    if (document.pointerLockElement) document.exitPointerLock();
+    let entered = '';
+    const isSet = mode === 'set';
+    const draw = () => {
+      showModal(`
+        <div class="m-head">
+          <div class="logo" style="font-size:21px;">🔐 КОДОВЫЙ ЗАМОК</div>
+          <button type="button" class="btn sec sm" id="kp-close">✕ Отмена</button>
+        </div>
+        <div style="font-size:12.5px;color:#cbd5e1;text-align:center;">
+          ${isSet ? 'Задайте <b>4-значный PIN-код</b> для двери/сундука (друзья смогут открыть по коду):' : 'Введите <b>4-значный PIN-код</b> для доступа (неверный код бьёт током!):'}
+        </div>
+        <div class="keypad-disp">${entered.padEnd(4, '•')}</div>
+        <div class="keypad-grid">
+          ${[1,2,3,4,5,6,7,8,9,'C',0,'OK'].map((k) => `<button type="button" class="kp-btn ${k === 'OK' ? 'ok' : (k === 'C' ? 'clr' : '')}" data-kp="${k}">${k}</button>`).join('')}
+        </div>
+      `, true);
+      document.getElementById('kp-close').onclick = () => closeModal();
+      modalBox.querySelectorAll('[data-kp]').forEach((b) => {
+        b.onclick = () => {
+          const v = b.dataset.kp;
+          if (v === 'C') { entered = ''; sfx.equip(); draw(); }
+          else if (v === 'OK') {
+            if (entered.length !== 4) { addToast('Введите ровно 4 цифры!', 'red'); return; }
+            if (isSet) {
+              piece.codeLock = true;
+              piece.pin = entered;
+              piece.auth = Array.from(new Set([...(piece.auth || []), myId]));
+              const clean = cleanPieceForNet(piece);
+              upsertWorldPiece(clean);
+              pub(`build/${piece.id}`, clean, true);
+              sfx.buy();
+              addToast(`🔐 Кодовый замок установлен! PIN: ${entered}`, 'green', 'codelock');
+              closeModal();
+            } else {
+              if (entered === piece.pin) {
+                piece.auth = Array.from(new Set([...(piece.auth || []), myId]));
+                const clean = cleanPieceForNet(piece);
+                upsertWorldPiece(clean);
+                pub(`build/${piece.id}`, clean, true);
+                sfx.buy();
+                addToast('🔓 Код верный! Доступ к замку открыт!', 'green', 'codelock');
+                closeModal();
+              } else {
+                sfx.geiger();
+                addToast('⚡ Неверный PIN-код! Удар током -5 HP!', 'red');
+                takeLocalDamage(5, 'Кодовый замок', 'rad');
+                entered = ''; draw();
+              }
+            }
+          } else if (entered.length < 4) {
+            entered += v; sfx.equip(); draw();
+          }
+        };
+      });
+    };
+    draw();
   }
 
   function updateBuildGhost() {
@@ -804,8 +902,8 @@ import {
       kind = bp.id;
       gx = Math.round(tx / GRID_STEP) * GRID_STEP;
       gz = Math.round(tz / GRID_STEP) * GRID_STEP;
-      const under = Object.values(worldPieces).find((p) => (p.kind === 'foundation' || p.kind === 'floor') && Math.hypot(p.x - gx, p.z - gz) < 0.8);
-      gy = under ? (under.kind === 'floor' ? under.y + 2.95 : under.y + 0.22) : Math.max(WATER_Y + 0.35, getTerrainHeight(gx, gz) + 0.2);
+      const under = Object.values(worldPieces).find((p) => (p.kind === 'foundation' || p.kind === 'tri_foundation' || p.kind === 'floor' || p.kind === 'tri_floor') && Math.hypot(p.x - gx, p.z - gz) < 0.8);
+      gy = under ? ((under.kind === 'floor' || under.kind === 'tri_floor') ? under.y + 2.95 : under.y + 0.22) : Math.max(WATER_Y + 0.35, getTerrainHeight(gx, gz) + 0.2);
       buildBar.textContent = `📐 Стройка: ${bp.name} (${bp.costWood} Дерева) • ПКМ / R — сменить деталь • Q — поворот • ЛКМ — построить`;
     } else {
       kind = item.placeKind;
@@ -851,12 +949,12 @@ import {
     } else if (c.type === 'bag') {
       const hasAny = c.slots.some(Boolean);
       if (!hasAny) {
-        pub(`bag/${c.obj.id}`, '', true);
+        if (!c.obj.localOnly) pub(`bag/${c.obj.id}`, '', true);
         if (lootBags[c.obj.id]) { nodesGroup.remove(lootBags[c.obj.id].mesh); delete lootBags[c.obj.id]; }
         state.activeContainer = null;
       } else {
         c.obj.slots = c.slots;
-        pub(`bag/${c.obj.id}`, { id: c.obj.id, ownerName: c.obj.ownerName, x: c.obj.x, y: c.obj.y, z: c.obj.z, slots: c.slots }, true);
+        if (!c.obj.localOnly) pub(`bag/${c.obj.id}`, { id: c.obj.id, ownerName: c.obj.ownerName, x: c.obj.x, y: c.obj.y, z: c.obj.z, slots: c.slots }, true);
       }
     }
   }
@@ -982,6 +1080,15 @@ import {
       state.rad = Math.max(0, state.rad - 15);
       sfx.drink();
       addToast('Вода: +55 жажды', 'green', it.id);
+    } else if (it.usable === 'mil_kit') {
+      const milPool = ['m4', 'mp5_mil', 'm249', 'l96'];
+      const gunId = milPool[Math.floor(Math.random() * milPool.length)];
+      addItem(gunId, 1, true);
+      addItem('ammo', 60, false);
+      addItem('syringe', 2, false);
+      addItem('hqm', 15, false);
+      sfx.research();
+      addToast(`🎖️ Набор открыт: ${ITEMS[gunId].name} + 60 патр. + 15 МВК + 2 шприца!`, 'green', gunId);
     }
     s.qty--;
     if (s.qty <= 0) setSlotAt(ref, null);
@@ -1335,7 +1442,7 @@ import {
       const isBurner = c.type === 'piece' && (c.obj.kind === 'furnace' || c.obj.kind === 'campfire');
       const isTc = c.type === 'piece' && c.obj.kind === 'tc';
       const burnerNote = c.obj.kind === 'furnace'
-        ? 'Положите <b>Дерево</b> в печь и зажгите — печь плавит <b>Металл</b> и <b>Серу</b> прямо в слоты!'
+        ? 'Положите <b>Дерево</b> в печь и зажгите — печь плавит <b>Металл</b>, <b>Серу</b> и <b>МВК</b> прямо в слоты!'
         : 'Костёр согревает, освещает и восстанавливает HP рядом!';
       let tcHtml = '';
       if (isTc) {
@@ -1348,7 +1455,7 @@ import {
             <div style="font-size:11px;color:#e2e8f0;line-height:1.45;">
               Построек в радиусе 26м: <b>${rep.pieceCount}</b><br/>
               Содержание (каждые 30с): ${rep.needStr || 'не требуется'}<br/>
-              В шкафу: <b>🪵${rep.have.wood} • 🪨${rep.have.stone} • ⚙️${rep.have.metal}</b>${rep.protected ? ` • Хватит на ~<b>${rep.minsLeft} мин</b>` : ''}
+              В шкафу: <b>🪵${rep.have.wood} • 🪨${rep.have.stone} • ⚙️${rep.have.metal} • 🔷${rep.have.hqm}</b>${rep.protected ? ` • Хватит на ~<b>${rep.minsLeft} мин</b>` : ''}
             </div>
           </div>
         `;
@@ -1623,6 +1730,92 @@ import {
     vmRoot.visible = !state.thirdPerson;
     if (state.thirdPerson) state.aiming = false;
     addToast(state.thirdPerson ? '📷 Вид от 3-го лица (видно персонажа и броню!)' : '📷 Вид от 1-го лица', '');
+  }
+
+  // ==================== HOSTILE NPC SCIENTISTS GUARDING RADTOWNS (BLUE HAZMAT AI!) ====================
+  const scientists = [];
+  const sciGroup = new THREE.Group();
+  scene.add(sciGroup);
+
+  function buildScientistMesh(sci) {
+    if (sci.mesh) sciGroup.remove(sci.mesh);
+    const root = new THREE.Group();
+    const label = makePlayerNameSprite('☢️ УЧЁНЫЙ', false);
+    label.scale.set(2.1, 0.44, 1); label.position.y = 2.15;
+    root.add(label);
+
+    if (loadedModels.scientist) {
+      const gltf = loadedModels.scientist;
+      const model = SkeletonUtils.clone(gltf.scene);
+      styleScientistModel(model, texLib);
+      model.rotation.y = Math.PI;
+      root.add(model);
+      const mixer = new THREE.AnimationMixer(model);
+      const clips = gltf.animations || [];
+      const findA = (name) => clips.find((c) => c.name.toLowerCase() === name) || clips[0];
+      const idle = findA('idle'), walk = findA('walk'), run = findA('run');
+      sci.mixer = mixer;
+      sci.actions = {
+        idle: idle ? mixer.clipAction(idle) : null,
+        walk: walk ? mixer.clipAction(walk) : null,
+        run:  run  ? mixer.clipAction(run)  : null
+      };
+      if (sci.actions.idle) sci.actions.idle.play();
+      sci.curAnim = 'idle';
+    } else {
+      const bm = new THREE.MeshStandardMaterial({ map: getTex('sci_blue'), color: 0x2563eb, roughness: 0.4 });
+      const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.30, 0.94, 6, 10), bm); b.position.y = 0.92; b.castShadow = true;
+      const h = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), bm); h.position.y = 1.66;
+      const v = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.10, 0.12), new THREE.MeshBasicMaterial({ color: 0x22d3ee })); v.position.set(0, 1.66, -0.14);
+      root.add(b, h, v);
+      sci.mixer = null; sci.actions = null;
+    }
+    root.position.set(sci.x, sci.y, sci.z);
+    root.visible = sci.alive;
+    sci.mesh = root;
+    sciGroup.add(root);
+  }
+
+  function rebuildAllScientistMeshes() {
+    scientists.forEach((sc) => buildScientistMesh(sc));
+  }
+
+  (scientistSpawnPoints || []).forEach((sp, i) => {
+    const sy = getTerrainHeight(sp.x, sp.z);
+    const sc = {
+      id: 'sci_' + i, mon: sp.mon,
+      homeX: sp.homeX, homeZ: sp.homeZ,
+      x: sp.x, y: sy, z: sp.z, yaw: Math.random() * Math.PI * 2,
+      patrolAng: Math.random() * Math.PI * 2,
+      hp: 150, maxHp: 150, alive: true, respawnT: 0,
+      shootCd: 1.2 + Math.random(), burstLeft: 0,
+      mesh: null, mixer: null, actions: null, curAnim: 'idle'
+    };
+    scientists.push(sc);
+    buildScientistMesh(sc);
+  });
+
+  function damageScientist(sci, dmg, isHead) {
+    if (!sci || !sci.alive) return;
+    sci.hp -= dmg;
+    sfx.play(isHead ? 'headshot' : 'hit', 0.85);
+    showHitmarker(isHead);
+    if (sci.hp <= 0) {
+      sci.alive = false; sci.respawnT = 140;
+      if (sci.mesh) sci.mesh.visible = false;
+      sfx.play('death', 0.8);
+      // Drop inspectable 8-slot Blue Scientist Loot Bag!
+      const bid = 'scibag_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 4);
+      const slots = rollScientistLoot();
+      const m = new THREE.Mesh(
+        new THREE.BoxGeometry(0.76, 0.44, 0.58),
+        new THREE.MeshStandardMaterial({ map: getTex('sci_blue'), color: 0x2563eb, roughness: 0.45 })
+      );
+      m.position.set(sci.x, sci.y + 0.22, sci.z); m.castShadow = true;
+      nodesGroup.add(m);
+      lootBags[bid] = { id: bid, ownerName: `Учёный (${sci.mon})`, x: sci.x, y: sci.y, z: sci.z, slots, mesh: m, localOnly: true };
+      addToast(`☢️ Учёный уничтожен! Обыщите синий рюкзак [E] — МВК, компоненты и редкий лут!`, 'green', 'mil_rifle_kit');
+    }
   }
 
   // ==================== REMOTE 3D PLAYERS (WITH VISIBLE 3D ARMOR — ZERO BOTS!) ====================
@@ -2224,7 +2417,21 @@ import {
       return;
     }
 
-    // 2. HAMMER QUICK TAP = REPAIR (HOLD MOUSE BUTTON = RADIAL MATERIAL UPGRADE WHEEL!)
+    // 2. CODE LOCK INSTALLATION ON DOOR / BOX / TC!
+    if (item.id === 'codelock') {
+      const target = getAimedPiece(5.5);
+      if (!target || (target.kind !== 'doorway' && target.kind !== 'box' && target.kind !== 'tc')) {
+        addToast('Наведите Кодовый замок на Дверь, Сундук или Шкаф (TC)!', '', 'codelock'); return;
+      }
+      if (!canAccessPiece(target)) { addToast('Нельзя поставить замок на чужую постройку!', 'red'); return; }
+      slotObj.qty--;
+      if (slotObj.qty <= 0) state.hotbar[state.curSlot] = null;
+      rebuildViewmodel(); updateHUD();
+      openCodeLockModal(target, 'set');
+      return;
+    }
+
+    // 2.5 HAMMER QUICK TAP = REPAIR (HOLD MOUSE BUTTON = RADIAL MATERIAL UPGRADE WHEEL!)
     if (item.id === 'hammer') {
       state.swingT = 1.0; state.fireCd = 0.35;
       const target = getAimedPiece(5.8);
@@ -2295,8 +2502,29 @@ import {
         }
       }
 
+      // Check Hostile NPC Scientists!
+      if (!hitP) {
+        let hitSci = null, sciDist = hitDist, sciHead = false;
+        for (const sc of scientists) {
+          if (!sc.alive) continue;
+          const vx = sc.x - o.x, vy = (sc.y + 1.05) - o.y, vz = sc.z - o.z;
+          const proj = vx * d.x + vy * d.y + vz * d.z;
+          if (proj < 0.3 || proj > sciDist) continue;
+          const px = o.x + d.x * proj, py = o.y + d.y * proj, pz = o.z + d.z * proj;
+          if (Math.hypot(px - sc.x, pz - sc.z) < 0.56 && py >= sc.y && py <= sc.y + 1.98) {
+            sciDist = proj; hitSci = sc; sciHead = py >= sc.y + 1.46;
+          }
+        }
+        if (hitSci) {
+          hitSomething = true; hitDist = sciDist;
+          const dmg = Math.round((item.dmg || 20) * (sciHead ? 1.8 : 1.0));
+          damageScientist(hitSci, dmg, sciHead);
+          spawnHitSpark(o.x + d.x * sciDist, o.y + d.y * sciDist, o.z + d.z * sciDist, 0x38bdf8);
+        }
+      }
+
       // Check Resource Nodes (Trees, Ores, Barrels)
-      if (!hitP && pi === 0) {
+      if (!hitP && !hitSomething && pi === 0) {
         let bestNode = null, bestND = Math.min(range, item.melee ? (state.thirdPerson ? 7.2 : 4.4) : 45);
         for (const nd of resourceNodes) {
           if (!nd.alive || nd.kind === 'hemp' || nd.kind === 'crate' || nd.kind === 'mil_crate') continue;
@@ -2357,8 +2585,11 @@ import {
       addToast(`+${gain} Камень`, '', 'stone');
     } else if (nd.kind === 'metal_ore') {
       const gain = Math.round((item.gatherS || 14) * 0.85);
-      addItem('metal', gain); addItem('stone', Math.round(gain * 0.4)); nd.hp -= 25; sfx.mineRock();
-      addToast(`+${gain} Металл`, '', 'metal');
+      const hqmGain = Math.random() < 0.45 ? (1 + Math.floor(Math.random() * 3)) : 0;
+      addItem('metal', gain); addItem('stone', Math.round(gain * 0.4));
+      if (hqmGain > 0) addItem('hqm', hqmGain);
+      nd.hp -= 25; sfx.mineRock();
+      addToast(`+${gain} Металл${hqmGain > 0 ? ` +${hqmGain} МВК` : ''}`, '', hqmGain > 0 ? 'hqm' : 'metal');
     } else if (nd.kind === 'sulfur_ore') {
       const gain = Math.round((item.gatherS || 14) * 0.8);
       addItem('sulfur', gain); nd.hp -= 25; sfx.mineRock();
@@ -2369,8 +2600,12 @@ import {
         const sc = 12 + Math.floor(Math.random() * 18);
         const mt = 15 + Math.floor(Math.random() * 25);
         const cl = 8 + Math.floor(Math.random() * 14);
+        const gr = Math.random() < 0.65 ? (1 + Math.floor(Math.random() * 2)) : 0;
+        const sp = Math.random() < 0.42 ? 1 : 0;
         addItem('scrap', sc); addItem('metal', mt); addItem('cloth', cl); addItem('ammo', 6);
-        addToast(`Бочка: +${sc} Скрап, +${mt} Металл, +${cl} Ткань`, 'green', 'scrap');
+        if (gr > 0) addItem('gears', gr);
+        if (sp > 0) addItem('spring', sp);
+        addToast(`Бочка: +${sc} Скрап${gr ? `, +${gr} Шестерни` : ''}${sp ? `, +${sp} Пружина` : ''}`, 'green', gr ? 'gears' : 'scrap');
       }
     }
     if (nd.hp <= 0) {
@@ -2438,7 +2673,10 @@ import {
         sfx.loot();
         openTechTreeModal(p.kind === 'wb3' ? 3 : (p.kind === 'wb2' ? 2 : 1));
       } else if (p.kind === 'doorway') {
-        if (!canAccessPiece(p)) { addToast('🔒 Дверь заперта кодовым замком (только владелец/команда)!', 'red'); return; }
+        if (!canAccessPiece(p)) {
+          if (p.codeLock && p.pin) { openCodeLockModal(p, 'enter'); return; }
+          addToast('🔒 Дверь заперта (только владелец/команда)!', 'red'); return;
+        }
         p.open = !p.open;
         if (p.doorPivot) p.doorPivot.rotation.y = p.open ? -Math.PI * 0.48 : 0;
         p.colliders = computePieceColliders(p);
@@ -2446,11 +2684,15 @@ import {
         pub(`build/${p.id}`, cleanPieceForNet(p), true);
         sfx.door();
       } else if (p.kind === 'box') {
+        if (p.codeLock && p.pin && !canAccessPiece(p)) { openCodeLockModal(p, 'enter'); return; }
         if (!Array.isArray(p.slots)) p.slots = new Array(18).fill(null);
         sfx.door();
         openInventoryModal({ type: 'piece', obj: p, title: '📦 Деревянный сундук (18 слотов)', slots: p.slots });
       } else if (p.kind === 'tc') {
-        if (!canAccessPiece(p)) { addToast('🔒 Чужой Шкаф (TC)!', 'red'); return; }
+        if (!canAccessPiece(p)) {
+          if (p.codeLock && p.pin) { openCodeLockModal(p, 'enter'); return; }
+          addToast('🔒 Чужой Шкаф (TC)!', 'red'); return;
+        }
         if (!Array.isArray(p.slots)) p.slots = new Array(12).fill(null);
         sfx.door();
         openInventoryModal({ type: 'piece', obj: p, title: '🗄️ Шкаф (TC) — Защита от гниения', slots: p.slots });
@@ -2602,21 +2844,22 @@ import {
 
   function getTcUpkeepReport(tc) {
     const pieces = Object.values(worldPieces).filter((p) => STRUCTURAL_KINDS.has(p.kind) && Math.hypot(p.x - tc.x, p.z - tc.z) <= TC_RADIUS);
-    const need = { wood: 0, stone: 0, metal: 0 };
+    const need = { wood: 0, stone: 0, metal: 0, hqm: 0 };
     pieces.forEach((p) => {
       const t = BUILD_TIERS[p.tier || 0] || BUILD_TIERS[0];
-      need[t.resKey] = (need[t.resKey] || 0) + (p.tier === 0 ? 1 : 2);
+      need[t.resKey] = (need[t.resKey] || 0) + (p.tier === 0 ? 1 : (p.tier >= 4 ? 1 : 2));
     });
     const have = {
       wood:  countSlotItem(tc.slots, 'wood'),
       stone: countSlotItem(tc.slots, 'stone'),
-      metal: countSlotItem(tc.slots, 'metal')
+      metal: countSlotItem(tc.slots, 'metal'),
+      hqm:   countSlotItem(tc.slots, 'hqm')
     };
     const needParts = [];
     let minCycles = Infinity;
     for (const [k, v] of Object.entries(need)) {
       if (v > 0) {
-        needParts.push(`${k === 'wood' ? '🪵' : (k === 'stone' ? '🪨' : '⚙️')}${v}`);
+        needParts.push(`${k === 'wood' ? '🪵' : (k === 'stone' ? '🪨' : (k === 'hqm' ? '🔷' : '⚙️'))}${v}`);
         minCycles = Math.min(minCycles, Math.floor(have[k] / v));
       }
     }
@@ -2681,6 +2924,7 @@ import {
       { id: 'tier1', tier: 1, name: 'Дерево',   ico: 'wood',   cost: `120🪵`, ok: curIdx < 1 && countItem('wood') >= 120,   sub: '250 HP' },
       { id: 'tier2', tier: 2, name: 'Камень',   ico: 'stone',  cost: `160🪨`, ok: curIdx < 2 && countItem('stone') >= 160,  sub: '550 HP' },
       { id: 'tier3', tier: 3, name: 'Металл',   ico: 'metal',  cost: `180⚙️`, ok: curIdx < 3 && countItem('metal') >= 180,  sub: '1100 HP' },
+      { id: 'tier4', tier: 4, name: 'МВК',      ico: 'hqm',    cost: `25🔷`,  ok: curIdx < 4 && countItem('hqm') >= 25,     sub: '2200 HP' },
       { id: 'repair',         name: 'Починить', ico: 'hammer', cost: target.hp < target.maxHp ? `${Math.round(target.hp)}/${target.maxHp}` : 'Целое', ok: target.hp < target.maxHp, sub: 'Ремонт' },
       { id: 'demolish',       name: 'Снести',   ico: 'c4raid', cost: canDemolish ? 'Свой блок' : 'Чужой', ok: canDemolish, sub: 'Удалить' }
     ];
@@ -2835,8 +3079,8 @@ import {
     showModal(`
       <div class="m-head">
         <div>
-          <div class="logo">RUST ISLAND 3D <span style="font-size:13px;vertical-align:middle;padding:2px 7px;border-radius:6px;background:rgba(74,222,128,0.18);border:1px solid #4ade80;color:#86efac;-webkit-text-fill-color:#86efac;">v4.0 RUST</span></div>
-          <div style="font-size:12px;color:#cbd5e1;font-weight:750;">Верстаки 3 ур. + Изучение за скрап • Мирный город (Outpost) • Анатомическая 3D-броня • Звуки</div>
+          <div class="logo">RUST ISLAND 3D <span style="font-size:13px;vertical-align:middle;padding:2px 7px;border-radius:6px;background:rgba(74,222,128,0.18);border:1px solid #4ade80;color:#86efac;-webkit-text-fill-color:#86efac;">v5.0 RUST</span></div>
+          <div style="font-size:12px;color:#cbd5e1;font-weight:750;">Боты-Учёные • МВК-базы и двери • Кодовые замки • Треугольники • Шестерни/Пружины • Редкое воен. оружие</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button type="button" class="btn sec sm" id="m-gfx">⚡ Графика: ${activeGfx.name}</button>
@@ -2936,7 +3180,7 @@ import {
   }
 
   // Populate top-left resource strip icons with crisp SVG!
-  ['wood','stone','metal','sulfur','cloth','scrap'].forEach((rk) => {
+  ['wood','stone','metal','sulfur','cloth','scrap','hqm','gears','spring'].forEach((rk) => {
     const ico = document.getElementById('ri-' + rk);
     if (ico) ico.innerHTML = getItemSvg(rk);
   });
@@ -2949,6 +3193,9 @@ import {
     document.getElementById('r-sulfur').textContent = countItem('sulfur');
     document.getElementById('r-cloth').textContent = countItem('cloth');
     document.getElementById('r-scrap').textContent = countItem('scrap');
+    document.getElementById('r-hqm').textContent = countItem('hqm');
+    document.getElementById('r-gears').textContent = countItem('gears');
+    document.getElementById('r-spring').textContent = countItem('spring');
 
     const prot = getArmorStats();
     document.getElementById('v-hp').style.width = `${Math.max(0, state.hp)}%`;
@@ -3123,7 +3370,14 @@ import {
       else if (e.code === 'KeyQ') { state.buildRot = (state.buildRot + 1) % 4; }
       else if (e.code === 'KeyR') {
         const it = getCurItem();
-        if (it && it.id === 'plan') state.buildIdx = (state.buildIdx + 1) % BUILD_PIECES.length;
+        if (it && it.id === 'plan') {
+          state.buildIdx = (state.buildIdx + 1) % BUILD_PIECES.length;
+        } else {
+          const ni = getNearestInteractable();
+          if (ni && ni.type === 'piece' && ni.obj.codeLock && ni.obj.owner === myId) {
+            openCodeLockModal(ni.obj, 'set');
+          }
+        }
       }
     }
   });
@@ -3255,6 +3509,7 @@ import {
         if (woodSlot.qty <= 0) p.slots[p.slots.indexOf(woodSlot)] = null;
         addItemToList(p.slots, 'metal', 14);
         addItemToList(p.slots, 'sulfur', 8);
+        addItemToList(p.slots, 'hqm', 3);
         pub(`build/${p.id}`, cleanPieceForNet(p), true);
         if (state.invOpen && state.activeContainer?.type === 'piece' && state.activeContainer.obj.id === p.id) renderInventoryUI();
       });
@@ -3489,6 +3744,77 @@ import {
       const a = now * 0.00010;
       camera.position.set(Math.cos(a) * 175, 58, Math.sin(a) * 175 - 45);
       camera.lookAt(0, 14, -45);
+    }
+
+    // UPDATE HOSTILE NPC SCIENTISTS AI (PATROL RADTOWNS + ATTACK PLAYERS!)
+    for (const sc of scientists) {
+      if (!sc.alive) {
+        sc.respawnT -= dt;
+        if (sc.respawnT <= 0) {
+          sc.alive = true; sc.hp = sc.maxHp;
+          sc.x = sc.homeX + (Math.random() - 0.5) * 16;
+          sc.z = sc.homeZ + (Math.random() - 0.5) * 16;
+          sc.y = getTerrainHeight(sc.x, sc.z);
+          if (sc.mesh) { sc.mesh.position.set(sc.x, sc.y, sc.z); sc.mesh.visible = true; }
+        }
+        continue;
+      }
+      const distToMe = state.phase === 'playing' ? Math.hypot(state.pos.x - sc.x, state.pos.z - sc.z) : 999;
+      const canSeeMe = state.phase === 'playing' && distToMe < 38 && !isInSafeZone(state.pos.x, state.pos.z);
+      let wantAnim = 'idle';
+
+      if (canSeeMe) {
+        const dx = state.pos.x - sc.x, dz = state.pos.z - sc.z;
+        sc.yaw = Math.atan2(-dx, -dz);
+        if (distToMe > 18) {
+          const spd = 4.2;
+          sc.x += (dx / distToMe) * spd * dt;
+          sc.z += (dz / distToMe) * spd * dt;
+          wantAnim = 'run';
+        }
+        sc.shootCd -= dt;
+        if (sc.shootCd <= 0) {
+          sc.shootCd = sc.burstLeft > 0 ? 0.16 : (1.35 + Math.random() * 0.7);
+          sc.burstLeft = sc.burstLeft > 0 ? sc.burstLeft - 1 : 2;
+          const ox = sc.x, oy = sc.y + 1.48, oz = sc.z;
+          const spr = 1.4;
+          const ex = state.pos.x + (Math.random() - 0.5) * spr;
+          const ey = state.pos.y + 1.1 + (Math.random() - 0.5) * 0.8;
+          const ez = state.pos.z + (Math.random() - 0.5) * spr;
+          spawnTracer(ox, oy, oz, ex, ey, ez);
+          sfx.shoot('mp9', distToMe);
+          // Hit chance scales with distance!
+          if (Math.random() < Math.max(0.22, 0.65 - distToMe * 0.012)) {
+            takeLocalDamage(11, `Учёный (${sc.mon})`, 'bullet');
+          }
+        }
+      } else {
+        // Patrol slowly around home Radtown!
+        sc.patrolAng += dt * 0.25;
+        const tx = sc.homeX + Math.cos(sc.patrolAng) * 14;
+        const tz = sc.homeZ + Math.sin(sc.patrolAng) * 14;
+        const dx = tx - sc.x, dz = tz - sc.z;
+        const dl = Math.hypot(dx, dz);
+        if (dl > 0.6) {
+          sc.x += (dx / dl) * 2.1 * dt;
+          sc.z += (dz / dl) * 2.1 * dt;
+          sc.yaw = Math.atan2(-dx, -dz);
+          wantAnim = 'walk';
+        }
+      }
+      sc.y = getTerrainHeight(sc.x, sc.z);
+      if (sc.mesh) {
+        sc.mesh.position.set(sc.x, sc.y, sc.z);
+        sc.mesh.rotation.y = sc.yaw;
+        if (sc.mixer && sc.actions) {
+          if (wantAnim !== sc.curAnim && sc.actions[wantAnim] && sc.actions[sc.curAnim]) {
+            sc.actions[sc.curAnim].fadeOut(0.18);
+            sc.actions[wantAnim].reset().fadeIn(0.18).play();
+            sc.curAnim = wantAnim;
+          }
+          sc.mixer.update(dt);
+        }
+      }
     }
 
     // Smoothly animate Remote Players
