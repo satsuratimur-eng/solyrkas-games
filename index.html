@@ -608,7 +608,7 @@
       <h1>Solyrka's Games</h1>
       <p>
         Запускайте игры прямо в браузере без установки и регистрации: <strong>Logistics Inc.</strong> создана для ПК,
-        а <strong>Змейка Pro</strong>, <strong>Слови Блок</strong> и <strong>Тетрис</strong> отлично работают на всех устройствах — компьютерах, планшетах и телефонах.
+        а <strong>Змейка Pro</strong>, <strong>Слови Блок</strong>, <strong>Тетрис</strong> и <strong>Меморис</strong> отлично работают на всех устройствах — компьютерах, планшетах и телефонах.
         Ниже под каждой игрой можно оставить оценку и отзыв.
       </p>
     </section>
@@ -912,25 +912,99 @@
           <div class="reviews-list" id="list-tetris"></div>
         </section>
       </div>
+
+      <!-- ==================== МЕМОРИС ==================== -->
+      <div class="game-column">
+        <article class="game-card">
+          <div>
+            <div class="game-top">
+              <img class="game-icon" src="assets/icon-memory.svg" alt="Иконка Меморис" />
+              <div class="game-title-wrap">
+                <div class="game-name-row">
+                  <div class="game-name">Меморис</div>
+                  <span class="card-rating-pill" id="card-rating-memory">★ Нет оценок</span>
+                </div>
+                <div class="badges-row">
+                  <span class="device-badge device-all">📱💻 Для всех устройств</span>
+                  <span class="game-tag">Память • Лёгкая игра</span>
+                </div>
+              </div>
+            </div>
+            <p class="game-desc" style="margin-top:14px;">
+              <strong>Про что игра:</strong> уютная и несложная игра на память — открывайте карточки и находите одинаковые пары.
+              Есть 3 комфортных уровня (от 6 до 12 пар), стартовый показ карточек на 2.5 секунды, 3 подсказки за партию и 4 ярких набора картинок.
+            </p>
+          </div>
+          <div>
+            <div class="game-meta" style="margin-bottom:14px;">
+              <div><strong>Устройства:</strong> 📱💻 для всех устройств — ПК, планшеты и телефоны (удобные крупные карточки с 3D-переворотом).</div>
+              <div><strong>Онлайн-запуск:</strong> работает сразу в браузере, сохраняет лучшие результаты и даёт звёзды за победу.</div>
+            </div>
+            <div class="actions">
+              <a class="btn-primary" href="games/memory/index.html">▶ Играть онлайн</a>
+              <a class="btn-secondary" href="downloads/memory.zip" download="memory.zip">⬇ Скачать .zip</a>
+            </div>
+          </div>
+        </article>
+
+        <section class="reviews-box" data-game-reviews="memory" aria-label="Отзывы и комментарии к Меморис">
+          <div class="reviews-header">
+            <div class="reviews-title">💬 Отзывы и комментарии</div>
+            <div class="reviews-summary">
+              <span id="summary-memory">Пока нет отзывов</span>
+              <span class="sync-badge" data-sync-status title="Онлайн-синхронизация отзывов">🟡 Подключение…</span>
+            </div>
+          </div>
+
+          <form class="review-form" data-game="memory">
+            <div class="star-row">
+              <div class="stars-picker" role="radiogroup" aria-label="Оценка от 1 до 5">
+                <button type="button" class="star-btn active" data-val="1" aria-label="1 звезда">★</button>
+                <button type="button" class="star-btn active" data-val="2" aria-label="2 звезды">★</button>
+                <button type="button" class="star-btn active" data-val="3" aria-label="3 звезды">★</button>
+                <button type="button" class="star-btn active" data-val="4" aria-label="4 звезды">★</button>
+                <button type="button" class="star-btn active" data-val="5" aria-label="5 звёзд">★</button>
+              </div>
+              <span class="star-label" data-star-label>5 / 5 — Отлично!</span>
+            </div>
+            <input type="text" class="form-input" name="author" maxlength="24" placeholder="Ваше имя (например, Игрок)" required />
+            <textarea class="form-textarea" name="text" maxlength="400" placeholder="Поделитесь впечатлением о Меморис или оставьте комментарий..." required></textarea>
+            <div class="form-footer">
+              <span class="char-count" data-char-count>0 / 400</span>
+              <button type="submit" class="submit-btn">Отправить отзыв</button>
+            </div>
+            <div class="form-msg" data-form-msg></div>
+          </form>
+
+          <div class="reviews-controls">
+            <span id="count-memory">Комментарии (0)</span>
+            <div class="sort-tabs">
+              <button type="button" class="sort-btn active" data-sort="newest" data-game="memory">Новые</button>
+              <button type="button" class="sort-btn" data-sort="best" data-game="memory">Лучшие</button>
+            </div>
+          </div>
+          <div class="reviews-list" id="list-memory"></div>
+        </section>
+      </div>
     </section>
 
     <section id="how-to-run" class="howto">
       <h2 class="section-title">Дополнительно: запуск скачанной версии (.zip)</h2>
       <ol>
         <li>Для игры прямо на сайте ничего скачивать не нужно — просто нажмите <strong>«▶ Играть онлайн»</strong> на карточке нужной игры.</li>
-        <li>Если хотите сохранить копию себе на компьютер, нажмите <strong>«⬇ Скачать .zip»</strong> и распакуйте архив (<code>logistics-inc.zip</code>, <code>snake.zip</code>, <code>slovi-blok.zip</code> или <code>tetris.zip</code>) в любую папку.</li>
+        <li>Если хотите сохранить копию себе на компьютер, нажмите <strong>«⬇ Скачать .zip»</strong> и распакуйте архив (<code>logistics-inc.zip</code>, <code>snake.zip</code>, <code>slovi-blok.zip</code>, <code>tetris.zip</code> или <code>memory.zip</code>) в любую папку.</li>
         <li>Запустите <code>start_game.bat</code> (Windows) или <code>start_game.sh</code> (macOS/Linux), чтобы открыть игру на локальном сервере в браузере.</li>
       </ol>
     </section>
 
     <footer>
-      Solyrka's Games • Logistics Inc. (💻 ПК), Змейка Pro, Слови Блок и Тетрис (📱💻 Все устройства)
+      Solyrka's Games • Logistics Inc. (💻 ПК), Змейка Pro, Слови Блок, Тетрис и Меморис (📱💻 Все устройства)
     </footer>
   </div>
 
   <script>
     (function () {
-      const GAMES = ['logistics-inc', 'snake', 'slovi-blok', 'tetris'];
+      const GAMES = ['logistics-inc', 'snake', 'slovi-blok', 'tetris', 'memory'];
       const STORAGE_KEY = 'solyrkas_games_reviews_v1';
       const CLIENT_ID_KEY = 'solyrkas_games_client_id_v1';
       const AUTHOR_KEY = 'solyrkas_games_author_v1';
@@ -966,11 +1040,11 @@
 
       const clientId = getClientId();
       const state = {
-        reviews: { 'logistics-inc': {}, snake: {}, 'slovi-blok': {}, tetris: {} },
-        likes: { 'logistics-inc': {}, snake: {}, 'slovi-blok': {}, tetris: {} }, // likes[gameId][reviewId] = { [clientId]: true }
+        reviews: { 'logistics-inc': {}, snake: {}, 'slovi-blok': {}, tetris: {}, memory: {} },
+        likes: { 'logistics-inc': {}, snake: {}, 'slovi-blok': {}, tetris: {}, memory: {} }, // likes[gameId][reviewId] = { [clientId]: true }
         deleted: {},
-        sort: { 'logistics-inc': 'newest', snake: 'newest', 'slovi-blok': 'newest', tetris: 'newest' },
-        selectedRating: { 'logistics-inc': 5, snake: 5, 'slovi-blok': 5, tetris: 5 },
+        sort: { 'logistics-inc': 'newest', snake: 'newest', 'slovi-blok': 'newest', tetris: 'newest', memory: 'newest' },
+        selectedRating: { 'logistics-inc': 5, snake: 5, 'slovi-blok': 5, tetris: 5, memory: 5 },
         lastSubmitAt: 0
       };
 
