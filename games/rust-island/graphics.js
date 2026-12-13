@@ -1,7 +1,7 @@
 // Rust Island 3D — High-Detail 512px PBR Textures (Max Anisotropy), PMREM Sky Env, 3D World, Visible 3D Armor & Tab 3D Character Preview
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { MONUMENTS } from './items.js';
+import { MONUMENTS } from './items.js?v=3';
 
 export const ISLAND_SIZE = 400;
 export const WATER_Y = 0.0;
@@ -1101,7 +1101,14 @@ export function createCharPreview3D(texLib) {
       model.traverse((ch) => { if (ch.isMesh) { ch.frustumCulled = false; } });
       charRoot.add(model);
       const clips = gltf.animations || [];
-      const idleC = clips.find((c) => c.name.toLowerCase().includes('idle')) || clips[0];
+      const standingClips = clips.filter((c) => {
+        const n = c.name.toLowerCase();
+        return !n.includes('crouch') && !n.includes('duck') && !n.includes('die') && !n.includes('death') && !n.includes('swim');
+      });
+      const idleC = standingClips.find((c) => c.name.toLowerCase().includes('idle_lower'))
+        || standingClips.find((c) => c.name.toLowerCase().includes('idle'))
+        || standingClips.find((c) => c.name.toLowerCase().includes('stand'))
+        || standingClips[0] || clips[0];
       if (idleC) {
         mixer = new THREE.AnimationMixer(model);
         mixer.clipAction(idleC).play();

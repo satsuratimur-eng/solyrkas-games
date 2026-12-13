@@ -6,12 +6,12 @@ import {
   SURVIVOR_SKINS, ARMOR_SLOT_DEFS, ITEMS, CRAFT_TABS, CRAFT_LIST,
   BUILD_PIECES, BUILD_TIERS, MONUMENTS, rollCrateLoot,
   getItemSvg, getArmorSlotPlaceholderSvg
-} from './items.js';
+} from './items.js?v=3';
 import {
   ISLAND_SIZE, WATER_Y, getTerrainHeight,
   createTextureLibrary, createSkyEnvironment, buildIslandWorld,
   buildArmorAttachments, buildFirstPersonItemMesh, createCharPreview3D
-} from './graphics.js';
+} from './graphics.js?v=3';
 
 (function () {
   // ==================== CONSTANTS & SINGLE GLOBAL SERVER (MAX 15 REAL PLAYERS, ZERO BOTS!) ====================
@@ -413,8 +413,10 @@ import {
       localCharGroup.add(model);
       const clips = gltf.animations || [];
       const findC = (ns) => {
-        for (const n of ns) { const f = clips.find((c) => c.name.toLowerCase().includes(n)); if (f) return f; }
-        return clips[0] || null;
+        const stand = clips.filter((c) => { const n = c.name.toLowerCase(); return !n.includes('crouch') && !n.includes('duck') && !n.includes('die') && !n.includes('death'); });
+        const pool = stand.length ? stand : clips;
+        for (const n of ns) { const f = pool.find((c) => c.name.toLowerCase().includes(n)); if (f) return f; }
+        return pool[0] || null;
       };
       const idleC = findC(['idle_lower', 'idle']);
       const runC  = findC(['a_runn', 'run', 'walk']);
@@ -1279,8 +1281,10 @@ import {
       const mixer = new THREE.AnimationMixer(model);
       const clips = gltf.animations || [];
       const findC = (ns) => {
-        for (const n of ns) { const f = clips.find((c) => c.name.toLowerCase().includes(n)); if (f) return f; }
-        return clips[0] || null;
+        const stand = clips.filter((c) => { const n = c.name.toLowerCase(); return !n.includes('crouch') && !n.includes('duck') && !n.includes('die') && !n.includes('death'); });
+        const pool = stand.length ? stand : clips;
+        for (const n of ns) { const f = pool.find((c) => c.name.toLowerCase().includes(n)); if (f) return f; }
+        return pool[0] || null;
       };
       const idleC = findC(['idle_lower', 'idle']);
       const runC  = findC(['a_runn', 'run', 'walk']);
@@ -2226,7 +2230,7 @@ import {
     showModal(`
       <div class="m-head">
         <div>
-          <div class="logo">RUST ISLAND 3D</div>
+          <div class="logo">RUST ISLAND 3D <span style="font-size:13px;vertical-align:middle;padding:2px 7px;border-radius:6px;background:rgba(74,222,128,0.18);border:1px solid #4ade80;color:#86efac;-webkit-text-fill-color:#86efac;">v2.0 HD</span></div>
           <div style="font-size:12px;color:#cbd5e1;font-weight:750;">HD-текстуры • Полный инвентарь (Tab) • Броня и 3D-персонаж • Контейнеры [E] • 6 РТшек</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -2388,7 +2392,12 @@ import {
 
   function requestPointer() {
     if (isTouchOn()) return;
-    if (state.phase === 'playing' && !state.modalOpen && !state.chatOpen) renderer.domElement.requestPointerLock?.();
+    if (state.phase === 'playing' && !state.modalOpen && !state.chatOpen) {
+      try {
+        const p = renderer.domElement.requestPointerLock?.();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      } catch (e) {}
+    }
   }
   document.addEventListener('pointerlockchange', () => {
     state.pointerLocked = document.pointerLockElement === renderer.domElement;
