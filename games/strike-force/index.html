@@ -1407,8 +1407,8 @@
             ct: [[-10,39],[-5,41],[0,39],[5,41],[10,39]],
             t:  [[-10,-39],[-5,-41],[0,-39],[5,-41],[10,-39]]
           },
-          sites: { A: { x: 0, z: 0, r: 9.2 }, B: { x: 0, z: 0, r: 9.2 } },
-          holdZone: { x: 0, z: 0, r: 9.2, label: 'ПОЗИЦИЯ: БОЛЬШОЙ АМБАР' },
+          sites: { A: { x: 0, z: 0, r: 7.3 }, B: { x: 0, z: 0, r: 7.3 } },
+          holdZone: { x: 0, z: 0, r: 7.3, label: 'ПОЗИЦИЯ: БОЛЬШОЙ АМБАР' },
           streets: [
             // Central Ranch Dirt Road (North-South through Big Barn)
             { x: 0, z: 0, w: 10, d: 86, mat: 'ranch_dirt', curb: false },
@@ -1504,8 +1504,8 @@
             { x:  8.5, z: 24,  w: 2.8, h: 1.6, d: 2.2, mat: 'hay_tex' },
             { x: -7.5, z: -24, w: 2.8, h: 1.6, d: 2.2, mat: 'hay_tex' },
             { x:  7.5, z: -24, w: 2.8, h: 1.6, d: 2.2, mat: 'crate' },
-            { x: -14,  z: 0,   w: 2.2, h: 1.5, d: 2.8, mat: 'hay_tex' },
-            { x:  14,  z: 0,   w: 2.2, h: 1.5, d: 2.8, mat: 'hay_tex' }
+            { x: -14,  z: -2.4, w: 2.2, h: 1.5, d: 2.6, mat: 'hay_tex' },
+            { x:  14,  z:  2.4, w: 2.2, h: 1.5, d: 2.6, mat: 'hay_tex' }
           ],
           props: [
             // 3 ICONIC ANIMAL PENS (Загоны с коровами, свиньями и курами!)
@@ -1520,7 +1520,7 @@
             { type: 'grain_silo', x: 16.5, z: 14.5 },
             { type: 'watertower', x: 34,   z: 14 },
             { type: 'tractor',    x: 24.5, z: 15.5, ry: -0.55, color: 0x16a34a },
-            { type: 'tractor',    x: -14,  z: -33,  ry: 0.45,  color: 0xb91c1c },
+            { type: 'tractor',    x: -17,  z: -27,  ry: 0.45,  color: 0xb91c1c },
             // Pickup trucks & farm cover
             { type: 'truck', x: 18,  z: 37,  ry: Math.PI / 2 - 0.12, color: 0x92400e },
             { type: 'truck', x: -18, z: -37, ry: Math.PI / 2 + 0.14, color: 0x1e3a5f },
@@ -1542,22 +1542,24 @@
             { type: 'pine', x: -43, z: 12 },  { type: 'pine', x: 43, z: 12 },
             { type: 'sign', x: 0, z: 8.6,  ry: 0,       text: 'БОЛЬШОЙ АМБАР' },
             { type: 'sign', x: 0, z: -8.6, ry: Math.PI, text: 'ПОЗИЦИЯ РАНЧО' },
-            { type: 'bench', x: -25.5, z: 29.5, ry: Math.PI / 2 },
-            { type: 'bench', x: 25.5,  z: 29.5, ry: -Math.PI / 2 }
+            { type: 'bench', x: -25.8, z: 26.2, ry: Math.PI / 2 },
+            { type: 'bench', x: 25.8,  z: 26.2, ry: -Math.PI / 2 }
           ],
           barrels: [[-11,11],[11,11],[-11,-11],[11,-11],[-36,16],[36,-16]],
           waypoints: [
             // Inside & directly around the Big Barn Hold Zone
             [0,0],[-3.5,0],[3.5,0],[0,-3.5],[0,3.5],
-            [0,12],[0,-12],[-12,0],[12,0],
+            [0,12],[0,-12],[-11.5,0],[11.5,0],
             // North & South Approaches
             [0,24],[0,35],[-12,35],[12,35],
             [0,-24],[0,-35],[-12,-35],[12,-35],
-            // East & West Flanking Lanes (past the Cow, Pig & Chicken pens!)
-            [-13,15],[-13,-15],[13,15],[13,-15],
+            // East & West Flanking Lanes (past Cow, Pig & Chicken pens & clear of Grain Silo!)
+            [-13,15],[-13,-15],[11.2,16],[13,-15],
             [-36,0],[36,0],[-36,16],[36,16],[-36,-16],[36,-16],
             [-24,36],[24,36],[-24,-36],[24,-36],
-            // Inside flank buildings
+            // Clean doorway entries & interiors of flank buildings
+            [-33,22],[33,22],[-33,-22],[33,-22],
+            [-24,30],[24,30],[-24,-30],[24,-30],
             [-33,30],[33,30],[-33,-30],[33,-30]
           ]
         }
@@ -3790,11 +3792,10 @@
           color: rayCol, transparent: true, opacity: 0.045,
           blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
         });
-        [
-          [0, 0],
-          [m.sites.A.x, m.sites.A.z],
-          [m.sites.B.x, m.sites.B.z]
-        ].forEach(([rx, rz]) => {
+        const raySpots = mapId === 'ranch'
+          ? [[0, 0], [-24, -15], [24, 15]]
+          : [[0, 0], [m.sites.A.x, m.sites.A.z], [m.sites.B.x, m.sites.B.z]];
+        raySpots.forEach(([rx, rz]) => {
           const cone = new THREE.Mesh(new THREE.ConeGeometry(7.5, 34, 16, 1, true), rayMat);
           cone.position.set(rx + 6, 16, rz + 5);
           cone.rotation.z = 0.34;
@@ -3907,20 +3908,21 @@
           }
         }
 
-        // Streets / Roads with raised visual stone curbs
-        function addStreet(st) {
+        // Streets / Roads with raised visual stone curbs (staggered Y prevents intersection Z-fighting!)
+        function addStreet(st, stIdx = 0) {
           const tex = getTexture(st.mat || 'asphalt_road').clone();
           tex.needsUpdate = true;
           const alongX = st.w > st.d;
           tex.repeat.set(Math.max(1, Math.round(st.w / 6)), Math.max(1, Math.round(st.d / 6)));
           const norm = getNormal(st.mat || 'asphalt_road')?.clone();
           if (norm) { norm.needsUpdate = true; norm.repeat.copy(tex.repeat); }
+          const roadY = 0.014 + stIdx * 0.0022;
           const road = new THREE.Mesh(
             new THREE.PlaneGeometry(st.w, st.d),
             new THREE.MeshStandardMaterial({ map: tex, normalMap: norm, normalScale: new THREE.Vector2(0.7, 0.7), roughness: 0.86 })
           );
           road.rotation.x = -Math.PI / 2;
-          road.position.set(st.x, 0.018, st.z);
+          road.position.set(st.x, roadY, st.z);
           road.receiveShadow = true;
           worldGroup.add(road);
 
@@ -3992,7 +3994,7 @@
             new THREE.MeshStandardMaterial({ map: flTex, normalMap: flNorm, roughness: 0.72 })
           );
           inFloor.rotation.x = -Math.PI / 2;
-          inFloor.position.set(rm.x, 0.028, rm.z);
+          inFloor.position.set(rm.x, 0.034, rm.z);
           inFloor.receiveShadow = true;
           worldGroup.add(inFloor);
 
@@ -4188,15 +4190,35 @@
           fuseLed2.position.set(fuseBox.position.x + 0.04, 1.78, fuseBox.position.z + 0.09);
           worldGroup.add(ext, extTop, extHose, fuseBox, fuseLed, fuseLed2);
 
+          // Helper to check if a wall opening overlaps a candidate decor span (prevents floating art/wheels in windows or doors!)
+          const isWallSpanClear = (sideId, centerOff, halfSpan) => {
+            const list = [...(rm.doors || []), ...(rm.windows || [])];
+            return !list.some((op) => op.side === sideId && Math.abs(centerOff - op.offset) < (op.w / 2 + halfSpan + 0.25));
+          };
+
           // Framed interior wall artwork / office whiteboard / reactor telemetry monitor / ranch bulletin board!
-          const artFrame = new THREE.Mesh(new THREE.BoxGeometry(2.44, 1.58, 0.06), frameMat);
-          artFrame.position.set(rm.x + rm.w * 0.24, 2.25, rm.z - rm.d / 2 + 0.42);
-          const artMesh = new THREE.Mesh(
-            new THREE.PlaneGeometry(2.26, 1.40),
-            new THREE.MeshBasicMaterial({ map: makeInteriorArtTex(mapId) })
-          );
-          artMesh.position.set(rm.x + rm.w * 0.24, 2.25, rm.z - rm.d / 2 + 0.46);
-          worldGroup.add(artFrame, artMesh);
+          const artHalf = 1.24;
+          const artCandidates = [
+            { side: 'N', off: rm.w * 0.24,  x: rm.x + rm.w * 0.24,  z: rm.z - rm.d / 2 + 0.44, ry: 0 },
+            { side: 'N', off: -rm.w * 0.24, x: rm.x - rm.w * 0.24,  z: rm.z - rm.d / 2 + 0.44, ry: 0 },
+            { side: 'S', off: rm.w * 0.24,  x: rm.x + rm.w * 0.24,  z: rm.z + rm.d / 2 - 0.44, ry: Math.PI },
+            { side: 'E', off: rm.d * 0.28,  x: rm.x + rm.w / 2 - 0.44, z: rm.z + rm.d * 0.28,  ry: -Math.PI / 2 },
+            { side: 'W', off: -rm.d * 0.28, x: rm.x - rm.w / 2 + 0.44, z: rm.z - rm.d * 0.28,  ry: Math.PI / 2 }
+          ];
+          const artSpot = artCandidates.find((c) => isWallSpanClear(c.side, c.off, artHalf));
+          if (artSpot) {
+            const artGrp = new THREE.Group();
+            const artFrame = new THREE.Mesh(new THREE.BoxGeometry(2.44, 1.58, 0.06), frameMat);
+            const artMesh = new THREE.Mesh(
+              new THREE.PlaneGeometry(2.26, 1.40),
+              new THREE.MeshBasicMaterial({ map: makeInteriorArtTex(mapId) })
+            );
+            artMesh.position.z = 0.04;
+            artGrp.add(artFrame, artMesh);
+            artGrp.position.set(artSpot.x, 2.25, artSpot.z);
+            artGrp.rotation.y = artSpot.ry;
+            worldGroup.add(artGrp);
+          }
 
           // Map-specific ultra-detailed interior furnishings (placed neatly along corners/walls so walkways stay 100% clear!)
           const cornerNE_x = rm.x + rm.w / 2 - 1.1, cornerNE_z = rm.z - rm.d / 2 + 1.1;
@@ -4318,7 +4340,7 @@
             // Ranch Barn / Farmhouse Rich Interiors: Wooden Wagon Wheel, Stacked Burlap Grain Sacks, Oak Feed Barrel, Rustic Table & Pitchfork!
             const wdMat = new THREE.MeshStandardMaterial({ map: getTexture('ranch_wood'), roughness: 0.88 });
             const sackMat = new THREE.MeshStandardMaterial({ map: getTexture('dust_sand'), color: 0xc2a878, roughness: 0.94 });
-            // Wall-mounted Wooden Wagon Wheel (iconic ranch landmark!)
+            // Wall-mounted Wooden Wagon Wheel (only placed on a verified solid wall segment, NEVER inside windows/doors!)
             const wheelGrp = new THREE.Group();
             const rim = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.06, 8, 16), wdMat);
             wheelGrp.add(rim);
@@ -4326,7 +4348,18 @@
               const spk = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.32, 6), wdMat);
               spk.rotation.z = (si / 4) * Math.PI; wheelGrp.add(spk);
             }
-            wheelGrp.position.set(rm.x - rm.w * 0.26, 2.35, rm.z - rm.d / 2 + 0.46);
+            const wheelSpots = [
+              { side: 'N', off: -rm.w * 0.28, x: rm.x - rm.w * 0.28, z: rm.z - rm.d / 2 + 0.46, ry: 0 },
+              { side: 'W', off: rm.d * 0.30,  x: rm.x - rm.w / 2 + 0.46, z: rm.z + rm.d * 0.30, ry: Math.PI / 2 },
+              { side: 'E', off: -rm.d * 0.30, x: rm.x + rm.w / 2 - 0.46, z: rm.z - rm.d * 0.30, ry: -Math.PI / 2 },
+              { side: 'S', off: -rm.w * 0.28, x: rm.x - rm.w * 0.28, z: rm.z + rm.d / 2 - 0.46, ry: Math.PI }
+            ];
+            const wSpot = wheelSpots.find((c) => isWallSpanClear(c.side, c.off, 0.72));
+            if (wSpot) {
+              wheelGrp.position.set(wSpot.x, 2.35, wSpot.z);
+              wheelGrp.rotation.y = wSpot.ry;
+              worldGroup.add(wheelGrp);
+            }
             // Stacked Burlap Grain Sacks in SW corner!
             for (let si = 0; si < 3; si++) {
               const sack = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.42, 6, 10), sackMat);
@@ -4346,7 +4379,7 @@
             bench.position.set(cornerNW_x + 0.3, 0.42, cornerNW_z); bench.castShadow = true;
             const tbox = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.24, 0.24), new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4, metalness: 0.5 }));
             tbox.position.set(cornerNW_x + 0.35, 0.96, cornerNW_z);
-            worldGroup.add(wheelGrp, gBar, pfHandle, pfHead, bench, tbox);
+            worldGroup.add(gBar, pfHandle, pfHead, bench, tbox);
           }
 
           // Second-story stepped / offset upper architecture + non-rectangular silhouettes (NOT plain rectangles!)
@@ -5140,7 +5173,7 @@
               new THREE.MeshStandardMaterial({ map: getTexture(floorTexName), normalMap: getNormal(floorTexName), roughness: pr.mud ? 0.38 : 0.92, metalness: pr.mud ? 0.18 : 0.02 })
             );
             penFloor.rotation.x = -Math.PI / 2;
-            penFloor.position.set(pr.x, 0.028, pr.z);
+            penFloor.position.set(pr.x, 0.030, pr.z);
             penFloor.receiveShadow = true;
             worldGroup.add(penFloor);
 
@@ -5282,16 +5315,29 @@
             worldGroup.add(g);
             colliders.push({ minX: pr.x - 1.05, maxX: pr.x + 1.05, minY: 0, maxY: 1.8, minZ: pr.z - 1.05, maxZ: pr.z + 1.05 });
           } else if (pr.type === 'coop') {
-            // Cute Red Wooden Chicken Coop House with ramp!
+            // Cute Red Wooden Chicken Coop House on 4 sturdy wooden legs + dark hen doorway + ramp + contact shadow!
             const barnM = new THREE.MeshStandardMaterial({ map: getTexture('barn_wood'), roughness: 0.85 });
+            const wdM = new THREE.MeshStandardMaterial({ map: getTexture('ranch_wood'), roughness: 0.9 });
             const roofM = new THREE.MeshStandardMaterial({ color: 0x374151, roughness: 0.7 });
+            const legGeo = new THREE.BoxGeometry(0.16, 0.36, 0.16);
+            [[-1.12, -0.82], [1.12, -0.82], [-1.12, 0.82], [1.12, 0.82]].forEach(([lx, lz]) => {
+              const leg = new THREE.Mesh(legGeo, wdM);
+              leg.position.set(lx, 0.18, lz); leg.castShadow = true; g.add(leg);
+            });
             const house = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.7, 2.0), barnM);
             house.position.y = 1.15; house.castShadow = true; house.receiveShadow = true;
+            const coopDoor = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.64, 0.08), new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.95 }));
+            coopDoor.position.set(0, 0.76, 1.01);
             const roof = new THREE.Mesh(new THREE.ConeGeometry(2.05, 1.1, 4), roofM);
             roof.rotation.y = Math.PI / 4; roof.position.y = 2.55; roof.castShadow = true;
-            const ramp = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.08, 1.5), new THREE.MeshStandardMaterial({ map: getTexture('ranch_wood'), roughness: 0.9 }));
-            ramp.rotation.x = 0.42; ramp.position.set(0, 0.35, 1.45);
-            g.add(house, roof, ramp);
+            const ramp = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.08, 1.45), wdM);
+            ramp.rotation.x = 0.42; ramp.position.set(0, 0.32, 1.45); ramp.castShadow = true;
+            const cAO = new THREE.Mesh(
+              new THREE.PlaneGeometry(3.2, 2.8),
+              new THREE.MeshBasicMaterial({ map: getContactShadowTex(), transparent: true, opacity: 0.50, depthWrite: false })
+            );
+            cAO.rotation.x = -Math.PI / 2; cAO.position.y = 0.035;
+            g.add(house, coopDoor, roof, ramp, cAO);
             worldGroup.add(g);
             colliders.push({ minX: pr.x - 1.4, maxX: pr.x + 1.4, minY: 0, maxY: 2.5, minZ: pr.z - 1.4, maxZ: pr.z + 1.4 });
           } else if (pr.type === 'trough') {
@@ -5327,13 +5373,21 @@
               hill.position.set(hx, -1.5, hz);
               worldGroup.add(hill);
               if (i % 5 === 0) {
-                // Distant farm windmill silhouette
-                const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 1.3, 18, 6), wd);
+                // Distant farm windmill with realistic 4-blade wooden sails!
+                const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 1.35, 18, 6), wd);
                 mast.position.set(hx * 0.88, 9, hz * 0.88);
-                const rotor = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.2, 0.25, 12), darkMetal);
-                rotor.rotation.x = Math.PI / 2; rotor.rotation.z = ang;
-                rotor.position.set(hx * 0.88, 17.2, hz * 0.88);
-                worldGroup.add(mast, rotor);
+                const hubGrp = new THREE.Group();
+                hubGrp.position.set(hx * 0.88, 17.2, hz * 0.88);
+                hubGrp.lookAt(0, 17.2, 0);
+                const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.7, 10), darkMetal);
+                hub.rotation.x = Math.PI / 2; hubGrp.add(hub);
+                for (let b = 0; b < 4; b++) {
+                  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.85, 8.6, 0.14), wd);
+                  blade.rotation.z = (b / 4) * Math.PI + 0.35;
+                  blade.position.z = 0.45;
+                  hubGrp.add(blade);
+                }
+                worldGroup.add(mast, hubGrp);
               } else if (i % 5 === 2) {
                 const db = new THREE.Mesh(new THREE.BoxGeometry(11, 7, 8), barnM);
                 db.position.set(hx * 0.90, 3.5, hz * 0.90);
@@ -5421,7 +5475,7 @@
         addBox(49,  0, 2, 10, 100, m.wallStyle, 0, false, false);
 
         // Build Streets, Enterable Buildings/Rooms, Tunnels, Tactical Boxes, Props & 360° Skyline!
-        (m.streets || []).forEach(addStreet);
+        (m.streets || []).forEach((st, stIdx) => addStreet(st, stIdx));
         (m.rooms || []).forEach((rm, idx) => addRoom(rm, idx));
         (m.tunnels || []).forEach(addTunnel);
         (m.boxes || []).forEach((b) => addBox(b.x, b.z, b.w, b.h, b.d, b.mat, b.y || 0));
@@ -5471,14 +5525,14 @@
           const ringMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.88 });
           const discMat = new THREE.MeshBasicMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.18, depthWrite: false });
           const beamMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false });
-          const pad = new THREE.Mesh(new THREE.RingGeometry(hz.r - 0.55, hz.r, 40), ringMat);
-          pad.rotation.x = -Math.PI / 2; pad.position.set(hz.x, 0.05, hz.z);
-          const disc = new THREE.Mesh(new THREE.CircleGeometry(hz.r - 0.55, 40), discMat);
-          disc.rotation.x = -Math.PI / 2; disc.position.set(hz.x, 0.045, hz.z);
-          const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 11, 12), beamMat);
-          beacon.position.set(hz.x, 5.5, hz.z);
+          const pad = new THREE.Mesh(new THREE.RingGeometry(hz.r - 0.52, hz.r, 40), ringMat);
+          pad.rotation.x = -Math.PI / 2; pad.position.set(hz.x, 0.056, hz.z);
+          const disc = new THREE.Mesh(new THREE.CircleGeometry(hz.r - 0.52, 40), discMat);
+          disc.rotation.x = -Math.PI / 2; disc.position.set(hz.x, 0.052, hz.z);
+          const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 5.1, 12), beamMat);
+          beacon.position.set(hz.x, 2.55, hz.z);
           const sp = makeNameSprite(`🛡️ ${hz.label || 'ТОЧКА УДЕРЖАНИЯ'}`, '#7dd3fc');
-          sp.position.set(hz.x, 4.4, hz.z);
+          sp.position.set(hz.x, 3.65, hz.z);
           worldGroup.add(pad, disc, beacon, sp);
           holdZoneVisuals = { ringMat, discMat, beamMat, beacon, sp };
         } else if (state.gameMode === 'hostage' && m.rescueZone) {
@@ -6208,7 +6262,7 @@
             ch.peckT += dt * 7;
             ud.legL.rotation.x = 0; ud.legR.rotation.x = 0;
             ud.wingL.rotation.z = 0; ud.wingR.rotation.z = 0;
-            ud.neckPivot.rotation.x = Math.max(0, Math.sin(ch.peckT)) * 0.85;
+            ud.neckPivot.rotation.x = -Math.max(0, Math.sin(ch.peckT)) * 0.95;
           }
           ch.mesh.position.set(ch.x, 0, ch.z);
           ch.mesh.rotation.y = ch.yaw;
@@ -6394,9 +6448,9 @@
         clearFarmAnimals();
         if (mapId !== 'ranch') return;
 
-        // 5 Animated Cows in Cow Pen (Загон коров: x -31..-17, z -20..-10)
-        const cowBounds = { minX: -30.5, maxX: -17.4, minZ: -19.5, maxZ: -10.5 };
-        [[-27, -13], [-23, -16], [-19.5, -13], [-25, -18.5], [-20, -17.5]].forEach(([ax, az], idx) => {
+        // 5 Animated Cows in Cow Pen (inset cleanly so cow heads/horns NEVER poke through fences!)
+        const cowBounds = { minX: -29.8, maxX: -18.0, minZ: -19.0, maxZ: -11.0 };
+        [[-26.5, -12.5], [-23.0, -15.5], [-19.8, -12.8], [-24.5, -18.0], [-20.0, -17.2]].forEach(([ax, az], idx) => {
           const mesh = createCowMesh(idx);
           mesh.position.set(ax, 0, az);
           farmAnimalsGroup.add(mesh);
@@ -6404,13 +6458,13 @@
             kind: 'cow', x: ax, z: az, yaw: Math.random() * Math.PI * 2,
             panicT: 0, grazeT: Math.random() * 4, stateT: 1.5 + Math.random() * 3.5,
             walking: idx % 2 === 0, walkAnim: Math.random() * 6, soundCd: 4 + Math.random() * 10,
-            radius: 0.72, bounds: cowBounds, mesh
+            radius: 0.78, bounds: cowBounds, mesh
           });
         });
 
-        // 6 Animated Pigs in Pig Pen (Свинарник: x 17..31, z -20..-10)
-        const pigBounds = { minX: 17.5, maxX: 30.5, minZ: -19.5, maxZ: -10.5 };
-        [[20, -12.5], [24, -14.5], [27.5, -12.5], [21.5, -17.5], [25.5, -18], [28.5, -15.5]].forEach(([ax, az], idx) => {
+        // 6 Animated Pigs in Pig Pen (inset cleanly so snouts NEVER poke through fences!)
+        const pigBounds = { minX: 17.6, maxX: 30.2, minZ: -19.2, maxZ: -10.8 };
+        [[19.8, -12.5], [23.8, -14.5], [27.2, -12.5], [21.2, -17.4], [24.8, -17.8], [28.0, -15.2]].forEach(([ax, az], idx) => {
           const mesh = createPigMesh(idx);
           mesh.position.set(ax, 0, az);
           farmAnimalsGroup.add(mesh);
@@ -6418,7 +6472,7 @@
             kind: 'pig', x: ax, z: az, yaw: Math.random() * Math.PI * 2,
             panicT: 0, grazeT: Math.random() * 4, stateT: 1.0 + Math.random() * 3.0,
             walking: true, walkAnim: Math.random() * 6, soundCd: 3 + Math.random() * 9,
-            radius: 0.52, bounds: pigBounds, mesh
+            radius: 0.56, bounds: pigBounds, mesh
           });
         });
       }
@@ -6490,6 +6544,27 @@
           an.mesh.position.set(an.x, Math.max(0, hopY), an.z);
           an.mesh.rotation.y = an.yaw;
         });
+
+        // Soft animal-to-animal separation so cows & pigs NEVER walk through or overlap each other!
+        for (let i = 0; i < farmAnimals.length; i++) {
+          for (let j = i + 1; j < farmAnimals.length; j++) {
+            const a = farmAnimals[i], b = farmAnimals[j];
+            if (a.kind !== b.kind) continue;
+            const dx = b.x - a.x, dz = b.z - a.z;
+            const d = Math.hypot(dx, dz) || 0.01;
+            const minD = (a.radius + b.radius) * 1.15;
+            if (d < minD) {
+              const push = (minD - d) * 0.5;
+              const nx = dx / d, nz = dz / d;
+              a.x -= nx * push; a.z -= nz * push;
+              b.x += nx * push; b.z += nz * push;
+              if (a.bounds) { a.x = Math.max(a.bounds.minX, Math.min(a.bounds.maxX, a.x)); a.z = Math.max(a.bounds.minZ, Math.min(a.bounds.maxZ, a.z)); }
+              if (b.bounds) { b.x = Math.max(b.bounds.minX, Math.min(b.bounds.maxX, b.x)); b.z = Math.max(b.bounds.minZ, Math.min(b.bounds.maxZ, b.z)); }
+              a.mesh.position.x = a.x; a.mesh.position.z = a.z;
+              b.mesh.position.x = b.x; b.mesh.position.z = b.z;
+            }
+          }
+        }
       }
 
       // ==================== HOSTAGE 3D ENTITIES (cs_office HOSTAGE RESCUE MODE) ====================
@@ -6720,7 +6795,15 @@
               }
               updateActorWeaponMesh(p);
             }
-            p.wpIdx = Math.floor(Math.random() * m.waypoints.length);
+            // Pick nearest line-of-sight waypoint on round start so bots never slam into spawn walls/fences!
+            let bestWp = 0, bestD = 9999;
+            m.waypoints.forEach((wp, wi) => {
+              const dw = Math.hypot(wp[0] - p.x, wp[1] - p.z);
+              if (dw > 2.5 && dw < bestD && hasLineOfSight(p.x, 1.05, p.z, wp[0], 1.05, wp[1])) {
+                bestD = dw; bestWp = wi;
+              }
+            });
+            p.wpIdx = bestWp;
             p.fireCd = 1.2;
           }
 
