@@ -5,7 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Strike Force 3D (CS 1.6 Edition) — Тактический 3D-шутер | Solyrka's Games</title>
   <link rel="icon" type="image/svg+xml" href="../../assets/icon-shooter.svg" />
-  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
   <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
   <style>
     :root {
@@ -436,7 +443,11 @@
     <div class="modal" id="modal-box"></div>
   </div>
 
-  <script>
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+
     (function () {
       // ==================== CONSTANTS & WEAPONS ====================
       const STORAGE_KEY = 'solyrkas_cs3d_save_v2';
@@ -1121,6 +1132,137 @@
       const fxGroup = new THREE.Group();
       scene.add(fxGroup);
 
+      // ==================== REAL 3D .GLB ASSET LOADER (SOLDIER + WEAPONS + SHELL) ====================
+      const gltfLoader = new GLTFLoader();
+      const loadedModels = {};
+      const MODEL_FILES = {
+        soldier: 'models/soldier.glb',
+        ak47:    'models/ak47.glb',
+        m4a1:    'models/m4a1.glb',
+        awp:     'models/awp.glb',
+        deagle:  'models/deagle.glb',
+        shotgun: 'models/shotgun.glb',
+        smg:     'models/smg.glb',
+        usp:     'models/usp.glb',
+        p90:     'models/p90.glb',
+        sniper:  'models/sniper.glb',
+        shell:   'models/shell.glb'
+      };
+      const WEAPON_GLB_MAP = {
+        ak47:   { key: 'ak47',    len: 0.86, yaw: Math.PI,     pos: [0.24, -0.22, -0.46], muzzleZ: -0.44 },
+        m4a1s:  { key: 'm4a1',    len: 0.85, yaw: Math.PI,     pos: [0.24, -0.22, -0.46], muzzleZ: -0.44 },
+        famas:  { key: 'sniper',  len: 0.78, yaw: Math.PI,     pos: [0.24, -0.22, -0.45], muzzleZ: -0.40 },
+        awp:    { key: 'awp',     len: 0.96, yaw: 0,           pos: [0.24, -0.22, -0.48], muzzleZ: -0.50 },
+        deagle: { key: 'deagle',  len: 0.36, yaw: 0,           pos: [0.24, -0.21, -0.40], muzzleZ: -0.22 },
+        usp:    { key: 'usp',     len: 0.34, yaw: Math.PI / 2, pos: [0.24, -0.21, -0.40], muzzleZ: -0.20, tint: 0xd1d5db },
+        glock:  { key: 'usp',     len: 0.32, yaw: Math.PI / 2, pos: [0.24, -0.21, -0.40], muzzleZ: -0.19, tint: 0x334155 },
+        p250:   { key: 'usp',     len: 0.33, yaw: Math.PI / 2, pos: [0.24, -0.21, -0.40], muzzleZ: -0.19, tint: 0x64748b },
+        nova:   { key: 'shotgun', len: 0.86, yaw: Math.PI,     pos: [0.24, -0.22, -0.46], muzzleZ: -0.44 },
+        mp9:    { key: 'smg',     len: 0.56, yaw: Math.PI,     pos: [0.24, -0.21, -0.43], muzzleZ: -0.30 },
+        p90:    { key: 'p90',     len: 0.76, yaw: Math.PI,     pos: [0.24, -0.22, -0.45], muzzleZ: -0.39 }
+      };
+
+      let modelsLoadedCount = 0;
+      const modelsTotalCount = Object.keys(MODEL_FILES).length;
+      let allModelsReady = false;
+
+      function updateModelLoadUI() {
+        const el = document.getElementById('glb-load-status');
+        if (!el) return;
+        if (allModelsReady) {
+          el.textContent = `✓ Загружено ${modelsLoadedCount}/${modelsTotalCount} 3D-моделей (.glb)`;
+          el.style.color = '#4ade80';
+        } else {
+          el.textContent = `⏳ Загрузка 3D-моделей: ${modelsLoadedCount} / ${modelsTotalCount}…`;
+        }
+      }
+
+      function cloneNormalizedWeapon(wId, targetLenOverride = null) {
+        const cfg = WEAPON_GLB_MAP[wId];
+        if (!cfg || !loadedModels[cfg.key]) return null;
+        const src = loadedModels[cfg.key].scene;
+        const clone = src.clone(true);
+
+        const wrap = new THREE.Group();
+        const inner = new THREE.Group();
+        inner.add(clone);
+        if (cfg.yaw) inner.rotation.y = cfg.yaw;
+        wrap.add(inner);
+
+        // Compute exact bounding box after yaw rotation and normalize scale & center!
+        wrap.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(inner);
+        const size = box.getSize(new THREE.Vector3());
+        const center = box.getCenter(new THREE.Vector3());
+        const maxDim = Math.max(size.x, size.y, size.z) || 1;
+        const desiredLen = targetLenOverride || cfg.len;
+        const sc = desiredLen / maxDim;
+
+        inner.scale.setScalar(sc);
+        inner.position.set(-center.x * sc, -center.y * sc, -center.z * sc);
+
+        // Enhance PBR material shading so metals gleam cleanly under PMREM environment
+        clone.traverse((child) => {
+          if (child.isMesh) {
+            child.castShadow = true;
+            child.receiveShadow = true;
+            const mats = Array.isArray(child.material) ? child.material : [child.material];
+            const upgraded = mats.map((m) => {
+              if (!m) return m;
+              const nm = m.clone();
+              if (cfg.tint && nm.color) nm.color.multiply(new THREE.Color(cfg.tint));
+              if (nm.isMeshStandardMaterial) {
+                nm.envMapIntensity = 1.35;
+                nm.roughness = Math.min(nm.roughness ?? 0.45, 0.55);
+                nm.metalness = Math.max(nm.metalness ?? 0.35, 0.45);
+              }
+              return nm;
+            });
+            child.material = Array.isArray(child.material) ? upgraded : upgraded[0];
+          }
+        });
+
+        wrap.userData.muzzleZ = cfg.muzzleZ;
+        wrap.userData.vmPos = cfg.pos;
+        return wrap;
+      }
+
+      function preloadAllModels() {
+        const entries = Object.entries(MODEL_FILES);
+        entries.forEach(([key, url]) => {
+          gltfLoader.load(
+            url,
+            (gltf) => {
+              loadedModels[key] = gltf;
+              modelsLoadedCount++;
+              if (modelsLoadedCount >= modelsTotalCount) allModelsReady = true;
+              updateModelLoadUI();
+              // Refresh active viewmodel or actors if already in match
+              if (state.phase === 'playing') {
+                if (key !== 'soldier' && key !== 'shell') buildViewmodel(getCurrentWeaponId());
+                if (key === 'soldier') upgradeExistingActorsToGLB();
+              }
+            },
+            undefined,
+            () => {
+              modelsLoadedCount++;
+              if (modelsLoadedCount >= modelsTotalCount) allModelsReady = true;
+              updateModelLoadUI();
+            }
+          );
+        });
+      }
+
+      function upgradeExistingActorsToGLB() {
+        Object.values(state.players).forEach((p) => {
+          if (p.isLocal || !p.mesh || p.mesh.userData.isRealSoldier) return;
+          actorsGroup.remove(p.mesh);
+          p.mesh = createActorMesh(p.team, p.name, p.weapon);
+          p.mesh.position.set(p.x, p.y, p.z);
+          actorsGroup.add(p.mesh);
+        });
+      }
+
       // ==================== HIGH-DETAIL PBR WEAPONS & SCULPTED ARMS ====================
       const vmPivot = new THREE.Group();
       camera.add(vmPivot);
@@ -1312,6 +1454,52 @@
       function buildViewmodel(wId) {
         if (vmMesh) vmPivot.remove(vmMesh);
         vmMuzzleSprite = null;
+
+        const glbGun = cloneNormalizedWeapon(wId);
+        if (glbGun) {
+          const g = new THREE.Group();
+          g.add(glbGun);
+
+          // Add sculpted team-camo arms + gloved hands holding the real .glb firearm!
+          const w = WEAPONS[wId] || WEAPONS.usp;
+          const lp = getLocalPlayer();
+          const camoKey = lp && lp.team === 't' ? 'camo_t' : 'camo_ct';
+          const sleeveMat = new THREE.MeshStandardMaterial({ map: getTexture(camoKey), normalMap: getNormal(camoKey), roughness: 0.85 });
+          const gloveMat  = new THREE.MeshStandardMaterial({ color: 0x1b2028, roughness: 0.72, metalness: 0.14 });
+          const knuckMat  = new THREE.MeshStandardMaterial({ color: 0x2f3846, roughness: 0.45, metalness: 0.5 });
+
+          const isPistol = w.cat === 'pistol';
+          const rArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.044, 0.30, 8, 14), sleeveMat);
+          rArm.rotation.x = Math.PI / 2 - 0.28; rArm.rotation.z = 0.24;
+          rArm.position.set(0.065, -0.16, isPistol ? 0.22 : 0.27);
+          const rHand = new THREE.Mesh(new THREE.CapsuleGeometry(0.032, 0.045, 6, 12), gloveMat);
+          rHand.rotation.x = Math.PI / 2; rHand.position.set(0.008, -0.095, isPistol ? 0.07 : 0.12);
+          const rKnuck = new THREE.Mesh(new THREE.CapsuleGeometry(0.013, 0.042, 6, 10), knuckMat);
+          rKnuck.rotation.z = Math.PI / 2; rKnuck.position.set(0.01, -0.072, isPistol ? 0.04 : 0.09);
+          g.add(rArm, rHand, rKnuck);
+
+          const lArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.36, 8, 14), sleeveMat);
+          lArm.rotation.x = Math.PI / 2 - 0.16; lArm.rotation.z = -0.58;
+          lArm.position.set(-0.18, -0.155, isPistol ? 0.08 : -0.01);
+          const lHand = new THREE.Mesh(new THREE.CapsuleGeometry(0.032, 0.048, 6, 12), gloveMat);
+          lHand.rotation.z = Math.PI / 2; lHand.position.set(-0.018, -0.065, isPistol ? 0.02 : -0.17);
+          g.add(lArm, lHand);
+
+          const mfMat = new THREE.SpriteMaterial({ map: getTexture('muzzle_flash'), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+          const mf = new THREE.Sprite(mfMat);
+          mf.position.set(0, 0.02, (glbGun.userData.muzzleZ || -0.45) - 0.05);
+          mf.scale.set(0.38, 0.38, 1);
+          mf.visible = false;
+          g.add(mf);
+          vmMuzzleSprite = mf;
+
+          const p = glbGun.userData.vmPos || [0.24, -0.22, -0.44];
+          g.position.set(p[0], p[1], p[2]);
+          vmPivot.add(g);
+          vmMesh = g;
+          return;
+        }
+
         const g = buildDetailedGunMesh(wId, true);
         g.position.set(0.26, -0.22, -0.42);
         vmPivot.add(g);
@@ -1418,8 +1606,88 @@
         const bodyPivot = new THREE.Group();
         root.add(bodyPivot);
 
-        const geos = getSoldierGeos();
         const isCT = team === 'ct';
+
+        // USE REAL HIGH-POLY RIGGED & ANIMATED SOLDIER.GLB WHEN LOADED!
+        if (loadedModels.soldier) {
+          const soldierModel = SkeletonUtils.clone(loadedModels.soldier.scene);
+          soldierModel.scale.setScalar(1.06); // ~1.88m realistic soldier height
+
+          soldierModel.traverse((child) => {
+            if (child.isMesh) {
+              child.castShadow = true;
+              child.receiveShadow = true;
+              child.frustumCulled = false;
+              const mats = Array.isArray(child.material) ? child.material : [child.material];
+              const clonedMats = mats.map((mat) => {
+                if (!mat) return mat;
+                const nm = mat.clone();
+                const mName = (nm.name || '').toLowerCase();
+                if (mName.includes('visor')) {
+                  // Glowing reflective tactical visor (CT Blue vs T Fiery Amber!)
+                  nm.color = new THREE.Color(isCT ? 0x38bdf8 : 0xf97316);
+                  nm.emissive = new THREE.Color(isCT ? 0x0284c7 : 0xb45309);
+                  nm.emissiveIntensity = 0.55;
+                  nm.roughness = 0.08;
+                  nm.metalness = 0.92;
+                  nm.envMapIntensity = 1.6;
+                } else {
+                  // High-poly PBR armor & uniform tinted cleanly for CT vs T!
+                  nm.color = new THREE.Color(isCT ? 0x82b2ee : 0xe8a46c);
+                  nm.envMapIntensity = 1.15;
+                }
+                return nm;
+              });
+              child.material = Array.isArray(child.material) ? clonedMats : clonedMats[0];
+            }
+          });
+
+          // Skeletal AnimationMixer (Idle / Walk / Run!)
+          const mixer = new THREE.AnimationMixer(soldierModel);
+          const clips = loadedModels.soldier.animations || [];
+          const findClip = (n) => clips.find((c) => c.name.toLowerCase().includes(n)) || clips[0];
+          const actions = {
+            idle: clips.length ? mixer.clipAction(findClip('idle')) : null,
+            walk: clips.length ? mixer.clipAction(findClip('walk')) : null,
+            run:  clips.length ? mixer.clipAction(findClip('run'))  : null
+          };
+          if (actions.idle) actions.idle.play();
+
+          // Attach real .glb weapon to combat ready socket + world muzzle flash
+          const gunHolder = new THREE.Group();
+          gunHolder.position.set(0.24, 1.24, -0.36);
+          const worldGun = cloneNormalizedWeapon(weaponId || (isCT ? 'm4a1s' : 'ak47'), 0.85) || buildDetailedGunMesh(weaponId || (isCT ? 'm4a1s' : 'ak47'), false);
+          gunHolder.add(worldGun);
+
+          const worldFlash = new THREE.Sprite(new THREE.SpriteMaterial({
+            map: getTexture('muzzle_flash'), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false
+          }));
+          worldFlash.scale.set(0.58, 0.58, 1);
+          worldFlash.position.set(0.24, 1.26, -0.92);
+          worldFlash.visible = false;
+
+          bodyPivot.add(soldierModel, gunHolder, worldFlash);
+          const label = makeNameSprite(name, isCT ? '#7dd3fc' : '#fde68a');
+          root.add(label);
+          root.userData = {
+            isRealSoldier: true,
+            bodyPivot,
+            soldierModel,
+            mixer,
+            actions,
+            curAnim: 'idle',
+            prevX: 0,
+            prevZ: 0,
+            gunHolder,
+            worldFlash,
+            label,
+            fallT: 0,
+            recoilT: 0
+          };
+          return root;
+        }
+
+        const geos = getSoldierGeos();
         const camoKey = isCT ? 'camo_ct' : 'camo_t';
 
         const uniformMat = new THREE.MeshStandardMaterial({ map: getTexture(camoKey), normalMap: getNormal(camoKey), roughness: 0.84, metalness: 0.04 });
@@ -1587,8 +1855,9 @@
         if (!actor.mesh || !actor.mesh.userData.gunHolder) return;
         const gh = actor.mesh.userData.gunHolder;
         while (gh.children.length) gh.remove(gh.children[0]);
-        const wg = buildDetailedGunMesh(actor.weapon || 'usp', false);
-        wg.scale.set(0.92, 0.92, 0.92);
+        const glbW = cloneNormalizedWeapon(actor.weapon || 'usp', 0.85);
+        const wg = glbW || buildDetailedGunMesh(actor.weapon || 'usp', false);
+        if (!glbW) wg.scale.set(0.92, 0.92, 0.92);
         gh.add(wg);
       }
 
@@ -1942,10 +2211,16 @@
       }
 
       function spawnBrassShell() {
-        const shell = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.008, 0.008, 0.035, 6),
-          new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.85, roughness: 0.25 })
-        );
+        let shell;
+        if (loadedModels.shell) {
+          shell = loadedModels.shell.scene.clone(true);
+          shell.scale.setScalar(0.016);
+        } else {
+          shell = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.008, 0.008, 0.035, 6),
+            new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.85, roughness: 0.25 })
+          );
+        }
         const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
         const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
         const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
@@ -3011,8 +3286,9 @@
             <a class="back-btn" href="../../index.html">← На сайт</a>
           </div>
           <div class="sub-txt">
-            Тактический 3D-шутер в духе Counter-Strike 1.6: 4 культовые карты (de_dust2, de_inferno, cs_office, de_nuke), реалистичные модели бойцов и оружия, кровь, мощные звуки выстрелов, магазин (B), боты и сетевой подбор матчей!
+            Тактический 3D-шутер в духе Counter-Strike 1.6: 4 культовые карты (de_dust2, de_inferno, cs_office, de_nuke), готовые 3D-модели бойцов со скелетной анимацией и 3D-модели оружия (.glb), кровь, мощные звуки выстрелов, магазин (B), боты и сетевой подбор матчей!
           </div>
+          <div id="glb-load-status" class="status-line" style="margin:-6px 0 10px;text-align:left;">⏳ Загрузка 3D-моделей: ${modelsLoadedCount} / ${modelsTotalCount}…</div>
 
           <div class="row-2">
             <div>
@@ -3096,6 +3372,7 @@
           const code = document.getElementById('inp-code').value.trim();
           if (code.length >= 3) openRoomLobby(code, false);
         };
+        updateModelLoadUI();
       }
 
       function openShopModal() {
@@ -3450,7 +3727,7 @@
 
           updateBots(dt);
 
-          // Update articulated actor meshes + death collapse animation!
+          // Update real rigged .glb soldiers (AnimationMixer) & fallback actors + death collapse!
           Object.values(state.players).forEach((p) => {
             if (!p.mesh) return;
             p.mesh.position.set(p.x, p.y, p.z);
@@ -3458,24 +3735,37 @@
 
             if (p.alive) {
               p.mesh.visible = true;
-              const swing = Math.sin(p.walkAnim) * 0.44;
-              p.mesh.userData.legL.rotation.x = swing;
-              p.mesh.userData.legR.rotation.x = -swing;
-              // Natural knee bending while running!
-              p.mesh.userData.legL.userData.knee.rotation.x = Math.max(0, -swing * 0.85);
-              p.mesh.userData.legR.userData.knee.rotation.x = Math.max(0, swing * 0.85);
-              // Subtle torso breathing & gun recoil kick
-              p.mesh.userData.recoilT = Math.max(0, (p.mesh.userData.recoilT || 0) - dt);
-              p.mesh.userData.upperBody.position.y = 0.82 + Math.abs(Math.sin(p.walkAnim)) * 0.025;
-              p.mesh.userData.upperBody.rotation.x = -p.mesh.userData.recoilT * 0.65;
-              p.mesh.userData.label.visible = lp && (p.team === lp.team || Math.hypot(p.x - lp.x, p.z - lp.z) < 15);
+              const ud = p.mesh.userData;
+              ud.recoilT = Math.max(0, (ud.recoilT || 0) - dt);
+
+              if (ud.isRealSoldier && ud.mixer) {
+                const movedDist = Math.hypot(p.x - (ud.prevX || p.x), p.z - (ud.prevZ || p.z));
+                ud.prevX = p.x; ud.prevZ = p.z;
+                const speed = dt > 0.0001 ? movedDist / dt : 0;
+                const want = speed > 3.2 ? 'run' : (speed > 0.35 ? 'walk' : 'idle');
+                if (want !== ud.curAnim && ud.actions[want] && ud.actions[ud.curAnim]) {
+                  ud.actions[ud.curAnim].fadeOut(0.18);
+                  ud.actions[want].reset().fadeIn(0.18).play();
+                  ud.curAnim = want;
+                }
+                ud.mixer.update(dt);
+                if (ud.gunHolder) ud.gunHolder.position.z = -0.36 + ud.recoilT * 0.45;
+              } else if (ud.legL && ud.legR) {
+                const swing = Math.sin(p.walkAnim) * 0.44;
+                ud.legL.rotation.x = swing;
+                ud.legR.rotation.x = -swing;
+                ud.legL.userData.knee.rotation.x = Math.max(0, -swing * 0.85);
+                ud.legR.userData.knee.rotation.x = Math.max(0, swing * 0.85);
+                ud.upperBody.position.y = 0.82 + Math.abs(Math.sin(p.walkAnim)) * 0.025;
+                ud.upperBody.rotation.x = -ud.recoilT * 0.65;
+              }
+              ud.label.visible = lp && (p.team === lp.team || Math.hypot(p.x - lp.x, p.z - lp.z) < 15);
             } else {
-              // Realistic fall-to-ground corpse that stays until round end!
               p.mesh.visible = true;
               p.mesh.userData.fallT = Math.min(1, (p.mesh.userData.fallT || 0.01) + dt * 3.2);
               const k = 1 - Math.pow(1 - p.mesh.userData.fallT, 3);
               p.mesh.userData.bodyPivot.rotation.x = k * (Math.PI / 2);
-              p.mesh.userData.bodyPivot.position.y = k * 0.16;
+              p.mesh.userData.bodyPivot.position.y = k * 0.18;
               p.mesh.userData.label.visible = false;
             }
           });
@@ -3583,6 +3873,8 @@
       camera.position.set(0, 14, 28);
       camera.lookAt(0, 2, 0);
       showMainMenu();
+      preloadAllModels();
+      updateModelLoadUI();
       requestAnimationFrame(tick);
     })();
   </script>
