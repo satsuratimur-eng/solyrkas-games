@@ -34,6 +34,10 @@
       font-family: Inter, 'Segoe UI', system-ui, sans-serif;
     }
     #viewport { position: fixed; inset: 0; width: 100vw; height: 100vh; }
+    #vignette {
+      position: fixed; inset: 0; pointer-events: none; z-index: 6;
+      background: radial-gradient(circle at 50% 50%, transparent 62%, rgba(4, 8, 16, 0.48) 100%);
+    }
     .hidden { display: none !important; }
 
     /* ==================== HUD (CS 1.6 CLASSIC FEEL) ==================== */
@@ -356,6 +360,7 @@
 </head>
 <body>
   <div id="viewport"></div>
+  <div id="vignette"></div>
   <div id="damage-flash"></div>
   <div id="blind-flash"></div>
   <div id="scope-overlay" class="hidden"><div id="scope-dot"></div></div>
@@ -415,7 +420,7 @@
     </div>
 
     <div id="hud-hints">
-      <b>WASD</b> бег • <b>Shift</b> шаг • <b>ЛКМ</b> огонь • <b>ПКМ</b> прицел (все оружия) • <b>R</b> перезарядка • <b>B</b> магазин • <b>1-4</b> слоты • <b>E</b> бомба • <b>T</b> чат • <b>TAB</b> счёт
+      <b>WASD</b> бег • <b>Shift</b> шаг • <b>ЛКМ</b> огонь • <b>ПКМ</b> прицел • <b>R</b> перезарядка • <b>H</b> рука • <b>B</b> магазин • <b>1-4</b> слоты • <b>E</b> действие • <b>T</b> чат • <b>TAB</b> счёт
     </div>
 
     <div id="hud-bottom-right">
@@ -461,6 +466,10 @@
     import * as THREE from 'three';
     import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
     (function () {
       // ==================== CONSTANTS & WEAPONS ====================
@@ -1712,29 +1721,41 @@
         const g = c.getContext('2d');
         const gr = g.createLinearGradient(0, 0, 0, 512);
         gr.addColorStop(0, topHex);
-        gr.addColorStop(0.48, horHex);
+        gr.addColorStop(0.38, topHex);
+        gr.addColorStop(0.52, horHex);
         gr.addColorStop(1, horHex);
         g.fillStyle = gr; g.fillRect(0, 0, 1024, 512);
-        // Glowing sun disc
-        const sunGrad = g.createRadialGradient(260, 130, 8, 260, 130, 110);
-        sunGrad.addColorStop(0, 'rgba(255,252,235,0.95)');
-        sunGrad.addColorStop(0.3, 'rgba(255,230,175,0.45)');
-        sunGrad.addColorStop(1, 'rgba(255,220,160,0)');
-        g.fillStyle = sunGrad; g.beginPath(); g.arc(260, 130, 110, 0, Math.PI * 2); g.fill();
-        // Volumetric-looking soft layered clouds
-        for (let i = 0; i < 36; i++) {
-          g.fillStyle = `rgba(255,255,255,${0.08 + Math.random()*0.12})`;
-          g.beginPath(); g.ellipse(Math.random()*1024, 55 + Math.random()*155, 55+Math.random()*120, 12+Math.random()*24, 0, 0, Math.PI*2); g.fill();
+        // Atmospheric sun corona + HDR bloom sun core
+        const sunGrad = g.createRadialGradient(260, 138, 6, 260, 138, 155);
+        sunGrad.addColorStop(0, 'rgba(255,254,242,1)');
+        sunGrad.addColorStop(0.18, 'rgba(255,244,208,0.85)');
+        sunGrad.addColorStop(0.45, 'rgba(255,222,165,0.32)');
+        sunGrad.addColorStop(1, 'rgba(255,215,155,0)');
+        g.fillStyle = sunGrad; g.beginPath(); g.arc(260, 138, 155, 0, Math.PI * 2); g.fill();
+        // Multi-layer sunlit cumulus clouds with lit tops and shaded undersides
+        for (let i = 0; i < 48; i++) {
+          const cx = Math.random() * 1024, cy = 48 + Math.random() * 165;
+          const rw = 50 + Math.random() * 130, rh = 10 + Math.random() * 24;
+          g.fillStyle = `rgba(30,40,60,${0.06 + Math.random() * 0.08})`;
+          g.beginPath(); g.ellipse(cx, cy + rh * 0.35, rw, rh * 0.8, 0, 0, Math.PI * 2); g.fill();
+          g.fillStyle = `rgba(255,252,245,${0.12 + Math.random() * 0.16})`;
+          g.beginPath(); g.ellipse(cx, cy, rw, rh, 0, 0, Math.PI * 2); g.fill();
         }
+        // Subtle distant horizon haze band
+        const haze = g.createLinearGradient(0, 225, 0, 285);
+        haze.addColorStop(0, 'rgba(255,255,255,0)');
+        haze.addColorStop(0.5, 'rgba(255,248,236,0.28)');
+        haze.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = haze; g.fillRect(0, 225, 1024, 60);
         const tex = new THREE.CanvasTexture(c);
         tex.colorSpace = THREE.SRGBColorSpace;
         return new THREE.Mesh(
-          new THREE.SphereGeometry(140, 32, 20),
+          new THREE.SphereGeometry(148, 36, 24),
           new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false })
         );
       }
 
-      // ==================== FULL PBR THREE.JS RENDERER & PMREM ENVIRONMENT ====================
+      // ==================== FULL PBR THREE.JS RENDERER, PMREM & SELECTIVE BLOOM POST-PROCESSING ====================
       const viewport = document.getElementById('viewport');
       const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -1742,7 +1763,7 @@
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.22;
+      renderer.toneMappingExposure = 1.24;
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       viewport.appendChild(renderer.domElement);
 
@@ -1761,8 +1782,21 @@
       }
 
       const scene = new THREE.Scene();
-      const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.025, 230);
+      const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.025, 240);
       scene.add(camera);
+
+      // Selective UnrealBloom + ACES OutputPass composer (gives cinematic glow on muzzle flashes, lamps, sun & reactor!)
+      let composer = null;
+      let bloomPass = null;
+      try {
+        composer = new EffectComposer(renderer);
+        composer.addPass(new RenderPass(scene, camera));
+        bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.24, 0.42, 0.88);
+        composer.addPass(bloomPass);
+        composer.addPass(new OutputPass());
+      } catch (e) {
+        composer = null;
+      }
 
       const worldGroup = new THREE.Group();
       scene.add(worldGroup);
@@ -2240,8 +2274,14 @@
             const rHand = new THREE.Mesh(new THREE.CapsuleGeometry(0.032, 0.048, 6, 12), gloveMat);
             rHand.rotation.x = Math.PI / 2; rHand.position.set(0.0, -0.05, 0.04);
             g.add(kModel, rArm, rHand);
-            vmHipPos.set(0.22, -0.22, -0.44);
-            vmAdsPos.set(0.22, -0.22, -0.44);
+            const isLeftK = Boolean(save.leftHand);
+            if (isLeftK) {
+              g.scale.x = -1;
+              g.traverse((c) => { if (c.isMesh && c.material) { const ms = Array.isArray(c.material) ? c.material : [c.material]; ms.forEach((mm) => { if (mm) mm.side = THREE.DoubleSide; }); } });
+            }
+            vmHipPos.set(isLeftK ? -0.22 : 0.22, -0.22, -0.44);
+            vmAdsPos.set(isLeftK ? -0.22 : 0.22, -0.22, -0.44);
+            muzzleLight.position.x = isLeftK ? -0.24 : 0.24;
             g.position.copy(vmHipPos);
             vmPivot.add(g);
             vmMesh = g;
@@ -2327,8 +2367,10 @@
             muzzlePos.z = box.min.z;
           }
 
-          // Mirror X if model was authored left-handed so every CS weapon sits cleanly on the right side (+X)
-          if (muzzlePos.x < -0.015) {
+          // Mirror X dynamically for Right-Handed (cl_righthand 1) OR Left-Handed (cl_righthand 0)!
+          const isLeftHand = Boolean(save.leftHand);
+          const needMirror = isLeftHand ? (muzzlePos.x > 0.015) : (muzzlePos.x < -0.015);
+          if (needMirror) {
             inner.scale.x = -1;
             vmScene.traverse((child) => {
               if (child.isMesh && child.material) {
@@ -2344,8 +2386,9 @@
               muzzlePos.x = -muzzlePos.x;
             }
           }
+          muzzleLight.position.x = isLeftHand ? -0.24 : 0.24;
 
-          // Calibrated unobstructed ADS sight alignment per weapon (centers X cleanly, keeps gun JUST below crosshair dot!)
+          // Calibrated unobstructed ADS sight alignment per weapon (works identically for Right AND Left hand!)
           const VM_ADS_TWEAK = {
             usp:    { x: -0.112, y:  0.014, z: 0.055 },
             glock:  { x: -0.105, y:  0.012, z: 0.055 },
@@ -2362,7 +2405,7 @@
           vmHipPos.set(0, 0, 0);
           if (w.cat !== 'melee' && w.cat !== 'nade') {
             const tw = VM_ADS_TWEAK[wId] || { x: -0.115, y: 0.008, z: 0.05 };
-            vmAdsPos.set(tw.x, tw.y, tw.z);
+            vmAdsPos.set(isLeftHand ? -tw.x : tw.x, tw.y, tw.z);
           } else {
             vmAdsPos.set(0, 0, 0);
           }
@@ -2426,7 +2469,12 @@
           g.add(mf);
           vmMuzzleSprite = mf;
 
-          vmHipPos.set(0.24, -0.22, -0.44);
+          const isLeftFb = Boolean(save.leftHand);
+          if (isLeftFb) {
+            g.scale.x = -1;
+            g.traverse((c) => { if (c.isMesh && c.material) { const ms = Array.isArray(c.material) ? c.material : [c.material]; ms.forEach((mm) => { if (mm) mm.side = THREE.DoubleSide; }); } });
+          }
+          vmHipPos.set(isLeftFb ? -0.24 : 0.24, -0.22, -0.44);
           vmAdsPos.set(0.0, -0.14, -0.34);
           g.position.copy(vmHipPos);
           vmPivot.add(g);
@@ -2435,7 +2483,9 @@
         }
 
         const g = buildDetailedGunMesh(wId, true);
-        vmHipPos.set(0.26, -0.22, -0.42);
+        const isLeftFb2 = Boolean(save.leftHand);
+        if (isLeftFb2) g.scale.x = -1;
+        vmHipPos.set(isLeftFb2 ? -0.26 : 0.26, -0.22, -0.42);
         vmAdsPos.set(0.0, -0.135, -0.33);
         g.position.copy(vmHipPos);
         vmPivot.add(g);
@@ -3076,8 +3126,8 @@
           }
         }
 
-        // Full Enterable 3D Building / Room with carved doorways, shoot-through windows, interior floor, ceiling, lamps & upper facade!
-        function addRoom(rm) {
+        // Full Enterable 3D Building / Room with rich non-rectangular silhouettes (domes, turrets, gable roofs, curved glass atriums, barrel-vault hangars!)
+        function addRoom(rm, idx = 0) {
           const T = 0.72; // wall thickness
           const doorH = 3.25;
           const winBot = 1.05;
@@ -3205,12 +3255,16 @@
           ext.position.set(rm.x - rm.w / 2 + 0.55, 1.35, rm.z - rm.d / 2 + 0.55);
           worldGroup.add(ext);
 
-          // Second-story upper facade with 3D extruded window sills, shutters & balconies!
+          // Second-story stepped / offset upper architecture + non-rectangular silhouettes (NOT plain rectangles!)
           const facadeTex = rm.roofType === 'industrial' ? 'nuke_wall' : 'facade_windows';
-          addBox(rm.x, rm.z, rm.w + 0.16, upH, rm.d + 0.16, facadeTex, topY, false, false);
+          const stepW = (rm.roofType === 'parapet' && rm.w >= 13) ? rm.w * 0.72 : (rm.w + 0.16);
+          const stepD = (rm.roofType === 'parapet' && rm.d >= 12) ? rm.d * 0.74 : (rm.d + 0.16);
+          const stepOffX = (stepW < rm.w) ? (idx % 2 === 0 ? -rm.w * 0.12 : rm.w * 0.12) : 0;
+          const stepOffZ = (stepD < rm.d) ? (idx % 2 === 0 ? -rm.d * 0.10 : rm.d * 0.10) : 0;
+          addBox(rm.x + stepOffX, rm.z + stepOffZ, stepW, upH, stepD, facadeTex, topY, false, false);
 
-          // Mid-story architectural stone belt cornice between 1st & 2nd floors
-          const belt = new THREE.Mesh(new THREE.BoxGeometry(rm.w + 0.58, 0.34, rm.d + 0.58), pillarMat);
+          // Mid-story architectural stone belt cornice + terrace parapet around stepped 1st-floor roof
+          const belt = new THREE.Mesh(new THREE.BoxGeometry(rm.w + 0.62, 0.36, rm.d + 0.62), pillarMat);
           belt.position.set(rm.x, topY, rm.z);
           belt.castShadow = true;
           worldGroup.add(belt);
@@ -3218,62 +3272,174 @@
           // Extruded 3D second-story windows + shutters on N/S facades
           const winY = topY + upH * 0.52;
           const winStep = 4.6;
-          for (let wx = -rm.w / 2 + 2.6; wx <= rm.w / 2 - 2.6; wx += winStep) {
+          for (let wx = -stepW / 2 + 2.4; wx <= stepW / 2 - 2.4; wx += winStep) {
             [-1, 1].forEach((sz) => {
-              const wz = rm.z + sz * (rm.d / 2 + 0.12);
+              const wz = rm.z + stepOffZ + sz * (stepD / 2 + 0.08);
               const pane = new THREE.Mesh(new THREE.BoxGeometry(1.55, 1.75, 0.12), glassMat2);
-              pane.position.set(rm.x + wx, winY, wz);
+              pane.position.set(rm.x + stepOffX + wx, winY, wz);
               const sill = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.16, 0.36), curbMat);
-              sill.position.set(rm.x + wx, winY - 0.92, wz + sz * 0.08);
+              sill.position.set(rm.x + stepOffX + wx, winY - 0.92, wz + sz * 0.08);
               worldGroup.add(pane, sill);
               if (mapId === 'inferno' || mapId === 'dust') {
                 const shL = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.75, 0.10), shutMat);
-                shL.position.set(rm.x + wx - 1.0, winY, wz + sz * 0.04);
-                const shR = shL.clone(); shR.position.x = rm.x + wx + 1.0;
+                shL.position.set(rm.x + stepOffX + wx - 1.0, winY, wz + sz * 0.04);
+                const shR = shL.clone(); shR.position.x = rm.x + stepOffX + wx + 1.0;
                 worldGroup.add(shL, shR);
               }
             });
           }
+
           // Juliet iron balcony on center 2nd-story facade for Dust2 & Inferno!
           if ((mapId === 'inferno' || mapId === 'dust') && rm.w >= 12) {
-            const bz = rm.z + rm.d / 2 + 0.52;
-            const slab = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.18, 1.05), curbMat);
-            slab.position.set(rm.x, topY + 0.1, bz); slab.castShadow = true;
-            const rail = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.08, 0.08), darkMetal);
-            rail.position.set(rm.x, topY + 1.05, bz + 0.45);
+            const bz = rm.z + stepOffZ + stepD / 2 + 0.52;
+            const slab = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.18, 1.05), curbMat);
+            slab.position.set(rm.x + stepOffX, topY + 0.1, bz); slab.castShadow = true;
+            const rail = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.08, 0.08), darkMetal);
+            rail.position.set(rm.x + stepOffX, topY + 1.05, bz + 0.45);
             worldGroup.add(slab, rail);
-            for (let rx = -1.5; rx <= 1.51; rx += 0.38) {
+            for (let rx = -1.6; rx <= 1.61; rx += 0.38) {
               const bar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.92, 0.05), darkMetal);
-              bar.position.set(rm.x + rx, topY + 0.56, bz + 0.45);
+              bar.position.set(rm.x + stepOffX + rx, topY + 0.56, bz + 0.45);
               worldGroup.add(bar);
             }
           }
 
           const roofBaseY = topY + upH;
           if (rm.roofType === 'terracotta') {
-            // Authentic pitched Mediterranean red-tile hip roof!
-            const rad = Math.hypot(rm.w, rm.d) * 0.54;
-            const roofMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.45, rad, 2.9, 4), roofMat);
-            roofMesh.rotation.y = Math.PI / 4;
-            roofMesh.scale.set(rm.w / Math.max(rm.w, rm.d) * 1.15, 1, rm.d / Math.max(rm.w, rm.d) * 1.15);
-            roofMesh.position.set(rm.x, roofBaseY + 1.45, rm.z);
-            roofMesh.castShadow = true;
-            worldGroup.add(roofMesh);
+            // TRUE TRIANGULAR PITCHED GABLE ROOF (ExtrudeGeometry) + Dormer Window + Brick Chimney + Church Octagonal Bell Turret!
+            const alongX = rm.w >= rm.d;
+            const span = (alongX ? rm.d : rm.w) + 1.3;
+            const runLen = (alongX ? rm.w : rm.d) + 1.1;
+            const peakH = Math.min(3.8, span * 0.28);
+            const gShape = new THREE.Shape();
+            gShape.moveTo(-span / 2, 0);
+            gShape.lineTo(0, peakH);
+            gShape.lineTo(span / 2, 0);
+            gShape.closePath();
+            const gGeo = new THREE.ExtrudeGeometry(gShape, { depth: runLen, bevelEnabled: false });
+            gGeo.translate(0, 0, -runLen / 2);
+            const gableMesh = new THREE.Mesh(gGeo, roofMat);
+            if (alongX) gableMesh.rotation.y = Math.PI / 2;
+            gableMesh.position.set(rm.x, roofBaseY, rm.z);
+            gableMesh.castShadow = true; gableMesh.receiveShadow = true;
+            worldGroup.add(gableMesh);
+
+            // Stone chimney stack + terracotta clay pots
+            const chim = new THREE.Mesh(new THREE.BoxGeometry(1.05, 2.6, 1.05), new THREE.MeshStandardMaterial({ map: getTexture('brick_wall'), roughness: 0.85 }));
+            chim.position.set(rm.x + rm.w * 0.25, roofBaseY + peakH * 0.65, rm.z - rm.d * 0.18);
+            chim.castShadow = true;
+            const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.48, 8), roofMat);
+            pot.position.set(chim.position.x, chim.position.y + 1.5, chim.position.z);
+            worldGroup.add(chim, pot);
+
+            // Dormer window jutting out of pitched roof slope
+            const dorm = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.45, 1.8), pillarMat);
+            dorm.position.set(rm.x, roofBaseY + peakH * 0.42, rm.z + rm.d * 0.28);
+            const dormGlass = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.95, 0.14), glassMat2);
+            dormGlass.position.set(rm.x, roofBaseY + peakH * 0.42, rm.z + rm.d * 0.28 + 0.9);
+            const dormRoof = new THREE.Mesh(new THREE.ConeGeometry(1.55, 0.9, 4), roofMat);
+            dormRoof.rotation.y = Math.PI / 4; dormRoof.position.set(rm.x, roofBaseY + peakH * 0.42 + 1.15, rm.z + rm.d * 0.28);
+            worldGroup.add(dorm, dormGlass, dormRoof);
+
+            // Octagonal Bell Turret with Spire on Church (Церковь B)!
+            if (rm.label && rm.label.includes('ЦЕРКОВЬ')) {
+              const turr = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.5, 5.2, 8), new THREE.MeshStandardMaterial({ map: getTexture('brick_wall'), roughness: 0.8 }));
+              turr.position.set(rm.x - rm.w * 0.34, roofBaseY + 2.2, rm.z + rm.d * 0.34); turr.castShadow = true;
+              const spire = new THREE.Mesh(new THREE.ConeGeometry(2.6, 3.6, 8), roofMat);
+              spire.position.set(turr.position.x, roofBaseY + 6.5, turr.position.z); spire.castShadow = true;
+              worldGroup.add(turr, spire);
+            }
           } else if (rm.roofType === 'industrial') {
-            // Industrial skylight monitor + twin exhaust vents
-            const mon = new THREE.Mesh(new THREE.BoxGeometry(rm.w * 0.55, 1.3, rm.d * 0.35), darkMetal);
-            mon.position.set(rm.x, roofBaseY + 0.65, rm.z);
-            const vent1 = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.5, 2.2, 10), darkMetal);
-            vent1.position.set(rm.x - rm.w * 0.28, roofBaseY + 1.1, rm.z - rm.d * 0.25);
-            const vent2 = vent1.clone(); vent2.position.x = rm.x + rm.w * 0.28;
-            worldGroup.add(mon, vent1, vent2);
+            // CURVED BARREL-VAULT QUONSET HANGAR ROOF + External Structural Arch Ribs + Sloped Buttresses + Silo Annex!
+            const alongX = rm.w >= rm.d;
+            const span = (alongX ? rm.d : rm.w) * 0.96;
+            const runLen = (alongX ? rm.w : rm.d) + 0.4;
+            const vaultMat = new THREE.MeshStandardMaterial({ map: getTexture('nuke_metal'), normalMap: getNormal('nuke_metal'), color: 0x64748b, roughness: 0.42, metalness: 0.62 });
+            const vault = new THREE.Mesh(
+              new THREE.CylinderGeometry(span / 2, span / 2, runLen, 20, 1, false, 0, Math.PI),
+              vaultMat
+            );
+            vault.rotation.order = 'YXZ';
+            vault.rotation.z = Math.PI / 2;
+            if (!alongX) vault.rotation.y = Math.PI / 2;
+            vault.scale.set(0.38, 1, 1); // Sleek arched industrial hangar vault!
+            vault.position.set(rm.x, roofBaseY, rm.z);
+            vault.castShadow = true; vault.receiveShadow = true;
+            worldGroup.add(vault);
+
+            // Sloped trapezoidal concrete buttresses along hangar exterior walls
+            const bShape = new THREE.Shape();
+            bShape.moveTo(0, 0); bShape.lineTo(1.25, 0); bShape.lineTo(0.25, rm.h + upH); bShape.lineTo(0, rm.h + upH); bShape.closePath();
+            const bGeo = new THREE.ExtrudeGeometry(bShape, { depth: 0.55, bevelEnabled: false });
+            bGeo.translate(0, 0, -0.275);
+            const bMat = new THREE.MeshStandardMaterial({ map: getTexture('concrete_bunker'), roughness: 0.85 });
+            [-rm.w * 0.3, rm.w * 0.3].forEach((bx) => {
+              const b1 = new THREE.Mesh(bGeo, bMat);
+              b1.rotation.y = -Math.PI / 2;
+              b1.position.set(rm.x + bx, 0, rm.z + rm.d / 2 + 0.35);
+              const b2 = new THREE.Mesh(bGeo, bMat);
+              b2.rotation.y = Math.PI / 2;
+              b2.position.set(rm.x + bx, 0, rm.z - rm.d / 2 - 0.35);
+              worldGroup.add(b1, b2);
+            });
+
+            // Twin tall industrial exhaust stacks + curved pipe elbow!
+            const vent1 = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.58, 3.2, 12), darkMetal);
+            vent1.position.set(rm.x - rm.w * 0.34, roofBaseY + 2.4, rm.z - rm.d * 0.25); vent1.castShadow = true;
+            const vent2 = vent1.clone(); vent2.position.x = rm.x + rm.w * 0.34;
+            const elbow = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.28, 8, 14, Math.PI), darkMetal);
+            elbow.position.set(rm.x, roofBaseY + span * 0.19 + 0.7, rm.z);
+            worldGroup.add(vent1, vent2, elbow);
+          } else if (rm.roofType === 'office') {
+            // MODERN ARCHITECTURAL OFFICE: Curved Glass Curtain-Wall Rotunda Atrium + Stepped Glass Skylight Pyramid + Cantilevered Canopy!
+            const glassAtriumMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.08, metalness: 0.88, envMapIntensity: 1.9, transparent: true, opacity: 0.78 });
+            const ledge = new THREE.Mesh(new THREE.BoxGeometry(rm.w + 0.7, 0.42, rm.d + 0.7), darkMetal);
+            ledge.position.set(rm.x, roofBaseY + 0.21, rm.z);
+            // Stepped glass pyramid skylight on roof!
+            const skyPyr = new THREE.Mesh(new THREE.ConeGeometry(Math.min(rm.w, rm.d) * 0.36, 2.4, 4), glassAtriumMat);
+            skyPyr.rotation.y = Math.PI / 4;
+            skyPyr.position.set(rm.x, roofBaseY + 1.4, rm.z);
+            worldGroup.add(ledge, skyPyr);
+
+            // Curved glass rotunda bay + cantilevered entrance canopy on Reception Lobby!
+            if (rm.label === 'РЕСЕПШЕН') {
+              const rot = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, upH + 0.6, 18, 1, false, -Math.PI / 2, Math.PI), glassAtriumMat);
+              rot.position.set(rm.x, topY + upH * 0.5, rm.z + rm.d / 2 + 0.05);
+              const canopy = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.18, 3.0), darkMetal);
+              canopy.position.set(rm.x, 3.65, rm.z + rm.d / 2 + 1.5); canopy.rotation.x = -0.10; canopy.castShadow = true;
+              worldGroup.add(rot, canopy);
+            } else {
+              const hvac = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.15, 1.9), darkMetal);
+              hvac.position.set(rm.x + rm.w * 0.24, roofBaseY + 0.78, rm.z - rm.d * 0.2);
+              worldGroup.add(hvac);
+            }
           } else {
-            // Parapet cornice ledge + rooftop HVAC / AC unit
-            const ledge = new THREE.Mesh(new THREE.BoxGeometry(rm.w + 0.55, 0.36, rm.d + 0.55), frameMat);
-            ledge.position.set(rm.x, roofBaseY + 0.18, rm.z);
-            const hvac = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.1, 1.8), darkMetal);
-            hvac.position.set(rm.x + rm.w * 0.22, roofBaseY + 0.72, rm.z - rm.d * 0.18);
-            worldGroup.add(ledge, hvac);
+            // MIDDLE EASTERN DESERT CITY (Dust2): Sculpted Domes, Cylindrical Corner Turrets & Crenellated Parapets!
+            const domeMat = new THREE.MeshStandardMaterial({ map: getTexture('dust_wall'), color: 0xe3cb9e, roughness: 0.68 });
+            const ledge = new THREE.Mesh(new THREE.BoxGeometry(stepW + 0.55, 0.45, stepD + 0.55), domeMat);
+            ledge.position.set(rm.x + stepOffX, roofBaseY + 0.22, rm.z + stepOffZ);
+            worldGroup.add(ledge);
+
+            if (idx % 2 === 0) {
+              // Sculpted Hemispherical Sandstone Dome + Octagonal Drum + Spire Finial!
+              const drumR = Math.min(stepW, stepD) * 0.34;
+              const drum = new THREE.Mesh(new THREE.CylinderGeometry(drumR, drumR * 1.05, 1.35, 8), domeMat);
+              drum.position.set(rm.x + stepOffX, roofBaseY + 0.9, rm.z + stepOffZ); drum.castShadow = true;
+              const dome = new THREE.Mesh(new THREE.SphereGeometry(drumR * 0.98, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), domeMat);
+              dome.position.set(rm.x + stepOffX, roofBaseY + 1.45, rm.z + stepOffZ); dome.castShadow = true;
+              const finial = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.14, 1.4, 8), new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.85, roughness: 0.25 }));
+              finial.position.set(rm.x + stepOffX, roofBaseY + 1.45 + drumR + 0.6, rm.z + stepOffZ);
+              worldGroup.add(drum, dome, finial);
+            } else {
+              // Cylindrical Corner Watch-Turret + Satellite Dish / Rooftop AC!
+              const tur = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 2.1, upH + 2.8, 14), domeMat);
+              tur.position.set(rm.x + rm.w * 0.42, topY + (upH + 2.8) / 2, rm.z - rm.d * 0.42); tur.castShadow = true;
+              const cap = new THREE.Mesh(new THREE.SphereGeometry(1.88, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), domeMat);
+              cap.position.set(tur.position.x, topY + upH + 2.7, tur.position.z);
+              const dish = new THREE.Mesh(new THREE.SphereGeometry(0.95, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.35), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4, side: THREE.DoubleSide }));
+              dish.position.set(rm.x + stepOffX - 1.5, roofBaseY + 1.1, rm.z + stepOffZ); dish.rotation.x = 0.8;
+              worldGroup.add(tur, cap, dish);
+            }
           }
         }
 
@@ -3297,57 +3463,186 @@
           g.rotation.y = pr.ry || 0;
 
           if (pr.type === 'car' || pr.type === 'truck') {
+            // HIGH-DETAIL SCULPTED 3D VEHICLES (Beveled ExtrudeGeometry aerodynamic body, tinted windows, grilles, bumpers, mirrors, alloy wheels & contact shadow!)
             const isTruck = pr.type === 'truck';
-            const bodyMat = new THREE.MeshStandardMaterial({ color: pr.color || 0x3b4d63, roughness: 0.42, metalness: 0.52 });
-            const glassMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.08, metalness: 0.92, envMapIntensity: 1.6 });
-            const tireMat = new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.9 });
-            const rimMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.28, metalness: 0.85 });
+            const bodyMat = new THREE.MeshStandardMaterial({ color: pr.color || 0x3b4d63, roughness: 0.26, metalness: 0.68, envMapIntensity: 1.65 });
+            const trimMat = new THREE.MeshStandardMaterial({ color: 0x181c22, roughness: 0.65, metalness: 0.35 });
+            const chromeMat = new THREE.MeshStandardMaterial({ color: 0xdbe3ec, roughness: 0.14, metalness: 0.94, envMapIntensity: 1.9 });
+            const glassMat = new THREE.MeshStandardMaterial({ color: 0x0b1524, roughness: 0.05, metalness: 0.94, envMapIntensity: 2.0 });
+            const tireMat = new THREE.MeshStandardMaterial({ color: 0x101216, roughness: 0.92 });
+            const rimMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.22, metalness: 0.88 });
+            const hlMat = new THREE.MeshBasicMaterial({ color: 0xfff8c8 });
+            const tlMat = new THREE.MeshBasicMaterial({ color: 0xff2b2b });
 
-            const L = isTruck ? 5.8 : 4.2, W = isTruck ? 2.3 : 1.95;
-            const chassis = new THREE.Mesh(new THREE.BoxGeometry(W, 0.72, L), bodyMat);
-            chassis.position.y = 0.72; chassis.castShadow = true; chassis.receiveShadow = true;
-            g.add(chassis);
+            const L = isTruck ? 6.2 : 4.5, W = isTruck ? 2.38 : 1.98;
+            // Ground contact shadow plane so vehicle feels heavy & planted on the street
+            const cShad = new THREE.Mesh(
+              new THREE.PlaneGeometry(W + 0.5, L + 0.5),
+              new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.42, depthWrite: false })
+            );
+            cShad.rotation.x = -Math.PI / 2; cShad.position.y = 0.03;
+            g.add(cShad);
+
+            const makeWheel = (wx, wy, wz, rad) => {
+              const wg = new THREE.Group();
+              wg.position.set(wx, wy, wz);
+              const tire = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, 0.32, 18), tireMat);
+              tire.rotation.z = Math.PI / 2; tire.castShadow = true;
+              const rim = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.58, rad * 0.58, 0.34, 14), rimMat);
+              rim.rotation.z = Math.PI / 2;
+              const hub = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.22, rad * 0.22, 0.36, 8), darkMetal);
+              hub.rotation.z = Math.PI / 2;
+              // 5-spoke star alloy wheel detail
+              for (let si = 0; si < 5; si++) {
+                const sp = new THREE.Mesh(new THREE.BoxGeometry(0.35, rad * 0.96, 0.055), chromeMat);
+                sp.rotation.x = (si / 5) * Math.PI;
+                wg.add(sp);
+              }
+              wg.add(tire, rim, hub);
+              g.add(wg);
+            };
 
             if (isTruck) {
-              const cab = new THREE.Mesh(new THREE.BoxGeometry(W - 0.1, 1.25, 1.95), bodyMat);
-              cab.position.set(0, 1.65, 1.55); cab.castShadow = true;
-              const glass = new THREE.Mesh(new THREE.BoxGeometry(W - 0.18, 0.65, 1.8), glassMat);
-              glass.position.set(0, 1.75, 1.68);
-              const cargo = new THREE.Mesh(new THREE.BoxGeometry(W + 0.08, 1.75, 3.6), new THREE.MeshStandardMaterial({ color: 0x3b4238, roughness: 0.78 }));
-              cargo.position.set(0, 1.88, -1.1); cargo.castShadow = true; cargo.receiveShadow = true;
-              g.add(cab, glass, cargo);
+              // Sculpted beveled armored cab profile (side view in XY, extruded along X!)
+              const cabShape = new THREE.Shape();
+              cabShape.moveTo(0.25, 0.52);
+              cabShape.lineTo(3.05, 0.52); // lower front nose
+              cabShape.lineTo(3.05, 1.38); // front grille height
+              cabShape.lineTo(2.15, 1.52); // sloped hood
+              cabShape.lineTo(1.75, 2.38); // angled windshield A-pillar
+              cabShape.lineTo(0.25, 2.42); // cab roof
+              cabShape.closePath();
+              const cabGeo = new THREE.ExtrudeGeometry(cabShape, { depth: W - 0.26, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.08, bevelSegments: 3 });
+              cabGeo.translate(0, 0, -(W - 0.26) / 2);
+              const cabMesh = new THREE.Mesh(cabGeo, bodyMat);
+              cabMesh.rotation.y = -Math.PI / 2; cabMesh.castShadow = true; cabMesh.receiveShadow = true;
+              g.add(cabMesh);
+
+              // Sloped windshield + side cab windows
+              const wind = new THREE.Mesh(new THREE.BoxGeometry(W - 0.32, 0.78, 0.1), glassMat);
+              wind.position.set(0, 1.92, 1.96); wind.rotation.x = -0.42;
+              const sideWin = new THREE.Mesh(new THREE.BoxGeometry(W - 0.05, 0.65, 1.15), glassMat);
+              sideWin.position.set(0, 1.92, 0.98);
+              // Heavy steel front bumper + bull-bar + chrome grille + twin mirrors + vertical exhaust smokestack!
+              const fBump = new THREE.Mesh(new THREE.BoxGeometry(W + 0.08, 0.36, 0.32), trimMat);
+              fBump.position.set(0, 0.56, 3.12); fBump.castShadow = true;
+              const grille = new THREE.Mesh(new THREE.BoxGeometry(W * 0.62, 0.56, 0.1), chromeMat);
+              grille.position.set(0, 1.05, 3.10);
+              const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 2.45, 10), chromeMat);
+              stack.position.set(W / 2 + 0.04, 1.95, 0.28);
+              const fuelL = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 1.25, 10), darkMetal);
+              fuelL.rotation.x = Math.PI / 2; fuelL.position.set(-W / 2 + 0.22, 0.62, -0.35);
+              const fuelR = fuelL.clone(); fuelR.position.x = W / 2 - 0.22;
+              g.add(wind, sideWin, fBump, grille, stack, fuelL, fuelR);
+
+              // Rear Cargo Body: arched ribbed military canvas on Dust2, armored SWAT/freight box on Office & Nuke!
+              const bedFloor = new THREE.Mesh(new THREE.BoxGeometry(W, 0.34, 3.6), trimMat);
+              bedFloor.position.set(0, 0.85, -1.55); bedFloor.castShadow = true;
+              g.add(bedFloor);
+              if (mapId === 'dust') {
+                const canvMat = new THREE.MeshStandardMaterial({ color: 0x5c5340, roughness: 0.9 });
+                const bedWalls = new THREE.Mesh(new THREE.BoxGeometry(W, 0.82, 3.55), bodyMat);
+                bedWalls.position.set(0, 1.42, -1.55); bedWalls.castShadow = true;
+                const archTop = new THREE.Mesh(new THREE.CylinderGeometry(W / 2, W / 2, 3.55, 14, 1, false, 0, Math.PI), canvMat);
+                archTop.rotation.z = Math.PI / 2; archTop.rotation.y = Math.PI / 2;
+                archTop.scale.set(0.85, 1, 1);
+                archTop.position.set(0, 1.82, -1.55); archTop.castShadow = true;
+                g.add(bedWalls, archTop);
+              } else {
+                const boxCargo = new THREE.Mesh(new THREE.BoxGeometry(W + 0.08, 2.02, 3.65), new THREE.MeshStandardMaterial({ color: mapId === 'office' ? 0x16243b : 0x3b4859, roughness: 0.45, metalness: 0.55 }));
+                boxCargo.position.set(0, 2.02, -1.55); boxCargo.castShadow = true; boxCargo.receiveShadow = true;
+                g.add(boxCargo);
+                if (mapId === 'office') {
+                  // SWAT Police red & blue emergency lightbar!
+                  const lbR = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.18, 0.28), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+                  lbR.position.set(-0.34, 2.58, 1.15);
+                  const lbB = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.18, 0.28), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+                  lbB.position.set(0.34, 2.58, 1.15);
+                  g.add(lbR, lbB);
+                }
+              }
+              // 6 Heavy-Duty Tires (front axle + dual rear axles!)
+              [-W / 2 - 0.04, W / 2 + 0.04].forEach((wx) => {
+                makeWheel(wx, 0.48, 2.1, 0.48);
+                makeWheel(wx, 0.48, -1.15, 0.48);
+                makeWheel(wx, 0.48, -2.25, 0.48);
+              });
+              // Headlights, Taillights & Mirrors
+              [-W * 0.36, W * 0.36].forEach((hx) => {
+                const hl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.20, 0.08), hlMat);
+                hl.position.set(hx, 0.98, 3.12);
+                const tl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.20, 0.08), tlMat);
+                tl.position.set(hx, 0.92, -3.38);
+                g.add(hl, tl);
+              });
+              [-W / 2 - 0.16, W / 2 + 0.16].forEach((mx) => {
+                const mir = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.36, 0.14), trimMat);
+                mir.position.set(mx, 1.88, 1.68); g.add(mir);
+              });
             } else {
-              const cabin = new THREE.Mesh(new THREE.BoxGeometry(W - 0.18, 0.78, 2.05), bodyMat);
-              cabin.position.set(0, 1.44, -0.15); cabin.castShadow = true;
-              const glass = new THREE.Mesh(new THREE.BoxGeometry(W - 0.1, 0.52, 1.88), glassMat);
-              glass.position.set(0, 1.46, -0.15);
-              g.add(cabin, glass);
+              // SCULPTED AERODYNAMIC SEDAN / TACTICAL SUV (ExtrudeGeometry beveled profile — ZERO plain boxes!)
+              const carShape = new THREE.Shape();
+              carShape.moveTo(-2.18, 0.36);  // rear lower bumper
+              carShape.lineTo(2.18, 0.36);   // front lower bumper
+              carShape.lineTo(2.24, 0.78);   // nose tip
+              carShape.lineTo(1.98, 0.98);   // sloped hood front
+              carShape.lineTo(0.92, 1.06);   // hood cowl
+              carShape.lineTo(0.32, 1.62);   // angled windshield A-pillar
+              carShape.lineTo(-1.05, 1.62);  // curved roof
+              carShape.lineTo(-1.68, 1.08);  // rear fastback window C-pillar
+              carShape.lineTo(-2.22, 0.96);  // rear decklid
+              carShape.closePath();
+              const carGeo = new THREE.ExtrudeGeometry(carShape, { depth: W - 0.24, bevelEnabled: true, bevelThickness: 0.09, bevelSize: 0.09, bevelSegments: 3 });
+              carGeo.translate(0, 0, -(W - 0.24) / 2);
+              const carBody = new THREE.Mesh(carGeo, bodyMat);
+              carBody.rotation.y = -Math.PI / 2; carBody.castShadow = true; carBody.receiveShadow = true;
+              g.add(carBody);
+
+              // Recessed tinted glass cabin (windshield, rear glass, left/right side windows!)
+              const fWin = new THREE.Mesh(new THREE.BoxGeometry(W - 0.34, 0.56, 0.08), glassMat);
+              fWin.position.set(0, 1.33, 0.64); fWin.rotation.x = -0.82;
+              const rWin = new THREE.Mesh(new THREE.BoxGeometry(W - 0.36, 0.58, 0.08), glassMat);
+              rWin.position.set(0, 1.33, -1.36); rWin.rotation.x = 0.84;
+              const sWin = new THREE.Mesh(new THREE.BoxGeometry(W - 0.02, 0.44, 1.56), glassMat);
+              sWin.position.set(0, 1.32, -0.35);
+              // Front & rear sculpted bumpers, chrome grille, roof rails, mirrors & dual chrome exhausts!
+              const fBump = new THREE.Mesh(new THREE.BoxGeometry(W + 0.04, 0.26, 0.24), trimMat);
+              fBump.position.set(0, 0.44, 2.22);
+              const rBump = fBump.clone(); rBump.position.z = -2.22;
+              const grille = new THREE.Mesh(new THREE.BoxGeometry(W * 0.54, 0.26, 0.08), chromeMat);
+              grille.position.set(0, 0.74, 2.28);
+              const railL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.07, 1.35), chromeMat);
+              railL.position.set(-W * 0.36, 1.72, -0.36);
+              const railR = railL.clone(); railR.position.x = W * 0.36;
+              const exh1 = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.22, 8), chromeMat);
+              exh1.rotation.x = Math.PI / 2; exh1.position.set(-0.55, 0.36, -2.30);
+              const exh2 = exh1.clone(); exh2.position.x = 0.55;
+              g.add(fWin, rWin, sWin, fBump, rBump, grille, railL, railR, exh1, exh2);
+
+              // Side mirrors + Glowing LED Headlights & Wraparound Taillights
+              [-W / 2 - 0.12, W / 2 + 0.12].forEach((mx) => {
+                const mir = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.11, 0.12), bodyMat);
+                mir.position.set(mx, 1.12, 0.48); g.add(mir);
+              });
+              [-W * 0.34, W * 0.34].forEach((hx) => {
+                const hl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.1), hlMat);
+                hl.position.set(hx, 0.80, 2.24);
+                const tl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.1), tlMat);
+                tl.position.set(hx, 0.82, -2.24);
+                g.add(hl, tl);
+              });
+
+              // 4 Detailed 5-Spoke Alloy Wheels
+              [[-W / 2 - 0.02, 1.36],[W / 2 + 0.02, 1.36],[-W / 2 - 0.02, -1.36],[W / 2 + 0.02, -1.36]].forEach(([wx, zz]) => {
+                makeWheel(wx, 0.39, zz, 0.39);
+              });
             }
-            // 4 Wheels
-            const wz = isTruck ? 1.85 : 1.3;
-            [[-W/2, wz],[W/2, wz],[-W/2, -wz],[W/2, -wz]].forEach(([wx, zz]) => {
-              const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.34, 14), tireMat);
-              tire.rotation.z = Math.PI / 2; tire.position.set(wx, 0.42, zz); tire.castShadow = true;
-              const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.36, 10), rimMat);
-              rim.rotation.z = Math.PI / 2; rim.position.set(wx, 0.42, zz);
-              g.add(tire, rim);
-            });
-            // Headlights & Taillights
-            const hlMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
-            const tlMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
-            [-W * 0.32, W * 0.32].forEach((hx) => {
-              const hl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.08), hlMat);
-              hl.position.set(hx, 0.8, L / 2 + 0.02);
-              const tl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.08), tlMat);
-              tl.position.set(hx, 0.8, -L / 2 - 0.02);
-              g.add(hl, tl);
-            });
             worldGroup.add(g);
 
             // Compute rotated bounding AABB for accurate solid vehicle cover!
             const c = Math.abs(Math.cos(pr.ry || 0)), s = Math.abs(Math.sin(pr.ry || 0));
             const bw = W * c + L * s, bd = W * s + L * c;
-            const bh = isTruck ? 2.65 : 1.82;
+            const bh = isTruck ? 2.75 : 1.78;
             colliders.push({ minX: pr.x - bw/2, maxX: pr.x + bw/2, minY: 0, maxY: bh, minZ: pr.z - bd/2, maxZ: pr.z + bd/2 });
             radarWalls.push({ x: pr.x, z: pr.z, w: bw, d: bd, isWall: false });
           } else if (pr.type === 'fountain') {
@@ -3625,28 +3920,43 @@
             roughness: 0.76
           });
 
-          for (let i = 0; i < 28; i++) {
-            const ang = (i / 28) * Math.PI * 2;
+          for (let i = 0; i < 30; i++) {
+            const ang = (i / 30) * Math.PI * 2;
             const dist = 62 + (i % 3) * 10;
             const bx = Math.cos(ang) * dist;
             const bz = Math.sin(ang) * dist;
-            const bw = 11 + (i % 4) * 4;
-            const bd = 11 + ((i + 2) % 3) * 4;
-            const bh = style === 'city' ? (24 + (i % 5) * 9) : (14 + (i % 4) * 5);
-            const bm = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), i % 2 ? bldMat1 : bldMat2);
-            bm.position.set(bx, bh / 2 - 0.5, bz);
-            worldGroup.add(bm);
+            const bw = 10 + (i % 4) * 3.8;
+            const bd = 10 + ((i + 2) % 3) * 3.8;
+            const bh = style === 'city' ? (24 + (i % 5) * 9) : (13 + (i % 4) * 5);
+            const bMat = i % 2 ? bldMat1 : bldMat2;
+            // Varied skyline silhouettes: octagonal towers, stepped skyscrapers, cylindrical silos & pitched villas!
+            if (i % 4 === 0) {
+              const oct = new THREE.Mesh(new THREE.CylinderGeometry(bw * 0.56, bw * 0.62, bh, 8), bMat);
+              oct.position.set(bx, bh / 2 - 0.5, bz);
+              worldGroup.add(oct);
+            } else {
+              const bm = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), bMat);
+              bm.position.set(bx, bh / 2 - 0.5, bz);
+              worldGroup.add(bm);
+              if (style === 'city' && i % 2 === 0) {
+                // Stepped upper skyscraper tier + glowing red aviation spire
+                const top = new THREE.Mesh(new THREE.BoxGeometry(bw * 0.62, bh * 0.28, bd * 0.62), bldMat2);
+                top.position.set(bx, bh + bh * 0.12, bz);
+                const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.22, 8, 6), darkMetal);
+                ant.position.set(bx, bh + bh * 0.28 + 3.5, bz);
+                worldGroup.add(top, ant);
+              }
+            }
 
             if (style === 'italian') {
-              const r = new THREE.Mesh(new THREE.ConeGeometry(Math.max(bw, bd) * 0.72, 4.2, 4), roofMat);
+              const r = new THREE.Mesh(new THREE.ConeGeometry(Math.max(bw, bd) * 0.74, 4.4, 4), roofMat);
               r.rotation.y = Math.PI / 4; r.position.set(bx, bh + 1.6, bz);
               worldGroup.add(r);
-            } else if (style === 'desert' && i % 5 === 0) {
-              // Iconic Middle-Eastern Mosque Dome & Minaret!
-              const dome = new THREE.Mesh(new THREE.SphereGeometry(bw * 0.36, 14, 10), new THREE.MeshStandardMaterial({ color: 0xe3cb9e, roughness: 0.7 }));
-              dome.position.set(bx, bh - 0.4, bz);
-              const min = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.3, 14, 10), bldMat1);
-              min.position.set(bx + bw * 0.38, bh + 6.5, bz);
+            } else if (style === 'desert' && i % 3 === 0) {
+              const dome = new THREE.Mesh(new THREE.SphereGeometry(bw * 0.42, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), new THREE.MeshStandardMaterial({ color: 0xe3cb9e, roughness: 0.7 }));
+              dome.position.set(bx, bh - 0.5, bz);
+              const min = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.25, 15, 10), bldMat1);
+              min.position.set(bx + bw * 0.42, bh + 7.0, bz);
               worldGroup.add(dome, min);
             }
           }
@@ -3677,7 +3987,7 @@
 
         // Build Streets, Enterable Buildings/Rooms, Tunnels, Tactical Boxes, Props & 360° Skyline!
         (m.streets || []).forEach(addStreet);
-        (m.rooms || []).forEach(addRoom);
+        (m.rooms || []).forEach((rm, idx) => addRoom(rm, idx));
         (m.tunnels || []).forEach(addTunnel);
         (m.boxes || []).forEach((b) => addBox(b.x, b.z, b.w, b.h, b.d, b.mat, b.y || 0));
         (m.props || []).forEach(addProp);
@@ -3937,11 +4247,12 @@
         const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
         const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
         const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-        shell.position.copy(camera.position).addScaledVector(right, 0.26).addScaledVector(up, -0.14).addScaledVector(fwd, 0.32);
+        const sideSign = save.leftHand ? -1 : 1;
+        shell.position.copy(camera.position).addScaledVector(right, 0.26 * sideSign).addScaledVector(up, -0.14).addScaledVector(fwd, 0.32);
         fxGroup.add(shell);
         shellCasings.push({
           mesh: shell,
-          vel: right.multiplyScalar(2.4 + Math.random() * 1.1).addScaledVector(up, 1.4 + Math.random() * 0.7),
+          vel: right.multiplyScalar((2.4 + Math.random() * 1.1) * sideSign).addScaledVector(up, 1.4 + Math.random() * 0.7),
           t: 0, dur: 0.9
         });
       }
@@ -3982,7 +4293,7 @@
       }
 
       // ==================== SAVE & GAME STATE ====================
-      let save = { playerName: 'Player', mapId: 'dust', team: 'ct', diff: 'medium', gameMode: 'bomb', wins: 0, compRating: 1000 };
+      let save = { playerName: 'Player', mapId: 'dust', team: 'ct', diff: 'medium', gameMode: 'bomb', wins: 0, compRating: 1000, leftHand: false };
       try { const s = localStorage.getItem(STORAGE_KEY); if (s) save = Object.assign(save, JSON.parse(s)); } catch (e) {}
       if (!GAME_MODES[save.gameMode]) save.gameMode = 'bomb';
       if (save.gameMode === 'competitive' && (save.wins || 0) < 3) save.gameMode = 'bomb';
@@ -5271,13 +5582,16 @@
               <input type="text" id="inp-nick" class="inp-txt" maxlength="14" value="${escapeHtml(save.playerName)}" />
             </div>
             <div>
-              <label class="sec-lbl">Сложность ботов:</label>
-              <div class="row-3">
+              <label class="sec-lbl">Сложность ботов и рука с оружием (H):</label>
+              <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1.25fr;gap:6px;">
                 ${Object.entries(DIFFICULTIES).map(([k, v]) => `
-                  <button type="button" class="opt-card ${save.diff === k ? 'active' : ''}" data-diff="${k}" style="text-align:center;padding:8px 4px;">
-                    <b style="margin:0;font-size:12px;">${v.name}</b>
+                  <button type="button" class="opt-card ${save.diff === k ? 'active' : ''}" data-diff="${k}" style="text-align:center;padding:8px 3px;">
+                    <b style="margin:0;font-size:11.5px;">${v.name}</b>
                   </button>
                 `).join('')}
+                <button type="button" class="opt-card active" id="btn-hand-toggle" style="text-align:center;padding:8px 4px;border-color:#ffbe3b;background:rgba(255,190,59,0.14);">
+                  <b style="margin:0;font-size:11.5px;color:#fde68a;">${save.leftHand ? '🤚 Левая' : '✋ Правая'}</b>
+                </button>
               </div>
             </div>
           </div>
@@ -5361,6 +5675,11 @@
             modalBox.querySelectorAll('[data-diff]').forEach((x) => x.classList.toggle('active', x === b));
           };
         });
+        document.getElementById('btn-hand-toggle').onclick = () => {
+          save.leftHand = !save.leftHand; persistSave();
+          const b = document.getElementById('btn-hand-toggle');
+          if (b) b.innerHTML = `<b style="margin:0;font-size:11.5px;color:#fde68a;">${save.leftHand ? '🤚 Левая' : '✋ Правая'}</b>`;
+        };
         document.getElementById('btn-play-bots').onclick = () => {
           if (save.gameMode === 'competitive') return;
           syncNick(); state.isHost = true; state.diff = save.diff; state.gameMode = save.gameMode;
@@ -5451,11 +5770,17 @@
           <div class="sub-txt">Нажмите «Продолжить бой», чтобы вернуть захват мыши.</div>
           <button type="button" class="btn-main green" id="p-resume">▶ Продолжить бой</button>
           <button type="button" class="btn-main orange" style="margin-top:8px;" id="p-shop">🛒 Магазин оружия (B)</button>
+          <button type="button" class="btn-main sec" style="margin-top:8px;" id="p-hand">${save.leftHand ? '🤚 Оружие: Левая рука (H)' : '✋ Оружие: Правая рука (H)'}</button>
           <button type="button" class="btn-main sec" style="margin-top:8px;" id="p-sound">${sfx.on ? '🔊 Звук: ВКЛ' : '🔇 Звук: ВЫКЛ'}</button>
           <button type="button" class="btn-main sec" style="margin-top:8px;" id="p-exit">🏠 Выйти в главное меню</button>
         `, true);
         document.getElementById('p-resume').onclick = () => { overlay.classList.add('hidden'); requestPointer(); };
         document.getElementById('p-shop').onclick = () => openShopModal();
+        document.getElementById('p-hand').onclick = () => {
+          save.leftHand = !save.leftHand; persistSave();
+          buildViewmodel(getCurrentWeaponId());
+          showPauseModal();
+        };
         document.getElementById('p-sound').onclick = () => { sfx.on = !sfx.on; showPauseModal(); };
         document.getElementById('p-exit').onclick = () => { disconnectNet(); showMainMenu(); };
       }
@@ -5569,12 +5894,19 @@
         else if (e.code === 'Digit3') equipSlot(3);
         else if (e.code === 'Digit4') equipSlot(4);
         else if (e.code === 'KeyR') startReload();
+        else if (e.code === 'KeyH') {
+          save.leftHand = !save.leftHand; persistSave();
+          buildViewmodel(getCurrentWeaponId());
+          showBanner(save.leftHand ? '🤚 Оружие переключено в ЛЕВУЮ руку (H)' : '✋ Оружие переключено в ПРАВУЮ руку (H)', 1.6);
+        }
       });
       window.addEventListener('keyup', (e) => { keys[e.code] = false; if (e.code === 'Tab') scoreboard.classList.add('hidden'); });
       window.addEventListener('resize', () => {
         camera.aspect = window.innerWidth / window.innerHeight;
         camera.updateProjectionMatrix();
         renderer.setSize(window.innerWidth, window.innerHeight);
+        if (composer) composer.setSize(window.innerWidth, window.innerHeight);
+        if (bloomPass) bloomPass.resolution.set(window.innerWidth, window.innerHeight);
       });
 
       // ==================== MAIN LOOP ====================
@@ -6073,7 +6405,8 @@
           ambientParticles.geometry.attributes.position.needsUpdate = true;
         }
 
-        renderer.render(scene, camera);
+        if (composer) composer.render();
+        else renderer.render(scene, camera);
         requestAnimationFrame(tick);
       }
 
