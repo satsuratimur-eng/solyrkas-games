@@ -607,7 +607,7 @@
     <section class="hero">
       <h1>Solyrka's Games</h1>
       <p>
-        Запускайте игры прямо в браузере без установки и регистрации: <strong>Logistics Inc.</strong> создана для ПК,
+        Запускайте игры прямо в браузере без установки и регистрации: <strong>Logistics Inc.</strong> и <strong>Strike Force 3D</strong> созданы для ПК,
         а <strong>Змейка Pro</strong>, <strong>Слови Блок</strong>, <strong>Тетрис</strong> и <strong>Меморис</strong> отлично работают на всех устройствах — компьютерах, планшетах и телефонах.
         Ниже под каждой игрой можно оставить оценку и отзыв.
       </p>
@@ -986,25 +986,99 @@
           <div class="reviews-list" id="list-memory"></div>
         </section>
       </div>
+
+      <!-- ==================== STRIKE FORCE 3D ==================== -->
+      <div class="game-column">
+        <article class="game-card">
+          <div>
+            <div class="game-top">
+              <img class="game-icon" src="assets/icon-shooter.svg" alt="Иконка Strike Force 3D" />
+              <div class="game-title-wrap">
+                <div class="game-name-row">
+                  <div class="game-name">Strike Force 3D</div>
+                  <span class="card-rating-pill" id="card-rating-strike-force">★ Нет оценок</span>
+                </div>
+                <div class="badges-row">
+                  <span class="device-badge device-pc">💻 Для ПК</span>
+                  <span class="game-tag">3D-шутер • Онлайн + Боты</span>
+                </div>
+              </div>
+            </div>
+            <p class="game-desc" style="margin-top:14px;">
+              <strong>Про что игра:</strong> тактический 3D-шутер от первого лица в стиле Counter-Strike — 4 карты (Dust Arena, Inferno Yard, Office Complex, Nuke Facility),
+              2 команды (Спецназ CT и Террористы T, 5 на 5), закладка бомбы C4, магазин оружия (AK-47, M4A1-S, AWP, Deagle, гранаты, броня), умные боты и сетевой подбор матчей.
+            </p>
+          </div>
+          <div>
+            <div class="game-meta" style="margin-bottom:14px;">
+              <div><strong>Устройства:</strong> 💻 только для ПК (управление мышью с захватом прицела + WASD, B — магазин, R — перезарядка).</div>
+              <div><strong>Онлайн-запуск:</strong> есть игра с ботами (3 сложности), быстрый подбор сетевого матча, комнаты с друзьями по коду и чат.</div>
+            </div>
+            <div class="actions">
+              <a class="btn-primary" href="games/strike-force/index.html">▶ Играть онлайн</a>
+              <a class="btn-secondary" href="downloads/strike-force.zip" download="strike-force.zip">⬇ Скачать .zip</a>
+            </div>
+          </div>
+        </article>
+
+        <section class="reviews-box" data-game-reviews="strike-force" aria-label="Отзывы и комментарии к Strike Force 3D">
+          <div class="reviews-header">
+            <div class="reviews-title">💬 Отзывы и комментарии</div>
+            <div class="reviews-summary">
+              <span id="summary-strike-force">Пока нет отзывов</span>
+              <span class="sync-badge" data-sync-status title="Онлайн-синхронизация отзывов">🟡 Подключение…</span>
+            </div>
+          </div>
+
+          <form class="review-form" data-game="strike-force">
+            <div class="star-row">
+              <div class="stars-picker" role="radiogroup" aria-label="Оценка от 1 до 5">
+                <button type="button" class="star-btn active" data-val="1" aria-label="1 звезда">★</button>
+                <button type="button" class="star-btn active" data-val="2" aria-label="2 звезды">★</button>
+                <button type="button" class="star-btn active" data-val="3" aria-label="3 звезды">★</button>
+                <button type="button" class="star-btn active" data-val="4" aria-label="4 звезды">★</button>
+                <button type="button" class="star-btn active" data-val="5" aria-label="5 звёзд">★</button>
+              </div>
+              <span class="star-label" data-star-label>5 / 5 — Отлично!</span>
+            </div>
+            <input type="text" class="form-input" name="author" maxlength="24" placeholder="Ваше имя (например, Игрок)" required />
+            <textarea class="form-textarea" name="text" maxlength="400" placeholder="Поделитесь впечатлением о Strike Force 3D или оставьте комментарий..." required></textarea>
+            <div class="form-footer">
+              <span class="char-count" data-char-count>0 / 400</span>
+              <button type="submit" class="submit-btn">Отправить отзыв</button>
+            </div>
+            <div class="form-msg" data-form-msg></div>
+          </form>
+
+          <div class="reviews-controls">
+            <span id="count-strike-force">Комментарии (0)</span>
+            <div class="sort-tabs">
+              <button type="button" class="sort-btn active" data-sort="newest" data-game="strike-force">Новые</button>
+              <button type="button" class="sort-btn" data-sort="best" data-game="strike-force">Лучшие</button>
+            </div>
+          </div>
+          <div class="reviews-list" id="list-strike-force"></div>
+        </section>
+      </div>
     </section>
 
     <section id="how-to-run" class="howto">
       <h2 class="section-title">Дополнительно: запуск скачанной версии (.zip)</h2>
       <ol>
         <li>Для игры прямо на сайте ничего скачивать не нужно — просто нажмите <strong>«▶ Играть онлайн»</strong> на карточке нужной игры.</li>
-        <li>Если хотите сохранить копию себе на компьютер, нажмите <strong>«⬇ Скачать .zip»</strong> и распакуйте архив (<code>logistics-inc.zip</code>, <code>snake.zip</code>, <code>slovi-blok.zip</code>, <code>tetris.zip</code> или <code>memory.zip</code>) в любую папку.</li>
+        <li>Если хотите сохранить копию себе на компьютер, нажмите <strong>«⬇ Скачать .zip»</strong> и распакуйте архив нужной игры в любую папку.</li>
         <li>Запустите <code>start_game.bat</code> (Windows) или <code>start_game.sh</code> (macOS/Linux), чтобы открыть игру на локальном сервере в браузере.</li>
       </ol>
     </section>
 
     <footer>
-      Solyrka's Games • Logistics Inc. (💻 ПК), Змейка Pro, Слови Блок, Тетрис и Меморис (📱💻 Все устройства)
+      Solyrka's Games • Logistics Inc. и Strike Force 3D (💻 ПК) • Змейка Pro, Слови Блок, Тетрис и Меморис (📱💻 Все устройства)
     </footer>
   </div>
 
   <script>
     (function () {
-      const GAMES = ['logistics-inc', 'snake', 'slovi-blok', 'tetris', 'memory'];
+      const GAMES = ['logistics-inc', 'snake', 'slovi-blok', 'tetris', 'memory', 'strike-force'];
       const STORAGE_KEY = 'solyrkas_games_reviews_v1';
       const CLIENT_ID_KEY = 'solyrkas_games_client_id_v1';
       const AUTHOR_KEY = 'solyrkas_games_author_v1';
@@ -1040,11 +1114,11 @@
 
       const clientId = getClientId();
       const state = {
-        reviews: { 'logistics-inc': {}, snake: {}, 'slovi-blok': {}, tetris: {}, memory: {} },
-        likes: { 'logistics-inc': {}, snake: {}, 'slovi-blok': {}, tetris: {}, memory: {} }, // likes[gameId][reviewId] = { [clientId]: true }
+        reviews: { 'logistics-inc': {}, snake: {}, 'slovi-blok': {}, tetris: {}, memory: {}, 'strike-force': {} },
+        likes: { 'logistics-inc': {}, snake: {}, 'slovi-blok': {}, tetris: {}, memory: {}, 'strike-force': {} }, // likes[gameId][reviewId] = { [clientId]: true }
         deleted: {},
-        sort: { 'logistics-inc': 'newest', snake: 'newest', 'slovi-blok': 'newest', tetris: 'newest', memory: 'newest' },
-        selectedRating: { 'logistics-inc': 5, snake: 5, 'slovi-blok': 5, tetris: 5, memory: 5 },
+        sort: { 'logistics-inc': 'newest', snake: 'newest', 'slovi-blok': 'newest', tetris: 'newest', memory: 'newest', 'strike-force': 'newest' },
+        selectedRating: { 'logistics-inc': 5, snake: 5, 'slovi-blok': 5, tetris: 5, memory: 5, 'strike-force': 5 },
         lastSubmitAt: 0
       };
 
