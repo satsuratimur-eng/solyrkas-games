@@ -117,6 +117,10 @@
     #reload-hud-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #f59e0b, #fde047); }
     #crosshair.ads .ch-line { opacity: 0.14; }
     #crosshair.ads .ch-dot { width: 5px; height: 5px; left: 19.5px; top: 19.5px; border-radius: 50%; background: #ff2b2b; border: 1px solid rgba(0,0,0,0.85); box-shadow: 0 0 6px #ff2b2b; }
+    #crosshair.ads.holo { border: 2px solid rgba(255, 55, 55, 0.72); border-radius: 50%; box-shadow: 0 0 12px rgba(255, 40, 40, 0.45), inset 0 0 10px rgba(255, 40, 40, 0.25); }
+    #crosshair.ads.acog { border: 2px solid rgba(56, 189, 248, 0.78); border-radius: 50%; width: 56px; height: 56px; box-shadow: 0 0 14px rgba(56, 189, 248, 0.45); }
+    #crosshair.ads.acog .ch-line { opacity: 0.65; background: #38bdf8; }
+    #crosshair.ads.acog .ch-dot { left: 25.5px; top: 25.5px; background: #22d3ee; box-shadow: 0 0 8px #22d3ee; }
 
     /* Sniper scope overlay (AWP) */
     #scope-overlay {
@@ -420,7 +424,7 @@
     </div>
 
     <div id="hud-hints">
-      <b>WASD</b> бег • <b>Shift</b> шаг • <b>ЛКМ</b> огонь • <b>ПКМ</b> прицел • <b>R</b> перезарядка • <b>H</b> рука • <b>B</b> магазин • <b>1-4</b> слоты • <b>E</b> действие • <b>T</b> чат • <b>TAB</b> счёт
+      <b>WASD</b> бег • <b>Shift</b> шаг • <b>ЛКМ</b> огонь • <b>ПКМ</b> прицел • <b>R</b> перезарядка • <b>F</b> осмотр • <b>H</b> рука • <b>B</b> магазин • <b>1-4</b> слоты • <b>E</b> действие • <b>T</b> чат • <b>TAB</b> счёт
     </div>
 
     <div id="hud-bottom-right">
@@ -491,6 +495,35 @@
         competitive: { id: 'competitive', name: '🏆 Соревновательный',     short: 'Соревн. 5×5', winRounds: 10, onlineOnly: true, reqWins: 3, desc: 'Только ОНЛАЙН • До 10 раундов и рейтинг (нужно 3 победы)' }
       };
       const ADMIN_CODE = '0207';
+      const ATTACHMENTS = [
+        { id: 'laser_red',   slot: 'laser', name: '🔴 Красный лазер PEQ',     cost: 1, color: 0xff2020, desc: '3D-луч лазера + точка на цели • −35% разброса от бедра' },
+        { id: 'laser_green', slot: 'laser', name: '🟢 Зелёный лазер Pro',     cost: 2, color: 0x22ff55, desc: 'Яркий зелёный луч + точка • −45% разброса от бедра' },
+        { id: 'sight_holo',  slot: 'sight', name: '🎯 Коллиматор Holo Red',   cost: 1, fovDelta: -8,   desc: '3D-коллиматор на планке • +35% скорость ADS и −25% разброс' },
+        { id: 'sight_acog',  slot: 'sight', name: '🔭 Оптика ACOG ×2',        cost: 2, fovDelta: -15,  desc: '3D-прицел ACOG • Глубокий зум, голубая сетка и −35% разброс' },
+        { id: 'mag_ext',     slot: 'mag',   name: '📦 Увеличенный магазин',   cost: 1, magMul: 1.5,    desc: '+50% патронов в магазине и запасе (3D удлинённый магазин)' },
+        { id: 'mag_drum',    slot: 'mag',   name: '🥁 Барабанный магазин ×2', cost: 2, magMul: 2.0,    desc: '×2 патронов в магазине и запасе (3D двойной барабан!)' }
+      ];
+      const MODDABLE_WEAPONS = ['usp','glock','p250','deagle','nova','mp9','p90','famas','ak47','m4a1s','awp'];
+
+      function getEquippedAttach(wId) {
+        return (save.equipAttach && save.equipAttach[wId]) || {};
+      }
+      function getWeaponMag(wId) {
+        const w = WEAPONS[wId];
+        if (!w || w.mag <= 0) return 0;
+        const eq = getEquippedAttach(wId);
+        if (eq.mag === 'mag_drum') return Math.round(w.mag * 2.0);
+        if (eq.mag === 'mag_ext') return Math.round(w.mag * 1.5);
+        return w.mag;
+      }
+      function getWeaponRes(wId) {
+        const w = WEAPONS[wId];
+        if (!w || w.res <= 0) return 0;
+        const eq = getEquippedAttach(wId);
+        if (eq.mag === 'mag_drum') return Math.round(w.res * 2.0);
+        if (eq.mag === 'mag_ext') return Math.round(w.res * 1.5);
+        return w.res;
+      }
       const SKINS = [
         { id: 'default',    name: 'Стандарт',      cost: 0, swatch: 'linear-gradient(135deg,#334155,#64748b)', desc: 'Заводская раскраска CS' },
         { id: 'asiimov',    name: 'Asiimov',       cost: 1, swatch: 'linear-gradient(135deg,#f8fafc 40%,#f97316 40%,#f97316 74%,#0f172a 74%)', desc: 'Бело-оранжевый футуризм' },
@@ -2161,6 +2194,103 @@
       let vmHipPos = new THREE.Vector3(0.18, -0.18, -0.10);
       let vmAdsPos = new THREE.Vector3(0.0, -0.11, -0.05);
       let vmMuzzleSprite = null;
+      let vmLaserOrigin = null;
+      let vmLaserColor = 0xff2020;
+
+      // Live 3D Raycasted Laser Beam & Glowing Impact Dot!
+      const laserLineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+      const laserLineMat = new THREE.LineBasicMaterial({ color: 0xff2020, transparent: true, opacity: 0.72 });
+      const laserBeamLine = new THREE.Line(laserLineGeo, laserLineMat);
+      laserBeamLine.frustumCulled = false;
+      laserBeamLine.visible = false;
+      scene.add(laserBeamLine);
+
+      const laserDotMat = new THREE.MeshBasicMaterial({ color: 0xff3030 });
+      const laserDotMesh = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 10), laserDotMat);
+      laserDotMesh.visible = false;
+      scene.add(laserDotMesh);
+
+      function buildAttachments3D(wId, muzzlePos, isLeftHand) {
+        const eq = getEquippedAttach(wId);
+        const w = WEAPONS[wId];
+        if (!w || w.cat === 'melee' || w.cat === 'nade') return null;
+        if (!eq.laser && !eq.sight && !eq.mag) return null;
+
+        const grp = new THREE.Group();
+        const railMat = new THREE.MeshStandardMaterial({ color: 0x1a1e24, roughness: 0.35, metalness: 0.78 });
+        const accMat  = new THREE.MeshStandardMaterial({ color: 0x2c333e, roughness: 0.42, metalness: 0.65 });
+        const sgn = isLeftHand ? -1 : 1;
+        const bx = (Math.abs(muzzlePos.x) > 0.02 ? muzzlePos.x : 0.115 * sgn);
+        const by = Math.max(-0.14, Math.min(-0.04, muzzlePos.y || -0.09));
+        const bz = Math.max(-0.62, Math.min(-0.30, muzzlePos.z || -0.45));
+
+        // 1. Tactical PEQ-15 Laser Module mounted on weapon rail!
+        if (eq.laser) {
+          const lCol = eq.laser === 'laser_green' ? 0x22ff55 : 0xff2020;
+          vmLaserColor = lCol;
+          const peq = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.022, 0.075), railMat);
+          peq.position.set(bx + 0.022 * sgn, by - 0.005, bz + 0.14);
+          const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.012, 8), new THREE.MeshBasicMaterial({ color: lCol }));
+          lens.rotation.x = Math.PI / 2;
+          lens.position.set(bx + 0.022 * sgn, by - 0.005, bz + 0.10);
+          grp.add(peq, lens);
+          const originNode = new THREE.Object3D();
+          originNode.position.copy(lens.position);
+          grp.add(originNode);
+          vmLaserOrigin = originNode;
+        }
+
+        // 2. Mounted 3D Optic Sight (Holographic Red-Dot OR ACOG x2 Scope) on top rail!
+        if (eq.sight && !w.scoped) {
+          const isAcog = eq.sight === 'sight_acog';
+          const sy = by + 0.036;
+          const sz = bz + 0.24;
+          const base = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.012, 0.075), railMat);
+          base.position.set(bx, sy - 0.008, sz);
+          grp.add(base);
+          if (isAcog) {
+            const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.015, 0.125, 14), railMat);
+            tube.rotation.x = Math.PI / 2; tube.position.set(bx, sy + 0.014, sz);
+            const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.017, 0.035, 14), accMat);
+            bell.rotation.x = Math.PI / 2; bell.position.set(bx, sy + 0.014, sz - 0.068);
+            const glass = new THREE.Mesh(new THREE.CircleGeometry(0.014, 12), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.42 }));
+            glass.position.set(bx, sy + 0.014, sz + 0.064);
+            grp.add(tube, bell, glass);
+          } else {
+            // Sleek Holographic Red-Dot frame + glowing red dot lens!
+            const hoodL = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.028, 0.052), railMat);
+            hoodL.position.set(bx - 0.015, sy + 0.012, sz);
+            const hoodR = hoodL.clone(); hoodR.position.x = bx + 0.015;
+            const hoodT = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.005, 0.052), railMat);
+            hoodT.position.set(bx, sy + 0.026, sz);
+            const dot = new THREE.Mesh(new THREE.SphereGeometry(0.0024, 6, 6), new THREE.MeshBasicMaterial({ color: 0xff2828 }));
+            dot.position.set(bx, sy + 0.012, sz);
+            grp.add(hoodL, hoodR, hoodT, dot);
+          }
+        }
+
+        // 3. Extended Mag OR Twin-Drum Magazine mounted cleanly under receiver!
+        if (eq.mag) {
+          const isDrum = eq.mag === 'mag_drum';
+          const mz = bz + 0.23;
+          const my = by - 0.072;
+          if (isDrum) {
+            const dL = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.045, 14), railMat);
+            dL.rotation.x = Math.PI / 2; dL.position.set(bx - 0.034, my, mz);
+            const dR = dL.clone(); dR.position.x = bx + 0.034;
+            const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.055, 0.042), accMat);
+            bridge.position.set(bx, my + 0.025, mz);
+            grp.add(dL, dR, bridge);
+          } else {
+            const extM = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.115, 0.044), railMat);
+            extM.position.set(bx, my - 0.015, mz); extM.rotation.x = -0.18;
+            const pad = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.018, 0.050), new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.45, metalness: 0.4 }));
+            pad.position.set(bx, my - 0.072, mz - 0.012);
+            grp.add(extM, pad);
+          }
+        }
+        return grp;
+      }
       const muzzleLight = new THREE.PointLight(0xffb84d, 0, 12);
       muzzleLight.position.set(0.24, -0.14, -0.95);
       camera.add(muzzleLight);
@@ -2382,6 +2512,9 @@
         if (vmMixer) { vmMixer.stopAllAction(); vmMixer = null; }
         vmActions = {};
         vmMuzzleSprite = null;
+        vmLaserOrigin = null;
+        laserBeamLine.visible = false;
+        laserDotMesh.visible = false;
 
         const w = WEAPONS[wId] || WEAPONS.usp;
         const vKey = 'v_' + wId;
@@ -2550,6 +2683,10 @@
           } else {
             vmAdsPos.set(0, 0, 0);
           }
+
+          // Attach 3D Laser / Optic Sight / Extended or Drum Magazine right onto the weapon!
+          const attachGrp = buildAttachments3D(wId, muzzlePos, isLeftHand);
+          if (attachGrp) g.add(attachGrp);
 
           // Attach muzzle flash sprite right at barrel tip
           if (w.cat !== 'melee' && w.cat !== 'nade') {
@@ -4651,7 +4788,8 @@
       let save = {
         playerName: 'Player', mapId: 'dust', team: 'ct', diff: 'medium', gameMode: 'bomb',
         wins: 0, winTokens: 0, compRating: 1000, leftHand: false,
-        ownedSkins: ['default'], activeSkin: 'default'
+        ownedSkins: ['default'], activeSkin: 'default',
+        ownedAttach: {}, equipAttach: {}
       };
       try {
         const s = localStorage.getItem(STORAGE_KEY);
@@ -4661,6 +4799,8 @@
           if (parsed.winTokens === undefined && (parsed.wins || 0) > 0) save.winTokens = parsed.wins;
         }
       } catch (e) {}
+      if (!save.ownedAttach || typeof save.ownedAttach !== 'object') save.ownedAttach = {};
+      if (!save.equipAttach || typeof save.equipAttach !== 'object') save.equipAttach = {};
       if (!Array.isArray(save.ownedSkins) || !save.ownedSkins.length) save.ownedSkins = ['default'];
       if (!save.ownedSkins.includes('default')) save.ownedSkins.unshift('default');
       if (!save.ownedSkins.includes(save.activeSkin)) save.activeSkin = 'default';
@@ -4709,6 +4849,8 @@
           scoped: false,
           aiming: false,
           aimBlend: 0,
+          inspecting: false,
+          inspectT: 0,
           recoilKick: 0,
           bobT: 0,
           stepAcc: 0,
@@ -4761,7 +4903,7 @@
         if (w.slot === 1) state.local.inv.primary = wId;
         else if (w.slot === 2) state.local.inv.secondary = wId;
         else if (w.slot === 4) state.local.inv.nade = wId;
-        state.local.ammo[wId] = { cur: w.mag, res: w.res };
+        state.local.ammo[wId] = { cur: getWeaponMag(wId), res: getWeaponRes(wId) };
         if (autoEquip) equipSlot(w.slot);
       }
 
@@ -4775,10 +4917,12 @@
         state.local.scoped = false;
         state.local.aiming = false;
         state.local.aimBlend = 0;
+        state.local.inspecting = false;
+        state.local.inspectT = 0;
         camera.fov = 75; camera.updateProjectionMatrix();
         scopeOverlay.classList.add('hidden');
         reloadHud.classList.add('hidden');
-        crosshairEl.classList.remove('ads');
+        crosshairEl.classList.remove('ads', 'holo', 'acog');
         const wId = getCurrentWeaponId();
         if (ALL_MODEL_URLS['v_' + wId]) ensureModelLoaded('v_' + wId);
         buildViewmodel(wId);
@@ -5016,7 +5160,7 @@
               giveWeaponLocal(defPistol, true);
             } else {
               Object.values(state.local.inv).forEach((wId) => {
-                if (wId && WEAPONS[wId]) state.local.ammo[wId] = { cur: WEAPONS[wId].mag, res: WEAPONS[wId].res };
+                if (wId && WEAPONS[wId]) state.local.ammo[wId] = { cur: getWeaponMag(wId), res: getWeaponRes(wId) };
               });
               equipSlot(state.local.inv.primary ? 1 : 2);
             }
@@ -5208,6 +5352,8 @@
         const wId = getCurrentWeaponId();
         const w = WEAPONS[wId];
         if (!w || state.local.fireCd > 0 || state.local.reloading) return;
+        state.local.inspecting = false;
+        state.local.inspectT = 0;
 
         if (w.cat === 'nade') {
           const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
@@ -5249,10 +5395,13 @@
         const ox = state.local.pos.x, oy = state.local.pos.y + 1.62, oz = state.local.pos.z;
         const pellets = w.pellets || 1;
         const moveSpread = Math.hypot(state.local.vel.x, state.local.vel.z) > 1.2 ? 0.018 : 0;
-        const rawSpread = w.spread + state.local.spreadAdd + moveSpread;
+        const eqAtt = getEquippedAttach(wId);
+        const laserMul = eqAtt.laser === 'laser_green' ? 0.55 : (eqAtt.laser === 'laser_red' ? 0.65 : 1.0);
+        const sightMul = eqAtt.sight === 'sight_acog' ? 0.65 : (eqAtt.sight === 'sight_holo' ? 0.75 : 1.0);
+        const rawSpread = (w.spread + state.local.spreadAdd + moveSpread) * laserMul;
         const spread = state.local.scoped
           ? 0.001
-          : (state.local.aiming ? rawSpread * 0.34 : rawSpread);
+          : (state.local.aiming ? rawSpread * 0.34 * sightMul : rawSpread);
 
         for (let i = 0; i < pellets; i++) {
           const dir = new THREE.Vector3(
@@ -5313,13 +5462,16 @@
       function startReload() {
         const wId = getCurrentWeaponId();
         const w = WEAPONS[wId];
-        if (!w || w.mag <= 0 || state.local.reloading) return;
+        const maxMag = getWeaponMag(wId);
+        if (!w || maxMag <= 0 || state.local.reloading) return;
         const am = state.local.ammo[wId];
-        if (!am || am.cur >= w.mag || am.res <= 0) return;
+        if (!am || am.cur >= maxMag || am.res <= 0) return;
         state.local.aiming = false;
         state.local.scoped = false;
+        state.local.inspecting = false;
+        state.local.inspectT = 0;
         scopeOverlay.classList.add('hidden');
-        crosshairEl.classList.remove('ads');
+        crosshairEl.classList.remove('ads', 'holo', 'acog');
         state.local.reloading = true;
         state.local.reloadTimer = w.reload;
         state.local.reloadTotal = w.reload;
@@ -5909,6 +6061,8 @@
         state.shopOpen = false;
         hud.classList.add('hidden');
         scoreboard.classList.add('hidden');
+        laserBeamLine.visible = false;
+        laserDotMesh.visible = false;
         if (document.pointerLockElement) document.exitPointerLock();
 
         const wins = save.wins || 0;
@@ -5951,6 +6105,7 @@
               <span class="device-badge">💻 Для ПК • 🏆 Побед: ${wins} • 🪙 Жетонов: ${save.winTokens || 0}${compUnlocked ? ' • ' + getCompRank(save.compRating || 1000) : ` (${wins}/3 до Соревн.)`}</span>
             </div>
             <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;">
+              <button type="button" class="back-btn" id="btn-open-attach" style="cursor:pointer;border-color:rgba(56,189,248,0.55);color:#7dd3fc;">🔧 Обвесы</button>
               <button type="button" class="back-btn" id="btn-open-skins" style="cursor:pointer;border-color:rgba(251,191,36,0.55);color:#fde68a;">🎨 Скины (${save.ownedSkins.length}/${SKINS.length})</button>
               <button type="button" class="back-btn" id="btn-open-admin" style="cursor:pointer;border-color:${state.admin.unlocked ? '#4ade80' : 'rgba(239,68,68,0.5)'};color:${state.admin.unlocked ? '#4ade80' : '#fca5a5'};">${state.admin.unlocked ? '⚡ Админ' : '🔑 Админ'}</button>
               <a class="back-btn" href="../../index.html">← На сайт</a>
@@ -6054,6 +6209,7 @@
             buildMap(save.mapId);
           };
         });
+        document.getElementById('btn-open-attach').onclick = () => { syncNick(); openAttachmentsModal('ak47', 'menu'); };
         document.getElementById('btn-open-skins').onclick = () => { syncNick(); openSkinsModal('menu'); };
         document.getElementById('btn-open-admin').onclick = () => { syncNick(); openAdminAuthModal('menu'); };
         modalBox.querySelectorAll('[data-team]').forEach((b) => {
@@ -6110,7 +6266,7 @@
                 <strong>${w.name}</strong>
                 <span class="shop-price">${owned ? '✓ ЕСТЬ' : (w.price === 0 ? 'БЕСПЛ.' : '$' + w.price)}</span>
               </div>
-              <div class="shop-stats">Урон: ${w.dmg}${w.pellets ? '×' + w.pellets : ''} • Маг: ${w.mag || '1'}</div>
+              <div class="shop-stats">Урон: ${w.dmg}${w.pellets ? '×' + w.pellets : ''} • Маг: ${getWeaponMag(w.id) || '1'}</div>
             </button>
           `;
         };
@@ -6156,6 +6312,109 @@
       }
 
       function closeShop() { state.shopOpen = false; overlay.classList.add('hidden'); requestPointer(); }
+
+      function openAttachmentsModal(selectedWId = 'ak47', returnTo = 'menu') {
+        if (!MODDABLE_WEAPONS.includes(selectedWId)) selectedWId = 'ak47';
+        const w = WEAPONS[selectedWId];
+        const tokens = save.winTokens || 0;
+        const ownedList = save.ownedAttach[selectedWId] || [];
+        const eq = save.equipAttach[selectedWId] || {};
+
+        const wTabs = MODDABLE_WEAPONS.map((id) => {
+          const wep = WEAPONS[id];
+          const e = (save.equipAttach && save.equipAttach[id]) || {};
+          const cnt = (e.laser ? 1 : 0) + (e.sight ? 1 : 0) + (e.mag ? 1 : 0);
+          return `
+            <button type="button" class="opt-card ${id === selectedWId ? 'active' : ''}" data-attw="${id}" style="padding:6px 8px;text-align:center;">
+              <b style="margin:0;font-size:11.5px;">${wep.name}${cnt ? ` <span style="color:#4ade80;">●${cnt}</span>` : ''}</b>
+            </button>
+          `;
+        }).join('');
+
+        const makeAttCard = (att) => {
+          if (att.slot === 'sight' && w.scoped) {
+            return `
+              <div class="shop-item" style="opacity:0.45;cursor:default;">
+                <div class="shop-item-top"><strong>${att.name}</strong><span class="shop-price" style="color:#94a3b8;">Оптика AWP</span></div>
+                <div class="shop-stats">На AWP уже стоит снайперская оптика</div>
+              </div>
+            `;
+          }
+          const owned = ownedList.includes(att.id);
+          const equipped = eq[att.slot] === att.id;
+          const canBuy = tokens >= att.cost;
+          return `
+            <button type="button" class="shop-item ${equipped ? 'owned' : ''}" data-attid="${att.id}" ${(!owned && !canBuy) ? 'disabled' : ''}>
+              <div class="shop-item-top">
+                <strong>${att.name}</strong>
+                <span class="shop-price" style="color:${equipped ? '#4ade80' : (owned ? '#38bdf8' : '#fbbf24')}">
+                  ${equipped ? '✓ СТОИТ (Снять)' : (owned ? 'ПОСТАВИТЬ' : `🏆 ${att.cost} поб.`)}
+                </span>
+              </div>
+              <div class="shop-stats">${att.desc}</div>
+            </button>
+          `;
+        };
+
+        const curMag = getWeaponMag(selectedWId), curRes = getWeaponRes(selectedWId);
+        showModal(`
+          <div class="m-top" style="margin-bottom:6px;">
+            <div class="logo-title" style="font-size:22px;">🔧 ОРУЖЕЙНАЯ — ОБВЕСЫ НА ОРУЖИЕ</div>
+            <div style="font-size:15.5px;font-weight:900;color:#fbbf24;font-family:Consolas,monospace;">🪙 Жетонов побед: ${tokens}</div>
+          </div>
+          <div class="sub-txt" style="margin-bottom:8px;">Выберите оружие, покупайте лазеры, прицелы и увеличенные магазины за победы — все обвесы <b>сохраняются навсегда</b> и видны прямо на 3D-модели в бою (<b>F</b> — осмотр оружия)!</div>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:6px;margin-bottom:10px;">${wTabs}</div>
+
+          <div class="status-line" style="text-align:left;background:rgba(15,23,42,0.85);border:1px solid rgba(56,189,248,0.3);border-radius:8px;padding:7px 12px;margin:0 0 8px;">
+            <b style="color:#fff;">${w.name}</b> • Урон: <b>${w.dmg}${w.pellets ? '×' + w.pellets : ''}</b> • Магазин: <b style="color:#4ade80;">${curMag} / ${curRes}</b>${curMag > w.mag ? ` (было ${w.mag}/${w.res})` : ''}
+          </div>
+
+          <div class="shop-cat-title">Лазерные целеуказатели (3D-луч + точка)</div>
+          <div class="row-2" style="margin-top:6px;">${ATTACHMENTS.filter((a) => a.slot === 'laser').map(makeAttCard).join('')}</div>
+
+          <div class="shop-cat-title">Прицелы и оптика (3D-прицел на планке + зум)</div>
+          <div class="row-2" style="margin-top:6px;">${ATTACHMENTS.filter((a) => a.slot === 'sight').map(makeAttCard).join('')}</div>
+
+          <div class="shop-cat-title">Увеличенные и барабанные магазины</div>
+          <div class="row-2" style="margin-top:6px;">${ATTACHMENTS.filter((a) => a.slot === 'mag').map(makeAttCard).join('')}</div>
+
+          <button type="button" class="btn-main orange" style="margin-top:14px;" id="att-back">← Назад</button>
+        `);
+
+        modalBox.querySelectorAll('[data-attw]').forEach((b) => {
+          b.onclick = () => openAttachmentsModal(b.dataset.attw, returnTo);
+        });
+        modalBox.querySelectorAll('[data-attid]').forEach((btn) => {
+          btn.onclick = () => {
+            const att = ATTACHMENTS.find((a) => a.id === btn.dataset.attid);
+            if (!att) return;
+            if (!save.ownedAttach[selectedWId]) save.ownedAttach[selectedWId] = [];
+            if (!save.equipAttach[selectedWId]) save.equipAttach[selectedWId] = {};
+            const isOwned = save.ownedAttach[selectedWId].includes(att.id);
+            if (isOwned) {
+              if (save.equipAttach[selectedWId][att.slot] === att.id) delete save.equipAttach[selectedWId][att.slot];
+              else save.equipAttach[selectedWId][att.slot] = att.id;
+              persistSave(); sfx.buy();
+            } else if ((save.winTokens || 0) >= att.cost) {
+              save.winTokens -= att.cost;
+              save.ownedAttach[selectedWId].push(att.id);
+              save.equipAttach[selectedWId][att.slot] = att.id;
+              persistSave(); sfx.buy();
+            } else return;
+
+            if (state.phase === 'playing') {
+              if (state.local.ammo[selectedWId]) {
+                state.local.ammo[selectedWId] = { cur: getWeaponMag(selectedWId), res: getWeaponRes(selectedWId) };
+              }
+              if (getCurrentWeaponId() === selectedWId) buildViewmodel(selectedWId);
+              updateHUD();
+            }
+            openAttachmentsModal(selectedWId, returnTo);
+          };
+        });
+        document.getElementById('att-back').onclick = () => (returnTo === 'pause' ? showPauseModal() : showMainMenu());
+      }
 
       function openSkinsModal(returnTo = 'menu') {
         const tokens = save.winTokens || 0;
@@ -6252,6 +6511,7 @@
             <button type="button" class="btn-main ${state.admin.superSpeed ? 'green' : 'sec'}" id="adm-spd">⚡ Скорость ×1.65: ${state.admin.superSpeed ? 'ВКЛ' : 'ВЫКЛ'}</button>
             <button type="button" class="btn-main orange" id="adm-wins">🏆 +5 Побед и Жетонов</button>
             <button type="button" class="btn-main orange" id="adm-skins">🎨 Открыть ВСЕ скины</button>
+            <button type="button" class="btn-main orange" id="adm-attach">🔧 Открыть ВСЕ обвесы</button>
             <button type="button" class="btn-main sec" id="adm-money" ${!inMatch ? 'disabled style="opacity:0.45;"' : ''}>💰 Выдать $16 000</button>
             <button type="button" class="btn-main sec" id="adm-loadout" ${!inMatch ? 'disabled style="opacity:0.45;"' : ''}>🔫 AWP + Deagle + Броня</button>
             <button type="button" class="btn-main sec" id="adm-winround" ${!inMatch ? 'disabled style="opacity:0.45;"' : ''}>🏆 Выиграть раунд</button>
@@ -6273,6 +6533,13 @@
         };
         document.getElementById('adm-skins').onclick = () => {
           save.ownedSkins = SKINS.map((s) => s.id);
+          persistSave(); sfx.buy();
+          openAdminPanelModal(returnTo);
+        };
+        document.getElementById('adm-attach').onclick = () => {
+          MODDABLE_WEAPONS.forEach((wId) => {
+            save.ownedAttach[wId] = ATTACHMENTS.map((a) => a.id);
+          });
           persistSave(); sfx.buy();
           openAdminPanelModal(returnTo);
         };
@@ -6315,6 +6582,7 @@
           <div class="sub-txt">Нажмите «Продолжить бой», чтобы вернуть захват мыши.</div>
           <button type="button" class="btn-main green" id="p-resume">▶ Продолжить бой</button>
           <button type="button" class="btn-main orange" style="margin-top:8px;" id="p-shop">🛒 Магазин оружия (B)</button>
+          <button type="button" class="btn-main sec" style="margin-top:8px;color:#7dd3fc;" id="p-attach">🔧 Обвесы оружия (Лазер / Прицел / Маг)</button>
           <button type="button" class="btn-main sec" style="margin-top:8px;color:#fde68a;" id="p-skins">🎨 Скины оружия (${save.ownedSkins.length}/${SKINS.length})</button>
           <button type="button" class="btn-main sec" style="margin-top:8px;" id="p-hand">${save.leftHand ? '🤚 Оружие: Левая рука (H)' : '✋ Оружие: Правая рука (H)'}</button>
           <button type="button" class="btn-main sec" style="margin-top:8px;" id="p-sound">${sfx.on ? '🔊 Звук: ВКЛ' : '🔇 Звук: ВЫКЛ'}</button>
@@ -6323,6 +6591,7 @@
         `, true);
         document.getElementById('p-resume').onclick = () => { overlay.classList.add('hidden'); requestPointer(); };
         document.getElementById('p-shop').onclick = () => openShopModal();
+        document.getElementById('p-attach').onclick = () => openAttachmentsModal(getCurrentWeaponId() === 'knife' ? 'ak47' : getCurrentWeaponId(), 'pause');
         document.getElementById('p-skins').onclick = () => openSkinsModal('pause');
         document.getElementById('p-hand').onclick = () => {
           save.leftHand = !save.leftHand; persistSave();
@@ -6397,6 +6666,8 @@
         else if (e.button === 2) {
           const w = WEAPONS[getCurrentWeaponId()];
           if (w && w.cat !== 'melee' && w.cat !== 'nade' && !state.local.reloading) {
+            state.local.inspecting = false;
+            state.local.inspectT = 0;
             state.local.aiming = !state.local.aiming;
             sfx.zoom();
           }
@@ -6445,6 +6716,13 @@
         else if (e.code === 'Digit3') equipSlot(3);
         else if (e.code === 'Digit4') equipSlot(4);
         else if (e.code === 'KeyR') startReload();
+        else if (e.code === 'KeyF') {
+          if (!state.shopOpen && !state.local.reloading && !state.local.aiming) {
+            state.local.inspecting = true;
+            state.local.inspectT = 0.001;
+            sfx.zoom();
+          }
+        }
         else if (e.code === 'KeyH') {
           save.leftHand = !save.leftHand; persistSave();
           buildViewmodel(getCurrentWeaponId());
@@ -6564,7 +6842,8 @@
                 state.local.reloading = false;
                 reloadHud.classList.add('hidden');
                 const am = state.local.ammo[w.id];
-                if (am) { const need = Math.min(w.mag - am.cur, am.res); am.cur += need; am.res -= need; }
+                const maxMag = getWeaponMag(w.id);
+                if (am) { const need = Math.min(maxMag - am.cur, am.res); am.cur += need; am.res -= need; }
                 playVmAnim('idle');
                 updateHUD();
               }
@@ -6641,13 +6920,16 @@
             camera.position.set(state.local.pos.x, state.local.pos.y + 1.62, state.local.pos.z);
             camera.rotation.set(state.local.pitch, state.local.yaw, 0, 'YXZ');
 
-            // Smooth Universal ADS (All Firearms!) + CS First-Person Viewmodel AnimationMixer
+            // Smooth Universal ADS (with Optic Sight zoom/speed/reticle!) + Weapon Inspect (F) + Live 3D Laser Beam!
+            const eqAtt = getEquippedAttach(w.id);
             const canAim = Boolean(state.local.aiming && !state.local.reloading && w.cat !== 'melee' && w.cat !== 'nade');
             const targetAim = canAim ? 1 : 0;
-            state.local.aimBlend += (targetAim - state.local.aimBlend) * Math.min(1, dt * 13);
+            const adsSpeed = eqAtt.sight ? 17.5 : 13;
+            state.local.aimBlend += (targetAim - state.local.aimBlend) * Math.min(1, dt * adsSpeed);
             if (Math.abs(state.local.aimBlend - targetAim) < 0.004) state.local.aimBlend = targetAim;
 
-            const adsFov = ADS_FOV_MAP[w.id] || 56;
+            const sightFovDelta = eqAtt.sight === 'sight_acog' ? -15 : (eqAtt.sight === 'sight_holo' ? -8 : 0);
+            const adsFov = Math.max(22, (ADS_FOV_MAP[w.id] || 56) + (w.scoped ? 0 : sightFovDelta));
             const desiredFov = 75 + (adsFov - 75) * state.local.aimBlend;
             if (Math.abs(camera.fov - desiredFov) > 0.08) {
               camera.fov = desiredFov;
@@ -6657,9 +6939,43 @@
             const isSniperScoped = Boolean(w.scoped && state.local.aimBlend > 0.72);
             state.local.scoped = isSniperScoped;
             scopeOverlay.classList.toggle('hidden', !isSniperScoped);
-            crosshairEl.classList.toggle('ads', !w.scoped && state.local.aimBlend > 0.45);
+            const isAdsNow = !w.scoped && state.local.aimBlend > 0.45;
+            crosshairEl.classList.toggle('ads', isAdsNow);
+            crosshairEl.classList.toggle('holo', isAdsNow && eqAtt.sight === 'sight_holo');
+            crosshairEl.classList.toggle('acog', isAdsNow && eqAtt.sight === 'sight_acog');
 
             if (vmMixer) vmMixer.update(dt);
+
+            // Smooth Counter-Strike 3D Weapon Inspect Animation (F key!)
+            let inspX = 0, inspY = 0, inspZ = 0, inspRX = 0, inspRY = 0, inspRZ = 0;
+            if (state.local.inspecting) {
+              state.local.inspectT += dt / 3.4;
+              if (state.local.inspectT >= 1) {
+                state.local.inspecting = false;
+                state.local.inspectT = 0;
+              } else {
+                const t = state.local.inspectT;
+                const sgn = save.leftHand ? -1 : 1;
+                const smooth = (u) => u * u * (3 - 2 * u);
+                if (t < 0.22) {
+                  const k = smooth(t / 0.22);
+                  inspX = -0.05 * k * sgn; inspY = 0.045 * k; inspZ = 0.04 * k;
+                  inspRX = 0.22 * k; inspRY = 0.78 * k * sgn; inspRZ = -0.36 * k * sgn;
+                } else if (t < 0.52) {
+                  const sway = Math.sin((t - 0.22) * 14) * 0.03;
+                  inspX = -0.05 * sgn; inspY = 0.045 + sway * 0.25; inspZ = 0.04;
+                  inspRX = 0.22 + sway; inspRY = (0.78 + sway * 1.4) * sgn; inspRZ = -0.36 * sgn;
+                } else if (t < 0.82) {
+                  const k = smooth((t - 0.52) / 0.30);
+                  inspX = (-0.05 + 0.09 * k) * sgn; inspY = 0.045 - 0.015 * k; inspZ = 0.04 + 0.02 * k;
+                  inspRX = 0.22 - 0.12 * k; inspRY = (0.78 - 1.38 * k) * sgn; inspRZ = (-0.36 + 0.82 * k) * sgn;
+                } else {
+                  const k = 1 - smooth((t - 0.82) / 0.18);
+                  inspX = 0.04 * k * sgn; inspY = 0.03 * k; inspZ = 0.06 * k;
+                  inspRX = 0.10 * k; inspRY = -0.60 * k * sgn; inspRZ = 0.46 * k * sgn;
+                }
+              }
+            }
 
             if (vmMesh) {
               vmMesh.visible = !isSniperScoped;
@@ -6668,17 +6984,47 @@
 
               if (vl > 0.5 && state.local.onGround) state.local.bobT += dt * (quiet ? 6.5 : 10);
               state.local.recoilKick = Math.max(0, state.local.recoilKick - dt * 0.72);
-              const bobScale = 1 - state.local.aimBlend * 0.85;
+              const bobScale = (1 - state.local.aimBlend * 0.85) * (state.local.inspecting ? 0.25 : 1);
               const fallbackReloadDrop = (state.local.reloading && !vmActions.reload) ? 0.16 : 0;
               const fallbackReloadTilt = (state.local.reloading && !vmActions.reload) ? 0.52 : 0;
               const recoilVisual = vmActions.shoots && vmActions.shoots.length ? state.local.recoilKick * 0.32 : state.local.recoilKick;
 
               vmPivot.position.set(
-                Math.cos(state.local.bobT) * 0.008 * bobScale,
-                -Math.abs(Math.sin(state.local.bobT)) * 0.010 * bobScale - fallbackReloadDrop,
-                recoilVisual
+                Math.cos(state.local.bobT) * 0.008 * bobScale + inspX,
+                -Math.abs(Math.sin(state.local.bobT)) * 0.010 * bobScale - fallbackReloadDrop + inspY,
+                recoilVisual + inspZ
               );
-              vmPivot.rotation.set(recoilVisual * 1.4 - fallbackReloadTilt, 0, 0);
+              vmPivot.rotation.set(recoilVisual * 1.4 - fallbackReloadTilt + inspRX, inspRY, inspRZ);
+            }
+
+            // Live 3D Raycasted Tactical Laser Beam + Glowing Impact Dot on walls & enemies!
+            if (vmLaserOrigin && vmMesh && vmMesh.visible && !state.local.reloading && !state.local.inspecting && !isSniperScoped) {
+              camera.updateMatrixWorld(true);
+              const lStart = new THREE.Vector3();
+              vmLaserOrigin.getWorldPosition(lStart);
+              const aimDir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+              const ox = camera.position.x, oy = camera.position.y, oz = camera.position.z;
+              const lWorld = raycastWorldDetailed(ox, oy, oz, aimDir.x, aimDir.y, aimDir.z, 90);
+              let lDist = lWorld.t;
+              Object.values(state.players).forEach((t) => {
+                if (!t.alive || t.id === myId || t.team === lp.team) return;
+                const bb = { minX: t.x - 0.38, maxX: t.x + 0.38, minY: t.y + 0.05, maxY: t.y + 1.94, minZ: t.z - 0.38, maxZ: t.z + 0.38 };
+                const th = rayBoxHit(ox, oy, oz, aimDir.x, aimDir.y, aimDir.z, bb, lDist);
+                if (th && th.t < lDist) lDist = th.t;
+              });
+              const lEnd = new THREE.Vector3(ox + aimDir.x * lDist, oy + aimDir.y * lDist, oz + aimDir.z * lDist);
+              const posAttr = laserLineGeo.attributes.position;
+              posAttr.setXYZ(0, lStart.x, lStart.y, lStart.z);
+              posAttr.setXYZ(1, lEnd.x, lEnd.y, lEnd.z);
+              posAttr.needsUpdate = true;
+              laserLineMat.color.setHex(vmLaserColor);
+              laserDotMat.color.setHex(vmLaserColor);
+              laserDotMesh.position.copy(lEnd).addScaledVector(aimDir, -0.05);
+              laserBeamLine.visible = true;
+              laserDotMesh.visible = lDist < 89;
+            } else {
+              laserBeamLine.visible = false;
+              laserDotMesh.visible = false;
             }
 
             const gap = Math.round(((state.local.spreadAdd * 185) + (vl > 0.5 ? 4 : 0)) * (1 - state.local.aimBlend * 0.78));
@@ -6690,6 +7036,8 @@
             // Silky-smooth, wall-aware Spectator Camera (ZERO jitter when watching bots!)
             actionPrompt.classList.add('hidden');
             reloadHud.classList.add('hidden');
+            laserBeamLine.visible = false;
+            laserDotMesh.visible = false;
             if (vmMesh) vmMesh.visible = false;
             const allies = Object.values(state.players).filter((p) => p.alive && lp && p.team === lp.team);
             let sp = allies.find((p) => p.id === specCam.targetId) || allies[0];
