@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="55%" stop-color="#9a3412"/>
+      <stop offset="100%" stop-color="#451a03"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="68%" cy="34%" r="36%">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="55%" stop-color="#f97316" stop-opacity="0.85"/>
+      <stop offset="100%" stop-color="#f97316" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="128" height="128" rx="24" fill="url(#bg)"/>
+  <circle cx="86" cy="44" r="36" fill="url(#sun)"/>
+  <circle cx="86" cy="44" r="14" fill="#fef08a"/>
+  <!-- Dome monument silhouette -->
+  <path d="M32 82 A28 24 0 0 1 88 82 Z" fill="#1f2937" stroke="#fb923c" stroke-width="2.2"/>
+  <path d="M40 82 L60 58 L80 82 M48 67 L72 67 M60 58 L60 82" stroke="#f97316" stroke-width="1.6" fill="none" opacity="0.75"/>
+  <!-- Pine trees & island shore -->
+  <polygon points="18,86 27,62 36,86" fill="#14532d"/>
+  <polygon points="92,86 102,60 112,86" fill="#14532d"/>
+  <path d="M0 86 Q40 78 64 84 Q96 90 128 82 L128 128 L0 128 Z" fill="#78350f"/>
+  <path d="M0 100 Q48 94 84 102 Q108 106 128 98 L128 128 L0 128 Z" fill="#0369a1"/>
+  <!-- Radiation / Rust emblem badge -->
+  <circle cx="64" cy="103" r="13" fill="#0f172a" stroke="#f97316" stroke-width="2.5"/>
+  <text x="64" y="108" text-anchor="middle" font-family="Inter,Segoe UI,sans-serif" font-weight="900" font-size="13" fill="#fed7aa">R3D</text>
+</svg>

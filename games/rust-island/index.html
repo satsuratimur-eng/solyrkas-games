@@ -1,0 +1,3161 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Rust Island 3D — Онлайн выживание (15 игроков) | Solyrka's Games</title>
+  <link rel="icon" type="image/svg+xml" href="../../assets/icon-rust.svg" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+  <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+  <style>
+    :root {
+      --bg: #0c0e11;
+      --panel: rgba(18, 20, 24, 0.94);
+      --rust: #cd412b;
+      --rust-hi: #f97316;
+      --amber: #f59e0b;
+      --green: #4ade80;
+      --cyan: #38bdf8;
+      --border: rgba(255, 255, 255, 0.14);
+      --text: #f1f5f9;
+      --muted: #9ca3af;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--text);
+      font-family: Inter, 'Segoe UI', system-ui, sans-serif;
+      touch-action: none; overscroll-behavior: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #viewport { position: fixed; inset: 0; width: 100vw; height: 100vh; }
+    .hidden { display: none !important; }
+    #damage-flash, #rad-vignette {
+      position: fixed; inset: 0; pointer-events: none; z-index: 8; opacity: 0; transition: opacity 0.18s;
+    }
+    #damage-flash { background: radial-gradient(circle, transparent 42%, rgba(220, 38, 38, 0.72) 100%); }
+    #rad-vignette { background: radial-gradient(circle, transparent 52%, rgba(163, 230, 53, 0.35) 100%); }
+
+    /* ==================== RUST HUD ==================== */
+    #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+
+    /* Top Compass & Server Bar */
+    #top-bar {
+      position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 12px;
+      background: rgba(14, 16, 20, 0.84); border: 1px solid rgba(205, 65, 43, 0.45);
+      border-radius: 10px; padding: 6px 14px; backdrop-filter: blur(6px);
+      font-size: 12px; font-weight: 800; white-space: nowrap;
+    }
+    #compass-dir { color: #fde68a; font-family: Consolas, monospace; font-size: 13px; min-width: 52px; text-align: center; }
+    #srv-online-pill { color: #4ade80; }
+    #time-pill { color: #cbd5e1; }
+    #grid-pill { color: #7dd3fc; font-family: Consolas, monospace; }
+
+    /* Resource Strip Top-Left */
+    #res-bar {
+      position: absolute; top: 10px; left: 12px;
+      display: flex; flex-wrap: wrap; gap: 6px; max-width: 340px;
+    }
+    .res-pill {
+      background: rgba(14, 16, 20, 0.82); border: 1px solid var(--border);
+      border-radius: 8px; padding: 4px 9px; font-size: 12px; font-weight: 850;
+      font-family: Consolas, monospace; display: flex; align-items: center; gap: 4px;
+    }
+
+    /* Quick Action Pills Top-Right */
+    #top-btns {
+      position: absolute; top: 10px; right: 12px;
+      display: flex; gap: 6px; pointer-events: auto;
+    }
+    .hud-btn {
+      background: rgba(14, 16, 20, 0.85); border: 1px solid var(--border);
+      color: var(--text); border-radius: 8px; padding: 6px 10px;
+      font-size: 12px; font-weight: 800; font-family: inherit; cursor: pointer;
+      backdrop-filter: blur(5px);
+    }
+    .hud-btn:hover { border-color: var(--rust-hi); color: #fff; }
+    .hud-btn.accent { border-color: rgba(249, 115, 22, 0.55); color: #fed7aa; }
+
+    /* Notifications / Loot Feed */
+    #toast-feed {
+      position: absolute; top: 56px; right: 12px;
+      display: flex; flex-direction: column; align-items: flex-end; gap: 5px;
+      max-width: 300px;
+    }
+    .toast-line {
+      background: rgba(14, 16, 20, 0.86); border-left: 3px solid var(--rust-hi);
+      padding: 5px 10px; border-radius: 6px; font-size: 12px; font-weight: 800;
+      color: #f8fafc; animation: slideIn 0.14s ease;
+    }
+    .toast-line.green { border-color: #22c55e; color: #bbf7d0; }
+    .toast-line.red { border-color: #ef4444; color: #fecaca; }
+    @keyframes slideIn { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: none; } }
+
+    /* Center Crosshair & Interact Prompt */
+    #crosshair {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      width: 18px; height: 18px;
+    }
+    #crosshair::before, #crosshair::after {
+      content: ''; position: absolute; background: rgba(255, 255, 255, 0.9); box-shadow: 0 0 2px #000;
+    }
+    #crosshair::before { width: 2px; height: 12px; left: 8px; top: 3px; }
+    #crosshair::after  { height: 2px; width: 12px; top: 8px; left: 3px; }
+    #hitmarker {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(45deg);
+      width: 22px; height: 22px; opacity: 0; transition: opacity 0.1s;
+    }
+    #hitmarker.show { opacity: 1; }
+    #hitmarker::before, #hitmarker::after { content: ''; position: absolute; background: #fff; box-shadow: 0 0 4px #000; }
+    #hitmarker.head::before, #hitmarker.head::after { background: #ef4444; }
+    #hitmarker::before { width: 2px; height: 22px; left: 10px; top: 0; }
+    #hitmarker::after  { height: 2px; width: 22px; top: 10px; left: 0; }
+
+    #interact-prompt {
+      position: absolute; top: calc(50% + 26px); left: 50%; transform: translateX(-50%);
+      background: rgba(14, 16, 20, 0.88); border: 1px solid rgba(249, 115, 22, 0.65);
+      border-radius: 9px; padding: 6px 14px; font-size: 12.5px; font-weight: 850;
+      color: #fde68a; white-space: nowrap; text-align: center;
+    }
+    #build-bar {
+      position: absolute; bottom: 88px; left: 50%; transform: translateX(-50%);
+      background: rgba(14, 16, 20, 0.9); border: 1.5px solid rgba(56, 189, 248, 0.6);
+      border-radius: 10px; padding: 6px 14px; font-size: 12px; font-weight: 850;
+      color: #bae6fd; white-space: nowrap;
+    }
+
+    /* Survival Vitals Bottom-Right (Classic Rust Bars!) */
+    #vitals-box {
+      position: absolute; right: 14px; bottom: 14px; width: 196px;
+      display: flex; flex-direction: column; gap: 5px;
+    }
+    .v-row {
+      background: rgba(14, 16, 20, 0.86); border: 1px solid var(--border);
+      border-radius: 7px; padding: 3px 6px; display: flex; align-items: center; gap: 6px;
+    }
+    .v-ico { font-size: 12px; width: 16px; text-align: center; }
+    .v-track { flex: 1; height: 9px; background: rgba(255,255,255,0.08); border-radius: 4px; overflow: hidden; }
+    .v-fill { height: 100%; transition: width 0.14s linear; }
+    .v-val { font-size: 11px; font-weight: 900; font-family: Consolas, monospace; min-width: 28px; text-align: right; }
+
+    /* Hotbar Bottom-Center (6 Rust Slots) */
+    #hotbar {
+      position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
+      display: flex; gap: 6px; pointer-events: auto;
+    }
+    .hb-slot {
+      width: 68px; height: 64px; border-radius: 9px;
+      background: rgba(14, 16, 20, 0.85); border: 2px solid rgba(255, 255, 255, 0.16);
+      color: var(--text); font-family: inherit; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      position: relative; transition: 0.1s;
+    }
+    .hb-slot.active {
+      border-color: var(--rust-hi); background: rgba(205, 65, 43, 0.28);
+      box-shadow: 0 0 14px rgba(249, 115, 22, 0.35);
+    }
+    .hb-num { position: absolute; top: 3px; left: 5px; font-size: 10px; font-weight: 900; color: var(--muted); }
+    .hb-ico { font-size: 22px; line-height: 1; }
+    .hb-name { font-size: 9.5px; font-weight: 800; color: #e2e8f0; margin-top: 3px; max-width: 62px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .hb-ammo { position: absolute; bottom: 2px; right: 4px; font-size: 9.5px; font-weight: 900; color: #fde047; font-family: Consolas, monospace; }
+
+    /* Chat Bottom-Left */
+    #chat-wrap {
+      position: absolute; left: 12px; bottom: 88px; width: 320px;
+      display: flex; flex-direction: column; gap: 5px;
+    }
+    #chat-log { display: flex; flex-direction: column; gap: 3px; max-height: 132px; overflow: hidden; }
+    .chat-msg {
+      background: rgba(12, 14, 18, 0.78); padding: 4px 8px; border-radius: 6px;
+      font-size: 12px; color: #f1f5f9; word-break: break-word;
+    }
+    .chat-msg.team { border-left: 3px solid #22c55e; background: rgba(14, 34, 22, 0.85); }
+    #chat-input {
+      pointer-events: auto; width: 100%; background: rgba(12, 14, 18, 0.96);
+      border: 1.5px solid var(--rust-hi); border-radius: 7px; color: #fff;
+      padding: 7px 10px; font-size: 13px; outline: none;
+      user-select: text; -webkit-user-select: text;
+    }
+    #team-invite-banner {
+      position: absolute; top: 58px; left: 50%; transform: translateX(-50%);
+      background: rgba(14, 28, 20, 0.96); border: 2px solid #22c55e;
+      border-radius: 12px; padding: 10px 16px; pointer-events: auto; z-index: 25;
+      display: flex; align-items: center; gap: 10px; box-shadow: 0 12px 32px rgba(0,0,0,0.6);
+    }
+
+    /* Key hints */
+    #hud-hints {
+      position: absolute; left: 12px; bottom: 14px;
+      background: rgba(14, 16, 20, 0.75); border: 1px solid var(--border);
+      border-radius: 8px; padding: 6px 10px; font-size: 10.5px; color: var(--muted);
+      line-height: 1.5; max-width: 245px;
+    }
+    #hud-hints b { color: #fde68a; }
+
+    /* ==================== MODALS (SERVER MENU, CRAFT, MAP, TEAM) ==================== */
+    .overlay {
+      position: fixed; inset: 0; background: rgba(7, 9, 12, 0.82);
+      backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center;
+      padding: 14px; z-index: 40;
+    }
+    .modal {
+      width: min(820px, 100%); max-height: 92vh; overflow-y: auto;
+      background: linear-gradient(180deg, #171a20 0%, #0f1116 100%);
+      border: 1px solid rgba(205, 65, 43, 0.45); border-radius: 16px;
+      padding: 20px 22px; box-shadow: 0 28px 70px rgba(0,0,0,0.8);
+    }
+    .modal.narrow { width: min(540px, 100%); }
+    .m-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+    .logo {
+      font-size: 27px; font-weight: 950; letter-spacing: 1px;
+      background: linear-gradient(90deg, #f97316, #fef08a, #cd412b);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .srv-card {
+      background: rgba(12, 16, 22, 0.92); border: 1.5px solid rgba(74, 222, 128, 0.45);
+      border-radius: 12px; padding: 12px 14px; margin: 10px 0 14px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+    }
+    .srv-card.full { border-color: rgba(239, 68, 68, 0.7); }
+    .btn {
+      border: none; border-radius: 10px; padding: 11px 16px; font-size: 14px; font-weight: 900;
+      font-family: inherit; cursor: pointer; transition: 0.12s;
+      background: linear-gradient(135deg, #f97316, #cd412b); color: #fff;
+    }
+    .btn:hover:not(:disabled) { filter: brightness(1.1); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn.sec { background: rgba(30, 36, 46, 0.95); color: #e2e8f0; border: 1px solid var(--border); }
+    .btn.green { background: linear-gradient(135deg, #22c55e, #15803d); color: #052e16; }
+    .btn.sm { padding: 6px 11px; font-size: 12px; border-radius: 8px; }
+    .inp {
+      width: 100%; background: #0a0c10; border: 1px solid #334155; color: #fff;
+      border-radius: 9px; padding: 9px 12px; font-size: 14px; font-weight: 700;
+      outline: none; user-select: text; -webkit-user-select: text;
+    }
+    .inp:focus { border-color: var(--rust-hi); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .craft-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 8px; margin-top: 8px; }
+    .craft-item {
+      background: rgba(11, 13, 18, 0.92); border: 1.5px solid var(--border);
+      border-radius: 10px; padding: 10px; text-align: left; color: var(--text);
+      cursor: pointer; font-family: inherit; display: flex; flex-direction: column; gap: 4px;
+    }
+    .craft-item:hover:not(:disabled) { border-color: var(--rust-hi); background: rgba(249, 115, 22, 0.12); }
+    .craft-item:disabled { opacity: 0.42; cursor: default; }
+    .cat-title { font-size: 11px; font-weight: 900; color: var(--rust-hi); text-transform: uppercase; letter-spacing: 0.8px; margin-top: 12px; }
+    .skin-btn {
+      background: rgba(12, 15, 20, 0.9); border: 2px solid var(--border); color: var(--text);
+      border-radius: 9px; padding: 8px; font-size: 12px; font-weight: 800; cursor: pointer; font-family: inherit;
+    }
+    .skin-btn.active { border-color: var(--rust-hi); background: rgba(249, 115, 22, 0.18); }
+
+    /* Interactive Island Map Modal */
+    .map-layout { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 14px; align-items: start; }
+    #island-map-canvas {
+      width: 100%; max-width: 540px; aspect-ratio: 1; display: block; margin: 0 auto;
+      border-radius: 12px; border: 2px solid rgba(249, 115, 22, 0.5); background: #0c2b3d;
+    }
+    .map-side { background: rgba(10, 13, 18, 0.9); border: 1px solid var(--border); border-radius: 11px; padding: 11px; font-size: 12px; }
+    .player-row { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,0.07); }
+
+    /* Mobile Touch Controls */
+    #mobile-controls { position: fixed; inset: 0; pointer-events: none; z-index: 15; display: none; touch-action: none; }
+    body.touch-ui #mobile-controls { display: block; }
+    body.touch-ui #hud-hints, body.touch-ui #chat-wrap { display: none !important; }
+    #mob-look { position: absolute; top: 0; right: 0; width: 58vw; height: 100vh; pointer-events: auto; touch-action: none; z-index: 1; }
+    #mob-joy  { position: absolute; left: 0; bottom: 0; width: 42vw; height: 55vh; pointer-events: auto; touch-action: none; z-index: 2; }
+    #mob-joy-base {
+      position: absolute; left: 22px; bottom: 26px; width: 118px; height: 118px;
+      border-radius: 50%; background: rgba(15,23,42,0.34); border: 2px solid rgba(255,255,255,0.24); pointer-events: none;
+    }
+    #mob-joy-thumb {
+      position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px;
+      border-radius: 50%; background: rgba(249, 115, 22, 0.72); border: 2px solid #fff; pointer-events: none;
+    }
+    #mob-acts { position: absolute; right: 14px; bottom: 88px; width: 184px; height: 184px; pointer-events: none; z-index: 4; }
+    .m-btn {
+      position: absolute; border-radius: 50%; pointer-events: auto; touch-action: none;
+      background: rgba(14, 16, 20, 0.68); border: 2px solid rgba(255,255,255,0.32);
+      color: #fff; font-weight: 900; font-size: 19px; display: flex; align-items: center; justify-content: center;
+    }
+    #mb-fire   { right: 4px;   bottom: 10px;  width: 72px; height: 72px; font-size: 24px; background: rgba(205, 65, 43, 0.85); border-color: #fed7aa; }
+    #mb-use    { right: 86px;  bottom: 12px;  width: 54px; height: 54px; background: rgba(22, 163, 74, 0.65); border-color: #86efac; }
+    #mb-jump   { right: 10px;  bottom: 94px;  width: 52px; height: 52px; }
+    #mb-alt    { right: 84px;  bottom: 78px;  width: 52px; height: 52px; }
+    #mb-reload { right: 68px;  bottom: 136px; width: 46px; height: 46px; font-size: 16px; }
+
+    @media (max-width: 780px) {
+      .map-layout, .grid-2 { grid-template-columns: 1fr; }
+      .grid-4 { grid-template-columns: 1fr 1fr; }
+      #vitals-box { width: 142px; bottom: 84px; right: 8px; }
+      .hb-slot { width: 52px; height: 52px; }
+      .hb-ico { font-size: 18px; }
+      #top-bar { font-size: 10.5px; gap: 7px; padding: 4px 9px; }
+      #res-bar { top: 44px; max-width: 220px; }
+      .res-pill { font-size: 10.5px; padding: 3px 6px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="viewport"></div>
+  <div id="damage-flash"></div>
+  <div id="rad-vignette"></div>
+
+  <!-- GAME HUD -->
+  <div id="hud" class="hidden">
+    <div id="res-bar">
+      <div class="res-pill">🪵 <span id="r-wood">0</span></div>
+      <div class="res-pill">🪨 <span id="r-stone">0</span></div>
+      <div class="res-pill">⚙️ <span id="r-metal">0</span></div>
+      <div class="res-pill">💛 <span id="r-sulfur">0</span></div>
+      <div class="res-pill">🧵 <span id="r-cloth">0</span></div>
+      <div class="res-pill">🔩 <span id="r-scrap">0</span></div>
+    </div>
+
+    <div id="top-bar">
+      <span id="srv-online-pill">🟢 1/15</span>
+      <span id="compass-dir">N 0°</span>
+      <span id="grid-pill">E5</span>
+      <span id="time-pill">☀️ 12:00</span>
+    </div>
+
+    <div id="top-btns">
+      <button type="button" class="hud-btn accent" id="btn-hud-map">🗺️ Карта (M)</button>
+      <button type="button" class="hud-btn" id="btn-hud-craft">⚒️ Крафт (Tab)</button>
+      <button type="button" class="hud-btn" id="btn-hud-team">👥 Команда (P)</button>
+      <button type="button" class="hud-btn" id="btn-hud-pause">⏸</button>
+    </div>
+
+    <div id="toast-feed"></div>
+    <div id="team-invite-banner" class="hidden">
+      <span id="inv-text" style="font-size:13px;font-weight:850;color:#bbf7d0;">Вас приглашают в команду</span>
+      <button type="button" class="btn green sm" id="inv-accept">✓ Принять</button>
+      <button type="button" class="btn sec sm" id="inv-decline">✕</button>
+    </div>
+
+    <div id="crosshair"></div>
+    <div id="hitmarker"></div>
+    <div id="interact-prompt" class="hidden">Нажмите [E]</div>
+    <div id="build-bar" class="hidden">📐 Строительство: Фундамент (50 🪵) • ПКМ / R — сменить деталь • Q — поворот • ЛКМ — построить</div>
+
+    <div id="chat-wrap">
+      <div id="chat-log"></div>
+      <input type="text" id="chat-input" class="hidden" maxlength="100" placeholder="Чат (Enter — отправить, /t текст — команде, Esc — отмена)" />
+    </div>
+
+    <div id="hud-hints">
+      <b>WASD</b> бег • <b>ЛКМ</b> бить/строить • <b>ПКМ</b> прицел/деталь • <b>E</b> лут/дверь • <b>Tab/C</b> крафт • <b>M</b> карта • <b>P</b> команда • <b>Enter</b> чат
+    </div>
+
+    <div id="hotbar"></div>
+
+    <div id="vitals-box">
+      <div class="v-row"><span class="v-ico">❤️</span><div class="v-track"><div class="v-fill" id="v-hp" style="width:100%;background:#22c55e;"></div></div><span class="v-val" id="v-hp-t">100</span></div>
+      <div class="v-row"><span class="v-ico">🛡️</span><div class="v-track"><div class="v-fill" id="v-ar" style="width:0%;background:#38bdf8;"></div></div><span class="v-val" id="v-ar-t">0</span></div>
+      <div class="v-row"><span class="v-ico">🍖</span><div class="v-track"><div class="v-fill" id="v-hg" style="width:100%;background:#f59e0b;"></div></div><span class="v-val" id="v-hg-t">100</span></div>
+      <div class="v-row"><span class="v-ico">💧</span><div class="v-track"><div class="v-fill" id="v-wt" style="width:100%;background:#0ea5e9;"></div></div><span class="v-val" id="v-wt-t">100</span></div>
+    </div>
+
+    <div id="mobile-controls">
+      <div id="mob-look"></div>
+      <div id="mob-joy"><div id="mob-joy-base"><div id="mob-joy-thumb"></div></div></div>
+      <div id="mob-acts">
+        <button type="button" class="m-btn" id="mb-fire">🔥</button>
+        <button type="button" class="m-btn" id="mb-use">✋</button>
+        <button type="button" class="m-btn" id="mb-jump">⬆</button>
+        <button type="button" class="m-btn" id="mb-alt">🎯</button>
+        <button type="button" class="m-btn" id="mb-reload">🔄</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL OVERLAY -->
+  <div id="overlay" class="overlay">
+    <div class="modal" id="modal-box"></div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+
+    (function () {
+      // ==================== CONSTANTS & SINGLE GLOBAL SERVER (MAX 15 REAL PLAYERS, ZERO BOTS!) ====================
+      const SAVE_KEY = 'solyrkas_rust3d_save_v1';
+      const SERVER_TOPIC = 'solyrkas_rust_global_srv_v1';
+      const MAX_PLAYERS = 15;
+      const MQTT_BROKERS = [
+        'wss://broker.emqx.io:8084/mqtt',
+        'wss://broker.hivemq.com:8884/mqtt'
+      ];
+      const ISLAND_SIZE = 400; // -200 .. +200m
+      const GRID_STEP = 3.2;   // Rust 3.2m building grid!
+      const WATER_Y = 0.0;
+
+      const IS_TOUCH_HW = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+      const IS_MOBILE_HW = IS_TOUCH_HW && Math.min(window.screen.width || window.innerWidth, window.screen.height || window.innerHeight) < 960;
+      const GFX_PRESETS = {
+        high:   { id: 'high',   name: 'Высокая', dpr: 1.85, shadow: 2048, far: 360 },
+        medium: { id: 'medium', name: 'Средняя', dpr: 1.3,  shadow: 1024, far: 280 },
+        low:    { id: 'low',    name: 'Низкая',  dpr: 1.0,  shadow: 512,  far: 220 }
+      };
+
+      const SURVIVOR_SKINS = [
+        { id: 't_phoenix', name: 'Выживший',  url: '../strike-force/models/t_phoenix.glb' },
+        { id: 'ct_urban',  name: 'Рейдер',    url: '../strike-force/models/ct_urban.glb'  },
+        { id: 'ct_gsg9',   name: 'Сталкер',   url: '../strike-force/models/ct_gsg9.glb'   },
+        { id: 'ct_sas',    name: 'Спецназ',   url: '../strike-force/models/ct_sas.glb'    }
+      ];
+
+      // ==================== ITEMS & CRAFTING RECIPES ====================
+      const ITEMS = {
+        rock:     { id: 'rock',     name: 'Камень',       ico: '🪨', cat: 'tool',   dmg: 14, rate: 0.65, range: 3.4, gatherW: 16, gatherS: 14, melee: true },
+        torch:    { id: 'torch',    name: 'Факел',        ico: '🔥', cat: 'tool',   dmg: 10, rate: 0.65, range: 3.2, melee: true, light: true },
+        hatchet:  { id: 'hatchet',  name: 'Топор',        ico: '🪓', cat: 'tool',   dmg: 24, rate: 0.52, range: 3.6, gatherW: 48, gatherS: 18, melee: true, cost: { wood: 200, stone: 100 }, desc: '×3 добыча дерева и урон в ближнем бою' },
+        pickaxe:  { id: 'pickaxe',  name: 'Кирка',        ico: '⛏️', cat: 'tool',   dmg: 22, rate: 0.58, range: 3.6, gatherW: 18, gatherS: 48, melee: true, cost: { wood: 200, stone: 120 }, desc: '×3 добыча камня, металла и серы' },
+        plan:     { id: 'plan',     name: 'План стр.',    ico: '📐', cat: 'build',  cost: { wood: 50 }, desc: 'Строительство базы по сетке 3×3м (R/ПКМ — выбор, Q — поворот)' },
+        hammer:   { id: 'hammer',   name: 'Киянка',       ico: '🔨', cat: 'build',  cost: { wood: 100 }, desc: 'Улучшение стен: Солома → Дерево → Камень → Металл и ремонт' },
+        tc:       { id: 'tc',       name: 'Шкаф (TC)',    ico: '🗄️', cat: 'deploy', placeKind: 'tc',       cost: { wood: 300 }, desc: 'Приват территории базы и метка на карте' },
+        bag:      { id: 'bag',      name: 'Спальник',     ico: '🛏️', cat: 'deploy', placeKind: 'bag',      cost: { cloth: 80 }, desc: 'Точка возрождения после смерти (метка на карте)' },
+        campfire: { id: 'campfire', name: 'Костёр',       ico: '🏕️', cat: 'deploy', placeKind: 'campfire', cost: { wood: 100 }, desc: 'Тёплый свет ночью и регенерация HP рядом' },
+        furnace:  { id: 'furnace',  name: 'Печь',         ico: '🔥', cat: 'deploy', placeKind: 'furnace',  cost: { stone: 200, wood: 100 }, desc: 'Переплавка руды — даёт +15 металла и +10 серы по [E]' },
+        crate:    { id: 'crate',    name: 'Ящик',         ico: '📦', cat: 'deploy', placeKind: 'box',      cost: { wood: 150 }, desc: 'Деревянный ящик для базы' },
+        bow:      { id: 'bow',      name: 'Лук',          ico: '🏹', cat: 'weapon', dmg: 42, rate: 0.85, range: 85,  mag: 1,  auto: false, spread: 0.014, cost: { wood: 200, cloth: 50 }, desc: 'Тихий охотничий лук (бесконечные стрелы)' },
+        revolver: { id: 'revolver', name: 'Револьвер',    ico: '🔫', cat: 'weapon', dmg: 36, rate: 0.30, range: 95,  mag: 8,  auto: false, spread: 0.022, glb: 'v_deagle', wglb: 'w_deagle', sfx: 'deagle', cost: { metal: 140, cloth: 40, scrap: 25 }, desc: 'Мощный стартовый пистолет (8 патр.)' },
+        shotgun:  { id: 'shotgun',  name: 'Дробовик',     ico: '💥', cat: 'weapon', dmg: 18, pellets: 7, rate: 0.82, range: 48, mag: 6, auto: false, spread: 0.058, glb: 'v_nova', wglb: 'w_nova', sfx: 'nova', cost: { metal: 240, wood: 100, scrap: 75 }, desc: 'Помповый дробовик (7 дробин, сокрушителен вблизи)' },
+        smg:      { id: 'smg',      name: 'Custom SMG',   ico: '🔫', cat: 'weapon', dmg: 24, rate: 0.095, range: 95, mag: 24, auto: true,  spread: 0.032, glb: 'v_mp9', wglb: 'w_mp9', sfx: 'mp9', cost: { metal: 280, scrap: 110 }, desc: 'Скорострельный ПП для рейдов и РТшек' },
+        ak47:     { id: 'ak47',     name: 'Автомат AK',   ico: '🔥', cat: 'weapon', dmg: 38, rate: 0.115, range: 140, mag: 30, auto: true, spread: 0.020, glb: 'v_ak47', wglb: 'w_ak47', sfx: 'ak47', cost: { metal: 420, wood: 150, scrap: 160 }, desc: 'Легендарный штурмовой AK-47 из Rust!' },
+        m4:       { id: 'm4',       name: 'LR-300',       ico: '⚡', cat: 'weapon', dmg: 34, rate: 0.098, range: 145, mag: 30, auto: true, spread: 0.014, glb: 'v_m4a1', wglb: 'w_m4a1', sfx: 'm4a1s', cost: { metal: 480, scrap: 200 }, desc: 'Точная армейская винтовка с низкой отдачей' },
+        bolt:     { id: 'bolt',     name: 'Болтовка',     ico: '🎯', cat: 'weapon', dmg: 88, rate: 1.25, range: 210, mag: 4,  auto: false, spread: 0.004, scoped: true, glb: 'v_awp', wglb: 'w_awp', sfx: 'awp', cost: { metal: 500, scrap: 230 }, desc: 'Снайперская винтовка Bolt Action с оптикой!' },
+        c4raid:   { id: 'c4raid',   name: 'Заряд C4',     ico: '💣', cat: 'weapon', dmg: 260, rate: 1.0, range: 6.5, raidDmg: 420, melee: true, consumable: true, cost: { sulfur: 150, metal: 100, cloth: 30 }, desc: 'Рейд-взрывчатка: огромный урон по стенам и дверям!' },
+        ammo:     { id: 'ammo',     name: 'Патроны ×30',  ico: '🔸', cat: 'surv',   instant: 'ammo',   cost: { metal: 60, sulfur: 40 }, desc: '+30 патронов ко всему огнестрелу' },
+        bandage:  { id: 'bandage',  name: 'Бинт (+30 HP)',ico: '🩹', cat: 'surv',   instant: 'heal30', cost: { cloth: 20 }, desc: 'Мгновенно восстанавливает +30 здоровья' },
+        syringe:  { id: 'syringe',  name: 'Шприц (+65 HP)',ico:'💉', cat: 'surv',   instant: 'heal65', cost: { cloth: 40, metal: 25 }, desc: 'Медицинский шприц: +65 HP и снятие радиации' },
+        ration:   { id: 'ration',   name: 'Еда и вода',   ico: '🍖', cat: 'surv',   instant: 'food',   cost: { wood: 40 }, desc: '+50 сытости и +50 воды' },
+        armor:    { id: 'armor',    name: 'Броня + Защита',ico:'🛡️', cat: 'surv',   instant: 'armor',  cost: { metal: 160, cloth: 60 }, desc: '+100 брони и защита от радиации в РТшках!' }
+      };
+
+      const BUILD_PIECES = [
+        { id: 'foundation', name: 'Фундамент',    costWood: 50 },
+        { id: 'wall',       name: 'Стена',        costWood: 40 },
+        { id: 'doorway',    name: 'Дверь (проём)',costWood: 55 },
+        { id: 'window',     name: 'Окно',         costWood: 40 },
+        { id: 'floor',      name: 'Потолок / Пол',costWood: 40 },
+        { id: 'stairs',     name: 'Лестница',     costWood: 50 }
+      ];
+
+      const BUILD_TIERS = [
+        { id: 'twig',  name: 'Солома', hp: 60,   tex: 'twig',  upCost: { wood: 120 } },
+        { id: 'wood',  name: 'Дерево', hp: 250,  tex: 'wood',  upCost: { stone: 160 } },
+        { id: 'stone', name: 'Камень', hp: 550,  tex: 'stone', upCost: { metal: 180 } },
+        { id: 'metal', name: 'Металл', hp: 1100, tex: 'metal', upCost: null }
+      ];
+
+      // 6 ICONIC RUST RADTOWNS (РТшки) — Deterministic positions & flattened terrain pads!
+      const MONUMENTS = [
+        { id: 'dome',        name: 'Сфера (Dome)',      ico: '🌐', x:   0, z:  -6, r: 24, rad: 1.0, desc: 'Купол с пандусом и элитным военным лутом на вершине' },
+        { id: 'gas',         name: 'Заправка Oxum',     ico: '⛽', x: -78, z: -68, r: 20, rad: 0.4, desc: 'Заправка, магазин, ящики и бочки со скрапом' },
+        { id: 'market',      name: 'Супермаркет',       ico: '🛒', x:  84, z: -62, r: 20, rad: 0.4, desc: 'Заброшенный магазин с лут-ящиками и едой' },
+        { id: 'satellite',   name: 'Спутники',          ico: '📡', x: -88, z:  68, r: 24, rad: 0.7, desc: 'Гигантские тарелки, вагончики и военные ящики' },
+        { id: 'airfield',    name: 'Аэродром',          ico: '✈️', x:  82, z:  72, r: 28, rad: 0.8, desc: 'Взлётная полоса, ангар и диспетчерская вышка' },
+        { id: 'lighthouse',  name: 'Маяк',              ico: '⚓', x:-144, z:  -8, r: 16, rad: 0.2, desc: 'Береговой маяк с вращающимся лучом и лутом' }
+      ];
+
+      // ==================== DETERMINISTIC ISLAND PRNG & HEIGHTMAP (IDENTICAL FOR ALL 15 PLAYERS!) ====================
+      function mulberry32(seed) {
+        let a = seed >>> 0;
+        return function () {
+          a |= 0; a = (a + 0x6D2B79F5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function getTerrainHeight(x, z) {
+        const dist = Math.hypot(x, z);
+        const angle = Math.atan2(z, x);
+        // Organic island coastline radius ~158..178m
+        const coastR = 166 + Math.sin(angle * 3 + 0.6) * 11 + Math.cos(angle * 5 - 0.4) * 7;
+        if (dist > coastR + 18) return -4.5;
+
+        // Smooth coastal drop into ocean
+        const coastFactor = Math.max(0, Math.min(1, (coastR - dist) / 28));
+        const smoothCoast = coastFactor * coastFactor * (3 - 2 * coastFactor);
+
+        // Rolling hills & central highland
+        let h = -3.8 + smoothCoast * 6.2;
+        const n1 = Math.sin(x * 0.026 + 0.5) * Math.cos(z * 0.024 - 0.3) * 5.2;
+        const n2 = Math.sin(x * 0.062 - z * 0.055) * 1.9;
+        const centerRise = Math.max(0, 1 - dist / 135) * 5.5;
+        h += (n1 + n2 + centerRise) * smoothCoast;
+
+        // Flatten smooth pads under every Radtown monument so buildings sit flush!
+        for (const mon of MONUMENTS) {
+          const dm = Math.hypot(x - mon.x, z - mon.z);
+          if (dm < mon.r + 14) {
+            const targetH = mon.id === 'lighthouse' ? 3.8 : (mon.id === 'dome' ? 7.2 : 4.2);
+            const blend = Math.max(0, Math.min(1, (mon.r + 14 - dm) / 14));
+            const s = blend * blend * (3 - 2 * blend);
+            h = h * (1 - s) + targetH * s;
+          }
+        }
+        return h;
+      }
+
+      // ==================== AUDIO ENGINE (REAL .WAV GUNS + RUST GATHERING & GEIGER SFX!) ====================
+      const SOUND_URLS = {
+        ak47: '../strike-force/sounds/ak47.wav',
+        m4a1s: '../strike-force/sounds/m4a1s.wav',
+        nova: '../strike-force/sounds/nova.wav',
+        deagle: '../strike-force/sounds/deagle.wav',
+        awp: '../strike-force/sounds/awp.wav',
+        mp9: '../strike-force/sounds/mp9.wav',
+        hit: '../strike-force/sounds/hit.wav',
+        headshot: '../strike-force/sounds/headshot.wav',
+        death: '../strike-force/sounds/death.wav',
+        step1: '../strike-force/sounds/step1.wav',
+        step2: '../strike-force/sounds/step2.wav',
+        explode: '../strike-force/sounds/explode.wav',
+        clipin: '../strike-force/sounds/clipin.wav',
+        boltpull: '../strike-force/sounds/boltpull.wav'
+      };
+
+      class RustAudio {
+        constructor() { this.ctx = null; this.master = null; this.bufs = {}; this.on = true; this.stepT = false; }
+        init() {
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+            this.ctx = new AC();
+            this.master = this.ctx.createGain();
+            this.master.gain.value = 0.65;
+            this.master.connect(this.ctx.destination);
+            Object.entries(SOUND_URLS).forEach(([k, u]) => {
+              fetch(u).then((r) => r.arrayBuffer()).then((ab) => this.ctx.decodeAudioData(ab)).then((b) => { this.bufs[k] = b; }).catch(() => {});
+            });
+          }
+          if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        }
+        play(key, vol = 0.75, rate = 1.0) {
+          if (!this.on || !this.ctx || !this.bufs[key]) return;
+          try {
+            const src = this.ctx.createBufferSource();
+            src.buffer = this.bufs[key];
+            src.playbackRate.value = rate;
+            const g = this.ctx.createGain();
+            g.gain.value = vol;
+            src.connect(g); g.connect(this.master);
+            src.start();
+          } catch (e) {}
+        }
+        tone(f0, f1, dur, type = 'triangle', vol = 0.14, delay = 0) {
+          if (!this.on || !this.ctx) return;
+          try {
+            const now = this.ctx.currentTime + delay;
+            const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+            o.type = type; o.frequency.setValueAtTime(f0, now);
+            o.frequency.exponentialRampToValueAtTime(Math.max(30, f1), now + dur);
+            g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+            o.connect(g); g.connect(this.master); o.start(now); o.stop(now + dur + 0.02);
+          } catch (e) {}
+        }
+        shoot(key, dist = 0) {
+          const att = dist <= 1 ? 1.0 : Math.max(0.06, 1 / (1 + dist * 0.045));
+          if (key && this.bufs[key]) this.play(key, 0.85 * att, 0.96 + Math.random() * 0.08);
+          else this.tone(280, 95, 0.14, 'sawtooth', 0.18 * att);
+        }
+        chopWood()  { this.tone(185, 78, 0.09, 'square', 0.18); this.tone(310, 120, 0.07, 'triangle', 0.12, 0.02); }
+        mineRock()  { this.tone(1150, 520, 0.11, 'triangle', 0.16); this.tone(1680, 920, 0.08, 'sine', 0.10, 0.02); }
+        smashBarrel(){ this.tone(360, 90, 0.14, 'sawtooth', 0.18); this.tone(620, 210, 0.10, 'triangle', 0.12, 0.03); }
+        buildPlace(){ this.tone(240, 380, 0.09, 'triangle', 0.16); this.tone(420, 560, 0.10, 'sine', 0.12, 0.06); }
+        upgrade()   { this.tone(380, 680, 0.12, 'triangle', 0.16); this.tone(680, 960, 0.14, 'sine', 0.14, 0.08); }
+        craft()     { this.tone(440, 660, 0.12, 'triangle', 0.14); this.tone(660, 880, 0.15, 'sine', 0.12, 0.09); }
+        loot()      { this.tone(520, 780, 0.10, 'sine', 0.13); this.tone(780, 1040, 0.12, 'triangle', 0.12, 0.07); }
+        door()      { this.tone(160, 110, 0.16, 'sawtooth', 0.12); }
+        bow()       { this.tone(220, 480, 0.12, 'triangle', 0.16); }
+        geiger()    { this.tone(1800, 1200, 0.015, 'square', 0.07); }
+        step()      { this.stepT = !this.stepT; this.play(this.stepT ? 'step1' : 'step2', 0.28, 0.92 + Math.random() * 0.16); }
+      }
+      const sfx = new RustAudio();
+
+      // ==================== PBR 256x256 TEXTURES + SOBEL NORMAL MAPS ====================
+      const texCache = {}, normCache = {};
+      function makeNormal(srcCanvas, strength = 2.5) {
+        const w = 128, h = 128;
+        const tmp = document.createElement('canvas'); tmp.width = w; tmp.height = h;
+        const tg = tmp.getContext('2d'); tg.drawImage(srcCanvas, 0, 0, w, h);
+        const d = tg.getImageData(0, 0, w, h).data;
+        const out = document.createElement('canvas'); out.width = w; out.height = h;
+        const og = out.getContext('2d'); const oi = og.createImageData(w, h);
+        const lum = (x, y) => {
+          const i = (((y + h) % h) * w + ((x + w) % w)) * 4;
+          return (d[i] * 0.299 + d[i+1] * 0.587 + d[i+2] * 0.114) / 255;
+        };
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const dx = (lum(x+1, y) - lum(x-1, y)) * strength;
+            const dy = (lum(x, y+1) - lum(x, y-1)) * strength;
+            const inv = 1 / Math.sqrt(dx*dx + dy*dy + 1);
+            const idx = (y * w + x) * 4;
+            oi.data[idx]   = ((-dx * inv) * 0.5 + 0.5) * 255;
+            oi.data[idx+1] = ((-dy * inv) * 0.5 + 0.5) * 255;
+            oi.data[idx+2] = (inv * 0.5 + 0.5) * 255;
+            oi.data[idx+3] = 255;
+          }
+        }
+        og.putImageData(oi, 0, 0);
+        const nt = new THREE.CanvasTexture(out);
+        nt.wrapS = nt.wrapT = THREE.RepeatWrapping;
+        return nt;
+      }
+
+      function getTex(kind) {
+        if (texCache[kind]) return texCache[kind];
+        const S = 256, c = document.createElement('canvas'); c.width = S; c.height = S;
+        const g = c.getContext('2d');
+        const grain = (amt = 0.12) => {
+          for (let i = 0; i < 650; i++) {
+            g.fillStyle = Math.random() > 0.5 ? `rgba(255,255,255,${Math.random()*amt})` : `rgba(0,0,0,${Math.random()*amt})`;
+            g.fillRect(Math.random()*S, Math.random()*S, 3, 3);
+          }
+        };
+        if (kind === 'twig') {
+          g.fillStyle = '#9c7c48'; g.fillRect(0, 0, S, S);
+          for (let i = 0; i < 180; i++) {
+            g.strokeStyle = i % 2 ? '#c4a15d' : '#694e26'; g.lineWidth = 3;
+            g.beginPath(); g.moveTo(0, Math.random()*S); g.lineTo(S, Math.random()*S); g.stroke();
+          }
+          grain(0.14);
+        } else if (kind === 'wood') {
+          g.fillStyle = '#7e522e'; g.fillRect(0, 0, S, S);
+          for (let y = 0; y < S; y += 32) {
+            const s = (Math.random() * 24 - 12) | 0;
+            g.fillStyle = `rgb(${128+s},${84+(s*0.6|0)},${48+(s*0.4|0)})`;
+            g.fillRect(0, y + 2, S, 29);
+            g.fillStyle = 'rgba(28,16,6,0.55)'; g.fillRect(0, y, S, 2);
+          }
+          grain(0.12);
+        } else if (kind === 'stone') {
+          g.fillStyle = '#7c8188'; g.fillRect(0, 0, S, S);
+          for (let y = 0; y < S; y += 42) {
+            const off = ((y / 42) % 2) * 38;
+            for (let x = -40; x < S + 40; x += 76) {
+              const v = 112 + (Math.random() * 34 | 0);
+              g.fillStyle = `rgb(${v},${v+2},${v+5})`;
+              g.fillRect(x + off + 3, y + 3, 70, 36);
+            }
+          }
+          grain(0.16);
+        } else if (kind === 'metal') {
+          g.fillStyle = '#53606e'; g.fillRect(0, 0, S, S);
+          for (let x = 0; x < S; x += 24) {
+            g.fillStyle = x % 48 === 0 ? 'rgba(255,255,255,0.09)' : 'rgba(0,0,0,0.16)';
+            g.fillRect(x, 0, 12, S);
+          }
+          // Rust patches
+          for (let i = 0; i < 18; i++) {
+            g.fillStyle = 'rgba(154,68,32,0.34)';
+            g.beginPath(); g.arc(Math.random()*S, Math.random()*S, 10 + Math.random()*26, 0, Math.PI*2); g.fill();
+          }
+          grain(0.14);
+        } else if (kind === 'concrete') {
+          g.fillStyle = '#8b8f94'; g.fillRect(0, 0, S, S);
+          g.strokeStyle = 'rgba(35,38,44,0.38)'; g.lineWidth = 3;
+          g.strokeRect(2, 2, S - 4, S / 2 - 2); g.strokeRect(2, S / 2, S - 4, S / 2 - 2);
+          grain(0.16);
+        } else if (kind === 'rust_metal') {
+          g.fillStyle = '#6e422c'; g.fillRect(0, 0, S, S);
+          for (let i = 0; i < 36; i++) {
+            g.fillStyle = i % 2 ? 'rgba(168,78,36,0.45)' : 'rgba(56,64,74,0.45)';
+            g.beginPath(); g.ellipse(Math.random()*S, Math.random()*S, 14+Math.random()*38, 10+Math.random()*28, Math.random()*3, 0, Math.PI*2); g.fill();
+          }
+          grain(0.18);
+        } else if (kind === 'terrain') {
+          g.fillStyle = '#d4d8d0'; g.fillRect(0, 0, S, S);
+          for (let i = 0; i < 90; i++) {
+            g.fillStyle = i % 2 ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.12)';
+            g.beginPath(); g.ellipse(Math.random()*S, Math.random()*S, 10+Math.random()*28, 8+Math.random()*22, Math.random()*3, 0, Math.PI*2); g.fill();
+          }
+          grain(0.14);
+        } else {
+          g.fillStyle = '#6c757d'; g.fillRect(0, 0, S, S); grain(0.14);
+        }
+        const t = new THREE.CanvasTexture(c);
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        normCache[kind] = makeNormal(c, 2.6);
+        texCache[kind] = t;
+        return t;
+      }
+      function getNorm(kind) { if (!texCache[kind]) getTex(kind); return normCache[kind]; }
+
+      // ==================== THREE.JS PBR RENDERER, SKY & LIGHTING ====================
+      let save = {
+        name: 'Survivor_' + Math.floor(100 + Math.random() * 899),
+        skin: 't_phoenix',
+        gfx: IS_MOBILE_HW ? 'medium' : 'high',
+        touch: 'auto'
+      };
+      try { const p = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'); save = Object.assign(save, p); } catch (e) {}
+      function persistSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
+      let activeGfx = GFX_PRESETS[save.gfx] || (IS_MOBILE_HW ? GFX_PRESETS.medium : GFX_PRESETS.high);
+      function isTouchOn() { return save.touch === 'on' || (save.touch !== 'off' && IS_TOUCH_HW); }
+
+      const viewport = document.getElementById('viewport');
+      const renderer = new THREE.WebGLRenderer({ antialias: !IS_MOBILE_HW, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, activeGfx.dpr));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = IS_MOBILE_HW ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.18;
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      viewport.appendChild(renderer.domElement);
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x7db3e8);
+      scene.fog = new THREE.FogExp2(0x9bc4e6, 0.0036);
+
+      const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.05, activeGfx.far);
+      scene.add(camera);
+
+      // Dynamic Day/Night 3-Point Sunlight + Moon + Sky Hemisphere
+      const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x4f6438, 0.72);
+      const sunLight = new THREE.DirectionalLight(0xfff4d6, 1.55);
+      sunLight.position.set(110, 145, 75);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.set(activeGfx.shadow, activeGfx.shadow);
+      sunLight.shadow.camera.near = 20; sunLight.shadow.camera.far = 360;
+      sunLight.shadow.camera.left = -125; sunLight.shadow.camera.right = 125;
+      sunLight.shadow.camera.top = 125; sunLight.shadow.camera.bottom = -125;
+      sunLight.shadow.bias = -0.0005; sunLight.shadow.normalBias = 0.04;
+      const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.38);
+      fillLight.position.set(-90, 60, -80);
+      scene.add(hemiLight, sunLight, fillLight);
+
+      // Torch light attached to camera (illuminates night!)
+      const torchLight = new THREE.PointLight(0xff8c2b, 0, 16);
+      torchLight.position.set(0.2, -0.1, -0.6);
+      camera.add(torchLight);
+
+      // Visual Sun Sphere in sky
+      const sunDisc = new THREE.Mesh(
+        new THREE.SphereGeometry(12, 14, 10),
+        new THREE.MeshBasicMaterial({ color: 0xfff8c4, fog: false })
+      );
+      scene.add(sunDisc);
+
+      // Groups
+      const worldGroup = new THREE.Group(); scene.add(worldGroup);
+      const nodesGroup = new THREE.Group(); scene.add(nodesGroup);
+      const buildsGroup = new THREE.Group(); scene.add(buildsGroup);
+      const playersGroup = new THREE.Group(); scene.add(playersGroup);
+      const fxGroup = new THREE.Group(); scene.add(fxGroup);
+
+      // ==================== BUILD DETERMINISTIC 3D RUST ISLAND, OCEAN & 6 RADTOWNS ====================
+      const worldColliders = []; // { minX, maxX, minY, maxY, minZ, maxZ, isRamp?, rampDir? }
+      const resourceNodes = [];  // trees, stone/metal/sulfur ores, hemp, barrels, loot crates
+      const lootBags = {};       // dropped PvP loot bags
+      let oceanMesh = null;
+      let lighthouseBeam = null;
+
+      function makeSignSprite(text, bg = 'rgba(14,16,20,0.82)', fg = '#fde68a') {
+        const c = document.createElement('canvas'); c.width = 320; c.height = 68;
+        const g = c.getContext('2d');
+        g.fillStyle = bg; g.fillRect(4, 6, 312, 56);
+        g.strokeStyle = fg; g.lineWidth = 3; g.strokeRect(4, 6, 312, 56);
+        g.fillStyle = fg; g.font = '900 24px Inter, Segoe UI, sans-serif';
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(text, 160, 35);
+        const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false }));
+        sp.scale.set(4.6, 0.96, 1);
+        return sp;
+      }
+
+      function buildIslandWorld() {
+        // 1. Sculpted 120x120 Vertex-Colored Heightmap Island Terrain
+        const segs = 110;
+        const tGeo = new THREE.PlaneGeometry(ISLAND_SIZE, ISLAND_SIZE, segs, segs);
+        tGeo.rotateX(-Math.PI / 2);
+        const pos = tGeo.attributes.position;
+        const cols = new Float32Array(pos.count * 3);
+        const cSand = new THREE.Color(0xd9c28c);
+        const cGrass = new THREE.Color(0x4f7836);
+        const cHill = new THREE.Color(0x3f612d);
+        const cRock = new THREE.Color(0x7c7b74);
+        const cRoad = new THREE.Color(0x8c7456);
+        const tmpC = new THREE.Color();
+
+        for (let i = 0; i < pos.count; i++) {
+          const vx = pos.getX(i), vz = pos.getZ(i);
+          const vy = getTerrainHeight(vx, vz);
+          pos.setY(i, vy);
+          const d = Math.hypot(vx, vz);
+          // Dirt ring road at radius ~96..106m + cross roads to Dome
+          const onRingRoad = Math.abs(d - 102) < 4.8 && vy > 1.2;
+          const onCrossRoad = (Math.abs(vx) < 4.0 || Math.abs(vz) < 4.0) && d < 104 && vy > 1.2;
+          if (vy < 1.35) tmpC.copy(cSand);
+          else if (onRingRoad || onCrossRoad) tmpC.copy(cRoad);
+          else if (vy > 9.5) tmpC.copy(cRock);
+          else if (vy > 6.2) tmpC.copy(cHill);
+          else tmpC.copy(cGrass).lerp(cSand, Math.max(0, 1 - (vy - 1.35) / 1.8));
+          cols[i * 3] = tmpC.r; cols[i * 3 + 1] = tmpC.g; cols[i * 3 + 2] = tmpC.b;
+        }
+        tGeo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+        tGeo.computeVertexNormals();
+        const tTex = getTex('terrain').clone(); tTex.needsUpdate = true; tTex.repeat.set(38, 38);
+        const tNorm = getNorm('terrain').clone(); tNorm.needsUpdate = true; tNorm.repeat.set(38, 38);
+        const terrain = new THREE.Mesh(
+          tGeo,
+          new THREE.MeshStandardMaterial({ vertexColors: true, map: tTex, normalMap: tNorm, normalScale: new THREE.Vector2(0.75, 0.75), roughness: 0.92 })
+        );
+        terrain.receiveShadow = true;
+        worldGroup.add(terrain);
+
+        // 2. Animated Shimmering 3D Ocean surrounding the island!
+        oceanMesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(1100, 1100, 32, 32),
+          new THREE.MeshStandardMaterial({ color: 0x0e6b8c, roughness: 0.14, metalness: 0.55, transparent: true, opacity: 0.88 })
+        );
+        oceanMesh.rotation.x = -Math.PI / 2;
+        oceanMesh.position.y = WATER_Y;
+        worldGroup.add(oceanMesh);
+
+        // 3. Build 6 Detailed 3D Radtown Monuments (РТшки!)
+        const concMat = new THREE.MeshStandardMaterial({ map: getTex('concrete'), normalMap: getNorm('concrete'), roughness: 0.86 });
+        const rustMat = new THREE.MeshStandardMaterial({ map: getTex('rust_metal'), normalMap: getNorm('rust_metal'), roughness: 0.62, metalness: 0.55 });
+        const metMat  = new THREE.MeshStandardMaterial({ map: getTex('metal'), normalMap: getNorm('metal'), roughness: 0.45, metalness: 0.68 });
+        const redMat  = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.55 });
+        const whtMat  = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.55 });
+        const drkMat  = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.65 });
+
+        const addMonBox = (x, y, z, w, h, d, mat, solid = true) => {
+          const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+          m.position.set(x, y + h / 2, z); m.castShadow = true; m.receiveShadow = true;
+          worldGroup.add(m);
+          if (solid) worldColliders.push({ minX: x - w/2, maxX: x + w/2, minY: y, maxY: y + h, minZ: z - d/2, maxZ: z + d/2 });
+          return m;
+        };
+
+        const spawnLootCrate = (x, y, z, military = false) => {
+          const g = new THREE.Group();
+          const cMat = new THREE.MeshStandardMaterial({
+            map: getTex(military ? 'metal' : 'wood'),
+            color: military ? 0x3f6212 : 0xb48248,
+            roughness: military ? 0.55 : 0.85,
+            metalness: military ? 0.35 : 0.05
+          });
+          const body = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.72, 0.82), cMat);
+          body.position.y = 0.36; body.castShadow = true; body.receiveShadow = true;
+          const lid = new THREE.Mesh(new THREE.BoxGeometry(1.20, 0.12, 0.88), drkMat);
+          lid.position.y = 0.76;
+          const glow = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.06), new THREE.MeshBasicMaterial({ color: military ? 0x4ade80 : 0xfacc15 }));
+          glow.position.set(0, 0.62, 0.43);
+          g.add(body, lid, glow);
+          g.position.set(x, y, z);
+          nodesGroup.add(g);
+          resourceNodes.push({
+            id: 'crate_' + resourceNodes.length, kind: military ? 'mil_crate' : 'crate',
+            x, y, z, r: 1.0, hp: 1, maxHp: 1, alive: true, respawnT: 0, mesh: g
+          });
+        };
+
+        const spawnBarrel = (x, z, red = false) => {
+          const y = getTerrainHeight(x, z);
+          if (y < 0.8) return;
+          const m = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.45, 0.45, 1.28, 12),
+            new THREE.MeshStandardMaterial({ color: red ? 0xb91c1c : 0x1d4ed8, roughness: 0.45, metalness: 0.55 })
+          );
+          m.position.set(x, y + 0.64, z); m.castShadow = true; m.receiveShadow = true;
+          nodesGroup.add(m);
+          resourceNodes.push({
+            id: 'bar_' + resourceNodes.length, kind: 'barrel',
+            x, y, z, r: 0.65, hp: 40, maxHp: 40, alive: true, respawnT: 0, mesh: m
+          });
+        };
+
+        // --- MONUMENT 1: 🌐 СФЕРА (THE DOME, 0, -6) ---
+        {
+          const mx = 0, mz = -6, by = getTerrainHeight(mx, mz);
+          // Concrete pad
+          addMonBox(mx, by - 0.5, mz, 36, 0.6, 36, concMat, false);
+          // Giant rusted geodesic wireframe + shell hemisphere!
+          const domeShell = new THREE.Mesh(
+            new THREE.SphereGeometry(14.5, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.54),
+            new THREE.MeshStandardMaterial({ map: getTex('rust_metal'), roughness: 0.68, metalness: 0.55, side: THREE.DoubleSide })
+          );
+          domeShell.position.set(mx, by + 0.1, mz); domeShell.castShadow = true; domeShell.receiveShadow = true;
+          const domeFrame = new THREE.Mesh(
+            new THREE.IcosahedronGeometry(14.7, 2),
+            new THREE.MeshBasicMaterial({ color: 0x451a03, wireframe: true })
+          );
+          domeFrame.position.set(mx, by + 0.1, mz); domeFrame.scale.set(1, 0.55, 1);
+          // 6 steel support legs + central pillar + top loot platform + climbable outer ramp!
+          const topDeck = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 5.6, 0.4, 16), metMat);
+          topDeck.position.set(mx, by + 14.8, mz); topDeck.castShadow = true; topDeck.receiveShadow = true;
+          const sp = makeSignSprite('🌐 СФЕРА (РТ • ТОП ЛУТ)', 'rgba(20,14,10,0.86)', '#fb923c');
+          sp.position.set(mx, by + 18.2, mz);
+          worldGroup.add(domeShell, domeFrame, topDeck, sp);
+          // Accessible ground crates inside/around Dome + 2 Elite Military Crates!
+          spawnLootCrate(mx - 4, by + 0.1, mz + 12, true);
+          spawnLootCrate(mx + 4, by + 0.1, mz + 12, true);
+          spawnLootCrate(mx,     by + 0.1, mz - 12, false);
+          spawnBarrel(mx - 14, mz + 14, true); spawnBarrel(mx + 14, mz + 14, false);
+          spawnBarrel(mx - 14, mz - 14, false); spawnBarrel(mx + 14, mz - 14, true);
+        }
+
+        // --- MONUMENT 2: ⛽ ЗАПРАВКА OXUM (-78, -68) ---
+        {
+          const mx = -78, mz = -68, by = getTerrainHeight(mx, mz);
+          addMonBox(mx, by - 0.4, mz, 30, 0.5, 24, concMat, false);
+          // Red & white fuel canopy on 4 pillars + 4 gas pumps
+          addMonBox(mx - 5, by + 4.4, mz + 4, 14, 0.7, 9, redMat, false);
+          [[-11,0.5],[1,0.5],[-11,7.5],[1,7.5]].forEach(([ox, oz]) => addMonBox(mx + ox, by, mz + oz, 0.6, 4.4, 0.6, whtMat, true));
+          [-8, -2].forEach((ox) => addMonBox(mx + ox, by, mz + 4, 0.9, 1.7, 0.7, redMat, true));
+          // Gas Station Shop building (open front!)
+          addMonBox(mx + 8, by, mz - 5, 10, 4.2, 0.6, concMat, true); // back
+          addMonBox(mx + 13, by, mz, 0.6, 4.2, 10, concMat, true);    // right
+          addMonBox(mx + 3, by, mz - 2.5, 0.6, 4.2, 5, concMat, true);
+          addMonBox(mx + 8, by + 4.2, mz, 10.6, 0.45, 10.6, rustMat, false);
+          const sp = makeSignSprite('⛽ ЗАПРАВКА OXUM (РТ)', 'rgba(20,14,10,0.86)', '#fca5a5');
+          sp.position.set(mx, by + 7.2, mz);
+          worldGroup.add(sp);
+          spawnLootCrate(mx + 9, by + 0.1, mz - 2, true);
+          spawnLootCrate(mx + 6, by + 0.1, mz + 2, false);
+          spawnLootCrate(mx - 10, by + 0.1, mz - 6, false);
+          spawnBarrel(mx - 14, mz + 8, true); spawnBarrel(mx - 12, mz + 9, false); spawnBarrel(mx + 14, mz + 7, false);
+        }
+
+        // --- MONUMENT 3: 🛒 СУПЕРМАРКЕТ (84, -62) ---
+        {
+          const mx = 84, mz = -62, by = getTerrainHeight(mx, mz);
+          addMonBox(mx, by - 0.4, mz, 30, 0.5, 24, concMat, false);
+          // Main Supermarket Hall (wide open front entrance!)
+          addMonBox(mx, by, mz - 7, 18, 4.6, 0.7, concMat, true);
+          addMonBox(mx - 9, by, mz, 0.7, 4.6, 14, concMat, true);
+          addMonBox(mx + 9, by, mz, 0.7, 4.6, 14, concMat, true);
+          addMonBox(mx, by + 4.6, mz, 18.8, 0.5, 14.8, rustMat, false);
+          addMonBox(mx, by + 4.8, mz + 7.4, 18.8, 1.3, 0.5, redMat, false);
+          // Store shelves inside
+          addMonBox(mx - 4, by, mz - 1, 1.0, 2.0, 6.5, metMat, true);
+          addMonBox(mx + 4, by, mz - 1, 1.0, 2.0, 6.5, metMat, true);
+          const sp = makeSignSprite('🛒 СУПЕРМАРКЕТ (РТ)', 'rgba(20,14,10,0.86)', '#fde047');
+          sp.position.set(mx, by + 7.8, mz);
+          worldGroup.add(sp);
+          spawnLootCrate(mx, by + 0.1, mz - 4.5, true);
+          spawnLootCrate(mx - 6.5, by + 0.1, mz - 4.5, false);
+          spawnLootCrate(mx + 6.5, by + 0.1, mz + 5, false);
+          spawnBarrel(mx - 12, mz + 8, false); spawnBarrel(mx + 12, mz + 8, true);
+        }
+
+        // --- MONUMENT 4: 📡 СПУТНИКОВЫЕ ТАРЕЛКИ (-88, 68) ---
+        {
+          const mx = -88, mz = 68, by = getTerrainHeight(mx, mz);
+          addMonBox(mx, by - 0.4, mz, 36, 0.5, 32, concMat, false);
+          // 2 Massive Tilted Parabolic Satellite Dishes!
+          [[-9, -6, 0.45], [9, 6, -0.5]].forEach(([ox, oz, tilt]) => {
+            const base = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.2, 5.5, 10), concMat);
+            base.position.set(mx + ox, by + 2.75, mz + oz); base.castShadow = true;
+            const dish = new THREE.Mesh(
+              new THREE.SphereGeometry(7.2, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.36),
+              new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.42, metalness: 0.45, side: THREE.DoubleSide })
+            );
+            dish.position.set(mx + ox, by + 7.8, mz + oz);
+            dish.rotation.x = Math.PI + 0.65; dish.rotation.z = tilt; dish.castShadow = true;
+            const feed = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.32, 4.8, 8), rustMat);
+            feed.position.set(mx + ox, by + 9.2, mz + oz); feed.rotation.z = tilt;
+            worldGroup.add(base, dish, feed);
+            worldColliders.push({ minX: mx+ox-2.8, maxX: mx+ox+2.8, minY: by, maxY: by+6, minZ: mz+oz-2.8, maxZ: mz+oz+2.8 });
+          });
+          // Control trailer & green Recycler box!
+          addMonBox(mx, by, mz - 10, 8, 3.2, 4.2, rustMat, true);
+          const sp = makeSignSprite('📡 СПУТНИКИ (РТ)', 'rgba(20,14,10,0.86)', '#7dd3fc');
+          sp.position.set(mx, by + 13.5, mz);
+          worldGroup.add(sp);
+          spawnLootCrate(mx, by + 0.1, mz - 6.5, true);
+          spawnLootCrate(mx - 12, by + 0.1, mz + 8, false);
+          spawnLootCrate(mx + 12, by + 0.1, mz - 8, true);
+          spawnBarrel(mx - 4, mz + 12, true); spawnBarrel(mx + 4, mz + 12, false);
+        }
+
+        // --- MONUMENT 5: ✈️ АЭРОДРОМ / АНГАР (82, 72) ---
+        {
+          const mx = 82, mz = 72, by = getTerrainHeight(mx, mz);
+          // Asphalt runway + Giant Curved Quonset Hangar + Tall Control Tower!
+          addMonBox(mx, by - 0.35, mz, 44, 0.4, 34, drkMat, false);
+          // Hangar arch shell (open front & back for driving/fighting through!)
+          const hangar = new THREE.Mesh(
+            new THREE.CylinderGeometry(8.5, 8.5, 20, 18, 1, true, 0, Math.PI),
+            new THREE.MeshStandardMaterial({ map: getTex('metal'), roughness: 0.48, metalness: 0.62, side: THREE.DoubleSide })
+          );
+          hangar.rotation.z = Math.PI / 2; hangar.position.set(mx - 8, by + 0.1, mz);
+          hangar.castShadow = true; hangar.receiveShadow = true;
+          worldGroup.add(hangar);
+          // Solid hangar side walls
+          addMonBox(mx - 8, by, mz - 8.4, 20, 4.2, 0.6, metMat, true);
+          addMonBox(mx - 8, by, mz + 8.4, 20, 4.2, 0.6, metMat, true);
+          // Control Tower on East side
+          addMonBox(mx + 14, by, mz - 6, 6.5, 11.5, 6.5, concMat, true);
+          addMonBox(mx + 14, by + 11.5, mz - 6, 7.6, 2.8, 7.6, drkMat, false);
+          const sp = makeSignSprite('✈️ АЭРОДРОМ (РТ • ВОЕН. ЛУТ)', 'rgba(20,14,10,0.86)', '#4ade80');
+          sp.position.set(mx, by + 16.5, mz);
+          worldGroup.add(sp);
+          spawnLootCrate(mx - 8, by + 0.1, mz - 5.5, true);
+          spawnLootCrate(mx - 8, by + 0.1, mz + 5.5, true);
+          spawnLootCrate(mx + 14, by + 0.1, mz + 2, false);
+          spawnLootCrate(mx + 6,  by + 0.1, mz - 12, false);
+          spawnBarrel(mx - 18, mz + 12, true); spawnBarrel(mx - 16, mz + 13, false); spawnBarrel(mx + 18, mz + 10, true);
+        }
+
+        // --- MONUMENT 6: ⚓ МАЯК (-144, -8) ---
+        {
+          const mx = -144, mz = -8, by = getTerrainHeight(mx, mz);
+          const twr = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.6, 22, 16), whtMat);
+          twr.position.set(mx, by + 11, mz); twr.castShadow = true; twr.receiveShadow = true;
+          const stripe = new THREE.Mesh(new THREE.CylinderGeometry(2.65, 3.05, 5.2, 16), redMat);
+          stripe.position.set(mx, by + 12, mz);
+          const lantern = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.0, 2.8, 12), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+          lantern.position.set(mx, by + 23.2, mz);
+          const cap = new THREE.Mesh(new THREE.ConeGeometry(2.6, 2.2, 12), redMat);
+          cap.position.set(mx, by + 25.6, mz);
+          // Rotating golden lighthouse beam!
+          lighthouseBeam = new THREE.Group();
+          lighthouseBeam.position.set(mx, by + 23.2, mz);
+          const cone = new THREE.Mesh(
+            new THREE.ConeGeometry(5.5, 42, 12, 1, true),
+            new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+          );
+          cone.rotation.z = Math.PI / 2; cone.position.x = 21;
+          lighthouseBeam.add(cone);
+          const sp = makeSignSprite('⚓ МАЯК (РТ)', 'rgba(20,14,10,0.86)', '#fef08a');
+          sp.position.set(mx, by + 28.5, mz);
+          worldGroup.add(twr, stripe, lantern, cap, lighthouseBeam, sp);
+          worldColliders.push({ minX: mx - 3.5, maxX: mx + 3.5, minY: by, maxY: by + 22, minZ: mz - 3.5, maxZ: mz + 3.5 });
+          spawnLootCrate(mx + 5.5, getTerrainHeight(mx + 5.5, mz), mz, false);
+          spawnLootCrate(mx + 5.5, getTerrainHeight(mx + 5.5, mz + 4), mz + 4, true);
+          spawnBarrel(mx + 8, mz - 4, false);
+        }
+
+        // 4. Deterministic Resource Nodes across Island (Trees, Stone/Metal/Sulfur Ores, Hemp, Road Barrels!)
+        const rand = mulberry32(20260702);
+        const nearMonument = (x, z, pad = 6) => MONUMENTS.some((m) => Math.hypot(x - m.x, z - m.z) < m.r + pad);
+
+        const trunkMat = new THREE.MeshStandardMaterial({ map: getTex('wood'), color: 0x5c3d24, roughness: 0.92 });
+        const pineMat1 = new THREE.MeshStandardMaterial({ color: 0x1f4f2a, roughness: 0.88 });
+        const pineMat2 = new THREE.MeshStandardMaterial({ color: 0x2a6635, roughness: 0.88 });
+        const stoneMat = new THREE.MeshStandardMaterial({ map: getTex('stone'), color: 0x9ca3af, roughness: 0.88 });
+        const metalOreMat = new THREE.MeshStandardMaterial({ map: getTex('stone'), color: 0x8f6b56, roughness: 0.72, metalness: 0.35 });
+        const sulfurOreMat = new THREE.MeshStandardMaterial({ map: getTex('stone'), color: 0xd9c24c, roughness: 0.78 });
+        const hempMat = new THREE.MeshStandardMaterial({ color: 0x4d9c3a, roughness: 0.85 });
+
+        // 135 Harvestable 3D Trees
+        for (let i = 0; i < 135; i++) {
+          const ang = rand() * Math.PI * 2;
+          const dist = 24 + rand() * 124;
+          const tx = Math.cos(ang) * dist, tz = Math.sin(ang) * dist;
+          const ty = getTerrainHeight(tx, tz);
+          if (ty < 1.6 || nearMonument(tx, tz, 4) || Math.abs(dist - 102) < 5.5) continue;
+          const sc = 0.82 + rand() * 0.55;
+          const g = new THREE.Group();
+          const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.22 * sc, 0.36 * sc, 3.8 * sc, 7), trunkMat);
+          tr.position.y = 1.9 * sc; tr.castShadow = true;
+          const c1 = new THREE.Mesh(new THREE.ConeGeometry(2.1 * sc, 3.6 * sc, 8), pineMat1);
+          c1.position.y = 4.2 * sc; c1.castShadow = true;
+          const c2 = new THREE.Mesh(new THREE.ConeGeometry(1.55 * sc, 3.1 * sc, 8), pineMat2);
+          c2.position.y = 6.2 * sc; c2.castShadow = true;
+          g.add(tr, c1, c2);
+          g.position.set(tx, ty - 0.15, tz);
+          nodesGroup.add(g);
+          resourceNodes.push({
+            id: 'tree_' + i, kind: 'tree', x: tx, y: ty, z: tz, r: 0.75 * sc,
+            hp: 100, maxHp: 100, alive: true, respawnT: 0, mesh: g
+          });
+        }
+
+        // 72 Harvestable Stone / Metal / Sulfur Ore Boulders!
+        for (let i = 0; i < 72; i++) {
+          const ang = rand() * Math.PI * 2;
+          const dist = 20 + rand() * 135;
+          const rx = Math.cos(ang) * dist, rz = Math.sin(ang) * dist;
+          const ry = getTerrainHeight(rx, rz);
+          if (ry < 1.2 || nearMonument(rx, rz, 3)) continue;
+          const sub = i % 3 === 0 ? 'stone_ore' : (i % 3 === 1 ? 'metal_ore' : 'sulfur_ore');
+          const mat = sub === 'stone_ore' ? stoneMat : (sub === 'metal_ore' ? metalOreMat : sulfurOreMat);
+          const sc = 0.85 + rand() * 0.5;
+          const mesh = new THREE.Mesh(new THREE.DodecahedronGeometry(1.15 * sc, 0), mat);
+          mesh.scale.set(1.25, 0.78, 1.05);
+          mesh.position.set(rx, ry + 0.55 * sc, rz);
+          mesh.rotation.set(rand(), rand() * 3, rand());
+          mesh.castShadow = true; mesh.receiveShadow = true;
+          nodesGroup.add(mesh);
+          resourceNodes.push({
+            id: 'ore_' + i, kind: sub, x: rx, y: ry, z: rz, r: 1.25 * sc,
+            hp: 100, maxHp: 100, alive: true, respawnT: 0, mesh
+          });
+        }
+
+        // 55 Collectible Hemp Bushes (Cloth + Food!)
+        for (let i = 0; i < 55; i++) {
+          const ang = rand() * Math.PI * 2;
+          const dist = 24 + rand() * 130;
+          const hx = Math.cos(ang) * dist, hz = Math.sin(ang) * dist;
+          const hy = getTerrainHeight(hx, hz);
+          if (hy < 1.4 || nearMonument(hx, hz, 2)) continue;
+          const g = new THREE.Group();
+          for (let k = 0; k < 3; k++) {
+            const lf = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.95, 5), hempMat);
+            lf.position.set((k - 1) * 0.22, 0.45, ((k % 2) - 0.5) * 0.2);
+            lf.rotation.z = (k - 1) * 0.25; g.add(lf);
+          }
+          g.position.set(hx, hy, hz);
+          nodesGroup.add(g);
+          resourceNodes.push({
+            id: 'hemp_' + i, kind: 'hemp', x: hx, y: hy, z: hz, r: 0.9,
+            hp: 1, maxHp: 1, alive: true, respawnT: 0, mesh: g
+          });
+        }
+
+        // 28 Road Scrap Barrels scattered along the Ring Road!
+        for (let i = 0; i < 28; i++) {
+          const ang = (i / 28) * Math.PI * 2 + 0.11;
+          const dist = 97 + (i % 2 === 0 ? 9.5 : -9.5);
+          const bx = Math.cos(ang) * dist, bz = Math.sin(ang) * dist;
+          if (!nearMonument(bx, bz, 2)) spawnBarrel(bx, bz, i % 4 === 0);
+        }
+      }
+      buildIslandWorld();
+
+      // ==================== READY-MADE 3D .GLB MODELS LOADER (CHARACTERS & GUNS!) ====================
+      const gltfLoader = new GLTFLoader();
+      const loadedModels = {};
+      const MODEL_URLS = {
+        t_phoenix: '../strike-force/models/t_phoenix.glb',
+        ct_urban:  '../strike-force/models/ct_urban.glb',
+        ct_gsg9:   '../strike-force/models/ct_gsg9.glb',
+        ct_sas:    '../strike-force/models/ct_sas.glb',
+        v_ak47:    '../strike-force/models/cs_ak47.glb',
+        v_m4a1:    '../strike-force/models/cs_m4a1.glb',
+        v_nova:    '../strike-force/models/cs_nova.glb',
+        v_deagle:  '../strike-force/models/cs_deagle.glb',
+        v_mp9:     '../strike-force/models/cs_mp9.glb',
+        v_awp:     '../strike-force/models/cs_awp.glb',
+        w_ak47:    '../strike-force/models/w_ak47.glb',
+        w_m4a1:    '../strike-force/models/w_m4a1.glb',
+        w_nova:    '../strike-force/models/w_nova.glb',
+        w_deagle:  '../strike-force/models/w_deagle.glb',
+        w_mp9:     '../strike-force/models/w_mp9.glb',
+        w_awp:     '../strike-force/models/w_awp.glb'
+      };
+      const loadingSet = new Set();
+      function ensureModel(key, onDone) {
+        if (!key || !MODEL_URLS[key]) return;
+        if (loadedModels[key]) { if (onDone) onDone(loadedModels[key]); return; }
+        if (loadingSet.has(key)) return;
+        loadingSet.add(key);
+        gltfLoader.load(MODEL_URLS[key], (gltf) => {
+          loadedModels[key] = gltf;
+          if (onDone) onDone(gltf);
+          if (key === getCurItem()?.glb) rebuildViewmodel();
+          Object.values(remotePlayers).forEach((rp) => {
+            if (!rp.hasRealModel && rp.skin === key) upgradeRemoteMesh(rp);
+          });
+        }, undefined, () => {});
+      }
+      // Preload survivor models immediately
+      SURVIVOR_SKINS.forEach((s) => ensureModel(s.id));
+
+      // ==================== PLAYER & WORLD STATE ====================
+      const myId = 'rust_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+      const state = {
+        phase: 'menu', // 'menu' | 'playing' | 'dead'
+        modalOpen: true,
+        chatOpen: false,
+        pointerLocked: false,
+        inRad: false,
+        hp: 100, armor: 0, hunger: 100, water: 100, rad: 0,
+        pos: new THREE.Vector3(0, 6, 152),
+        vel: new THREE.Vector3(),
+        yaw: 0, pitch: 0,
+        onGround: false,
+        crouching: false,
+        aiming: false,
+        swingT: 0,
+        fireCd: 0,
+        stepAcc: 0,
+        geigerAcc: 0,
+        res: { wood: 150, stone: 50, metal: 0, sulfur: 0, cloth: 30, scrap: 0 },
+        ammo: 0,
+        hotbar: ['rock', 'torch', 'plan', 'hammer', null, null],
+        curSlot: 0,
+        buildIdx: 0,
+        buildRot: 0, // 0, 1, 2, 3 (* 90 deg)
+        teamId: null,
+        pendingInvite: null
+      };
+
+      const worldPieces = {}; // pieceId -> { id, kind, x, y, z, rot, tier, hp, maxHp, ownerId, teamId, open, mesh, doorPivot, colliders[] }
+      const remotePlayers = {}; // id -> { id, name, skin, teamId, teamTag, x,y,z, tx,ty,tz, yaw, tyaw, hp, alive, weapon, mesh, mixer, actions, lastSeen }
+      const serverPresence = {}; // id -> { id, name, teamId, teamTag, lastSeen }
+      const teams = {}; // teamId -> { id, name, tag, code, leaderId, members: { id: name } }
+      const activeFx = [];
+
+      function getCurItem() {
+        const id = state.hotbar[state.curSlot];
+        return id ? ITEMS[id] : null;
+      }
+
+      function addToast(text, cls = '') {
+        const feed = document.getElementById('toast-feed');
+        const el = document.createElement('div');
+        el.className = 'toast-line ' + cls;
+        el.textContent = text;
+        feed.prepend(el);
+        while (feed.children.length > 6) feed.lastChild.remove();
+        setTimeout(() => el.remove(), 3800);
+      }
+
+      // ==================== 1ST-PERSON VIEWMODELS (REAL .GLB GUNS + SCULPTED 3D RUST TOOLS!) ====================
+      const vmRoot = new THREE.Group();
+      camera.add(vmRoot);
+      let vmObj = null;
+
+      function buildCustomToolMesh(id) {
+        const g = new THREE.Group();
+        const wd = new THREE.MeshStandardMaterial({ map: getTex('wood'), roughness: 0.85 });
+        const st = new THREE.MeshStandardMaterial({ map: getTex('stone'), roughness: 0.88 });
+        const mt = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.35, metalness: 0.78 });
+        if (id === 'rock') {
+          const r = new THREE.Mesh(new THREE.DodecahedronGeometry(0.14, 0), st);
+          r.scale.set(1.1, 0.85, 1.0); r.position.set(0.28, -0.22, -0.46);
+          g.add(r);
+        } else if (id === 'torch') {
+          const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.02, 0.48, 8), wd);
+          stick.position.set(0.30, -0.22, -0.48); stick.rotation.x = 0.25;
+          const wrap = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.032, 0.12, 8), new THREE.MeshStandardMaterial({ color: 0x3b2f2f, roughness: 0.9 }));
+          wrap.position.set(0.30, 0.0, -0.43);
+          const flame = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.16, 8), new THREE.MeshBasicMaterial({ color: 0xff8c1a }));
+          flame.position.set(0.30, 0.12, -0.41);
+          g.add(stick, wrap, flame);
+          g.userData.flame = flame;
+        } else if (id === 'hatchet') {
+          const h = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.024, 0.56, 8), wd);
+          h.position.set(0.30, -0.24, -0.52); h.rotation.x = 0.3;
+          const head = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.14, 0.22), st);
+          head.position.set(0.30, 0.0, -0.52);
+          g.add(h, head);
+        } else if (id === 'pickaxe') {
+          const h = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.024, 0.62, 8), wd);
+          h.position.set(0.30, -0.24, -0.52); h.rotation.x = 0.3;
+          const tip = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.06, 0.36), st);
+          tip.position.set(0.30, 0.03, -0.46); tip.rotation.x = 0.2;
+          g.add(h, tip);
+        } else if (id === 'hammer') {
+          const h = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 0.50, 8), wd);
+          h.position.set(0.30, -0.24, -0.50); h.rotation.x = 0.25;
+          const head = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.22, 10), wd);
+          head.rotation.x = Math.PI / 2; head.position.set(0.30, -0.02, -0.45);
+          g.add(h, head);
+        } else if (id === 'plan') {
+          const paper = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.24, 0.012), new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.65 }));
+          paper.position.set(0.24, -0.20, -0.46); paper.rotation.set(-0.35, -0.3, 0.08);
+          const gridLine = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.18, 0.016), new THREE.MeshBasicMaterial({ color: 0xe0f2fe, wireframe: true }));
+          gridLine.position.copy(paper.position); gridLine.rotation.copy(paper.rotation);
+          g.add(paper, gridLine);
+        } else if (id === 'bow') {
+          const arc = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.018, 8, 16, Math.PI * 1.05), wd);
+          arc.rotation.z = -Math.PI * 0.52; arc.rotation.y = Math.PI / 2;
+          arc.position.set(0.24, -0.14, -0.48);
+          const arrow = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.55, 6), wd);
+          arrow.rotation.x = Math.PI / 2; arrow.position.set(0.24, -0.14, -0.54);
+          g.add(arc, arrow);
+        } else if (id === 'c4raid') {
+          const c4 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.16), new THREE.MeshStandardMaterial({ color: 0x374151, roughness: 0.6 }));
+          c4.position.set(0.26, -0.20, -0.46);
+          const led = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.03, 0.05), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+          led.position.set(0.26, -0.13, -0.46);
+          g.add(c4, led);
+        } else {
+          // Fallback gun/deployable box
+          const b = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.24), mt);
+          b.position.set(0.26, -0.20, -0.48);
+          g.add(b);
+        }
+        return g;
+      }
+
+      function rebuildViewmodel() {
+        while (vmRoot.children.length) vmRoot.remove(vmRoot.children[0]);
+        vmObj = null;
+        const item = getCurItem();
+        if (!item) return;
+        if (item.glb && loadedModels[item.glb]) {
+          const clone = SkeletonUtils.clone(loadedModels[item.glb].scene);
+          clone.traverse((ch) => {
+            if (ch.isMesh) { ch.frustumCulled = false; ch.castShadow = false; }
+          });
+          const box = new THREE.Box3().setFromObject(clone);
+          const sz = new THREE.Vector3(); box.getSize(sz);
+          const maxD = Math.max(sz.x, sz.y, sz.z) || 1;
+          clone.scale.setScalar(0.85 / maxD);
+          clone.rotation.y = Math.PI;
+          clone.position.set(0.18, -0.22, -0.45);
+          vmRoot.add(clone);
+          vmObj = clone;
+        } else {
+          if (item.glb) ensureModel(item.glb);
+          vmObj = buildCustomToolMesh(item.id);
+          vmRoot.add(vmObj);
+        }
+      }
+
+      // ==================== RUST 3.2m GRID BUILDING SYSTEM + BLUEPRINT GHOST + HAMMER UPGRADE ====================
+      const ghostMatOk = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.42, wireframe: false, depthWrite: false });
+      const ghostMatNo = new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.45, depthWrite: false });
+      const ghostGroup = new THREE.Group();
+      scene.add(ghostGroup);
+      let ghostSnap = null;
+
+      function makePieceGeometryGroup(kind, tierIdx = 0, isGhost = false, openDoor = false) {
+        const tier = BUILD_TIERS[tierIdx] || BUILD_TIERS[0];
+        const mat = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({
+          map: getTex(tier.tex), normalMap: getNorm(tier.tex),
+          roughness: tier.id === 'metal' ? 0.42 : 0.86,
+          metalness: tier.id === 'metal' ? 0.62 : 0.05
+        });
+        const g = new THREE.Group();
+        const S = GRID_STEP, H = 2.95, T = 0.26;
+        let doorPivot = null;
+
+        if (kind === 'foundation') {
+          const m = new THREE.Mesh(new THREE.BoxGeometry(S, 1.5, S), mat);
+          m.position.y = -0.55; if (!isGhost) { m.castShadow = true; m.receiveShadow = true; }
+          g.add(m);
+        } else if (kind === 'wall') {
+          const m = new THREE.Mesh(new THREE.BoxGeometry(S, H, T), mat);
+          m.position.set(0, H / 2, -S / 2 + T / 2); if (!isGhost) { m.castShadow = true; m.receiveShadow = true; }
+          g.add(m);
+        } else if (kind === 'doorway') {
+          const sL = new THREE.Mesh(new THREE.BoxGeometry(1.0, H, T), mat);
+          sL.position.set(-1.1, H / 2, -S / 2 + T / 2);
+          const sR = sL.clone(); sR.position.x = 1.1;
+          const top = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.72, T), mat);
+          top.position.set(0, H - 0.36, -S / 2 + T / 2);
+          // Hinged interactive Rust Door with Code Lock LED!
+          doorPivot = new THREE.Group();
+          doorPivot.position.set(-0.6, 0, -S / 2 + T / 2);
+          const doorMat = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({
+            map: getTex(tierIdx >= 2 ? 'metal' : 'wood'),
+            color: tierIdx >= 2 ? 0x64748b : 0x8a5a32, roughness: 0.55, metalness: tierIdx >= 2 ? 0.6 : 0.1
+          });
+          const doorMesh = new THREE.Mesh(new THREE.BoxGeometry(1.18, 2.22, 0.12), doorMat);
+          doorMesh.position.set(0.59, 1.11, 0);
+          if (!isGhost) {
+            doorMesh.castShadow = true; doorMesh.receiveShadow = true;
+            const lock = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.22, 0.18), new THREE.MeshStandardMaterial({ color: 0x111827 }));
+            lock.position.set(1.02, 1.15, 0);
+            const led = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.20), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
+            led.position.set(1.02, 1.22, 0);
+            doorPivot.add(lock, led);
+          }
+          doorPivot.add(doorMesh);
+          doorPivot.rotation.y = openDoor ? -Math.PI * 0.48 : 0;
+          if (!isGhost) [sL, sR, top].forEach((m) => { m.castShadow = true; m.receiveShadow = true; });
+          g.add(sL, sR, top, doorPivot);
+        } else if (kind === 'window') {
+          const sL = new THREE.Mesh(new THREE.BoxGeometry(0.95, H, T), mat); sL.position.set(-1.12, H / 2, -S / 2 + T / 2);
+          const sR = sL.clone(); sR.position.x = 1.12;
+          const bot = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.12, T), mat); bot.position.set(0, 0.56, -S / 2 + T / 2);
+          const top = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.72, T), mat); top.position.set(0, H - 0.36, -S / 2 + T / 2);
+          if (!isGhost) [sL, sR, bot, top].forEach((m) => { m.castShadow = true; m.receiveShadow = true; });
+          g.add(sL, sR, bot, top);
+        } else if (kind === 'floor') {
+          const m = new THREE.Mesh(new THREE.BoxGeometry(S, 0.24, S), mat);
+          m.position.y = H; if (!isGhost) { m.castShadow = true; m.receiveShadow = true; }
+          g.add(m);
+        } else if (kind === 'stairs') {
+          for (let i = 0; i < 8; i++) {
+            const stp = new THREE.Mesh(new THREE.BoxGeometry(S - 0.16, 0.36, S / 8 + 0.08), mat);
+            stp.position.set(0, 0.18 + i * (H / 8), S / 2 - (i + 0.5) * (S / 8));
+            if (!isGhost) { stp.castShadow = true; stp.receiveShadow = true; }
+            g.add(stp);
+          }
+        } else if (kind === 'tc') {
+          const m = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.85, 0.72), isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ map: getTex('wood'), color: 0x9c6b3b, roughness: 0.82 }));
+          m.position.y = 0.92; if (!isGhost) { m.castShadow = true; m.receiveShadow = true; }
+          const sign = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.22, 0.06), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+          sign.position.set(0, 1.5, 0.37);
+          g.add(m, sign);
+        } else if (kind === 'bag') {
+          const m = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.18, 2.05), isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.9 }));
+          m.position.y = 0.09;
+          const pil = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.24, 0.45), isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.9 }));
+          pil.position.set(0, 0.14, -0.72);
+          g.add(m, pil);
+        } else if (kind === 'campfire') {
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.14, 6, 10), isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ map: getTex('stone'), roughness: 0.9 }));
+          ring.rotation.x = Math.PI / 2; ring.position.y = 0.12;
+          const fl = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.72, 7), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
+          fl.position.y = 0.42;
+          g.add(ring, fl);
+          if (!isGhost) {
+            const pt = new THREE.PointLight(0xff7b29, 1.8, 16);
+            pt.position.y = 0.85; g.add(pt);
+          }
+        } else if (kind === 'furnace') {
+          const b = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.78, 1.95, 10), isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ map: getTex('stone'), roughness: 0.9 }));
+          b.position.y = 0.98; if (!isGhost) b.castShadow = true;
+          const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.42, 0.12), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
+          mouth.position.set(0, 0.48, 0.68);
+          g.add(b, mouth);
+          if (!isGhost) {
+            const pt = new THREE.PointLight(0xff6b1a, 1.4, 12); pt.position.set(0, 0.6, 0.9); g.add(pt);
+          }
+        } else if (kind === 'box') {
+          const b = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.72, 0.85), isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ map: getTex('wood'), roughness: 0.85 }));
+          b.position.y = 0.36; if (!isGhost) { b.castShadow = true; b.receiveShadow = true; }
+          g.add(b);
+        }
+        g.userData.doorPivot = doorPivot;
+        return g;
+      }
+
+      function computePieceColliders(p) {
+        const S = GRID_STEP, H = 2.95, T = 0.30;
+        const ry = (p.rot || 0) * (Math.PI / 2);
+        const cols = [];
+        if (p.kind === 'foundation') {
+          cols.push({ minX: p.x - S/2, maxX: p.x + S/2, minY: p.y - 1.5, maxY: p.y + 0.22, minZ: p.z - S/2, maxZ: p.z + S/2, walkTop: true });
+        } else if (p.kind === 'floor') {
+          cols.push({ minX: p.x - S/2, maxX: p.x + S/2, minY: p.y + H - 0.12, maxY: p.y + H + 0.16, minZ: p.z - S/2, maxZ: p.z + S/2, walkTop: true });
+        } else if (p.kind === 'wall' || p.kind === 'window' || (p.kind === 'doorway' && !p.open)) {
+          // Local wall sits at (0, 0..H, -S/2+T/2), rotated by ry!
+          const sin = Math.sin(ry), cos = Math.cos(ry);
+          const off = -S / 2 + T / 2;
+          const wx = p.x + off * sin, wz = p.z + off * cos;
+          const horiz = Math.abs(cos) > 0.5;
+          const hx = horiz ? S / 2 : T / 2, hz = horiz ? T / 2 : S / 2;
+          cols.push({ minX: wx - hx, maxX: wx + hx, minY: p.y, maxY: p.y + H, minZ: wz - hz, maxZ: wz + hz });
+        } else if (p.kind === 'stairs') {
+          cols.push({ minX: p.x - S/2, maxX: p.x + S/2, minY: p.y, maxY: p.y + H, minZ: p.z - S/2, maxZ: p.z + S/2, isStairs: true, rot: p.rot || 0 });
+        } else if (p.kind === 'tc' || p.kind === 'furnace' || p.kind === 'box') {
+          cols.push({ minX: p.x - 0.65, maxX: p.x + 0.65, minY: p.y, maxY: p.y + 1.4, minZ: p.z - 0.65, maxZ: p.z + 0.65 });
+        }
+        return cols;
+      }
+
+      function upsertWorldPiece(data) {
+        if (!data || !data.id) return;
+        if (worldPieces[data.id]) {
+          buildsGroup.remove(worldPieces[data.id].mesh);
+        }
+        const mesh = makePieceGeometryGroup(data.kind, data.tier || 0, false, Boolean(data.open));
+        mesh.position.set(data.x, data.y, data.z);
+        mesh.rotation.y = (data.rot || 0) * (Math.PI / 2);
+        buildsGroup.add(mesh);
+        const rec = Object.assign({}, data, { mesh, doorPivot: mesh.userData.doorPivot });
+        rec.colliders = computePieceColliders(rec);
+        worldPieces[data.id] = rec;
+      }
+
+      function removeWorldPiece(id) {
+        const p = worldPieces[id];
+        if (!p) return;
+        buildsGroup.remove(p.mesh);
+        delete worldPieces[id];
+      }
+
+      function canAccessPiece(p) {
+        if (!p) return false;
+        if (p.ownerId === myId) return true;
+        if (state.teamId && p.teamId && p.teamId === state.teamId) return true;
+        return false;
+      }
+
+      function updateBuildGhost() {
+        while (ghostGroup.children.length) ghostGroup.remove(ghostGroup.children[0]);
+        ghostSnap = null;
+        const item = getCurItem();
+        const buildBar = document.getElementById('build-bar');
+        if (!item || (item.id !== 'plan' && item.cat !== 'deploy') || state.phase !== 'playing') {
+          buildBar.classList.add('hidden');
+          return;
+        }
+        const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+        const dist = item.id === 'plan' ? 4.8 : 3.4;
+        const tx = state.pos.x + fwd.x * dist;
+        const tz = state.pos.z + fwd.z * dist;
+
+        let kind, gx, gy, gz, rot = state.buildRot;
+        if (item.id === 'plan') {
+          const bp = BUILD_PIECES[state.buildIdx % BUILD_PIECES.length];
+          kind = bp.id;
+          gx = Math.round(tx / GRID_STEP) * GRID_STEP;
+          gz = Math.round(tz / GRID_STEP) * GRID_STEP;
+          // Snap Y to nearest existing foundation/floor if present, else terrain!
+          const under = Object.values(worldPieces).find((p) => (p.kind === 'foundation' || p.kind === 'floor') && Math.hypot(p.x - gx, p.z - gz) < 0.8);
+          gy = under ? (under.kind === 'floor' ? under.y + 2.95 : under.y + 0.22) : Math.max(WATER_Y + 0.35, getTerrainHeight(gx, gz) + 0.2);
+          buildBar.textContent = `📐 Стройка: ${bp.name} (${bp.costWood} 🪵) • ПКМ / R — сменить деталь • Q — поворот • ЛКМ — построить`;
+        } else {
+          kind = item.placeKind;
+          gx = tx; gz = tz;
+          gy = Math.max(WATER_Y + 0.2, getGroundAt(gx, gz, state.pos.y));
+          buildBar.textContent = `📦 Установка: ${item.name} • Q — поворот • ЛКМ — поставить`;
+        }
+        buildBar.classList.remove('hidden');
+
+        // Block building directly inside Radtown Monuments!
+        const blocked = MONUMENTS.some((m) => Math.hypot(gx - m.x, gz - m.z) < m.r + 3);
+        const m = makePieceGeometryGroup(kind, 0, true, false);
+        m.traverse((ch) => { if (ch.isMesh) ch.material = blocked ? ghostMatNo : ghostMatOk; });
+        m.position.set(gx, gy, gz);
+        m.rotation.y = rot * (Math.PI / 2);
+        ghostGroup.add(m);
+        ghostSnap = { kind, x: gx, y: gy, z: gz, rot, blocked };
+      }
+
+      // ==================== RESOURCE GATHERING, LOOT CRATES & CRAFTING ====================
+      function getAimedPiece(maxDist = 5.5) {
+        const o = camera.position;
+        const d = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+        let best = null, bestD = maxDist;
+        Object.values(worldPieces).forEach((p) => {
+          const cx = p.x, cy = p.y + (p.kind === 'foundation' ? 0.1 : 1.3), cz = p.z;
+          const vx = cx - o.x, vy = cy - o.y, vz = cz - o.z;
+          const proj = vx * d.x + vy * d.y + vz * d.z;
+          if (proj < 0.4 || proj > bestD) return;
+          const perp = Math.hypot(vx - d.x * proj, vy - d.y * proj, vz - d.z * proj);
+          if (perp < 1.85) { bestD = proj; best = p; }
+        });
+        return best;
+      }
+
+      function tryCraft(itemId) {
+        const it = ITEMS[itemId];
+        if (!it || !it.cost) return;
+        for (const [rk, rv] of Object.entries(it.cost)) {
+          if ((state.res[rk] || 0) < rv) { addToast(`Не хватает ресурсов!`, 'red'); return; }
+        }
+        for (const [rk, rv] of Object.entries(it.cost)) state.res[rk] -= rv;
+        sfx.craft();
+
+        if (it.instant === 'ammo') {
+          state.ammo += 30;
+          addToast('🔸 Скрафчено: +30 патронов!', 'green');
+        } else if (it.instant === 'heal30') {
+          state.hp = Math.min(100, state.hp + 30);
+          addToast('🩹 +30 здоровья!', 'green');
+        } else if (it.instant === 'heal65') {
+          state.hp = Math.min(100, state.hp + 65); state.rad = 0;
+          addToast('💉 Шприц: +65 HP и радиация снята!', 'green');
+        } else if (it.instant === 'food') {
+          state.hunger = Math.min(100, state.hunger + 50);
+          state.water = Math.min(100, state.water + 50);
+          addToast('🍖 +50 еды и +50 воды!', 'green');
+        } else if (it.instant === 'armor') {
+          state.armor = 100;
+          addToast('🛡️ Надета броня + защита от радиации!', 'green');
+        } else {
+          // Put into empty hotbar slot or replace current slot!
+          const empty = state.hotbar.findIndex((s) => !s);
+          const idx = empty >= 0 ? empty : state.curSlot;
+          state.hotbar[idx] = itemId;
+          state.curSlot = idx;
+          if (it.mag) state.ammo += it.mag * 2;
+          rebuildViewmodel();
+          addToast(`⚒️ Скрафчено: ${it.ico} ${it.name} (слот ${idx + 1})`, 'green');
+        }
+        updateHUD();
+        openCraftModal();
+      }
+
+      function openCraftModal() {
+        state.modalOpen = true;
+        if (document.pointerLockElement) document.exitPointerLock();
+        const cats = [
+          ['Инструменты и Строительство', ['hatchet','pickaxe','plan','hammer']],
+          ['Объекты для Базы', ['tc','bag','campfire','furnace','crate']],
+          ['Оружие и Рейды', ['bow','revolver','shotgun','smg','ak47','m4','bolt','c4raid']],
+          ['Патроны, Медицина и Броня', ['ammo','bandage','syringe','ration','armor']]
+        ];
+        const icoMap = { wood:'🪵', stone:'🪨', metal:'⚙️', sulfur:'💛', cloth:'🧵', scrap:'🔩' };
+        const resSummary = Object.entries(state.res).map(([k,v]) => `${icoMap[k]} ${v}`).join(' • ');
+
+        const html = cats.map(([title, ids]) => `
+          <div class="cat-title">${title}</div>
+          <div class="craft-grid">
+            ${ids.map((id) => {
+              const it = ITEMS[id];
+              const can = Object.entries(it.cost || {}).every(([k, v]) => (state.res[k] || 0) >= v);
+              const costStr = Object.entries(it.cost || {}).map(([k, v]) => `${icoMap[k]}${v}`).join(' ');
+              return `
+                <button type="button" class="craft-item" data-craft="${id}" ${can ? '' : 'disabled'}>
+                  <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <strong style="font-size:13px;">${it.ico} ${it.name}</strong>
+                    <span style="font-size:11px;color:${can ? '#4ade80' : '#f87171'};font-weight:850;">${costStr}</span>
+                  </div>
+                  <div style="font-size:11px;color:#9ca3af;">${it.desc || ''}</div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        `).join('');
+
+        showModal(`
+          <div class="m-head">
+            <div class="logo" style="font-size:22px;">⚒️ КРАФТ И ИНВЕНТАРЬ</div>
+            <div style="font-size:12px;font-weight:850;color:#fde68a;font-family:Consolas,monospace;">${resSummary}</div>
+          </div>
+          <div style="font-size:12px;color:#9ca3af;margin-bottom:6px;">
+            Слоты быстрого доступа: ${state.hotbar.map((id,i) => `<b>[${i+1}]</b> ${id ? ITEMS[id].ico + ITEMS[id].name : 'пусто'}`).join(' • ')}
+          </div>
+          ${html}
+          <button type="button" class="btn" style="width:100%;margin-top:14px;" id="close-craft">▶ Вернуться в игру</button>
+        `);
+        modalBox.querySelectorAll('[data-craft]').forEach((b) => { b.onclick = () => tryCraft(b.dataset.craft); });
+        document.getElementById('close-craft').onclick = () => closeModal();
+      }
+
+      // ==================== REMOTE 3D PLAYERS (REAL RIGGED .GLB SURVIVORS — ZERO BOTS!) ====================
+      function makePlayerNameSprite(text, isMate) {
+        const c = document.createElement('canvas'); c.width = 256; c.height = 54;
+        const g = c.getContext('2d');
+        g.fillStyle = isMate ? 'rgba(6, 40, 18, 0.84)' : 'rgba(14, 16, 20, 0.78)';
+        g.fillRect(6, 6, 244, 42);
+        g.strokeStyle = isMate ? '#4ade80' : '#f97316'; g.lineWidth = 3; g.strokeRect(6, 6, 244, 42);
+        g.fillStyle = isMate ? '#86efac' : '#f8fafc';
+        g.font = '850 22px Inter, Segoe UI, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(text.slice(0, 16), 128, 28);
+        const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: !isMate }));
+        sp.scale.set(2.3, 0.48, 1); sp.position.y = 2.22;
+        return sp;
+      }
+
+      function createRemoteMesh(rp) {
+        const root = new THREE.Group();
+        const isMate = Boolean(state.teamId && rp.teamId && state.teamId === rp.teamId);
+        const tagPrefix = rp.teamTag ? `[${rp.teamTag}] ` : '';
+        const label = makePlayerNameSprite(tagPrefix + rp.name, isMate);
+        root.add(label);
+
+        if (loadedModels[rp.skin]) {
+          const gltf = loadedModels[rp.skin];
+          const model = SkeletonUtils.clone(gltf.scene);
+          model.rotation.y = Math.PI;
+          model.scale.setScalar(0.95);
+          model.traverse((ch) => { if (ch.isMesh) { ch.castShadow = true; ch.receiveShadow = true; ch.frustumCulled = false; } });
+          const mixer = new THREE.AnimationMixer(model);
+          const clips = gltf.animations || [];
+          const findC = (ns) => {
+            for (const n of ns) { const f = clips.find((c) => c.name.toLowerCase().includes(n)); if (f) return f; }
+            return clips[0] || null;
+          };
+          const idleC = findC(['idle_lower', 'idle']);
+          const runC  = findC(['a_runn', 'run', 'walk']);
+          const actions = {
+            idle: idleC ? mixer.clipAction(idleC) : null,
+            run:  runC  ? mixer.clipAction(runC)  : null
+          };
+          if (actions.idle) actions.idle.play();
+          root.add(model);
+          rp.hasRealModel = true;
+          rp.mixer = mixer; rp.actions = actions; rp.curAnim = 'idle';
+        } else {
+          ensureModel(rp.skin);
+          const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.95, 6, 10), new THREE.MeshStandardMaterial({ color: isMate ? 0x16a34a : 0x7c4a26, roughness: 0.8 }));
+          body.position.y = 0.92; body.castShadow = true;
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), new THREE.MeshStandardMaterial({ color: 0xe0b18c, roughness: 0.7 }));
+          head.position.y = 1.68; head.castShadow = true;
+          root.add(body, head);
+          rp.hasRealModel = false;
+        }
+        rp.label = label;
+        rp.labelIsMate = isMate;
+        rp.mesh = root;
+        playersGroup.add(root);
+      }
+
+      function upgradeRemoteMesh(rp) {
+        if (rp.mesh) playersGroup.remove(rp.mesh);
+        createRemoteMesh(rp);
+        if (rp.mesh) rp.mesh.position.set(rp.x, rp.y, rp.z);
+      }
+
+      function removeRemotePlayer(id) {
+        const rp = remotePlayers[id];
+        if (!rp) return;
+        if (rp.mesh) playersGroup.remove(rp.mesh);
+        delete remotePlayers[id];
+      }
+
+      function refreshAllPlayerLabels() {
+        Object.values(remotePlayers).forEach((rp) => {
+          const isMate = Boolean(state.teamId && rp.teamId && state.teamId === rp.teamId);
+          if (rp.mesh && rp.label) {
+            rp.mesh.remove(rp.label);
+            const tagPrefix = rp.teamTag ? `[${rp.teamTag}] ` : '';
+            rp.label = makePlayerNameSprite(tagPrefix + rp.name, isMate);
+            rp.mesh.add(rp.label);
+            rp.labelIsMate = isMate;
+          }
+        });
+      }
+
+      // ==================== SINGLE GLOBAL ONLINE SERVER (MQTT, MAX 15 REAL PLAYERS, 0 BOTS!) ====================
+      let mqttClient = null;
+      let brokerIdx = 0;
+      let netConnected = false;
+      let presenceInt = null;
+      let posSyncAcc = 0;
+
+      function getOnlineCount() {
+        const now = Date.now();
+        let cnt = 0;
+        Object.entries(serverPresence).forEach(([id, p]) => {
+          if (now - p.lastSeen > 12500) {
+            delete serverPresence[id];
+            if (id !== myId) removeRemotePlayer(id);
+          } else cnt++;
+        });
+        return cnt;
+      }
+
+      function pub(sub, obj, retain = false) {
+        if (!mqttClient || !mqttClient.connected) return;
+        mqttClient.publish(`${SERVER_TOPIC}/${sub}`, obj === '' ? '' : JSON.stringify(obj), { retain });
+      }
+
+      function connectGlobalServer() {
+        if (!window.mqtt) return;
+        if (mqttClient) { try { mqttClient.end(true); } catch (e) {} }
+        const url = MQTT_BROKERS[brokerIdx % MQTT_BROKERS.length];
+        mqttClient = window.mqtt.connect(url, {
+          clientId: 'rust3d_' + myId,
+          connectTimeout: 7000,
+          reconnectPeriod: 4000,
+          clean: true,
+          will: { topic: `${SERVER_TOPIC}/presence/${myId}`, payload: '', qos: 0, retain: true }
+        });
+
+        mqttClient.on('connect', () => {
+          netConnected = true;
+          mqttClient.subscribe(`${SERVER_TOPIC}/presence/+`);
+          mqttClient.subscribe(`${SERVER_TOPIC}/pos`);
+          mqttClient.subscribe(`${SERVER_TOPIC}/shoot`);
+          mqttClient.subscribe(`${SERVER_TOPIC}/hit`);
+          mqttClient.subscribe(`${SERVER_TOPIC}/build/+`);
+          mqttClient.subscribe(`${SERVER_TOPIC}/door`);
+          mqttClient.subscribe(`${SERVER_TOPIC}/team/+`);
+          mqttClient.subscribe(`${SERVER_TOPIC}/invite`);
+          mqttClient.subscribe(`${SERVER_TOPIC}/bag/+`);
+          mqttClient.subscribe(`${SERVER_TOPIC}/chat`);
+          if (state.phase === 'menu') updateLobbyServerStatus();
+        });
+
+        mqttClient.on('error', () => { brokerIdx++; });
+
+        mqttClient.on('message', (topic, payload) => {
+          const raw = payload.toString('utf8');
+          const rel = topic.slice(SERVER_TOPIC.length + 1);
+          const parts = rel.split('/');
+          const ch = parts[0], subId = parts[1];
+
+          if (ch === 'presence') {
+            if (!raw) {
+              delete serverPresence[subId];
+              if (subId !== myId) removeRemotePlayer(subId);
+            } else {
+              try {
+                const msg = JSON.parse(raw);
+                if (msg && msg.id && Date.now() - (msg.ts || 0) < 15000) {
+                  serverPresence[msg.id] = { id: msg.id, name: msg.name, teamId: msg.teamId || null, teamTag: msg.teamTag || '', lastSeen: Date.now() };
+                }
+              } catch (e) {}
+            }
+            if (state.phase === 'menu') updateLobbyServerStatus();
+            return;
+          }
+
+          if (ch === 'build') {
+            if (!raw) { removeWorldPiece(subId); return; }
+            try { upsertWorldPiece(JSON.parse(raw)); } catch (e) {}
+            return;
+          }
+
+          if (ch === 'team') {
+            if (!raw) { delete teams[subId]; return; }
+            try {
+              const t = JSON.parse(raw);
+              if (t && t.id) {
+                teams[t.id] = t;
+                if (state.teamId === t.id && (!t.members || !t.members[myId])) {
+                  state.teamId = null;
+                  addToast('Вы были исключены из команды', 'red');
+                }
+                refreshAllPlayerLabels();
+              }
+            } catch (e) {}
+            return;
+          }
+
+          if (ch === 'bag') {
+            if (!raw) {
+              if (lootBags[subId]) { nodesGroup.remove(lootBags[subId].mesh); delete lootBags[subId]; }
+              return;
+            }
+            try {
+              const b = JSON.parse(raw);
+              if (!lootBags[subId] && b) {
+                const m = new THREE.Mesh(
+                  new THREE.BoxGeometry(0.72, 0.42, 0.56),
+                  new THREE.MeshStandardMaterial({ color: 0x7c4a26, roughness: 0.9 })
+                );
+                m.position.set(b.x, b.y + 0.22, b.z); m.castShadow = true;
+                nodesGroup.add(m);
+                lootBags[subId] = Object.assign({}, b, { mesh: m });
+              }
+            } catch (e) {}
+            return;
+          }
+
+          if (!raw) return;
+          let msg;
+          try { msg = JSON.parse(raw); } catch (e) { return; }
+
+          if (ch === 'pos' && msg.id && msg.id !== myId) {
+            let rp = remotePlayers[msg.id];
+            if (!rp) {
+              rp = {
+                id: msg.id, name: msg.name || 'Выживший', skin: msg.skin || 't_phoenix',
+                teamId: msg.teamId || null, teamTag: msg.teamTag || '',
+                x: msg.x, y: msg.y, z: msg.z, tx: msg.x, ty: msg.y, tz: msg.z,
+                yaw: msg.yaw || 0, tyaw: msg.yaw || 0, hp: msg.hp ?? 100, alive: msg.alive !== false,
+                weapon: msg.w || 'rock', moving: false, lastSeen: Date.now()
+              };
+              remotePlayers[msg.id] = rp;
+              createRemoteMesh(rp);
+            }
+            const tagChanged = rp.teamId !== (msg.teamId || null) || rp.teamTag !== (msg.teamTag || '');
+            rp.name = msg.name || rp.name;
+            rp.teamId = msg.teamId || null; rp.teamTag = msg.teamTag || '';
+            rp.tx = msg.x; rp.ty = msg.y; rp.tz = msg.z; rp.tyaw = msg.yaw || 0;
+            rp.hp = msg.hp ?? 100; rp.alive = msg.alive !== false;
+            rp.moving = Boolean(msg.mv); rp.lastSeen = Date.now();
+            if (rp.mesh) rp.mesh.visible = rp.alive;
+            if (tagChanged) refreshAllPlayerLabels();
+            serverPresence[msg.id] = { id: msg.id, name: rp.name, teamId: rp.teamId, teamTag: rp.teamTag, lastSeen: Date.now() };
+          } else if (ch === 'shoot' && msg.from !== myId) {
+            spawnTracer(msg.ox, msg.oy, msg.oz, msg.ex, msg.ey, msg.ez);
+            const d = Math.hypot(msg.ox - state.pos.x, msg.oz - state.pos.z);
+            sfx.shoot(msg.sfx, d);
+          } else if (ch === 'hit' && msg.victim === myId && state.phase === 'playing') {
+            takeLocalDamage(msg.dmg, msg.killerName || 'Игрок');
+          } else if (ch === 'door' && msg.id && worldPieces[msg.id]) {
+            const p = worldPieces[msg.id];
+            p.open = Boolean(msg.open);
+            if (p.doorPivot) p.doorPivot.rotation.y = p.open ? -Math.PI * 0.48 : 0;
+            p.colliders = computePieceColliders(p);
+          } else if (ch === 'invite' && msg.to === myId) {
+            state.pendingInvite = msg;
+            const b = document.getElementById('team-invite-banner');
+            document.getElementById('inv-text').textContent = `👥 ${msg.fromName} приглашает в команду [${msg.tag}] ${msg.teamName}!`;
+            b.classList.remove('hidden');
+            sfx.loot();
+          } else if (ch === 'chat' && msg.text) {
+            if (msg.teamId && msg.teamId !== state.teamId) return;
+            pushChat(msg.author || 'Игрок', msg.text, Boolean(msg.teamId));
+          }
+        });
+      }
+
+      function startPresenceHeartbeat() {
+        clearInterval(presenceInt);
+        const send = () => {
+          const myTeam = state.teamId ? teams[state.teamId] : null;
+          const payload = { id: myId, name: save.name, teamId: state.teamId, teamTag: myTeam ? myTeam.tag : '', ts: Date.now() };
+          serverPresence[myId] = Object.assign({ lastSeen: Date.now() }, payload);
+          pub(`presence/${myId}`, payload, true);
+        };
+        send();
+        presenceInt = setInterval(send, 2800);
+      }
+
+      window.addEventListener('beforeunload', () => {
+        if (mqttClient && mqttClient.connected) pub(`presence/${myId}`, '', true);
+      });
+
+      // ==================== INTERACTIVE OPEN-ABLE ISLAND MAP (M / G) ====================
+      let mapOpen = false;
+      function drawIslandMapCanvas() {
+        const cvs = document.getElementById('island-map-canvas');
+        if (!cvs) return;
+        const g = cvs.getContext('2d');
+        const S = cvs.width;
+        const toX = (x) => (x / ISLAND_SIZE + 0.5) * S;
+        const toY = (z) => (z / ISLAND_SIZE + 0.5) * S;
+
+        // 1. Render Terrain Heightmap (cached once onto an offscreen canvas!)
+        if (!drawIslandMapCanvas.baseCvs) {
+          const bc = document.createElement('canvas'); bc.width = S; bc.height = S;
+          const bg = bc.getContext('2d');
+          const img = bg.createImageData(S, S);
+          for (let py = 0; py < S; py++) {
+            for (let px = 0; px < S; px++) {
+              const wx = (px / S - 0.5) * ISLAND_SIZE;
+              const wz = (py / S - 0.5) * ISLAND_SIZE;
+              const h = getTerrainHeight(wx, wz);
+              const d = Math.hypot(wx, wz);
+              const onRoad = (Math.abs(d - 102) < 4.5 || ((Math.abs(wx) < 3.6 || Math.abs(wz) < 3.6) && d < 104)) && h > 1.2;
+              let r, gr, b;
+              if (h <= 0.05) { r = 14; gr = 74; b = 104; }
+              else if (h < 1.35) { r = 212; gr = 188; b = 132; }
+              else if (onRoad) { r = 148; gr = 122; b = 88; }
+              else if (h > 9.2) { r = 126; gr = 124; b = 116; }
+              else if (h > 6.0) { r = 64; gr = 102; b = 46; }
+              else { r = 82; gr = 126; b = 56; }
+              const idx = (py * S + px) * 4;
+              img.data[idx] = r; img.data[idx+1] = gr; img.data[idx+2] = b; img.data[idx+3] = 255;
+            }
+          }
+          bg.putImageData(img, 0, 0);
+          // Classic Rust A1-J10 tactical grid!
+          bg.strokeStyle = 'rgba(255,255,255,0.16)'; bg.lineWidth = 1;
+          bg.fillStyle = 'rgba(255,255,255,0.45)'; bg.font = 'bold 11px Consolas, monospace';
+          const letters = 'ABCDEFGHIJ';
+          for (let i = 0; i < 10; i++) {
+            const p = (i / 10) * S;
+            bg.beginPath(); bg.moveTo(p, 0); bg.lineTo(p, S); bg.moveTo(0, p); bg.lineTo(S, p); bg.stroke();
+            bg.fillText(letters[i], p + 5, 13);
+            bg.fillText(String(i + 1), 4, p + 15);
+          }
+          drawIslandMapCanvas.baseCvs = bc;
+        }
+        g.drawImage(drawIslandMapCanvas.baseCvs, 0, 0);
+
+        // 2. Draw all 6 Radtown Monuments (РТшки!)
+        MONUMENTS.forEach((m) => {
+          const mx = toX(m.x), my = toY(m.z);
+          g.fillStyle = 'rgba(249, 115, 22, 0.25)';
+          g.beginPath(); g.arc(mx, my, (m.r / ISLAND_SIZE) * S, 0, Math.PI * 2); g.fill();
+          g.strokeStyle = '#fb923c'; g.lineWidth = 1.8; g.stroke();
+          g.font = 'bold 13px Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+          g.fillStyle = '#0f172a'; g.fillText(`${m.ico} ${m.name}`, mx + 1, my + 1);
+          g.fillStyle = '#fef3c7'; g.fillText(`${m.ico} ${m.name}`, mx, my);
+        });
+
+        // 3. Draw Your Sleeping Bags & Tool Cupboards (TC)
+        Object.values(worldPieces).forEach((p) => {
+          if ((p.kind === 'bag' || p.kind === 'tc') && canAccessPiece(p)) {
+            const px = toX(p.x), py = toY(p.z);
+            g.fillStyle = p.kind === 'bag' ? '#38bdf8' : '#a855f7';
+            g.beginPath(); g.arc(px, py, 6, 0, Math.PI * 2); g.fill();
+            g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.stroke();
+            g.font = 'bold 10px sans-serif'; g.fillStyle = '#e0f2fe';
+            g.fillText(p.kind === 'bag' ? '🛏️ Спальник' : '🗄️ База', px, py - 11);
+          }
+        });
+
+        // 4. Draw Team Members (Green markers!)
+        if (state.teamId) {
+          Object.values(remotePlayers).forEach((rp) => {
+            if (!rp.alive || rp.teamId !== state.teamId) return;
+            const px = toX(rp.x), py = toY(rp.z);
+            g.fillStyle = '#22c55e';
+            g.beginPath(); g.arc(px, py, 6.5, 0, Math.PI * 2); g.fill();
+            g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke();
+            g.font = 'bold 11px sans-serif'; g.fillStyle = '#bbf7d0'; g.textAlign = 'center';
+            g.fillText(rp.name, px, py - 12);
+          });
+        }
+
+        // 5. Draw Local Player Arrow!
+        const lx = toX(state.pos.x), ly = toY(state.pos.z);
+        g.save();
+        g.translate(lx, ly);
+        g.rotate(-state.yaw);
+        g.fillStyle = '#facc15';
+        g.strokeStyle = '#0f172a'; g.lineWidth = 2;
+        g.beginPath(); g.moveTo(0, -10); g.lineTo(7, 8); g.lineTo(0, 4); g.lineTo(-7, 8); g.closePath();
+        g.fill(); g.stroke();
+        g.restore();
+      }
+
+      function openMapModal() {
+        state.modalOpen = true; mapOpen = true;
+        if (document.pointerLockElement) document.exitPointerLock();
+        const cnt = getOnlineCount();
+        const roster = Object.values(serverPresence).map((p) => {
+          const isMe = p.id === myId;
+          const isMate = Boolean(state.teamId && p.teamId === state.teamId);
+          return `<div class="player-row"><span style="color:${isMe ? '#fde047' : (isMate ? '#4ade80' : '#f1f5f9')};font-weight:800;">${p.teamTag ? `[${escapeHtml(p.teamTag)}] ` : ''}${escapeHtml(p.name)}${isMe ? ' (Вы)' : ''}</span><span style="font-size:10px;color:#4ade80;">●</span></div>`;
+        }).join('') || '<div style="color:#9ca3af;">Только вы на сервере</div>';
+
+        showModal(`
+          <div class="m-head">
+            <div class="logo" style="font-size:22px;">🗺️ КАРТА ОСТРОВА (M)</div>
+            <button type="button" class="btn sec sm" id="close-map">✕ Закрыть (M)</button>
+          </div>
+          <div class="map-layout">
+            <canvas id="island-map-canvas" width="560" height="560"></canvas>
+            <div class="map-side">
+              <div style="font-weight:900;color:#4ade80;margin-bottom:6px;">🟢 СЕРВЕР RU #1 (${cnt} / ${MAX_PLAYERS})</div>
+              <div style="font-size:11px;color:#9ca3af;margin-bottom:8px;">0 ботов • Только реальные игроки</div>
+              <div style="max-height:220px;overflow-y:auto;margin-bottom:10px;">${roster}</div>
+              <div style="font-weight:850;color:#fde68a;margin-bottom:4px;">Легенда карты:</div>
+              <div style="font-size:11px;color:#cbd5e1;line-height:1.6;">
+                ▲ Жёлтая стрелка — Вы<br/>
+                ● Зелёная точка — Тиммейты<br/>
+                ● Голубая/Фиолет. — Спальник / База<br/>
+                🟠 Оранжевые круги — 6 РТшек с лутом
+              </div>
+            </div>
+          </div>
+        `);
+        drawIslandMapCanvas();
+        document.getElementById('close-map').onclick = () => closeModal();
+      }
+
+      // ==================== TEAMS / CLANS SYSTEM (P) ====================
+      function openTeamModal() {
+        state.modalOpen = true;
+        if (document.pointerLockElement) document.exitPointerLock();
+        const myTeam = state.teamId ? teams[state.teamId] : null;
+        getOnlineCount();
+        const others = Object.values(serverPresence).filter((p) => p.id !== myId);
+
+        let bodyHtml = '';
+        if (!myTeam) {
+          bodyHtml = `
+            <div class="grid-2" style="margin-bottom:14px;">
+              <div style="background:rgba(10,13,18,0.85);border:1px solid var(--border);border-radius:11px;padding:12px;">
+                <div style="font-weight:900;color:#4ade80;margin-bottom:8px;">➕ Создать свою команду</div>
+                <input type="text" id="t-name" class="inp" maxlength="16" placeholder="Название команды..." style="margin-bottom:7px;" />
+                <input type="text" id="t-tag" class="inp" maxlength="4" placeholder="Тег (3-4 буквы, напр. WOLF)" style="margin-bottom:9px;text-transform:uppercase;" />
+                <button type="button" class="btn green" style="width:100%;" id="btn-create-team">Создать команду</button>
+              </div>
+              <div style="background:rgba(10,13,18,0.85);border:1px solid var(--border);border-radius:11px;padding:12px;">
+                <div style="font-weight:900;color:#38bdf8;margin-bottom:8px;">🔑 Вступить по коду команды</div>
+                <input type="text" id="t-code" class="inp" maxlength="4" placeholder="4-значный код..." style="margin-bottom:9px;text-align:center;letter-spacing:3px;" />
+                <button type="button" class="btn" style="width:100%;" id="btn-join-team">Войти в команду</button>
+              </div>
+            </div>
+          `;
+        } else {
+          const isLeader = myTeam.leaderId === myId;
+          const memRows = Object.entries(myTeam.members || {}).map(([mid, mname]) => `
+            <div class="player-row">
+              <span style="color:#86efac;font-weight:850;">${mid === myTeam.leaderId ? '👑 ' : '🟢 '}${escapeHtml(mname)} ${mid === myId ? '(Вы)' : ''}</span>
+              ${isLeader && mid !== myId ? `<button type="button" class="btn sec sm" data-kick="${mid}">Кик</button>` : ''}
+            </div>
+          `).join('');
+
+          const invRows = others.filter((o) => !(myTeam.members && myTeam.members[o.id])).map((o) => `
+            <div class="player-row">
+              <span>${escapeHtml(o.name)}</span>
+              <button type="button" class="btn green sm" data-inv="${o.id}">✉ Пригласить</button>
+            </div>
+          `).join('') || '<div style="font-size:12px;color:#9ca3af;padding:6px 0;">Нет других свободных игроков на сервере. Передайте другу код: <b>' + myTeam.code + '</b></div>';
+
+          bodyHtml = `
+            <div class="srv-card" style="margin-top:0;">
+              <div>
+                <div style="font-size:18px;font-weight:950;color:#4ade80;">[${escapeHtml(myTeam.tag)}] ${escapeHtml(myTeam.name)}</div>
+                <div style="font-size:12px;color:#cbd5e1;">Код приглашения: <b style="color:#fde047;font-size:15px;letter-spacing:2px;">${myTeam.code}</b> • Общие двери, шкафы и зелёные метки на карте!</div>
+              </div>
+              <button type="button" class="btn sec sm" id="btn-leave-team" style="color:#fca5a5;">Выйти из команды</button>
+            </div>
+            <div class="grid-2">
+              <div class="map-side"><div style="font-weight:900;color:#4ade80;margin-bottom:6px;">Состав команды</div>${memRows}</div>
+              <div class="map-side"><div style="font-weight:900;color:#38bdf8;margin-bottom:6px;">Пригласить игроков онлайн</div>${invRows}</div>
+            </div>
+          `;
+        }
+
+        showModal(`
+          <div class="m-head">
+            <div class="logo" style="font-size:22px;">👥 КОМАНДЫ / КЛАНЫ (P)</div>
+            <button type="button" class="btn sec sm" id="close-team">✕ Закрыть</button>
+          </div>
+          ${bodyHtml}
+        `);
+
+        document.getElementById('close-team').onclick = () => closeModal();
+        const crBtn = document.getElementById('btn-create-team');
+        if (crBtn) crBtn.onclick = () => {
+          const nm = (document.getElementById('t-name').value.trim() || 'Отряд ' + save.name).slice(0, 16);
+          const tg = (document.getElementById('t-tag').value.trim().toUpperCase() || 'RUST').slice(0, 4);
+          const tid = 'tm_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 4);
+          const code = String(1000 + Math.floor(Math.random() * 9000));
+          const teamObj = { id: tid, name: nm, tag: tg, code, leaderId: myId, members: { [myId]: save.name } };
+          teams[tid] = teamObj;
+          state.teamId = tid;
+          pub(`team/${tid}`, teamObj, true);
+          addToast(`👥 Команда [${tg}] ${nm} создана! Код: ${code}`, 'green');
+          refreshAllPlayerLabels();
+          openTeamModal();
+        };
+        const jnBtn = document.getElementById('btn-join-team');
+        if (jnBtn) jnBtn.onclick = () => {
+          const code = document.getElementById('t-code').value.trim();
+          const found = Object.values(teams).find((t) => t.code === code);
+          if (!found) { addToast('Команда с таким кодом не найдена!', 'red'); return; }
+          joinTeamById(found.id);
+          openTeamModal();
+        };
+        const lvBtn = document.getElementById('btn-leave-team');
+        if (lvBtn && myTeam) lvBtn.onclick = () => {
+          delete myTeam.members[myId];
+          state.teamId = null;
+          if (Object.keys(myTeam.members).length === 0) {
+            delete teams[myTeam.id];
+            pub(`team/${myTeam.id}`, '', true);
+          } else {
+            if (myTeam.leaderId === myId) myTeam.leaderId = Object.keys(myTeam.members)[0];
+            pub(`team/${myTeam.id}`, myTeam, true);
+          }
+          refreshAllPlayerLabels();
+          openTeamModal();
+        };
+        modalBox.querySelectorAll('[data-kick]').forEach((b) => {
+          b.onclick = () => {
+            if (!myTeam) return;
+            delete myTeam.members[b.dataset.kick];
+            pub(`team/${myTeam.id}`, myTeam, true);
+            openTeamModal();
+          };
+        });
+        modalBox.querySelectorAll('[data-inv]').forEach((b) => {
+          b.onclick = () => {
+            if (!myTeam) return;
+            pub('invite', { to: b.dataset.inv, teamId: myTeam.id, teamName: myTeam.name, tag: myTeam.tag, fromName: save.name });
+            addToast('✉ Приглашение отправлено!', 'green');
+          };
+        });
+      }
+
+      function joinTeamById(tid) {
+        const t = teams[tid];
+        if (!t) return;
+        t.members = t.members || {};
+        t.members[myId] = save.name;
+        state.teamId = tid;
+        pub(`team/${tid}`, t, true);
+        addToast(`👥 Вы вступили в команду [${t.tag}] ${t.name}!`, 'green');
+        refreshAllPlayerLabels();
+      }
+
+      document.getElementById('inv-accept').onclick = () => {
+        document.getElementById('team-invite-banner').classList.add('hidden');
+        if (state.pendingInvite) joinTeamById(state.pendingInvite.teamId);
+        state.pendingInvite = null;
+      };
+      document.getElementById('inv-decline').onclick = () => {
+        document.getElementById('team-invite-banner').classList.add('hidden');
+        state.pendingInvite = null;
+      };
+
+      // ==================== COMBAT, HARVEST, BUILDING PLACE, HAMMER UPGRADE & INTERACTION ====================
+      function spawnTracer(x1, y1, z1, x2, y2, z2) {
+        const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x1, y1, z1), new THREE.Vector3(x2, y2, z2)]);
+        const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.85 }));
+        fxGroup.add(l);
+        activeFx.push({ mesh: l, t: 0, dur: 0.08 });
+      }
+      function spawnHitSpark(x, y, z, color = 0xfbbf24) {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(0.14, 6, 6), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9 }));
+        m.position.set(x, y, z); fxGroup.add(m);
+        activeFx.push({ mesh: m, t: 0, dur: 0.18 });
+      }
+
+      function performPrimaryAction() {
+        if (state.phase !== 'playing' || state.modalOpen || state.chatOpen || state.fireCd > 0) return;
+        const item = getCurItem();
+        if (!item) return;
+
+        // 1. BUILDING PLAN / DEPLOYABLE PLACEMENT
+        if (item.id === 'plan' || item.cat === 'deploy') {
+          if (!ghostSnap) return;
+          if (ghostSnap.blocked) { addToast('❌ Нельзя строить прямо внутри РТшки!', 'red'); return; }
+          if (item.id === 'plan') {
+            const bp = BUILD_PIECES[state.buildIdx % BUILD_PIECES.length];
+            if (state.res.wood < bp.costWood) { addToast(`Нужно ${bp.costWood} 🪵 дерева!`, 'red'); return; }
+            state.res.wood -= bp.costWood;
+            const pid = 'b_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
+            const data = {
+              id: pid, kind: bp.id, x: +ghostSnap.x.toFixed(2), y: +ghostSnap.y.toFixed(2), z: +ghostSnap.z.toFixed(2),
+              rot: ghostSnap.rot, tier: 0, hp: BUILD_TIERS[0].hp, maxHp: BUILD_TIERS[0].hp,
+              ownerId: myId, teamId: state.teamId || null, open: false
+            };
+            upsertWorldPiece(data);
+            pub(`build/${pid}`, data, true);
+            sfx.buildPlace();
+            state.fireCd = 0.25;
+            updateHUD();
+          } else {
+            const pid = 'd_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
+            const data = {
+              id: pid, kind: item.placeKind, x: +ghostSnap.x.toFixed(2), y: +ghostSnap.y.toFixed(2), z: +ghostSnap.z.toFixed(2),
+              rot: ghostSnap.rot, tier: 1, hp: 300, maxHp: 300,
+              ownerId: myId, teamId: state.teamId || null, open: false
+            };
+            upsertWorldPiece(data);
+            pub(`build/${pid}`, data, true);
+            state.hotbar[state.curSlot] = null;
+            rebuildViewmodel();
+            sfx.buildPlace();
+            addToast(`✅ Установлено: ${item.name}!`, 'green');
+            state.fireCd = 0.35;
+            updateHUD();
+          }
+          return;
+        }
+
+        // 2. HAMMER UPGRADE & REPAIR
+        if (item.id === 'hammer') {
+          state.swingT = 1.0; state.fireCd = 0.4;
+          const target = getAimedPiece(5.5);
+          if (!target || ['tc','bag','campfire','furnace','box'].includes(target.kind)) {
+            addToast('Наведите киянку на стену/фундамент для улучшения', ''); return;
+          }
+          const curT = BUILD_TIERS[target.tier || 0];
+          if (target.hp < target.maxHp) {
+            target.hp = target.maxHp;
+            pub(`build/${target.id}`, cleanPieceForNet(target), true);
+            sfx.upgrade(); addToast('🔨 Отремонтировано!', 'green'); return;
+          }
+          if (!curT.upCost) { addToast('Уже максимальный уровень (Металл)!', ''); return; }
+          for (const [k, v] of Object.entries(curT.upCost)) {
+            if ((state.res[k] || 0) < v) { addToast(`Для улучшения нужно ${v} ${k === 'wood' ? '🪵' : (k === 'stone' ? '🪨' : '⚙️')}`, 'red'); return; }
+          }
+          for (const [k, v] of Object.entries(curT.upCost)) state.res[k] -= v;
+          const nt = BUILD_TIERS[(target.tier || 0) + 1];
+          target.tier = (target.tier || 0) + 1;
+          target.hp = nt.hp; target.maxHp = nt.hp;
+          const clean = cleanPieceForNet(target);
+          upsertWorldPiece(clean);
+          pub(`build/${target.id}`, clean, true);
+          sfx.upgrade();
+          addToast(`🔨 Улучшено до: ${nt.name} (${nt.hp} HP)!`, 'green');
+          updateHUD();
+          return;
+        }
+
+        // 3. WEAPONS, BOW, TOOLS & C4 RAIDING
+        if (item.mag && item.id !== 'bow') {
+          if (state.ammo <= 0) { addToast('Нет патронов! Скрафтите в Tab или найдите в РТшках', 'red'); state.fireCd = 0.35; return; }
+          state.ammo--;
+        }
+        state.fireCd = item.rate || 0.5;
+        state.swingT = 1.0;
+
+        const o = camera.position;
+        const pellets = item.pellets || 1;
+        const baseDir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+        const spread = (item.spread || 0) * (state.aiming ? 0.35 : 1.0);
+
+        if (item.id === 'bow') sfx.bow();
+        else if (item.id === 'c4raid') sfx.play('explode', 0.9);
+        else if (item.sfx) sfx.shoot(item.sfx, 0);
+
+        let hitSomething = false;
+        for (let pi = 0; pi < pellets; pi++) {
+          const d = baseDir.clone();
+          if (spread > 0) {
+            d.x += (Math.random() - 0.5) * spread * 2;
+            d.y += (Math.random() - 0.5) * spread * 2;
+            d.z += (Math.random() - 0.5) * spread * 2;
+            d.normalize();
+          }
+          const range = item.range || 3.5;
+
+          // Check Real Remote Players (PvP!)
+          let hitP = null, hitDist = range, isHead = false;
+          Object.values(remotePlayers).forEach((rp) => {
+            if (!rp.alive) return;
+            const vx = rp.x - o.x, vy = (rp.y + 1.1) - o.y, vz = rp.z - o.z;
+            const proj = vx * d.x + vy * d.y + vz * d.z;
+            if (proj < 0.3 || proj > hitDist) return;
+            const px = o.x + d.x * proj, py = o.y + d.y * proj, pz = o.z + d.z * proj;
+            if (Math.hypot(px - rp.x, pz - rp.z) < 0.52 && py >= rp.y && py <= rp.y + 1.98) {
+              hitDist = proj; hitP = rp; isHead = py >= rp.y + 1.48;
+            }
+          });
+
+          if (hitP) {
+            hitSomething = true;
+            const isMate = Boolean(state.teamId && hitP.teamId === state.teamId);
+            if (isMate) {
+              addToast('⚠️ Это ваш тиммейт!', '');
+            } else {
+              const dmg = Math.round((item.dmg || 20) * (isHead ? 1.8 : 1.0));
+              pub('hit', { victim: hitP.id, dmg, killerName: save.name });
+              sfx.play(isHead ? 'headshot' : 'hit', 0.85);
+              showHitmarker(isHead);
+              spawnHitSpark(o.x + d.x * hitDist, o.y + d.y * hitDist, o.z + d.z * hitDist, 0xdc2626);
+            }
+          }
+
+          // Check Harvestable Resource Nodes (Trees, Ores, Barrels) if melee or close!
+          if (!hitP && pi === 0) {
+            let bestNode = null, bestND = Math.min(range, item.melee ? 4.2 : 45);
+            for (const nd of resourceNodes) {
+              if (!nd.alive || nd.kind === 'hemp' || nd.kind === 'crate' || nd.kind === 'mil_crate') continue;
+              const cy = nd.y + (nd.kind === 'tree' ? 1.6 : 0.7);
+              const vx = nd.x - o.x, vy = cy - o.y, vz = nd.z - o.z;
+              const proj = vx * d.x + vy * d.y + vz * d.z;
+              if (proj < 0.2 || proj > bestND) continue;
+              const perp = Math.hypot(vx - d.x * proj, vy - d.y * proj, vz - d.z * proj);
+              if (perp < nd.r + 0.65) { bestND = proj; bestNode = nd; }
+            }
+            if (bestNode) {
+              hitSomething = true; hitDist = bestND;
+              harvestNode(bestNode, item);
+              spawnHitSpark(o.x + d.x * bestND, o.y + d.y * bestND, o.z + d.z * bestND, bestNode.kind === 'tree' ? 0xb48248 : 0xfacc15);
+            }
+          }
+
+          // Check Raiding Buildings (with C4 or guns/tools!)
+          if (!hitP && !hitSomething && pi === 0) {
+            const bp = getAimedPiece(item.id === 'c4raid' ? 6.5 : (item.melee ? 4.2 : 40));
+            if (bp && (item.id === 'c4raid' || !canAccessPiece(bp))) {
+              const rdmg = item.raidDmg || Math.max(6, Math.round((item.dmg || 15) * 0.45));
+              bp.hp -= rdmg;
+              hitSomething = true;
+              spawnHitSpark(bp.x, bp.y + 1.2, bp.z, item.id === 'c4raid' ? 0xf97316 : 0xfbbf24);
+              if (bp.hp <= 0) {
+                removeWorldPiece(bp.id);
+                pub(`build/${bp.id}`, '', true);
+                sfx.play('explode', 0.8);
+                addToast('💥 Постройка разрушена!', 'green');
+              } else {
+                pub(`build/${bp.id}`, cleanPieceForNet(bp), true);
+                addToast(`🔨 Урон по постройке: ${bp.hp}/${bp.maxHp} HP`, '');
+              }
+            }
+          }
+
+          if (!item.melee) {
+            const ex = o.x + d.x * hitDist, ey = o.y + d.y * hitDist, ez = o.z + d.z * hitDist;
+            spawnTracer(o.x + d.x * 0.7, o.y - 0.12, o.z + d.z * 0.7, ex, ey, ez);
+            if (pi === 0) pub('shoot', { from: myId, sfx: item.sfx || '', ox: +o.x.toFixed(1), oy: +o.y.toFixed(1), oz: +o.z.toFixed(1), ex: +ex.toFixed(1), ey: +ey.toFixed(1), ez: +ez.toFixed(1) });
+          }
+        }
+
+        if (item.consumable && hitSomething) {
+          state.hotbar[state.curSlot] = null;
+          rebuildViewmodel();
+        }
+        updateHUD();
+      }
+
+      function cleanPieceForNet(p) {
+        return { id: p.id, kind: p.kind, x: p.x, y: p.y, z: p.z, rot: p.rot, tier: p.tier, hp: p.hp, maxHp: p.maxHp, ownerId: p.ownerId, teamId: p.teamId, open: p.open };
+      }
+
+      function harvestNode(nd, item) {
+        if (nd.kind === 'tree') {
+          const gain = item.gatherW || 16;
+          state.res.wood += gain;
+          nd.hp -= 25;
+          sfx.chopWood();
+          addToast(`+${gain} 🪵 Дерево`);
+        } else if (nd.kind === 'stone_ore') {
+          const gain = item.gatherS || 14;
+          state.res.stone += gain;
+          nd.hp -= 25;
+          sfx.mineRock();
+          addToast(`+${gain} 🪨 Камень`);
+        } else if (nd.kind === 'metal_ore') {
+          const gain = Math.round((item.gatherS || 14) * 0.85);
+          state.res.metal += gain; state.res.stone += Math.round(gain * 0.4);
+          nd.hp -= 25;
+          sfx.mineRock();
+          addToast(`+${gain} ⚙️ Металл`);
+        } else if (nd.kind === 'sulfur_ore') {
+          const gain = Math.round((item.gatherS || 14) * 0.8);
+          state.res.sulfur += gain;
+          nd.hp -= 25;
+          sfx.mineRock();
+          addToast(`+${gain} 💛 Сера`);
+        } else if (nd.kind === 'barrel') {
+          nd.hp -= (item.dmg || 20);
+          sfx.smashBarrel();
+          if (nd.hp <= 0) {
+            const sc = 12 + Math.floor(Math.random() * 18);
+            const mt = 15 + Math.floor(Math.random() * 25);
+            const cl = 8 + Math.floor(Math.random() * 14);
+            state.res.scrap += sc; state.res.metal += mt; state.res.cloth += cl;
+            state.ammo += 6;
+            addToast(`🛢️ Бочка: +${sc} 🔩, +${mt} ⚙️, +${cl} 🧵, +6 патр.`, 'green');
+          }
+        }
+        if (nd.hp <= 0) {
+          nd.alive = false; nd.respawnT = 95;
+          if (nd.mesh) nd.mesh.visible = false;
+        }
+      }
+
+      function getNearestInteractable() {
+        // 1. Loot crates & Hemp bushes
+        let best = null, bestD = 3.6;
+        for (const nd of resourceNodes) {
+          if (!nd.alive) continue;
+          if (nd.kind !== 'hemp' && nd.kind !== 'crate' && nd.kind !== 'mil_crate') continue;
+          const d = Math.hypot(nd.x - state.pos.x, nd.z - state.pos.z);
+          if (d < bestD && Math.abs(nd.y - state.pos.y) < 3.0) { bestD = d; best = { type: 'node', obj: nd }; }
+        }
+        // 2. Dropped PvP Loot Bags
+        Object.values(lootBags).forEach((b) => {
+          const d = Math.hypot(b.x - state.pos.x, b.z - state.pos.z);
+          if (d < bestD) { bestD = d; best = { type: 'bag', obj: b }; }
+        });
+        // 3. Doors & Furnaces & Campfires
+        Object.values(worldPieces).forEach((p) => {
+          if (p.kind !== 'doorway' && p.kind !== 'furnace') return;
+          const d = Math.hypot(p.x - state.pos.x, p.z - state.pos.z);
+          if (d < 3.8 && Math.abs(p.y - state.pos.y) < 2.8) { bestD = d; best = { type: 'piece', obj: p }; }
+        });
+        return best;
+      }
+
+      function interactNearest() {
+        const it = getNearestInteractable();
+        if (!it) return;
+        if (it.type === 'node') {
+          const nd = it.obj;
+          nd.alive = false; nd.respawnT = 110;
+          if (nd.mesh) nd.mesh.visible = false;
+          sfx.loot();
+          if (nd.kind === 'hemp') {
+            state.res.cloth += 20; state.hunger = Math.min(100, state.hunger + 12);
+            addToast('🌿 Собрано: +20 🧵 Ткань, +12 🍖', 'green');
+          } else if (nd.kind === 'crate') {
+            const sc = 25 + Math.floor(Math.random() * 35);
+            const mt = 40 + Math.floor(Math.random() * 45);
+            state.res.scrap += sc; state.res.metal += mt; state.res.cloth += 20; state.ammo += 12;
+            addToast(`📦 Ящик РТ: +${sc} 🔩, +${mt} ⚙️, +12 патр.!`, 'green');
+          } else if (nd.kind === 'mil_crate') {
+            const sc = 60 + Math.floor(Math.random() * 65);
+            const mt = 90 + Math.floor(Math.random() * 80);
+            const sf = 55 + Math.floor(Math.random() * 55);
+            state.res.scrap += sc; state.res.metal += mt; state.res.sulfur += sf; state.ammo += 24;
+            const guns = ['revolver', 'shotgun', 'smg', 'ak47'];
+            const bonusGun = guns[Math.floor(Math.random() * guns.length)];
+            const empty = state.hotbar.findIndex((s) => !s);
+            let gTxt = '';
+            if (empty >= 0 && !state.hotbar.includes(bonusGun)) {
+              state.hotbar[empty] = bonusGun;
+              gTxt = ` + ${ITEMS[bonusGun].ico} ${ITEMS[bonusGun].name}!`;
+            }
+            addToast(`🎖️ ВОЕННЫЙ ЯЩИК: +${sc} 🔩, +${mt} ⚙️, +${sf} 💛${gTxt}`, 'green');
+          }
+          updateHUD();
+        } else if (it.type === 'bag') {
+          const b = it.obj;
+          Object.entries(b.res || {}).forEach(([k, v]) => { state.res[k] = (state.res[k] || 0) + v; });
+          state.ammo += (b.ammo || 0);
+          sfx.loot();
+          pub(`bag/${b.id}`, '', true);
+          addToast(`🎒 Обыскан мешок ${b.ownerName}: забраны ресурсы!`, 'green');
+          updateHUD();
+        } else if (it.type === 'piece') {
+          const p = it.obj;
+          if (p.kind === 'doorway') {
+            if (!canAccessPiece(p)) { addToast('🔒 Дверь заперта кодовым замком (только владелец/команда)!', 'red'); return; }
+            p.open = !p.open;
+            if (p.doorPivot) p.doorPivot.rotation.y = p.open ? -Math.PI * 0.48 : 0;
+            p.colliders = computePieceColliders(p);
+            pub('door', { id: p.id, open: p.open });
+            pub(`build/${p.id}`, cleanPieceForNet(p), true);
+            sfx.door();
+          } else if (p.kind === 'furnace') {
+            if (state.res.wood < 25) { addToast('Для печи нужно 25 🪵 дерева!', 'red'); return; }
+            state.res.wood -= 25; state.res.metal += 35; state.res.sulfur += 20;
+            sfx.craft();
+            addToast('🔥 Печь: переплавлено +35 ⚙️ и +20 💛!', 'green');
+            updateHUD();
+          }
+        }
+      }
+
+      // ==================== DAMAGE, DEATH, LOOT BAG DROP & SLEEPING BAG RESPAWN ====================
+      function takeLocalDamage(dmg, sourceName) {
+        if (state.phase !== 'playing') return;
+        const absorbed = Math.min(state.armor, Math.round(dmg * 0.45));
+        state.armor = Math.max(0, state.armor - absorbed);
+        state.hp = Math.max(0, state.hp - (dmg - absorbed));
+        const fl = document.getElementById('damage-flash');
+        fl.style.opacity = '1'; setTimeout(() => { fl.style.opacity = '0'; }, 220);
+        sfx.play('hit', 0.7);
+        if (state.hp <= 0) {
+          state.phase = 'dead'; state.modalOpen = true;
+          if (document.pointerLockElement) document.exitPointerLock();
+          sfx.play('death', 0.85);
+          // Drop half of resources in a PvP Loot Bag on the server!
+          const dropRes = {};
+          Object.keys(state.res).forEach((k) => {
+            const half = Math.floor(state.res[k] * 0.5);
+            dropRes[k] = half; state.res[k] -= half;
+          });
+          const bid = 'bag_' + Date.now().toString(36);
+          pub(`bag/${bid}`, { id: bid, ownerName: save.name, x: +state.pos.x.toFixed(1), y: +state.pos.y.toFixed(1), z: +state.pos.z.toFixed(1), res: dropRes, ammo: Math.floor(state.ammo * 0.5) }, true);
+          state.ammo = Math.floor(state.ammo * 0.5);
+          showDeathModal(sourceName);
+        }
+        updateHUD();
+      }
+
+      function spawnAtIsland(bagPiece = null) {
+        if (bagPiece) {
+          state.pos.set(bagPiece.x, bagPiece.y + 0.5, bagPiece.z);
+        } else {
+          const ang = Math.random() * Math.PI * 2;
+          const r = 148;
+          const sx = Math.cos(ang) * r, sz = Math.sin(ang) * r;
+          state.pos.set(sx, Math.max(1.2, getTerrainHeight(sx, sz) + 0.4), sz);
+          state.yaw = Math.atan2(sx, sz);
+        }
+        state.vel.set(0, 0, 0);
+        state.hp = 100; state.hunger = 100; state.water = 100; state.rad = 0;
+        state.phase = 'playing'; state.modalOpen = false;
+        overlay.classList.add('hidden');
+        hud.classList.remove('hidden');
+        rebuildViewmodel();
+        updateHUD();
+        requestPointer();
+      }
+
+      function showDeathModal(killerName) {
+        const myBag = Object.values(worldPieces).find((p) => p.kind === 'bag' && canAccessPiece(p));
+        showModal(`
+          <div class="logo" style="font-size:26px;">💀 ВЫ ПОГИБЛИ</div>
+          <div style="color:#fca5a5;margin:8px 0 14px;font-weight:750;">Причина смерти: ${escapeHtml(killerName)} • Половина ресурсов осталась в мешке на месте смерти.</div>
+          ${myBag ? `<button type="button" class="btn green" style="width:100%;margin-bottom:8px;" id="resp-bag">🛏️ Возродиться на Спальнике</button>` : ''}
+          <button type="button" class="btn" style="width:100%;" id="resp-beach">🏖️ Возродиться на пляже</button>
+        `, true);
+        const rb = document.getElementById('resp-bag');
+        if (rb && myBag) rb.onclick = () => spawnAtIsland(myBag);
+        document.getElementById('resp-beach').onclick = () => spawnAtIsland(null);
+      }
+
+      // ==================== PHYSICS & COLLISIONS (TERRAIN + MONUMENTS + FOUNDATIONS + STAIRS!) ====================
+      function getGroundAt(x, z, curY) {
+        let gY = getTerrainHeight(x, z);
+        Object.values(worldPieces).forEach((p) => {
+          (p.colliders || []).forEach((c) => {
+            if (x < c.minX - 0.25 || x > c.maxX + 0.25 || z < c.minZ - 0.25 || z > c.maxZ + 0.25) return;
+            if (c.walkTop && curY >= c.maxY - 0.65) {
+              gY = Math.max(gY, c.maxY);
+            } else if (c.isStairs) {
+              // Smooth ramp height along stair direction!
+              const lx = x - p.x, lz = z - p.z;
+              const ry = (c.rot || 0) * (Math.PI / 2);
+              const localZ = -lx * Math.sin(ry) + lz * Math.cos(ry);
+              const frac = Math.max(0, Math.min(1, (GRID_STEP / 2 - localZ) / GRID_STEP));
+              const sy = p.y + frac * 2.95;
+              if (curY >= sy - 0.9) gY = Math.max(gY, sy);
+            }
+          });
+        });
+        return gY;
+      }
+
+      function resolveWorldCollisions(pos, radius = 0.44) {
+        const testBox = (b) => {
+          if (b.walkTop || b.isStairs) return;
+          if (pos.y >= b.maxY - 0.15 || pos.y + 1.75 <= b.minY) return;
+          const cx = Math.max(b.minX, Math.min(pos.x, b.maxX));
+          const cz = Math.max(b.minZ, Math.min(pos.z, b.maxZ));
+          const dx = pos.x - cx, dz = pos.z - cz;
+          const dSq = dx * dx + dz * dz;
+          if (dSq < radius * radius) {
+            const d = Math.sqrt(dSq);
+            if (d > 0.0001) { pos.x += (dx / d) * (radius - d); pos.z += (dz / d) * (radius - d); }
+            else pos.x += radius;
+          }
+        };
+        worldColliders.forEach(testBox);
+        Object.values(worldPieces).forEach((p) => (p.colliders || []).forEach(testBox));
+        const maxR = 186;
+        const dd = Math.hypot(pos.x, pos.z);
+        if (dd > maxR) { pos.x = (pos.x / dd) * maxR; pos.z = (pos.z / dd) * maxR; }
+      }
+
+      // ==================== UI HELPERS, SERVER MENU & PAUSE ====================
+      const hud = document.getElementById('hud');
+      const overlay = document.getElementById('overlay');
+      const modalBox = document.getElementById('modal-box');
+      const chatLog = document.getElementById('chat-log');
+      const chatInput = document.getElementById('chat-input');
+      const hitmarker = document.getElementById('hitmarker');
+
+      function escapeHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+      function showHitmarker(head) {
+        hitmarker.classList.toggle('head', head);
+        hitmarker.classList.add('show');
+        setTimeout(() => hitmarker.classList.remove('show'), 140);
+      }
+      function pushChat(author, text, isTeam = false) {
+        const el = document.createElement('div');
+        el.className = 'chat-msg' + (isTeam ? ' team' : '');
+        el.innerHTML = `<b style="color:${isTeam ? '#4ade80' : '#f97316'}">${isTeam ? '[КОМАНДА] ' : ''}${escapeHtml(author)}:</b> ${escapeHtml(text)}`;
+        chatLog.appendChild(el);
+        while (chatLog.children.length > 7) chatLog.firstChild.remove();
+      }
+      function showModal(html, narrow = false) {
+        modalBox.className = 'modal' + (narrow ? ' narrow' : '');
+        modalBox.innerHTML = html;
+        overlay.classList.remove('hidden');
+      }
+      function closeModal() {
+        state.modalOpen = false; mapOpen = false;
+        overlay.classList.add('hidden');
+        requestPointer();
+      }
+
+      function updateLobbyServerStatus() {
+        const card = document.getElementById('srv-status-card');
+        const pill = document.getElementById('srv-status-txt');
+        const joinBtn = document.getElementById('btn-join-srv');
+        if (!card || !pill || !joinBtn) return;
+        const cnt = getOnlineCount();
+        const full = cnt >= MAX_PLAYERS && !serverPresence[myId];
+        card.classList.toggle('full', full);
+        pill.innerHTML = netConnected
+          ? (full ? `🔴 Сервер переполнен (${cnt} / ${MAX_PLAYERS})` : `🟢 Онлайн: ${cnt} / ${MAX_PLAYERS} реальных игроков (0 ботов)`)
+          : '⏳ Подключение к единому серверу…';
+        joinBtn.disabled = full;
+        joinBtn.textContent = full ? `🔴 СЕРВЕР ПОЛОН (${cnt} / ${MAX_PLAYERS})` : '▶ ВОЙТИ НА СЕРВЕР RU #1';
+      }
+
+      function showMainMenu() {
+        state.phase = 'menu'; state.modalOpen = true;
+        hud.classList.add('hidden');
+        if (document.pointerLockElement) document.exitPointerLock();
+        document.body.classList.toggle('touch-ui', isTouchOn());
+
+        showModal(`
+          <div class="m-head">
+            <div>
+              <div class="logo">RUST ISLAND 3D</div>
+              <div style="font-size:12px;color:#cbd5e1;font-weight:750;">Выживание • 6 РТшек • Крафт • Строительство • Команды • Карта (M)</div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn sec sm" id="m-gfx">⚡ Графика: ${activeGfx.name}</button>
+              <button type="button" class="btn sec sm" id="m-touch">${isTouchOn() ? '📱 Тач: ВКЛ' : '💻 ПК-упр.'}</button>
+              <a class="btn sec sm" href="../../index.html" style="text-decoration:none;">← На сайт</a>
+            </div>
+          </div>
+
+          <div class="srv-card" id="srv-status-card">
+            <div>
+              <div style="font-size:16px;font-weight:950;color:#fff;">🌍 ЕДИНЫЙ СЕРВЕР: RU #1 • SOLYRKA RUST ISLAND</div>
+              <div id="srv-status-txt" style="font-size:12.5px;color:#4ade80;font-weight:800;margin-top:3px;">⏳ Подключение к серверу…</div>
+            </div>
+            <div style="font-size:11.5px;color:#fde68a;font-weight:850;background:rgba(249,115,22,0.16);border:1px solid rgba(249,115,22,0.45);padding:5px 10px;border-radius:99px;">
+              Макс. 15 игроков • 0 ботов
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin-bottom:12px;">
+            <div>
+              <div style="font-size:11px;font-weight:850;color:#9ca3af;text-transform:uppercase;margin-bottom:5px;">Ваш никнейм:</div>
+              <input type="text" id="m-nick" class="inp" maxlength="14" value="${escapeHtml(save.name)}" />
+            </div>
+            <div>
+              <div style="font-size:11px;font-weight:850;color:#9ca3af;text-transform:uppercase;margin-bottom:5px;">3D-модель выжившего:</div>
+              <div class="grid-4">
+                ${SURVIVOR_SKINS.map((s) => `<button type="button" class="skin-btn ${save.skin === s.id ? 'active' : ''}" data-skin="${s.id}">${s.name}</button>`).join('')}
+              </div>
+            </div>
+          </div>
+
+          <button type="button" class="btn" style="width:100%;font-size:16px;padding:13px;" id="btn-join-srv">▶ ВОЙТИ НА СЕРВЕР RU #1</button>
+          <div style="font-size:11.5px;color:#9ca3af;margin-top:12px;line-height:1.55;">
+            <b>Как играть:</b> рубите деревья и добывайте руду камнем, открывайте <b>Tab / C</b> для крафта инструментов, оружия и объектов базы, стройте дом с <b>Планом постройки</b> и улучшайте <b>Киянкой</b> (Солома → Дерево → Камень → Металл), лутайте <b>6 РТшек</b>, создавайте <b>Команды (P)</b> и открывайте <b>Карту (M)</b>! Все постройки сохраняются на общем сервере!
+          </div>
+        `);
+
+        updateLobbyServerStatus();
+        document.getElementById('m-gfx').onclick = () => {
+          const order = ['high', 'medium', 'low'];
+          save.gfx = order[(order.indexOf(activeGfx.id) + 1) % order.length];
+          activeGfx = GFX_PRESETS[save.gfx]; persistSave();
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, activeGfx.dpr));
+          camera.far = activeGfx.far; camera.updateProjectionMatrix();
+          showMainMenu();
+        };
+        document.getElementById('m-touch').onclick = () => {
+          save.touch = isTouchOn() ? 'off' : 'on'; persistSave();
+          document.body.classList.toggle('touch-ui', isTouchOn());
+          showMainMenu();
+        };
+        modalBox.querySelectorAll('[data-skin]').forEach((b) => {
+          b.onclick = () => {
+            save.skin = b.dataset.skin; persistSave();
+            modalBox.querySelectorAll('[data-skin]').forEach((x) => x.classList.toggle('active', x === b));
+          };
+        });
+        document.getElementById('btn-join-srv').onclick = () => {
+          const nm = document.getElementById('m-nick').value.trim();
+          if (nm) { save.name = nm.slice(0, 14); persistSave(); }
+          const cnt = getOnlineCount();
+          if (cnt >= MAX_PLAYERS && !serverPresence[myId]) { updateLobbyServerStatus(); return; }
+          sfx.init();
+          startPresenceHeartbeat();
+          spawnAtIsland(null);
+          pushChat('Сервер', `Добро пожаловать на RU #1 (${getOnlineCount()}/${MAX_PLAYERS} игроков, 0 ботов)!`, false);
+        };
+      }
+
+      function showPauseModal() {
+        state.modalOpen = true;
+        if (document.pointerLockElement) document.exitPointerLock();
+        showModal(`
+          <div class="logo" style="font-size:24px;margin-bottom:8px;">ПАУЗА • RU #1</div>
+          <button type="button" class="btn green" style="width:100%;" id="p-res">▶ Вернуться на остров</button>
+          <button type="button" class="btn" style="width:100%;margin-top:8px;" id="p-map">🗺️ Открыть карту (M)</button>
+          <button type="button" class="btn sec" style="width:100%;margin-top:8px;" id="p-craft">⚒️ Крафт и инвентарь (Tab)</button>
+          <button type="button" class="btn sec" style="width:100%;margin-top:8px;" id="p-team">👥 Команда / Клан (P)</button>
+          <button type="button" class="btn sec" style="width:100%;margin-top:8px;" id="p-touch">${isTouchOn() ? '📱 Тач-управление: ВКЛ' : '💻 ПК-управление'}</button>
+          <button type="button" class="btn sec" style="width:100%;margin-top:8px;" id="p-snd">${sfx.on ? '🔊 Звук: ВКЛ' : '🔇 Звук: ВЫКЛ'}</button>
+          <button type="button" class="btn sec" style="width:100%;margin-top:8px;color:#fca5a5;" id="p-exit">🏠 Выйти с сервера</button>
+        `, true);
+        document.getElementById('p-res').onclick = () => closeModal();
+        document.getElementById('p-map').onclick = () => openMapModal();
+        document.getElementById('p-craft').onclick = () => openCraftModal();
+        document.getElementById('p-team').onclick = () => openTeamModal();
+        document.getElementById('p-touch').onclick = () => {
+          save.touch = isTouchOn() ? 'off' : 'on'; persistSave();
+          document.body.classList.toggle('touch-ui', isTouchOn());
+          showPauseModal();
+        };
+        document.getElementById('p-snd').onclick = () => { sfx.on = !sfx.on; showPauseModal(); };
+        document.getElementById('p-exit').onclick = () => {
+          clearInterval(presenceInt);
+          pub(`presence/${myId}`, '', true);
+          delete serverPresence[myId];
+          showMainMenu();
+        };
+      }
+
+      let lastHbHtml = '';
+      function updateHUD() {
+        document.getElementById('r-wood').textContent = state.res.wood;
+        document.getElementById('r-stone').textContent = state.res.stone;
+        document.getElementById('r-metal').textContent = state.res.metal;
+        document.getElementById('r-sulfur').textContent = state.res.sulfur;
+        document.getElementById('r-cloth').textContent = state.res.cloth;
+        document.getElementById('r-scrap').textContent = state.res.scrap;
+
+        document.getElementById('v-hp').style.width = `${Math.max(0, state.hp)}%`;
+        document.getElementById('v-hp-t').textContent = Math.round(state.hp);
+        document.getElementById('v-ar').style.width = `${Math.max(0, state.armor)}%`;
+        document.getElementById('v-ar-t').textContent = Math.round(state.armor);
+        document.getElementById('v-hg').style.width = `${Math.max(0, state.hunger)}%`;
+        document.getElementById('v-hg-t').textContent = Math.round(state.hunger);
+        document.getElementById('v-wt').style.width = `${Math.max(0, state.water)}%`;
+        document.getElementById('v-wt-t').textContent = Math.round(state.water);
+
+        const hbHtml = state.hotbar.map((id, i) => {
+          const it = id ? ITEMS[id] : null;
+          const ammoTag = it && it.mag && it.id !== 'bow' ? `<span class="hb-ammo">${state.ammo}</span>` : '';
+          return `<button type="button" class="hb-slot ${state.curSlot === i ? 'active' : ''}" data-hb="${i}"><span class="hb-num">${i + 1}</span><span class="hb-ico">${it ? it.ico : ''}</span><span class="hb-name">${it ? it.name : ''}</span>${ammoTag}</button>`;
+        }).join('');
+        if (lastHbHtml !== hbHtml) {
+          lastHbHtml = hbHtml;
+          const hb = document.getElementById('hotbar');
+          hb.innerHTML = hbHtml;
+          hb.querySelectorAll('[data-hb]').forEach((b) => {
+            b.addEventListener('pointerdown', (ev) => {
+              ev.stopPropagation(); sfx.init();
+              state.curSlot = Number(b.dataset.hb);
+              state.aiming = false;
+              rebuildViewmodel(); updateHUD();
+            });
+          });
+        }
+      }
+
+      // ==================== PC + MOBILE MULTI-TOUCH INPUT ====================
+      const keys = {};
+      let mouseDown = false;
+      const touchIn = { mx: 0, my: 0, firing: false, joyId: null, jx: 0, jy: 0, lookId: null, lx: 0, ly: 0, fireId: null, fx: 0, fy: 0 };
+
+      function requestPointer() {
+        if (isTouchOn()) return;
+        if (state.phase === 'playing' && !state.modalOpen && !state.chatOpen) renderer.domElement.requestPointerLock?.();
+      }
+      document.addEventListener('pointerlockchange', () => {
+        state.pointerLocked = document.pointerLockElement === renderer.domElement;
+        if (isTouchOn()) return;
+        if (!state.pointerLocked && state.phase === 'playing' && !state.modalOpen && !state.chatOpen) showPauseModal();
+      });
+
+      renderer.domElement.addEventListener('mousedown', (e) => {
+        if (state.phase !== 'playing' || state.modalOpen || state.chatOpen) return;
+        sfx.init();
+        if (!state.pointerLocked && !isTouchOn()) { requestPointer(); return; }
+        if (e.button === 0) { mouseDown = true; performPrimaryAction(); }
+        else if (e.button === 2) {
+          const it = getCurItem();
+          if (it && it.id === 'plan') {
+            state.buildIdx = (state.buildIdx + 1) % BUILD_PIECES.length;
+            sfx.buildPlace();
+          } else if (it && !it.melee && it.cat === 'weapon') {
+            state.aiming = !state.aiming;
+          }
+        }
+      });
+      window.addEventListener('mouseup', (e) => { if (e.button === 0) mouseDown = false; });
+      window.addEventListener('contextmenu', (e) => e.preventDefault());
+      window.addEventListener('wheel', (e) => {
+        if (state.phase !== 'playing' || state.modalOpen) return;
+        const it = getCurItem();
+        if (it && it.id === 'plan') {
+          state.buildIdx = (state.buildIdx + (e.deltaY > 0 ? 1 : BUILD_PIECES.length - 1)) % BUILD_PIECES.length;
+        } else {
+          state.curSlot = (state.curSlot + (e.deltaY > 0 ? 1 : 5)) % 6;
+          state.aiming = false; rebuildViewmodel(); updateHUD();
+        }
+      });
+
+      document.addEventListener('mousemove', (e) => {
+        if (!state.pointerLocked) return;
+        const sens = state.aiming ? 0.0011 : 0.0022;
+        state.yaw -= e.movementX * sens;
+        state.pitch = Math.max(-1.45, Math.min(1.45, state.pitch - e.movementY * sens));
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (state.chatOpen) {
+          if (e.code === 'Escape') { state.chatOpen = false; chatInput.classList.add('hidden'); chatInput.blur(); requestPointer(); }
+          else if (e.code === 'Enter') {
+            const raw = chatInput.value.trim();
+            if (raw) {
+              const isT = raw.startsWith('/t ') && state.teamId;
+              const txt = isT ? raw.slice(3).trim() : raw;
+              if (txt) {
+                const tag = state.teamId && teams[state.teamId] ? `[${teams[state.teamId].tag}] ` : '';
+                pub('chat', { author: tag + save.name, text: txt, teamId: isT ? state.teamId : null });
+              }
+            }
+            chatInput.value = ''; state.chatOpen = false; chatInput.classList.add('hidden'); chatInput.blur(); requestPointer();
+          }
+          return;
+        }
+        keys[e.code] = true;
+        if (state.phase !== 'playing') return;
+
+        if (e.code === 'Tab' || e.code === 'KeyC') {
+          e.preventDefault();
+          if (state.modalOpen) closeModal(); else openCraftModal();
+        } else if (e.code === 'KeyM' || e.code === 'KeyG') {
+          e.preventDefault();
+          if (mapOpen) closeModal(); else openMapModal();
+        } else if (e.code === 'KeyP') {
+          e.preventDefault();
+          if (state.modalOpen) closeModal(); else openTeamModal();
+        } else if (e.code === 'Enter' && !state.modalOpen) {
+          e.preventDefault(); state.chatOpen = true;
+          if (document.pointerLockElement) document.exitPointerLock();
+          chatInput.classList.remove('hidden'); chatInput.focus();
+        } else if (e.code === 'Escape' && state.modalOpen) {
+          closeModal();
+        } else if (!state.modalOpen) {
+          if (e.code >= 'Digit1' && e.code <= 'Digit6') {
+            state.curSlot = Number(e.code.slice(5)) - 1;
+            state.aiming = false; rebuildViewmodel(); updateHUD();
+          } else if (e.code === 'KeyE') interactNearest();
+          else if (e.code === 'KeyQ') { state.buildRot = (state.buildRot + 1) % 4; }
+          else if (e.code === 'KeyR') {
+            const it = getCurItem();
+            if (it && it.id === 'plan') state.buildIdx = (state.buildIdx + 1) % BUILD_PIECES.length;
+          }
+        }
+      });
+      window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+      // Top HUD Quick Buttons
+      document.getElementById('btn-hud-map').onclick   = () => { if (mapOpen) closeModal(); else openMapModal(); };
+      document.getElementById('btn-hud-craft').onclick = () => { if (state.modalOpen) closeModal(); else openCraftModal(); };
+      document.getElementById('btn-hud-team').onclick  = () => { if (state.modalOpen) closeModal(); else openTeamModal(); };
+      document.getElementById('btn-hud-pause').onclick = () => showPauseModal();
+
+      // Mobile Multi-Touch Wiring
+      const mJoy = document.getElementById('mob-joy'), mJBase = document.getElementById('mob-joy-base'), mJThumb = document.getElementById('mob-joy-thumb');
+      const mLook = document.getElementById('mob-look'), mbFire = document.getElementById('mb-fire');
+      if (mJoy) {
+        mJoy.addEventListener('touchstart', (e) => {
+          e.preventDefault(); sfx.init();
+          if (touchIn.joyId !== null) return;
+          const t = e.changedTouches[0]; touchIn.joyId = t.identifier;
+          const r = mJoy.getBoundingClientRect();
+          const lx = Math.max(60, Math.min(r.width - 60, t.clientX - r.left));
+          const ly = Math.max(60, Math.min(r.height - 60, t.clientY - r.top));
+          touchIn.jx = r.left + lx; touchIn.jy = r.top + ly;
+          mJBase.style.left = `${lx - 59}px`; mJBase.style.top = `${ly - 59}px`; mJBase.style.bottom = 'auto';
+        }, { passive: false });
+        mJoy.addEventListener('touchmove', (e) => {
+          e.preventDefault();
+          for (const t of e.changedTouches) {
+            if (t.identifier !== touchIn.joyId) continue;
+            let dx = t.clientX - touchIn.jx, dy = t.clientY - touchIn.jy;
+            const d = Math.hypot(dx, dy); if (d > 50) { dx = dx / d * 50; dy = dy / d * 50; }
+            mJThumb.style.transform = `translate(${dx}px,${dy}px)`;
+            touchIn.mx = dx / 50; touchIn.my = -dy / 50;
+          }
+        }, { passive: false });
+        const ej = (e) => { for (const t of e.changedTouches) if (t.identifier === touchIn.joyId) { touchIn.joyId = null; touchIn.mx = touchIn.my = 0; mJThumb.style.transform = ''; } };
+        mJoy.addEventListener('touchend', ej); mJoy.addEventListener('touchcancel', ej);
+      }
+      if (mLook) {
+        mLook.addEventListener('touchstart', (e) => { e.preventDefault(); sfx.init(); if (touchIn.lookId !== null) return; const t = e.changedTouches[0]; touchIn.lookId = t.identifier; touchIn.lx = t.clientX; touchIn.ly = t.clientY; }, { passive: false });
+        mLook.addEventListener('touchmove', (e) => { e.preventDefault(); for (const t of e.changedTouches) { if (t.identifier !== touchIn.lookId) continue; state.yaw -= (t.clientX - touchIn.lx) * 0.005; state.pitch = Math.max(-1.45, Math.min(1.45, state.pitch - (t.clientY - touchIn.ly) * 0.0045)); touchIn.lx = t.clientX; touchIn.ly = t.clientY; } }, { passive: false });
+        const el = (e) => { for (const t of e.changedTouches) if (t.identifier === touchIn.lookId) touchIn.lookId = null; };
+        mLook.addEventListener('touchend', el); mLook.addEventListener('touchcancel', el);
+      }
+      if (mbFire) {
+        mbFire.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); sfx.init(); const t = e.changedTouches[0]; touchIn.fireId = t.identifier; touchIn.fx = t.clientX; touchIn.fy = t.clientY; touchIn.firing = true; performPrimaryAction(); }, { passive: false });
+        mbFire.addEventListener('touchmove', (e) => { e.preventDefault(); e.stopPropagation(); for (const t of e.changedTouches) { if (t.identifier !== touchIn.fireId) continue; state.yaw -= (t.clientX - touchIn.fx) * 0.0045; state.pitch = Math.max(-1.45, Math.min(1.45, state.pitch - (t.clientY - touchIn.fy) * 0.004)); touchIn.fx = t.clientX; touchIn.fy = t.clientY; } }, { passive: false });
+        const ef = (e) => { for (const t of e.changedTouches) if (t.identifier === touchIn.fireId) { touchIn.fireId = null; touchIn.firing = false; } };
+        mbFire.addEventListener('touchend', ef); mbFire.addEventListener('touchcancel', ef);
+      }
+      document.getElementById('mb-use').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); interactNearest(); });
+      document.getElementById('mb-jump').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (state.onGround) { state.vel.y = 6.6; state.onGround = false; } });
+      document.getElementById('mb-alt').addEventListener('pointerdown', (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const it = getCurItem();
+        if (it && it.id === 'plan') state.buildIdx = (state.buildIdx + 1) % BUILD_PIECES.length;
+        else state.aiming = !state.aiming;
+      });
+      document.getElementById('mb-reload').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); state.buildRot = (state.buildRot + 1) % 4; });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      // ==================== MAIN GAME LOOP (DAY/NIGHT SYNC, SURVIVAL, PHYSICS, NETWORK) ====================
+      let lastTs = performance.now();
+      let hudTickAcc = 0;
+
+      function tick(now) {
+        const dt = Math.min(0.05, (now - lastTs) / 1000);
+        lastTs = now;
+
+        // 1. Synchronized Global Day/Night Cycle (12-minute real-time day shared by all 15 players!)
+        const dayPhase = ((Date.now() / 1000) % 720) / 720; // 0..1
+        const sunAng = dayPhase * Math.PI * 2;
+        const sunEl = Math.sin(sunAng); // +1 noon, -1 midnight
+        sunLight.position.set(Math.cos(sunAng) * 160, Math.max(12, sunEl * 165), 65);
+        sunDisc.position.set(Math.cos(sunAng) * 240, sunEl * 220, 95);
+        sunDisc.visible = sunEl > -0.15;
+
+        const dayFactor = Math.max(0, Math.min(1, (sunEl + 0.18) / 0.55));
+        const sunsetFactor = Math.max(0, 1 - Math.abs(sunEl - 0.08) / 0.24);
+        sunLight.intensity = 0.22 + dayFactor * 1.45;
+        sunLight.color.setRGB(1.0, 0.72 + dayFactor * 0.25 - sunsetFactor * 0.16, 0.52 + dayFactor * 0.38 - sunsetFactor * 0.25);
+        hemiLight.intensity = 0.28 + dayFactor * 0.56;
+        const skyCol = new THREE.Color(0x0b1224).lerp(new THREE.Color(0x6ea8e0), dayFactor).lerp(new THREE.Color(0xd97a48), sunsetFactor * 0.55);
+        scene.background.copy(skyCol);
+        scene.fog.color.copy(skyCol);
+
+        // Animate ocean shimmer & Lighthouse rotating beam!
+        if (oceanMesh) oceanMesh.position.y = WATER_Y + Math.sin(now * 0.0014) * 0.12;
+        if (lighthouseBeam) lighthouseBeam.rotation.y += dt * 0.85;
+
+        // Resource & Loot Crate Respawn timers
+        for (const nd of resourceNodes) {
+          if (!nd.alive) {
+            nd.respawnT -= dt;
+            if (nd.respawnT <= 0) { nd.alive = true; nd.hp = nd.maxHp; if (nd.mesh) nd.mesh.visible = true; }
+          }
+        }
+
+        if (state.phase === 'playing') {
+          state.fireCd = Math.max(0, state.fireCd - dt);
+          const item = getCurItem();
+          if ((mouseDown && state.pointerLocked || touchIn.firing) && item && item.auto) performPrimaryAction();
+
+          // Local Movement & Terrain/Building Physics
+          let fwd = 0, str = 0;
+          if (!state.modalOpen && !state.chatOpen) {
+            if (keys['KeyW']) fwd += 1; if (keys['KeyS']) fwd -= 1;
+            if (keys['KeyD']) str += 1; if (keys['KeyA']) str -= 1;
+            if (Math.hypot(touchIn.mx, touchIn.my) > 0.08) { fwd += touchIn.my; str += touchIn.mx; }
+          }
+          const sprinting = Boolean(keys['ShiftLeft'] && fwd > 0 && state.hunger > 8);
+          const spd = sprinting ? 8.6 : 5.8;
+          const sin = Math.sin(state.yaw), cos = Math.cos(state.yaw);
+          let vx = -sin * fwd + cos * str, vz = -cos * fwd - sin * str;
+          const vl = Math.hypot(vx, vz);
+          if (vl > 0.01) { vx = (vx / vl) * spd; vz = (vz / vl) * spd; }
+
+          if (keys['Space'] && state.onGround && !state.modalOpen && !state.chatOpen) {
+            state.vel.y = 6.6; state.onGround = false;
+          }
+          state.vel.y -= 17.5 * dt;
+          state.pos.x += vx * dt; state.pos.z += vz * dt; state.pos.y += state.vel.y * dt;
+
+          const gY = getGroundAt(state.pos.x, state.pos.z, state.pos.y);
+          const minFloor = Math.max(gY, WATER_Y - 0.55); // swim gently at shoreline!
+          if (state.pos.y <= minFloor) { state.pos.y = minFloor; state.vel.y = 0; state.onGround = true; }
+          resolveWorldCollisions(state.pos, 0.44);
+
+          if (vl > 0.6 && state.onGround) {
+            state.stepAcc += dt;
+            if (state.stepAcc >= (sprinting ? 0.30 : 0.42)) { state.stepAcc = 0; sfx.step(); }
+          }
+
+          // Camera FPS (zero roll tilt!) + ADS zoom
+          const targetFov = state.aiming ? (item && item.scoped ? 28 : 54) : 75;
+          if (Math.abs(camera.fov - targetFov) > 0.15) {
+            camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 12);
+            camera.updateProjectionMatrix();
+          }
+          camera.position.set(state.pos.x, state.pos.y + 1.62, state.pos.z);
+          camera.rotation.set(state.pitch, state.yaw, 0, 'YXZ');
+
+          // Viewmodel swing, bob & Torch warm flickering glow
+          state.swingT = Math.max(0, state.swingT - dt * 4.5);
+          const swingArc = Math.sin(state.swingT * Math.PI);
+          vmRoot.position.set(0, -Math.abs(Math.sin(now * 0.008)) * (vl > 0.5 ? 0.014 : 0), swingArc * 0.08);
+          vmRoot.rotation.set(-swingArc * 0.55, 0, swingArc * 0.25);
+          const hasTorch = item && item.light;
+          torchLight.intensity = hasTorch ? (1.85 + Math.sin(now * 0.025) * 0.28) : 0;
+          if (vmObj && vmObj.userData.flame) vmObj.userData.flame.scale.setScalar(0.9 + Math.sin(now * 0.03) * 0.18);
+
+          // Survival vitals (Hunger, Water, Campfire comfort healing & Radtown Radiation!)
+          state.hunger = Math.max(0, state.hunger - dt * (sprinting ? 0.22 : 0.09));
+          state.water  = Math.max(0, state.water - dt * 0.11);
+          if (state.hunger <= 0 || state.water <= 0) state.hp = Math.max(0, state.hp - dt * 1.4);
+
+          // Heal near warm Campfires!
+          const nearFire = Object.values(worldPieces).some((p) => p.kind === 'campfire' && Math.hypot(p.x - state.pos.x, p.z - state.pos.z) < 6.0);
+          if (nearFire && state.hp < 100 && state.hunger > 15) state.hp = Math.min(100, state.hp + dt * 3.8);
+
+          // Radiation inside Radtown Monuments (blocked by Armor!)
+          let radRate = 0;
+          for (const m of MONUMENTS) {
+            if (Math.hypot(state.pos.x - m.x, state.pos.z - m.z) < m.r * 0.72) radRate = Math.max(radRate, m.rad);
+          }
+          if (radRate > 0 && state.armor < 40) {
+            state.rad = Math.min(100, state.rad + dt * radRate * 4.5);
+            state.geigerAcc += dt;
+            if (state.geigerAcc > 0.22) { state.geigerAcc = 0; sfx.geiger(); }
+            if (state.rad > 35) takeLocalDamage(dt * 2.2, 'Радиация РТ');
+          } else {
+            state.rad = Math.max(0, state.rad - dt * 5.0);
+          }
+          document.getElementById('rad-vignette').style.opacity = (state.rad / 100).toFixed(2);
+
+          // Build Blueprint Ghost & Interact Prompt
+          updateBuildGhost();
+          const inter = getNearestInteractable();
+          const ipEl = document.getElementById('interact-prompt');
+          if (inter && !state.modalOpen) {
+            if (inter.type === 'node') {
+              const k = inter.obj.kind;
+              ipEl.textContent = k === 'hemp' ? '[E] Собрать коноплю (+20 🧵)' : (k === 'mil_crate' ? '[E] Открыть ВОЕННЫЙ ящик РТ' : '[E] Открыть ящик с лутом');
+            } else if (inter.type === 'bag') {
+              ipEl.textContent = `[E] Забрать лут игрока ${inter.obj.ownerName}`;
+            } else if (inter.obj.kind === 'doorway') {
+              ipEl.textContent = canAccessPiece(inter.obj) ? `[E] ${inter.obj.open ? 'Закрыть' : 'Открыть'} дверь` : '🔒 Дверь заперта (чужая команда)';
+            } else if (inter.obj.kind === 'furnace') {
+              ipEl.textContent = '[E] Переплавить в печи (25 🪵 → 35 ⚙️ + 20 💛)';
+            }
+            ipEl.classList.remove('hidden');
+          } else ipEl.classList.add('hidden');
+
+          // Throttled HUD & Compass/Grid/Time update (10Hz)
+          hudTickAcc += dt;
+          if (hudTickAcc >= 0.12) {
+            hudTickAcc = 0;
+            const deg = ((Math.round((-state.yaw * 180 / Math.PI) % 360) + 360) % 360);
+            const dirs = ['N','NE','E','SE','S','SW','W','NW'];
+            document.getElementById('compass-dir').textContent = `${dirs[Math.round(deg / 45) % 8]} ${deg}°`;
+            const gx = Math.max(0, Math.min(9, Math.floor((state.pos.x / ISLAND_SIZE + 0.5) * 10)));
+            const gz = Math.max(0, Math.min(9, Math.floor((state.pos.z / ISLAND_SIZE + 0.5) * 10)));
+            document.getElementById('grid-pill').textContent = `${'ABCDEFGHIJ'[gx]}${gz + 1}`;
+            const hrs = Math.floor(((dayPhase + 0.25) % 1) * 24);
+            const mins = Math.floor(((((dayPhase + 0.25) % 1) * 24) % 1) * 60);
+            document.getElementById('time-pill').textContent = `${sunEl > 0 ? '☀️' : '🌙'} ${String(hrs).padStart(2,'0')}:${String(mins).padStart(2,'0')}`;
+            document.getElementById('srv-online-pill').textContent = `🟢 ${getOnlineCount()}/${MAX_PLAYERS}`;
+            updateHUD();
+            if (mapOpen) drawIslandMapCanvas();
+          }
+
+          // Broadcast Live Position to Global Server (12Hz)
+          posSyncAcc += dt;
+          if (posSyncAcc >= 0.085) {
+            posSyncAcc = 0;
+            const myTeam = state.teamId ? teams[state.teamId] : null;
+            pub('pos', {
+              id: myId, name: save.name, skin: save.skin,
+              teamId: state.teamId, teamTag: myTeam ? myTeam.tag : '',
+              x: +state.pos.x.toFixed(2), y: +state.pos.y.toFixed(2), z: +state.pos.z.toFixed(2),
+              yaw: +state.yaw.toFixed(2), hp: Math.round(state.hp), alive: true,
+              w: item ? item.id : 'rock', mv: vl > 0.5
+            });
+          }
+        } else {
+          // Scenic orbiting Island Menu Camera overlooking Dome & Coast!
+          const a = now * 0.00014;
+          camera.position.set(Math.cos(a) * 86, 32, Math.sin(a) * 86);
+          camera.lookAt(0, 8, -6);
+        }
+
+        // Smoothly interpolate & animate ALL Real Remote Players!
+        Object.values(remotePlayers).forEach((rp) => {
+          const k = 1 - Math.exp(-dt * 12);
+          rp.x += (rp.tx - rp.x) * k; rp.y += (rp.ty - rp.y) * k; rp.z += (rp.tz - rp.z) * k;
+          const dy = Math.atan2(Math.sin(rp.tyaw - rp.yaw), Math.cos(rp.tyaw - rp.yaw));
+          rp.yaw += dy * k;
+          if (rp.mesh) {
+            rp.mesh.position.set(rp.x, rp.y, rp.z);
+            rp.mesh.rotation.y = rp.yaw;
+            if (rp.mixer && rp.actions) {
+              const want = rp.moving ? 'run' : 'idle';
+              if (want !== rp.curAnim && rp.actions[want] && rp.actions[rp.curAnim]) {
+                rp.actions[rp.curAnim].fadeOut(0.18);
+                rp.actions[want].reset().fadeIn(0.18).play();
+                rp.curAnim = want;
+              }
+              rp.mixer.update(dt);
+            }
+          }
+        });
+
+        // Update Tracers & Sparks
+        for (let i = activeFx.length - 1; i >= 0; i--) {
+          const f = activeFx[i]; f.t += dt;
+          if (f.t >= f.dur) { fxGroup.remove(f.mesh); activeFx.splice(i, 1); }
+          else if (f.mesh.material) f.mesh.material.opacity = 1 - f.t / f.dur;
+        }
+
+        renderer.render(scene, camera);
+        requestAnimationFrame(tick);
+      }
+
+      // ==================== BOOT ====================
+      connectGlobalServer();
+      showMainMenu();
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>
