@@ -6,12 +6,12 @@ import {
   SURVIVOR_SKINS, ARMOR_SLOT_DEFS, ITEMS, CRAFT_TABS, CRAFT_LIST,
   BUILD_PIECES, BUILD_TIERS, MONUMENTS, rollCrateLoot,
   getItemSvg, getArmorSlotPlaceholderSvg
-} from './items.js?v=3';
+} from './items.js?v=4';
 import {
-  ISLAND_SIZE, WATER_Y, getTerrainHeight,
-  createTextureLibrary, createSkyEnvironment, buildIslandWorld,
+  ISLAND_SIZE, WATER_Y, getTerrainHeight, getBiomeAt,
+  createTextureLibrary, createSkyEnvironment, createSkyDome, buildIslandWorld,
   buildArmorAttachments, buildFirstPersonItemMesh, createCharPreview3D
-} from './graphics.js?v=3';
+} from './graphics.js?v=4';
 
 (function () {
   // ==================== CONSTANTS & SINGLE GLOBAL SERVER (MAX 15 REAL PLAYERS, ZERO BOTS!) ====================
@@ -23,13 +23,15 @@ import {
     'wss://broker.hivemq.com:8884/mqtt'
   ];
   const GRID_STEP = 3.2;
+  const TC_RADIUS = 26;
+  const STRUCTURAL_KINDS = new Set(['foundation', 'wall', 'doorway', 'window', 'floor', 'stairs']);
 
   const IS_TOUCH_HW = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
   const IS_MOBILE_HW = IS_TOUCH_HW && Math.min(window.screen.width || window.innerWidth, window.screen.height || window.innerHeight) < 960;
   const GFX_PRESETS = {
-    high:   { id: 'high',   name: 'Высокая', dpr: 2.0,  shadow: 2048, far: 380 },
-    medium: { id: 'medium', name: 'Средняя', dpr: 1.35, shadow: 1024, far: 300 },
-    low:    { id: 'low',    name: 'Низкая',  dpr: 1.0,  shadow: 512,  far: 240 }
+    high:   { id: 'high',   name: 'Высокая', dpr: 2.0,  shadow: 2048, far: 560 },
+    medium: { id: 'medium', name: 'Средняя', dpr: 1.35, shadow: 1024, far: 430 },
+    low:    { id: 'low',    name: 'Низкая',  dpr: 1.0,  shadow: 512,  far: 320 }
   };
 
   // ==================== AUDIO ENGINE ====================
@@ -109,11 +111,12 @@ import {
   // ==================== THREE.JS CRISP PBR RENDERER, PMREM ENV & FOLLOWING SHADOWS ====================
   let save = {
     name: 'Survivor_' + Math.floor(100 + Math.random() * 899),
-    skin: 't_phoenix',
+    skin: 'rust_survivor',
     gfx: IS_MOBILE_HW ? 'medium' : 'high',
     touch: 'auto'
   };
   try { const p = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'); save = Object.assign(save, p); } catch (e) {}
+  if (!SURVIVOR_SKINS.some((s) => s.id === save.skin)) save.skin = 'rust_survivor';
   function persistSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
   let activeGfx = GFX_PRESETS[save.gfx] || (IS_MOBILE_HW ? GFX_PRESETS.medium : GFX_PRESETS.high);
   function isTouchOn() { return save.touch === 'on' || (save.touch !== 'off' && IS_TOUCH_HW); }
@@ -135,8 +138,9 @@ import {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x74aee6);
   scene.environment = createSkyEnvironment(renderer);
-  // Crisp distant atmospheric haze — NO blurry foreground fog!
-  scene.fog = new THREE.FogExp2(0x9bc4e6, 0.00145);
+  scene.fog = new THREE.FogExp2(0x9bc4e6, 0.00085);
+  const skyDome = createSkyDome();
+  scene.add(skyDome);
 
   const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.05, activeGfx.far);
   scene.add(camera);
@@ -191,10 +195,9 @@ import {
   const gltfLoader = new GLTFLoader();
   const loadedModels = {};
   const MODEL_URLS = {
-    t_phoenix: '../strike-force/models/t_phoenix.glb',
-    ct_urban:  '../strike-force/models/ct_urban.glb',
-    ct_gsg9:   '../strike-force/models/ct_gsg9.glb',
-    ct_sas:    '../strike-force/models/ct_sas.glb',
+    rust_survivor:  './models/rust_survivor.glb',
+    rust_raider:    './models/rust_raider.glb',
+    rust_scavenger: './models/rust_scavenger.glb',
     v_ak47:    '../strike-force/models/cs_ak47.glb',
     v_m4a1:    '../strike-force/models/cs_m4a1.glb',
     v_nova:    '../strike-force/models/cs_nova.glb',
@@ -250,6 +253,8 @@ import {
     stepAcc: 0,
     geigerAcc: 0,
     smeltAcc: 0,
+    decayAcc: 0,
+    decayCycle: 0,
     // REAL RUST SLOT INVENTORY: 24 Main + 6 Hotbar + 6 Armor Slots!
     inv: new Array(24).fill(null),
     hotbar: new Array(6).fill(null),
@@ -261,25 +266,21 @@ import {
     pendingInvite: null,
     // Inventory UI state
     craftCat: 'all',
-    selectedRef: null,   // { area: 'inv'|'hotbar'|'armor'|'container', idx }
-    activeContainer: null // { type: 'node'|'piece'|'bag', obj, title, slots }
+    selectedRef: null,
+    activeContainer: null
   };
 
+  // AUTHENTIC RUST NAKED BEACH SPAWN: ONLY ROCK & TORCH!
   function resetStarterInventory() {
     state.inv = new Array(24).fill(null);
     state.hotbar = [
       { id: 'rock', qty: 1 },
       { id: 'torch', qty: 1 },
-      { id: 'plan', qty: 1 },
-      { id: 'hammer', qty: 1 },
-      { id: 'bandage', qty: 2 },
+      null,
+      null,
+      null,
       null
     ];
-    state.inv[0] = { id: 'wood', qty: 180 };
-    state.inv[1] = { id: 'stone', qty: 60 };
-    state.inv[2] = { id: 'cloth', qty: 40 };
-    state.inv[3] = { id: 'food_can', qty: 2 };
-    state.inv[4] = { id: 'water_bottle', qty: 2 };
     state.armorSlots = { head: null, chest: null, legs: null, feet: null, hands: null, suit: null };
     state.curSlot = 0;
   }
@@ -616,6 +617,7 @@ import {
     buildsGroup.add(mesh);
     const rec = Object.assign({}, data, { mesh, doorPivot: mesh.userData.doorPivot });
     if (rec.kind === 'box' && !Array.isArray(rec.slots)) rec.slots = new Array(18).fill(null);
+    if (rec.kind === 'tc' && !Array.isArray(rec.slots)) rec.slots = new Array(12).fill(null);
     if ((rec.kind === 'furnace' || rec.kind === 'campfire') && !Array.isArray(rec.slots)) rec.slots = new Array(6).fill(null);
     if (rec.kind === 'furnace' || rec.kind === 'campfire') {
       if (rec.lit === undefined) rec.lit = true;
@@ -988,9 +990,26 @@ import {
     if (state.activeContainer) {
       const c = state.activeContainer;
       const isBurner = c.type === 'piece' && (c.obj.kind === 'furnace' || c.obj.kind === 'campfire');
+      const isTc = c.type === 'piece' && c.obj.kind === 'tc';
       const burnerNote = c.obj.kind === 'furnace'
         ? 'Положите <b>Дерево</b> в печь и зажгите — печь плавит <b>Металл</b> и <b>Серу</b> прямо в слоты!'
         : 'Костёр согревает, освещает и восстанавливает HP рядом!';
+      let tcHtml = '';
+      if (isTc) {
+        const rep = getTcUpkeepReport(c.obj);
+        tcHtml = `
+          <div class="burner-bar" style="border-color:${rep.protected ? 'rgba(74,222,128,0.55)' : 'rgba(239,68,68,0.7)'};background:${rep.protected ? 'rgba(10,36,20,0.72)' : 'rgba(48,14,14,0.75)'};">
+            <div style="font-size:12px;font-weight:900;color:${rep.protected ? '#4ade80' : '#fca5a5'};">
+              ${rep.protected ? '🟢 БАЗА ЗАЩИЩЕНА ОТ ГНИЕНИЯ' : (rep.pieceCount === 0 ? 'ℹ️ Рядом нет построек в радиусе 26м' : '🔴 НЕТ РЕСУРСОВ — БАЗА ГНИЁТ!')}
+            </div>
+            <div style="font-size:11px;color:#e2e8f0;line-height:1.45;">
+              Построек в радиусе 26м: <b>${rep.pieceCount}</b><br/>
+              Содержание (каждые 30с): ${rep.needStr || 'не требуется'}<br/>
+              В шкафу: <b>🪵${rep.have.wood} • 🪨${rep.have.stone} • ⚙️${rep.have.metal}</b>${rep.protected ? ` • Хватит на ~<b>${rep.minsLeft} мин</b>` : ''}
+            </div>
+          </div>
+        `;
+      }
       rightHtml = `
         <div class="rust-panel-head">
           <span class="rp-title">${escapeHtml(c.title)}</span>
@@ -1000,6 +1019,7 @@ import {
           </div>
         </div>
         <div class="cont-hint">Перетащите предметы в свой инвентарь или нажмите <b>ПКМ / Shift+Клик</b> для быстрого переноса</div>
+        ${tcHtml}
         ${isBurner ? `
           <div class="burner-bar">
             <div style="font-size:11px;color:#fed7aa;">${burnerNote}</div>
@@ -1454,7 +1474,7 @@ import {
         let rp = remotePlayers[msg.id];
         if (!rp) {
           rp = {
-            id: msg.id, name: msg.name || 'Выживший', skin: msg.skin || 't_phoenix',
+            id: msg.id, name: msg.name || 'Выживший', skin: SURVIVOR_SKINS.some((s) => s.id === msg.skin) ? msg.skin : 'rust_survivor',
             teamId: msg.teamId || null, teamTag: msg.teamTag || '',
             x: msg.x, y: msg.y, z: msg.z, tx: msg.x, ty: msg.y, tz: msg.z,
             yaw: msg.yaw || 0, tyaw: msg.yaw || 0, hp: msg.hp ?? 100, alive: msg.alive !== false,
@@ -1531,26 +1551,29 @@ import {
         for (let px = 0; px < S; px++) {
           const wx = (px / S - 0.5) * ISLAND_SIZE, wz = (py / S - 0.5) * ISLAND_SIZE;
           const h = getTerrainHeight(wx, wz), d = Math.hypot(wx, wz);
-          const onRoad = (Math.abs(d - 102) < 4.5 || ((Math.abs(wx) < 3.6 || Math.abs(wz) < 3.6) && d < 104)) && h > 1.2;
+          const biome = getBiomeAt(wx, wz);
+          const onRoad = (Math.abs(d - 340) < 7.5 || ((Math.abs(wx) < 6.5 || Math.abs(wz) < 6.5) && d < 345)) && h > 1.5;
           let r, gr, b;
           if (h <= 0.05) { r = 14; gr = 74; b = 104; }
-          else if (h < 1.35) { r = 212; gr = 188; b = 132; }
+          else if (h < 1.8) { r = 216; gr = 194; b = 138; }
           else if (onRoad) { r = 148; gr = 122; b = 88; }
-          else if (h > 9.2) { r = 126; gr = 124; b = 116; }
-          else if (h > 6.0) { r = 64; gr = 102; b = 46; }
-          else { r = 82; gr = 126; b = 56; }
+          else if (biome === 'snow') { r = 224; gr = 234; b = 244; }
+          else if (biome === 'desert') { r = 208; gr = 172; b = 110; }
+          else if (h > 18.5) { r = 128; gr = 126; b = 118; }
+          else if (h > 10.5) { r = 60; gr = 98; b = 44; }
+          else { r = 78; gr = 122; b = 54; }
           const idx = (py * S + px) * 4;
           img.data[idx] = r; img.data[idx + 1] = gr; img.data[idx + 2] = b; img.data[idx + 3] = 255;
         }
       }
       bg.putImageData(img, 0, 0);
       bg.strokeStyle = 'rgba(255,255,255,0.16)'; bg.lineWidth = 1;
-      bg.fillStyle = 'rgba(255,255,255,0.48)'; bg.font = 'bold 11px Consolas, monospace';
-      const letters = 'ABCDEFGHIJ';
-      for (let i = 0; i < 10; i++) {
-        const p = (i / 10) * S;
+      bg.fillStyle = 'rgba(255,255,255,0.52)'; bg.font = 'bold 10.5px Consolas, monospace';
+      const letters = 'ABCDEFGHIJKL';
+      for (let i = 0; i < 12; i++) {
+        const p = (i / 12) * S;
         bg.beginPath(); bg.moveTo(p, 0); bg.lineTo(p, S); bg.moveTo(0, p); bg.lineTo(S, p); bg.stroke();
-        bg.fillText(letters[i], p + 5, 13); bg.fillText(String(i + 1), 4, p + 15);
+        bg.fillText(letters[i], p + 4, 12); bg.fillText(String(i + 1), 3, p + 14);
       }
       drawIslandMapCanvas.baseCvs = bc;
     }
@@ -1815,6 +1838,7 @@ import {
           ownerId: myId, teamId: state.teamId || null, open: false
         };
         if (item.placeKind === 'box') data.slots = new Array(18).fill(null);
+        if (item.placeKind === 'tc') data.slots = new Array(12).fill(null);
         if (item.placeKind === 'furnace' || item.placeKind === 'campfire') { data.slots = new Array(6).fill(null); data.lit = true; }
         upsertWorldPiece(data); pub(`build/${pid}`, data, true);
         slotObj.qty--;
@@ -1826,31 +1850,18 @@ import {
       return;
     }
 
-    // 2. HAMMER UPGRADE & REPAIR
+    // 2. HAMMER QUICK TAP = REPAIR (HOLD MOUSE BUTTON = RADIAL MATERIAL UPGRADE WHEEL!)
     if (item.id === 'hammer') {
-      state.swingT = 1.0; state.fireCd = 0.4;
-      const target = getAimedPiece(5.5);
-      if (!target || ['tc','bag','campfire','furnace','box'].includes(target.kind)) {
-        addToast('Наведите киянку на стену/фундамент для улучшения', ''); return;
+      state.swingT = 1.0; state.fireCd = 0.35;
+      const target = getAimedPiece(5.8);
+      if (!target || !STRUCTURAL_KINDS.has(target.kind)) {
+        addToast('Наведите киянку на стену/фундамент и ЗАЖМИТЕ ПКМ/ЛКМ для выбора материала', '', 'hammer'); return;
       }
-      const curT = BUILD_TIERS[target.tier || 0];
       if (target.hp < target.maxHp) {
-        target.hp = target.maxHp;
-        pub(`build/${target.id}`, cleanPieceForNet(target), true);
-        sfx.upgrade(); addToast('Отремонтировано!', 'green', 'hammer'); return;
+        repairBuildingPiece(target);
+      } else {
+        addToast('Зажмите ПКМ или ЛКМ — откроется колесо выбора материала (Дерево/Камень/Металл)!', '', 'hammer');
       }
-      if (!curT.upCost) { addToast('Уже максимальный уровень (Металл)!', ''); return; }
-      for (const [k, v] of Object.entries(curT.upCost)) {
-        if (countItem(k) < v) { addToast(`Для улучшения нужно ${v} ${ITEMS[k]?.name || k}`, 'red', k); return; }
-      }
-      for (const [k, v] of Object.entries(curT.upCost)) consumeItem(k, v);
-      const nt = BUILD_TIERS[(target.tier || 0) + 1];
-      target.tier = (target.tier || 0) + 1;
-      target.hp = nt.hp; target.maxHp = nt.hp;
-      const clean = cleanPieceForNet(target);
-      upsertWorldPiece(clean); pub(`build/${target.id}`, clean, true);
-      sfx.upgrade(); addToast(`Улучшено до: ${nt.name} (${nt.hp} HP)!`, 'green', 'hammer');
-      updateHUD();
       return;
     }
 
@@ -2005,7 +2016,7 @@ import {
       if (d < bestD) { bestD = d; best = { type: 'bag', obj: b }; }
     });
     Object.values(worldPieces).forEach((p) => {
-      if (p.kind !== 'doorway' && p.kind !== 'furnace' && p.kind !== 'campfire' && p.kind !== 'box') return;
+      if (p.kind !== 'doorway' && p.kind !== 'furnace' && p.kind !== 'campfire' && p.kind !== 'box' && p.kind !== 'tc') return;
       const d = Math.hypot(p.x - state.pos.x, p.z - state.pos.z);
       if (d < 3.9 && Math.abs(p.y - state.pos.y) < 2.8) { bestD = d; best = { type: 'piece', obj: p }; }
     });
@@ -2050,6 +2061,11 @@ import {
         if (!Array.isArray(p.slots)) p.slots = new Array(18).fill(null);
         sfx.door();
         openInventoryModal({ type: 'piece', obj: p, title: '📦 Деревянный сундук (18 слотов)', slots: p.slots });
+      } else if (p.kind === 'tc') {
+        if (!canAccessPiece(p)) { addToast('🔒 Чужой Шкаф (TC)!', 'red'); return; }
+        if (!Array.isArray(p.slots)) p.slots = new Array(12).fill(null);
+        sfx.door();
+        openInventoryModal({ type: 'piece', obj: p, title: '🗄️ Шкаф (TC) — Защита от гниения', slots: p.slots });
       } else if (p.kind === 'furnace') {
         if (!Array.isArray(p.slots)) p.slots = new Array(6).fill(null);
         sfx.door();
@@ -2104,11 +2120,14 @@ import {
       state.pos.set(bagPiece.x, bagPiece.y + 0.5, bagPiece.z);
     } else {
       const ang = Math.random() * Math.PI * 2;
-      const r = 148;
+      const r = 468;
       const sx = Math.cos(ang) * r, sz = Math.sin(ang) * r;
       state.pos.set(sx, Math.max(1.2, getTerrainHeight(sx, sz) + 0.4), sz);
       state.yaw = Math.atan2(sx, sz);
     }
+    // Ensure naked survivor always has at least Rock & Torch on respawn!
+    if (countItem('rock') === 0) addItem('rock', 1, true);
+    if (countItem('torch') === 0) addItem('torch', 1, true);
     state.vel.set(0, 0, 0);
     state.hp = 100; state.hunger = 100; state.water = 100; state.rad = 0;
     state.phase = 'playing'; state.modalOpen = false; state.invOpen = false; state.mapOpen = false;
@@ -2169,8 +2188,205 @@ import {
     };
     worldColliders.forEach(testBox);
     Object.values(worldPieces).forEach((p) => (p.colliders || []).forEach(testBox));
-    const maxR = 186, dd = Math.hypot(pos.x, pos.z);
+    const maxR = 548, dd = Math.hypot(pos.x, pos.z);
     if (dd > maxR) { pos.x = (pos.x / dd) * maxR; pos.z = (pos.z / dd) * maxR; }
+  }
+
+  // ==================== BASE DECAY & TOOL CUPBOARD (TC) UPKEEP SYSTEM ====================
+  function countSlotItem(slots, id) {
+    let n = 0;
+    (slots || []).forEach((s) => { if (s && s.id === id) n += s.qty; });
+    return n;
+  }
+  function consumeSlotItem(slots, id, qty) {
+    let rem = qty;
+    for (let i = 0; i < (slots || []).length && rem > 0; i++) {
+      const s = slots[i];
+      if (s && s.id === id) {
+        const take = Math.min(rem, s.qty);
+        s.qty -= take; rem -= take;
+        if (s.qty <= 0) slots[i] = null;
+      }
+    }
+    return rem === 0;
+  }
+
+  function getTcUpkeepReport(tc) {
+    const pieces = Object.values(worldPieces).filter((p) => STRUCTURAL_KINDS.has(p.kind) && Math.hypot(p.x - tc.x, p.z - tc.z) <= TC_RADIUS);
+    const need = { wood: 0, stone: 0, metal: 0 };
+    pieces.forEach((p) => {
+      const t = BUILD_TIERS[p.tier || 0] || BUILD_TIERS[0];
+      need[t.resKey] = (need[t.resKey] || 0) + (p.tier === 0 ? 1 : 2);
+    });
+    const have = {
+      wood:  countSlotItem(tc.slots, 'wood'),
+      stone: countSlotItem(tc.slots, 'stone'),
+      metal: countSlotItem(tc.slots, 'metal')
+    };
+    const needParts = [];
+    let minCycles = Infinity;
+    for (const [k, v] of Object.entries(need)) {
+      if (v > 0) {
+        needParts.push(`${k === 'wood' ? '🪵' : (k === 'stone' ? '🪨' : '⚙️')}${v}`);
+        minCycles = Math.min(minCycles, Math.floor(have[k] / v));
+      }
+    }
+    const protectedFlag = pieces.length > 0 && minCycles >= 1 && isFinite(minCycles);
+    const minsLeft = protectedFlag ? Math.max(1, Math.round((minCycles * 30) / 60)) : 0;
+    return { pieceCount: pieces.length, need, have, needStr: needParts.join(' • '), protected: protectedFlag, minsLeft };
+  }
+
+  function isPieceProtectedByTc(piece) {
+    const t = BUILD_TIERS[piece.tier || 0] || BUILD_TIERS[0];
+    return Object.values(worldPieces).some((tc) => tc.kind === 'tc' && Math.hypot(tc.x - piece.x, tc.z - piece.z) <= TC_RADIUS && countSlotItem(tc.slots, t.resKey) > 0);
+  }
+
+  // ==================== AUTHENTIC RUST HAMMER RADIAL UPGRADE WHEEL (HOLD MOUSE BUTTON!) ====================
+  const radialEl = document.getElementById('radial-wheel');
+  const radialState = { open: false, target: null, btn: -1, dx: 0, dy: 0, selIdx: -1, opts: [], holdTimer: null };
+
+  function repairBuildingPiece(target) {
+    if (!target || target.hp >= target.maxHp) { addToast('Постройка уже полностью целая!', ''); return; }
+    const t = BUILD_TIERS[target.tier || 0] || BUILD_TIERS[0];
+    const repairCost = Math.max(5, Math.round((target.maxHp - target.hp) * 0.12));
+    if (countItem(t.resKey) < repairCost) {
+      addToast(`Для ремонта нужно ${repairCost} ${ITEMS[t.resKey]?.name || t.resKey}`, 'red', t.resKey);
+      return;
+    }
+    consumeItem(t.resKey, repairCost);
+    target.hp = target.maxHp;
+    pub(`build/${target.id}`, cleanPieceForNet(target), true);
+    sfx.upgrade();
+    addToast(`🔧 Отремонтировано (${target.maxHp} HP)!`, 'green', 'hammer');
+    updateHUD();
+  }
+
+  function upgradeBuildingPieceTo(target, newTierIdx) {
+    const curIdx = target.tier || 0;
+    const nt = BUILD_TIERS[newTierIdx];
+    if (!nt) return;
+    if (newTierIdx <= curIdx) { addToast('Уже улучшено до этого или более высокого уровня!', ''); return; }
+    if (countItem(nt.resKey) < nt.costQty) {
+      addToast(`Не хватает: нужно ${nt.costQty} ${ITEMS[nt.resKey]?.name || nt.resKey}!`, 'red', nt.resKey);
+      return;
+    }
+    consumeItem(nt.resKey, nt.costQty);
+    target.tier = newTierIdx;
+    target.hp = nt.hp;
+    target.maxHp = nt.hp;
+    const clean = cleanPieceForNet(target);
+    upsertWorldPiece(clean);
+    pub(`build/${target.id}`, clean, true);
+    sfx.upgrade();
+    spawnHitSpark(target.x, target.y + 1.2, target.z, 0x4ade80);
+    addToast(`🔨 Улучшено в ${nt.name} (${nt.hp} HP)!`, 'green', nt.resKey);
+    updateHUD();
+  }
+
+  function openRadialWheel(target, btn) {
+    if (!target || !STRUCTURAL_KINDS.has(target.kind)) return;
+    const curIdx = target.tier || 0;
+    const curT = BUILD_TIERS[curIdx] || BUILD_TIERS[0];
+    const canDemolish = canAccessPiece(target);
+    const opts = [
+      { id: 'tier1', tier: 1, name: 'Дерево',   ico: 'wood',   cost: `120🪵`, ok: curIdx < 1 && countItem('wood') >= 120,   sub: '250 HP' },
+      { id: 'tier2', tier: 2, name: 'Камень',   ico: 'stone',  cost: `160🪨`, ok: curIdx < 2 && countItem('stone') >= 160,  sub: '550 HP' },
+      { id: 'tier3', tier: 3, name: 'Металл',   ico: 'metal',  cost: `180⚙️`, ok: curIdx < 3 && countItem('metal') >= 180,  sub: '1100 HP' },
+      { id: 'repair',         name: 'Починить', ico: 'hammer', cost: target.hp < target.maxHp ? `${Math.round(target.hp)}/${target.maxHp}` : 'Целое', ok: target.hp < target.maxHp, sub: 'Ремонт' },
+      { id: 'demolish',       name: 'Снести',   ico: 'c4raid', cost: canDemolish ? 'Свой блок' : 'Чужой', ok: canDemolish, sub: 'Удалить' }
+    ];
+    radialState.open = true;
+    radialState.target = target;
+    radialState.btn = btn;
+    radialState.dx = 0; radialState.dy = 0;
+    radialState.selIdx = -1;
+    radialState.opts = opts;
+
+    const R = 112;
+    const optsHtml = opts.map((o, i) => {
+      const ang = -Math.PI / 2 + (i / opts.length) * Math.PI * 2;
+      const ox = 160 + Math.cos(ang) * R;
+      const oy = 160 + Math.sin(ang) * R;
+      return `
+        <div class="rw-opt ${o.ok ? '' : 'disabled'}" data-rw="${i}" style="left:${ox.toFixed(1)}px;top:${oy.toFixed(1)}px;">
+          <div class="rw-opt-ico">${getItemSvg(o.ico)}</div>
+          <div class="rw-opt-nm">${o.name}</div>
+          <div class="rw-opt-cost">${o.cost}</div>
+        </div>
+      `;
+    }).join('');
+
+    radialEl.innerHTML = `
+      <div class="rw-ring">
+        ${optsHtml}
+        <div class="rw-center">
+          <div class="rw-center-title" id="rw-c-title">${curT.name}</div>
+          <div class="rw-center-sub" id="rw-c-sub">Ведите мышь и отпустите</div>
+        </div>
+        <div class="rw-ptr" id="rw-ptr"></div>
+      </div>
+    `;
+    radialEl.classList.remove('hidden');
+    // Touch/click fallback on radial options!
+    radialEl.querySelectorAll('[data-rw]').forEach((el) => {
+      el.addEventListener('pointerdown', (ev) => {
+        ev.stopPropagation();
+        radialState.selIdx = Number(el.dataset.rw);
+        confirmRadialWheel();
+      });
+    });
+  }
+
+  function updateRadialWheelSelection(mx, my) {
+    if (!radialState.open) return;
+    radialState.dx = Math.max(-120, Math.min(120, radialState.dx + mx * 1.15));
+    radialState.dy = Math.max(-120, Math.min(120, radialState.dy + my * 1.15));
+    const dist = Math.hypot(radialState.dx, radialState.dy);
+    const ptr = document.getElementById('rw-ptr');
+    if (ptr) ptr.style.transform = `translate(${radialState.dx * 0.72}px, ${radialState.dy * 0.72}px)`;
+
+    let sel = -1;
+    if (dist > 22) {
+      let ang = Math.atan2(radialState.dy, radialState.dx) + Math.PI / 2;
+      if (ang < 0) ang += Math.PI * 2;
+      sel = Math.round((ang / (Math.PI * 2)) * radialState.opts.length) % radialState.opts.length;
+    }
+    if (sel !== radialState.selIdx) {
+      radialState.selIdx = sel;
+      radialEl.querySelectorAll('.rw-opt').forEach((el, i) => el.classList.toggle('active', i === sel));
+      const ct = document.getElementById('rw-c-title'), cs = document.getElementById('rw-c-sub');
+      if (sel >= 0 && radialState.opts[sel]) {
+        const o = radialState.opts[sel];
+        if (ct) ct.textContent = o.name;
+        if (cs) cs.textContent = `${o.sub} • ${o.cost}`;
+      } else {
+        if (ct) ct.textContent = 'Отмена';
+        if (cs) cs.textContent = 'Ведите мышь к материалу';
+      }
+    }
+  }
+
+  function confirmRadialWheel() {
+    if (!radialState.open) return;
+    const target = radialState.target;
+    const sel = radialState.selIdx >= 0 ? radialState.opts[radialState.selIdx] : null;
+    closeRadialWheel();
+    if (!sel || !target) return;
+    if (sel.tier !== undefined) upgradeBuildingPieceTo(target, sel.tier);
+    else if (sel.id === 'repair') repairBuildingPiece(target);
+    else if (sel.id === 'demolish') {
+      if (!canAccessPiece(target)) { addToast('Нельзя снести чужую постройку киянкой!', 'red'); return; }
+      removeWorldPiece(target.id);
+      pub(`build/${target.id}`, '', true);
+      sfx.smashBarrel();
+      addToast('💥 Постройка снесена!', '');
+    }
+  }
+
+  function closeRadialWheel() {
+    clearTimeout(radialState.holdTimer);
+    radialState.open = false; radialState.target = null; radialState.btn = -1; radialState.selIdx = -1;
+    radialEl.classList.add('hidden');
   }
 
   // ==================== UI HELPERS, SERVER MENU & PAUSE ====================
@@ -2230,8 +2446,8 @@ import {
     showModal(`
       <div class="m-head">
         <div>
-          <div class="logo">RUST ISLAND 3D <span style="font-size:13px;vertical-align:middle;padding:2px 7px;border-radius:6px;background:rgba(74,222,128,0.18);border:1px solid #4ade80;color:#86efac;-webkit-text-fill-color:#86efac;">v2.0 HD</span></div>
-          <div style="font-size:12px;color:#cbd5e1;font-weight:750;">HD-текстуры • Полный инвентарь (Tab) • Броня и 3D-персонаж • Контейнеры [E] • 6 РТшек</div>
+          <div class="logo">RUST ISLAND 3D <span style="font-size:13px;vertical-align:middle;padding:2px 7px;border-radius:6px;background:rgba(74,222,128,0.18);border:1px solid #4ade80;color:#86efac;-webkit-text-fill-color:#86efac;">v3.0 RUST</span></div>
+          <div style="font-size:12px;color:#cbd5e1;font-weight:750;">Огромный остров 1200м (3 биома) • РТ со стёклами • Гниение базы (TC) • Колесо киянки</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button type="button" class="btn sec sm" id="m-gfx">⚡ Графика: ${activeGfx.name}</button>
@@ -2256,8 +2472,8 @@ import {
           <input type="text" id="m-nick" class="inp" maxlength="14" value="${escapeHtml(save.name)}" />
         </div>
         <div>
-          <div style="font-size:11px;font-weight:850;color:#9ca3af;text-transform:uppercase;margin-bottom:5px;">3D-модель выжившего:</div>
-          <div class="grid-4">
+          <div style="font-size:11px;font-weight:850;color:#9ca3af;text-transform:uppercase;margin-bottom:5px;">3D-модель выжившего (Rust):</div>
+          <div class="grid-4" style="grid-template-columns:repeat(3,1fr);">
             ${SURVIVOR_SKINS.map((s) => `<button type="button" class="skin-btn ${save.skin === s.id ? 'active' : ''}" data-skin="${s.id}">${s.name}</button>`).join('')}
           </div>
         </div>
@@ -2265,7 +2481,7 @@ import {
 
       <button type="button" class="btn" style="width:100%;font-size:16px;padding:13px;" id="btn-join-srv">▶ ВОЙТИ НА СЕРВЕР RU #1</button>
       <div style="font-size:11.5px;color:#9ca3af;margin-top:12px;line-height:1.6;">
-        <b>Новое:</b> На <b>Tab</b> открывается полный инвентарь с 3D-персонажем, 6 слотами брони, 24 слотами рюкзака и крафтом с картинками. Подходите к ящикам на РТшках, сундукам и печам и жмите <b>E</b>, чтобы открыть их содержимое и перетаскивать лут! Кнопка <b>V</b> переключает вид от 1-го / 3-го лица.
+        <b>Настоящий Rust:</b> Вы начинаете на пляже огромного острова (3 биома: Снег / Лес / Пустыня) только с <b>Камнем и Факелом</b>! Скрафтите <b>План постройки</b>, <b>Киянку</b> (зажмите ПКМ/ЛКМ на стене для радиального колеса выбора материала!) и <b>Шкаф (TC)</b> — без ресурсов в шкафу база начнёт <b>гнить</b>! Все 6 РТшек теперь со стёклами и полными интерьерами.
       </div>
     `);
 
@@ -2409,20 +2625,50 @@ import {
     if (state.phase !== 'playing' || state.modalOpen || state.chatOpen) return;
     sfx.init();
     if (!state.pointerLocked && !isTouchOn()) { requestPointer(); return; }
-    if (e.button === 0) { mouseDown = true; performPrimaryAction(); }
-    else if (e.button === 2) {
-      const it = getCurItem();
-      if (it && it.id === 'plan') {
+    const it = getCurItem();
+    if (e.button === 0) {
+      mouseDown = true;
+      if (it && it.id === 'hammer') {
+        const tgt = getAimedPiece(5.8);
+        if (tgt && STRUCTURAL_KINDS.has(tgt.kind)) {
+          clearTimeout(radialState.holdTimer);
+          radialState.holdTimer = setTimeout(() => {
+            if (mouseDown && !state.modalOpen) openRadialWheel(tgt, 0);
+          }, 210);
+          return;
+        }
+      }
+      performPrimaryAction();
+    } else if (e.button === 2) {
+      if (it && it.id === 'hammer') {
+        const tgt = getAimedPiece(5.8);
+        if (tgt && STRUCTURAL_KINDS.has(tgt.kind)) {
+          openRadialWheel(tgt, 2);
+        } else {
+          addToast('Наведите киянку на стену/фундамент и зажмите ПКМ!', '', 'hammer');
+        }
+      } else if (it && it.id === 'plan') {
         state.buildIdx = (state.buildIdx + 1) % BUILD_PIECES.length; sfx.buildPlace();
       } else if (it && !it.melee && it.cat === 'weapon' && !state.thirdPerson) {
         state.aiming = !state.aiming;
       }
     }
   });
-  window.addEventListener('mouseup', (e) => { if (e.button === 0) mouseDown = false; });
+  window.addEventListener('mouseup', (e) => {
+    if (e.button === 0) {
+      const wasHeld = Boolean(radialState.holdTimer);
+      clearTimeout(radialState.holdTimer); radialState.holdTimer = null;
+      mouseDown = false;
+      if (radialState.open && radialState.btn === 0) { confirmRadialWheel(); return; }
+      // Quick tap LMB with hammer = repair!
+      if (wasHeld && getCurItem()?.id === 'hammer' && !state.modalOpen && state.phase === 'playing') performPrimaryAction();
+    } else if (e.button === 2) {
+      if (radialState.open && radialState.btn === 2) confirmRadialWheel();
+    }
+  });
   window.addEventListener('contextmenu', (e) => e.preventDefault());
   window.addEventListener('wheel', (e) => {
-    if (state.phase !== 'playing' || state.modalOpen) return;
+    if (state.phase !== 'playing' || state.modalOpen || radialState.open) return;
     const it = getCurItem();
     if (it && it.id === 'plan') {
       state.buildIdx = (state.buildIdx + (e.deltaY > 0 ? 1 : BUILD_PIECES.length - 1)) % BUILD_PIECES.length;
@@ -2433,6 +2679,10 @@ import {
   });
 
   document.addEventListener('mousemove', (e) => {
+    if (radialState.open) {
+      updateRadialWheelSelection(e.movementX || 0, e.movementY || 0);
+      return;
+    }
     if (!state.pointerLocked) return;
     const sens = state.aiming ? 0.0011 : 0.0022;
     state.yaw -= e.movementX * sens;
@@ -2539,7 +2789,11 @@ import {
   document.getElementById('mb-alt').addEventListener('pointerdown', (e) => {
     e.preventDefault(); e.stopPropagation();
     const it = getCurItem();
-    if (it && it.id === 'plan') state.buildIdx = (state.buildIdx + 1) % BUILD_PIECES.length;
+    if (it && it.id === 'hammer') {
+      const tgt = getAimedPiece(5.8);
+      if (tgt && STRUCTURAL_KINDS.has(tgt.kind)) openRadialWheel(tgt, 2);
+      else addToast('Наведите киянку на стену для колеса улучшений!', '', 'hammer');
+    } else if (it && it.id === 'plan') state.buildIdx = (state.buildIdx + 1) % BUILD_PIECES.length;
     else state.aiming = !state.aiming;
   });
   document.getElementById('mb-reload').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); state.buildRot = (state.buildRot + 1) % 4; });
@@ -2578,6 +2832,8 @@ import {
     const skyCol = new THREE.Color(0x0b1224).lerp(new THREE.Color(0x6da9e2), dayFactor).lerp(new THREE.Color(0xd97a48), sunsetFactor * 0.5);
     scene.background.copy(skyCol);
     scene.fog.color.copy(skyCol);
+    skyDome.position.set(camera.position.x, 0, camera.position.z);
+    skyDome.material.color.setRGB(0.14 + dayFactor * 0.86, 0.16 + dayFactor * 0.84 - sunsetFactor * 0.14, 0.24 + dayFactor * 0.76 - sunsetFactor * 0.25);
 
     // Animate ocean wave normals & lighthouse beam
     if (oceanMesh) {
@@ -2612,6 +2868,46 @@ import {
         addItemToList(p.slots, 'sulfur', 8);
         pub(`build/${p.id}`, cleanPieceForNet(p), true);
         if (state.invOpen && state.activeContainer?.type === 'piece' && state.activeContainer.obj.id === p.id) renderInventoryUI();
+      });
+    }
+
+    // RUST BASE DECAY & TOOL CUPBOARD (TC) UPKEEP SYSTEM (every 10s!)
+    state.decayAcc += dt;
+    if (state.decayAcc >= 10.0) {
+      state.decayAcc = 0;
+      state.decayCycle++;
+      // Every 3rd cycle (30s): fueled TCs owned by local player consume upkeep!
+      if (state.decayCycle % 3 === 0) {
+        Object.values(worldPieces).forEach((tc) => {
+          if (tc.kind !== 'tc' || tc.ownerId !== myId || !Array.isArray(tc.slots)) return;
+          const rep = getTcUpkeepReport(tc);
+          if (rep.pieceCount === 0) return;
+          let changed = false;
+          for (const [k, v] of Object.entries(rep.need)) {
+            if (v > 0 && countSlotItem(tc.slots, k) > 0) {
+              consumeSlotItem(tc.slots, k, Math.min(v, countSlotItem(tc.slots, k)));
+              changed = true;
+            }
+          }
+          if (changed) {
+            pub(`build/${tc.id}`, cleanPieceForNet(tc), true);
+            if (state.invOpen && state.activeContainer?.type === 'piece' && state.activeContainer.obj.id === tc.id) renderInventoryUI();
+          }
+        });
+      }
+      // Unprotected pieces decay & eventually collapse!
+      Object.values(worldPieces).forEach((p) => {
+        if (!STRUCTURAL_KINDS.has(p.kind) || p.ownerId !== myId) return;
+        if (isPieceProtectedByTc(p)) return;
+        const t = BUILD_TIERS[p.tier || 0] || BUILD_TIERS[0];
+        p.hp = +(p.hp - t.decayTick).toFixed(1);
+        if (p.hp <= 0) {
+          removeWorldPiece(p.id);
+          pub(`build/${p.id}`, '', true);
+          addToast(`🏚️ Постройка (${t.name}) сгнила без Шкафа (TC)!`, 'red');
+        } else {
+          pub(`build/${p.id}`, cleanPieceForNet(p), true);
+        }
       });
     }
 
@@ -2728,6 +3024,8 @@ import {
           ipEl.textContent = canAccessPiece(inter.obj) ? `[E] ${inter.obj.open ? 'Закрыть' : 'Открыть'} дверь` : '🔒 Дверь заперта (чужая команда)';
         } else if (inter.obj.kind === 'box') {
           ipEl.textContent = '[E] Открыть деревянный сундук';
+        } else if (inter.obj.kind === 'tc') {
+          ipEl.textContent = canAccessPiece(inter.obj) ? '[E] Открыть Шкаф (TC) — положить ресурсы от гниения' : '🔒 Чужой Шкаф (TC)';
         } else if (inter.obj.kind === 'furnace') {
           ipEl.textContent = '[E] Открыть печь (положить дрова / забрать металл)';
         } else if (inter.obj.kind === 'campfire') {
@@ -2736,6 +3034,27 @@ import {
         ipEl.classList.remove('hidden');
       } else ipEl.classList.add('hidden');
 
+      // Hammer Inspector HUD (shows HP, Material Tier & Base Decay status when aiming at building pieces!)
+      const hiEl = document.getElementById('hammer-info');
+      if (item && item.id === 'hammer' && !state.modalOpen && !radialState.open) {
+        const tgt = getAimedPiece(5.8);
+        if (tgt && STRUCTURAL_KINDS.has(tgt.kind)) {
+          const t = BUILD_TIERS[tgt.tier || 0] || BUILD_TIERS[0];
+          const protTc = isPieceProtectedByTc(tgt);
+          const bpName = BUILD_PIECES.find((b) => b.id === tgt.kind)?.name || tgt.kind;
+          const pct = Math.max(0, Math.min(100, (tgt.hp / tgt.maxHp) * 100));
+          hiEl.innerHTML = `
+            <div style="font-weight:900;color:#fde68a;">🔨 ${bpName} • ${t.name} (${Math.ceil(tgt.hp)}/${tgt.maxHp} HP)</div>
+            <div class="hi-hp"><div style="width:${pct}%;"></div></div>
+            <div style="font-size:11px;font-weight:850;color:${protTc ? '#4ade80' : '#f87171'};">
+              ${protTc ? '🟢 Защита Шкафа TC (не гниёт)' : '🔴 ГНИЕНИЕ! Поставьте Шкаф (TC) и положите ресурсы'}
+            </div>
+            <div style="font-size:10px;color:#cbd5e1;margin-top:2px;">Зажмите <b>ПКМ</b> или <b>ЛКМ</b> — колесо выбора материала</div>
+          `;
+          hiEl.classList.remove('hidden');
+        } else hiEl.classList.add('hidden');
+      } else hiEl.classList.add('hidden');
+
       // Throttled HUD update
       hudTickAcc += dt;
       if (hudTickAcc >= 0.12) {
@@ -2743,9 +3062,9 @@ import {
         const deg = ((Math.round((-state.yaw * 180 / Math.PI) % 360) + 360) % 360);
         const dirs = ['N','NE','E','SE','S','SW','W','NW'];
         document.getElementById('compass-dir').textContent = `${dirs[Math.round(deg / 45) % 8]} ${deg}°`;
-        const gx = Math.max(0, Math.min(9, Math.floor((state.pos.x / ISLAND_SIZE + 0.5) * 10)));
-        const gz = Math.max(0, Math.min(9, Math.floor((state.pos.z / ISLAND_SIZE + 0.5) * 10)));
-        document.getElementById('grid-pill').textContent = `${'ABCDEFGHIJ'[gx]}${gz + 1}`;
+        const gx = Math.max(0, Math.min(11, Math.floor((state.pos.x / ISLAND_SIZE + 0.5) * 12)));
+        const gz = Math.max(0, Math.min(11, Math.floor((state.pos.z / ISLAND_SIZE + 0.5) * 12)));
+        document.getElementById('grid-pill').textContent = `${'ABCDEFGHIJKL'[gx]}${gz + 1}`;
         const hrs = Math.floor(((dayPhase + 0.25) % 1) * 24);
         const mins = Math.floor(((((dayPhase + 0.25) % 1) * 24) % 1) * 60);
         document.getElementById('time-pill').textContent = `${sunEl > 0 ? '☀️' : '🌙'} ${String(hrs).padStart(2,'0')}:${String(mins).padStart(2,'0')}`;
@@ -2768,9 +3087,9 @@ import {
         });
       }
     } else {
-      const a = now * 0.00014;
-      camera.position.set(Math.cos(a) * 86, 32, Math.sin(a) * 86);
-      camera.lookAt(0, 8, -6);
+      const a = now * 0.00010;
+      camera.position.set(Math.cos(a) * 175, 58, Math.sin(a) * 175 - 45);
+      camera.lookAt(0, 14, -45);
     }
 
     // Smoothly animate Remote Players

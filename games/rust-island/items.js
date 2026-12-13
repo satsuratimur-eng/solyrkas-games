@@ -1,10 +1,9 @@
 // Rust Island 3D — Complete Item Registry, Armor System, Loot Tables & Crisp SVG Item Illustrations
 
 export const SURVIVOR_SKINS = [
-  { id: 't_phoenix', name: 'Выживший', url: '../strike-force/models/t_phoenix.glb' },
-  { id: 'ct_urban',  name: 'Рейдер',   url: '../strike-force/models/ct_urban.glb'  },
-  { id: 'ct_gsg9',   name: 'Сталкер',  url: '../strike-force/models/ct_gsg9.glb'   },
-  { id: 'ct_sas',    name: 'Спецназ',  url: '../strike-force/models/ct_sas.glb'    }
+  { id: 'rust_survivor',  name: 'Выживший', url: './models/rust_survivor.glb'  },
+  { id: 'rust_raider',    name: 'Рейдер',   url: './models/rust_raider.glb'    },
+  { id: 'rust_scavenger', name: 'Бродяга',  url: './models/rust_scavenger.glb' }
 ];
 
 export const ARMOR_SLOT_DEFS = [
@@ -32,10 +31,10 @@ export const ITEMS = {
   hatchet: { id: 'hatchet', name: 'Топор',         cat: 'tool',  stack: 1, dmg: 26, rate: 0.50, range: 3.7, gatherW: 52, gatherS: 20, melee: true, cost: { wood: 180, stone: 90 }, desc: '×3 добыча дерева и хороший урон в ближнем бою.' },
   pickaxe: { id: 'pickaxe', name: 'Кирка',         cat: 'tool',  stack: 1, dmg: 24, rate: 0.56, range: 3.7, gatherW: 18, gatherS: 52, melee: true, cost: { wood: 180, stone: 110 }, desc: '×3 добыча камня, металлической и серной руды.' },
   plan:    { id: 'plan',    name: 'План постройки',cat: 'build', stack: 1, cost: { wood: 40 }, desc: 'Строительство базы по сетке 3.2м (ПКМ/R — деталь, Q — поворот).' },
-  hammer:  { id: 'hammer',  name: 'Киянка',        cat: 'build', stack: 1, cost: { wood: 80 }, desc: 'Улучшение стен: Солома → Дерево → Камень → Металл и ремонт.' },
+  hammer:  { id: 'hammer',  name: 'Киянка',        cat: 'build', stack: 1, cost: { wood: 80 }, desc: 'Зажмите ПКМ/ЛКМ на стене — колесо выбора материала (Дерево/Камень/Металл), ремонт и снос!' },
 
   // ==================== BASE DEPLOYABLES ====================
-  tc:       { id: 'tc',       name: 'Шкаф (TC)',    cat: 'deploy', stack: 1, placeKind: 'tc',       cost: { wood: 280 }, desc: 'Приват территории базы и фиолетовая метка на карте.' },
+  tc:       { id: 'tc',       name: 'Шкаф (TC)',    cat: 'deploy', stack: 1, placeKind: 'tc',       cost: { wood: 280 }, desc: 'Защищает базу в радиусе 26м от гниения! Положите внутрь [E] дерево/камень/металл.' },
   bag:      { id: 'bag',      name: 'Спальник',     cat: 'deploy', stack: 2, placeKind: 'bag',      cost: { cloth: 60 }, desc: 'Точка возрождения после смерти (голубая метка на карте).' },
   campfire: { id: 'campfire', name: 'Костёр',       cat: 'deploy', stack: 2, placeKind: 'campfire', cost: { wood: 100 }, desc: 'Свет ночью, лечение рядом и слоты для готовки (открывается на E).' },
   furnace:  { id: 'furnace',  name: 'Печь',         cat: 'deploy', stack: 2, placeKind: 'furnace',  cost: { stone: 200, wood: 100 }, desc: 'Плавка ресурсов в металл и серу — открывается инвентарь печи (E).' },
@@ -105,19 +104,19 @@ export const BUILD_PIECES = [
 ];
 
 export const BUILD_TIERS = [
-  { id: 'twig',  name: 'Солома', hp: 60,   tex: 'twig',  upCost: { wood: 120 } },
-  { id: 'wood',  name: 'Дерево', hp: 250,  tex: 'wood',  upCost: { stone: 160 } },
-  { id: 'stone', name: 'Камень', hp: 550,  tex: 'stone', upCost: { metal: 180 } },
-  { id: 'metal', name: 'Металл', hp: 1100, tex: 'metal', upCost: null }
+  { id: 'twig',  name: 'Солома', hp: 60,   tex: 'twig',  resKey: 'wood',  costQty: 0,   decayTick: 4.5 },
+  { id: 'wood',  name: 'Дерево', hp: 250,  tex: 'wood',  resKey: 'wood',  costQty: 120, decayTick: 3.0 },
+  { id: 'stone', name: 'Камень', hp: 550,  tex: 'stone', resKey: 'stone', costQty: 160, decayTick: 2.0 },
+  { id: 'metal', name: 'Металл', hp: 1100, tex: 'metal', resKey: 'metal', costQty: 180, decayTick: 1.4 }
 ];
 
 export const MONUMENTS = [
-  { id: 'dome',       name: 'Сфера (Dome)',  ico: '🌐', x:    0, z:  -6, r: 24, rad: 1.0, desc: 'Купол с элитным военным лутом' },
-  { id: 'gas',        name: 'Заправка Oxum', ico: '⛽', x:  -78, z: -68, r: 20, rad: 0.4, desc: 'Заправка, магазин, ящики и бочки' },
-  { id: 'market',     name: 'Супермаркет',   ico: '🛒', x:   84, z: -62, r: 20, rad: 0.4, desc: 'Заброшенный магазин с лутом и едой' },
-  { id: 'satellite',  name: 'Спутники',      ico: '📡', x:  -88, z:  68, r: 24, rad: 0.7, desc: 'Гигантские тарелки и военные ящики' },
-  { id: 'airfield',   name: 'Аэродром',      ico: '✈️', x:   82, z:  72, r: 28, rad: 0.8, desc: 'Ангар, полоса и вышка с топ-лутом' },
-  { id: 'lighthouse', name: 'Маяк',          ico: '⚓', x: -144, z:  -8, r: 16, rad: 0.2, desc: 'Береговой маяк с вращающимся лучом' }
+  { id: 'dome',       name: 'Сфера (Dome)',  ico: '🌐', x:    0, z:  -45, r: 30, rad: 1.0,  desc: 'Купол с внутренними мостиками, комнатой управления и топ-лутом' },
+  { id: 'gas',        name: 'Заправка Oxum', ico: '⛽', x: -265, z: -215, r: 26, rad: 0.35, desc: 'Заправка с остеклённым магазином, гаражом и переработчиком' },
+  { id: 'market',     name: 'Супермаркет',   ico: '🛒', x:  275, z: -200, r: 26, rad: 0.35, desc: 'Магазин со стеклянными витринами, кассами, полками и складом' },
+  { id: 'satellite',  name: 'Спутники',      ico: '📡', x: -285, z:  235, r: 30, rad: 0.7,  desc: 'Гигантские тарелки и исследовательские вагончики со стёклами' },
+  { id: 'airfield',   name: 'Аэродром',      ico: '✈️', x:  280, z:  245, r: 36, rad: 0.85, desc: 'Ангар с интерьером и диспетчерская вышка с панорамным стеклом' },
+  { id: 'lighthouse', name: 'Маяк',          ico: '⚓', x: -455, z:  -15, r: 22, rad: 0.2,  desc: 'Береговой маяк, пирс и дом смотрителя с интерьером' }
 ];
 
 export function rollCrateLoot(isMilitary = false) {
