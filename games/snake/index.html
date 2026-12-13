@@ -62,6 +62,17 @@
   .hud-coins { color: #ffd54f; }
   .hud-session { color: #80deea; }
   .hud-map { color: #a5d6a7; font-weight: 500; font-size: 13px; }
+  .hud-device {
+    font-size: 11.5px; font-weight: 700; color: #80f5c8;
+    background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.38);
+    padding: 2px 9px; border-radius: 999px; white-space: nowrap;
+  }
+  .device-pill {
+    display: inline-block; margin: 0 auto 8px; padding: 4px 12px;
+    border-radius: 999px; font-size: 12px; font-weight: 700;
+    color: #80f5c8; background: rgba(16, 185, 129, 0.16);
+    border: 1px solid rgba(16, 185, 129, 0.42);
+  }
   .btn-group {
     display: flex;
     align-items: center;
@@ -641,6 +652,7 @@
       <span id="hud-map" class="hud-map">Карта: Зелёный луг</span>
       <span id="hud-ping" class="hud-map" style="color:#69f0ae;display:none;">📶 -- мс</span>
       <span id="hud-fps" class="hud-map" style="color:#b0bec5;">60 FPS</span>
+      <span class="hud-device" title="Доступно на ПК, планшетах и телефонах">📱💻 Для всех устройств</span>
     </div>
     <div class="btn-group">
       <button id="btn-chat" class="top-btn cyan hidden" title="Чат комнаты">
@@ -1814,6 +1826,7 @@ function showMenu() {
 
   showOverlay(`
     <h1>ЗМЕЙКА PRO</h1>
+    <div class="device-pill">📱💻 Для всех устройств (ПК, планшеты, телефоны)</div>
     <div class="rank-pill">${rank.name} • ${saveData.mmr} 🏆</div>
     <div class="input-row">
       <label style="color:#ccc;font-size:14px;">Имя:</label>

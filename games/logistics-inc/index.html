@@ -946,7 +946,18 @@
 
   /* Start & End screens */
   .start-body { padding: 20px 24px; text-align: center; max-height: 86dvh; overflow-y: auto; }
-  .start-logo { font-size: 32px; font-weight: 900; color: var(--accent-amber); letter-spacing: 2px; margin: 0 0 4px; }
+  .start-logo { font-size: 32px; font-weight: 900; color: var(--accent-amber); letter-spacing: 2px; margin: 0 0 6px; }
+  .device-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 12px; font-weight: 800; color: #fde68a;
+    background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.42);
+    padding: 4px 12px; border-radius: 999px; margin-bottom: 10px;
+  }
+  .brand-device-tag {
+    font-size: 10.5px; font-weight: 800; color: #fde68a;
+    background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.35);
+    padding: 2px 7px; border-radius: 999px; text-transform: none; letter-spacing: 0.2px;
+  }
   .start-sub { font-size: 13px; color: #8fb0c9; margin-bottom: 16px; }
   .field-label { display: block; text-align: left; font-size: 12px; color: #9ab5cc; margin-bottom: 4px; font-weight: 700; }
   .text-inp {
@@ -1048,7 +1059,7 @@
 <div id="app">
   <!-- TOP BAR -->
   <div id="top-bar">
-    <div class="brand-pill">📦 LOGISTICS INC.</div>
+    <div class="brand-pill">📦 LOGISTICS INC. <span class="brand-device-tag">💻 Для ПК</span></div>
     <div id="news-box">
       <span id="news-tag" class="news-tag info">НОВОСТИ</span>
       <span id="news-text">Выберите стартовую страну на карте, чтобы открыть головное агентство...</span>
@@ -1335,6 +1346,7 @@
   <div class="modal narrow">
     <div class="start-body" id="start-body">
       <h1 class="start-logo">LOGISTICS INC.</h1>
+      <div class="device-pill">💻 Для ПК • управление мышью</div>
       <div class="start-sub">Реалистичная карта мира • Ручная прокладка торговых маршрутов</div>
       <label class="field-label">Название вашего агентства:</label>
       <input type="text" id="inp-company" class="text-inp" maxlength="20" value="GlobalExpress">

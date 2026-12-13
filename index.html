@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Solyrka's Games — Играть онлайн в браузере</title>
   <link rel="icon" type="image/svg+xml" href="assets/icon-brand.svg" />
+  <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
   <style>
     :root {
       --bg: #0b131e;
@@ -16,6 +17,8 @@
       --muted: #9fb3c8;
       --accent: #38bdf8;
       --accent-2: #f59e0b;
+      --green: #34d399;
+      --danger: #fb7185;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -26,7 +29,7 @@
       line-height: 1.55;
     }
     .container {
-      max-width: 1120px;
+      max-width: 1180px;
       margin: 0 auto;
       padding: 28px 20px 64px;
     }
@@ -97,7 +100,7 @@
     }
     .hero p {
       color: var(--muted);
-      max-width: 720px;
+      max-width: 760px;
       font-size: 15.5px;
     }
     .section-title {
@@ -107,9 +110,15 @@
     }
     .games-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
-      gap: 22px;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 24px;
       margin-bottom: 38px;
+      align-items: start;
+    }
+    .game-column {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
     }
     .game-card {
       background: linear-gradient(180deg, var(--card) 0%, var(--bg-2) 100%);
@@ -124,7 +133,7 @@
     }
     .game-top {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       gap: 16px;
     }
     .game-icon {
@@ -135,21 +144,67 @@
       flex-shrink: 0;
       background: #0d1b2a;
     }
+    .game-title-wrap {
+      flex: 1;
+      min-width: 0;
+    }
+    .game-name-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
     .game-name {
-      font-size: 20px;
+      font-size: 21px;
       font-weight: 850;
       line-height: 1.2;
     }
+    .card-rating-pill {
+      font-size: 12px;
+      font-weight: 800;
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.32);
+      padding: 3px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .badges-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-top: 8px;
+    }
     .game-tag {
-      display: inline-block;
-      margin-top: 5px;
+      display: inline-flex;
+      align-items: center;
       font-size: 11.5px;
       font-weight: 700;
       color: #7dd3fc;
       background: rgba(56, 189, 248, 0.12);
       border: 1px solid rgba(56, 189, 248, 0.28);
-      padding: 2px 9px;
+      padding: 3px 10px;
       border-radius: 999px;
+    }
+    .device-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+    .device-pc {
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(245, 158, 11, 0.44);
+    }
+    .device-all {
+      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(16, 185, 129, 0.44);
     }
     .game-desc {
       color: #cbd5e1;
@@ -162,6 +217,9 @@
       padding: 12px 14px;
       font-size: 13px;
       color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
     }
     .game-meta strong {
       color: var(--text);
@@ -208,6 +266,295 @@
       border-color: var(--accent-2);
       color: #fde68a;
     }
+
+    /* ==================== REVIEWS & COMMENTS ==================== */
+    .reviews-box {
+      background: rgba(15, 26, 40, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px 20px 20px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.26);
+    }
+    .reviews-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+    }
+    .reviews-title {
+      font-size: 16px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .reviews-summary {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .sync-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.12);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      color: #cbd5e1;
+    }
+    .sync-badge.online {
+      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.14);
+      border-color: rgba(16, 185, 129, 0.38);
+    }
+    .review-form {
+      background: rgba(9, 17, 28, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 13px;
+      padding: 14px;
+      margin-bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .star-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .stars-picker {
+      display: inline-flex;
+      gap: 4px;
+    }
+    .star-btn {
+      background: none;
+      border: none;
+      font-size: 24px;
+      line-height: 1;
+      color: #3b5169;
+      cursor: pointer;
+      padding: 2px;
+      transition: transform 0.1s ease, color 0.12s ease;
+    }
+    .star-btn:hover {
+      transform: scale(1.16);
+    }
+    .star-btn.active {
+      color: #fbbf24;
+      text-shadow: 0 0 10px rgba(251, 191, 36, 0.35);
+    }
+    .star-label {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #fde68a;
+    }
+    .form-input,
+    .form-textarea {
+      width: 100%;
+      background: #0b1522;
+      border: 1px solid #29415c;
+      border-radius: 9px;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13.5px;
+      padding: 9px 12px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+    .form-input:focus,
+    .form-textarea:focus {
+      border-color: var(--accent);
+    }
+    .form-textarea {
+      resize: vertical;
+      min-height: 70px;
+      max-height: 180px;
+    }
+    .form-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .char-count {
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .submit-btn {
+      background: linear-gradient(135deg, #38bdf8, #0284c7);
+      color: #04121e;
+      border: none;
+      border-radius: 9px;
+      padding: 9px 16px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: filter 0.15s ease, transform 0.1s ease;
+    }
+    .submit-btn:hover { filter: brightness(1.08); }
+    .submit-btn:active { transform: scale(0.98); }
+    .form-msg {
+      font-size: 12px;
+      min-height: 16px;
+      color: var(--muted);
+    }
+    .form-msg.ok { color: var(--green); }
+    .form-msg.err { color: var(--danger); }
+
+    .reviews-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .sort-tabs {
+      display: inline-flex;
+      gap: 6px;
+    }
+    .sort-btn {
+      background: rgba(26, 45, 69, 0.55);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .sort-btn.active {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: var(--accent);
+      color: #e0f2fe;
+    }
+    .reviews-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 390px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .reviews-list::-webkit-scrollbar {
+      width: 6px;
+    }
+    .reviews-list::-webkit-scrollbar-thumb {
+      background: #2b4462;
+      border-radius: 99px;
+    }
+    .review-empty {
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      padding: 20px 12px;
+      background: rgba(9, 17, 28, 0.45);
+      border: 1px dashed rgba(148, 163, 184, 0.22);
+      border-radius: 12px;
+    }
+    .review-item {
+      background: rgba(9, 17, 28, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.15);
+      border-radius: 12px;
+      padding: 12px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .review-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .review-author-wrap {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+    .review-avatar {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 900;
+      color: #07131e;
+      flex-shrink: 0;
+    }
+    .review-author {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .review-date {
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .review-stars {
+      color: #fbbf24;
+      font-size: 13px;
+      letter-spacing: 1px;
+      flex-shrink: 0;
+    }
+    .review-text {
+      font-size: 13.5px;
+      color: #dbe6f2;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .review-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .like-btn,
+    .del-btn {
+      background: rgba(26, 45, 69, 0.55);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      color: var(--muted);
+      border-radius: 7px;
+      padding: 4px 9px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.12s ease;
+    }
+    .like-btn:hover {
+      border-color: var(--accent);
+      color: #e0f2fe;
+    }
+    .like-btn.liked {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: var(--accent);
+      color: #7dd3fc;
+    }
+    .del-btn:hover {
+      border-color: var(--danger);
+      color: #fda4af;
+    }
+
     .howto {
       background: rgba(17, 29, 45, 0.9);
       border: 1px solid var(--border);
@@ -227,6 +574,15 @@
       text-align: center;
       color: var(--muted);
       font-size: 13px;
+    }
+    @media (max-width: 440px) {
+      .games-grid {
+        grid-template-columns: 1fr;
+      }
+      .game-card,
+      .reviews-box {
+        padding: 16px;
+      }
     }
   </style>
 </head>
@@ -249,63 +605,162 @@
     <section class="hero">
       <h1>Solyrka's Games</h1>
       <p>
-        Запускайте игры прямо в браузере без установки и регистрации — работают на ПК, планшетах и телефонах.
-        При желании каждую игру также можно скачать в виде готового ZIP-архива.
+        Запускайте игры прямо в браузере без установки и регистрации: <strong>Logistics Inc.</strong> создана для ПК,
+        а <strong>Змейка Pro</strong> отлично работает на всех устройствах — компьютерах, планшетах и телефонах.
+        Ниже под каждой игрой можно оставить оценку и отзыв.
       </p>
     </section>
 
     <h2 id="games" class="section-title">Играть онлайн</h2>
     <section class="games-grid">
-      <article class="game-card">
-        <div>
-          <div class="game-top">
-            <img class="game-icon" src="assets/icon-logistics.svg" alt="Иконка Logistics Inc." />
-            <div>
-              <div class="game-name">Logistics Inc.</div>
-              <span class="game-tag">Стратегия • Логистика</span>
+      <!-- ==================== LOGISTICS INC. ==================== -->
+      <div class="game-column">
+        <article class="game-card">
+          <div>
+            <div class="game-top">
+              <img class="game-icon" src="assets/icon-logistics.svg" alt="Иконка Logistics Inc." />
+              <div class="game-title-wrap">
+                <div class="game-name-row">
+                  <div class="game-name">Logistics Inc.</div>
+                  <span class="card-rating-pill" id="card-rating-logistics-inc">★ Нет оценок</span>
+                </div>
+                <div class="badges-row">
+                  <span class="device-badge device-pc">💻 Для ПК</span>
+                  <span class="game-tag">Стратегия • Логистика</span>
+                </div>
+              </div>
+            </div>
+            <p class="game-desc" style="margin-top:14px;">
+              <strong>Про что игра:</strong> управляйте транспортно-логистической компанией на реальной карте мира.
+              Выбирайте стартовую страну, прокладывайте наземные, морские и авиамаршруты с учётом спроса на товары,
+              стройте 3D-склады, развивайте флот и обходите конкурента MegaCorp.
+            </p>
+          </div>
+          <div>
+            <div class="game-meta" style="margin-bottom:14px;">
+              <div><strong>Устройства:</strong> 💻 только для ПК (удобнее всего играть с мышью на большом экране).</div>
+              <div><strong>Онлайн-запуск:</strong> открывается сразу в браузере, есть полноэкранный режим и саундтрек.</div>
+            </div>
+            <div class="actions">
+              <a class="btn-primary" href="games/logistics-inc/index.html">▶ Играть онлайн</a>
+              <a class="btn-secondary" href="downloads/logistics-inc.zip" download="logistics-inc.zip">⬇ Скачать .zip</a>
             </div>
           </div>
-          <p class="game-desc" style="margin-top:14px;">
-            <strong>Про что игра:</strong> управляйте транспортно-логистической компанией на реальной карте мира.
-            Выбирайте стартовую страну, прокладывайте наземные, морские и авиамаршруты с учётом спроса на товары,
-            стройте 3D-склады, развивайте флот и обходите конкурента MegaCorp.
-          </p>
-        </div>
-        <div>
-          <div class="game-meta" style="margin-bottom:14px;">
-            <strong>Онлайн-запуск:</strong> открывается сразу в браузере (поддерживается полноэкранный режим и саундтрек).
-          </div>
-          <div class="actions">
-            <a class="btn-primary" href="games/logistics-inc/index.html">▶ Играть онлайн</a>
-            <a class="btn-secondary" href="downloads/logistics-inc.zip" download="logistics-inc.zip">⬇ Скачать .zip</a>
-          </div>
-        </div>
-      </article>
+        </article>
 
-      <article class="game-card">
-        <div>
-          <div class="game-top">
-            <img class="game-icon" src="assets/icon-snake.svg" alt="Иконка Змейка Pro" />
-            <div>
-              <div class="game-name">Змейка Pro</div>
-              <span class="game-tag">Аркада • Онлайн-мультиплеер</span>
+        <section class="reviews-box" data-game-reviews="logistics-inc" aria-label="Отзывы и комментарии к Logistics Inc.">
+          <div class="reviews-header">
+            <div class="reviews-title">💬 Отзывы и комментарии</div>
+            <div class="reviews-summary">
+              <span id="summary-logistics-inc">Пока нет отзывов</span>
+              <span class="sync-badge" data-sync-status title="Онлайн-синхронизация отзывов">🟡 Подключение…</span>
             </div>
           </div>
-          <p class="game-desc" style="margin-top:14px;">
-            <strong>Про что игра:</strong> современная Змейка с 8 картами, 17 скинами, прокачкой, умными ботами,
-            игрой вдвоём на одном ПК, новогодним и зомби-режимами (с Боссом-червём), а также соревновательным онлайном и комнатами с друзьями.
-          </p>
-        </div>
-        <div>
-          <div class="game-meta" style="margin-bottom:14px;">
-            <strong>Онлайн-запуск:</strong> работает на ПК и телефонах, есть онлайн-матчмейкинг, чат и автосохранение прогресса.
+
+          <form class="review-form" data-game="logistics-inc">
+            <div class="star-row">
+              <div class="stars-picker" role="radiogroup" aria-label="Оценка от 1 до 5">
+                <button type="button" class="star-btn active" data-val="1" aria-label="1 звезда">★</button>
+                <button type="button" class="star-btn active" data-val="2" aria-label="2 звезды">★</button>
+                <button type="button" class="star-btn active" data-val="3" aria-label="3 звезды">★</button>
+                <button type="button" class="star-btn active" data-val="4" aria-label="4 звезды">★</button>
+                <button type="button" class="star-btn active" data-val="5" aria-label="5 звёзд">★</button>
+              </div>
+              <span class="star-label" data-star-label>5 / 5 — Отлично!</span>
+            </div>
+            <input type="text" class="form-input" name="author" maxlength="24" placeholder="Ваше имя (например, Игрок)" required />
+            <textarea class="form-textarea" name="text" maxlength="400" placeholder="Поделитесь впечатлением о Logistics Inc. или оставьте комментарий..." required></textarea>
+            <div class="form-footer">
+              <span class="char-count" data-char-count>0 / 400</span>
+              <button type="submit" class="submit-btn">Отправить отзыв</button>
+            </div>
+            <div class="form-msg" data-form-msg></div>
+          </form>
+
+          <div class="reviews-controls">
+            <span id="count-logistics-inc">Комментарии (0)</span>
+            <div class="sort-tabs">
+              <button type="button" class="sort-btn active" data-sort="newest" data-game="logistics-inc">Новые</button>
+              <button type="button" class="sort-btn" data-sort="best" data-game="logistics-inc">Лучшие</button>
+            </div>
           </div>
-          <div class="actions">
-            <a class="btn-primary" href="games/snake/index.html">▶ Играть онлайн</a>
-            <a class="btn-secondary" href="downloads/snake.zip" download="snake.zip">⬇ Скачать .zip</a>
+          <div class="reviews-list" id="list-logistics-inc"></div>
+        </section>
+      </div>
+
+      <!-- ==================== ЗМЕЙКА PRO ==================== -->
+      <div class="game-column">
+        <article class="game-card">
+          <div>
+            <div class="game-top">
+              <img class="game-icon" src="assets/icon-snake.svg" alt="Иконка Змейка Pro" />
+              <div class="game-title-wrap">
+                <div class="game-name-row">
+                  <div class="game-name">Змейка Pro</div>
+                  <span class="card-rating-pill" id="card-rating-snake">★ Нет оценок</span>
+                </div>
+                <div class="badges-row">
+                  <span class="device-badge device-all">📱💻 Для всех устройств</span>
+                  <span class="game-tag">Аркада • Онлайн-мультиплеер</span>
+                </div>
+              </div>
+            </div>
+            <p class="game-desc" style="margin-top:14px;">
+              <strong>Про что игра:</strong> современная Змейка с 8 картами, 17 скинами, прокачкой, умными ботами,
+              игрой вдвоём на одном ПК, новогодним и зомби-режимами (с Боссом-червём), а также соревновательным онлайном и комнатами с друзьями.
+            </p>
           </div>
-        </div>
-      </article>
+          <div>
+            <div class="game-meta" style="margin-bottom:14px;">
+              <div><strong>Устройства:</strong> 📱💻 для всех устройств — ПК, планшеты и телефоны (клавиатура, свайпы и экранные кнопки).</div>
+              <div><strong>Онлайн-запуск:</strong> есть онлайн-матчмейкинг, комнаты с друзьями, чат и автосохранение прогресса.</div>
+            </div>
+            <div class="actions">
+              <a class="btn-primary" href="games/snake/index.html">▶ Играть онлайн</a>
+              <a class="btn-secondary" href="downloads/snake.zip" download="snake.zip">⬇ Скачать .zip</a>
+            </div>
+          </div>
+        </article>
+
+        <section class="reviews-box" data-game-reviews="snake" aria-label="Отзывы и комментарии к Змейка Pro">
+          <div class="reviews-header">
+            <div class="reviews-title">💬 Отзывы и комментарии</div>
+            <div class="reviews-summary">
+              <span id="summary-snake">Пока нет отзывов</span>
+              <span class="sync-badge" data-sync-status title="Онлайн-синхронизация отзывов">🟡 Подключение…</span>
+            </div>
+          </div>
+
+          <form class="review-form" data-game="snake">
+            <div class="star-row">
+              <div class="stars-picker" role="radiogroup" aria-label="Оценка от 1 до 5">
+                <button type="button" class="star-btn active" data-val="1" aria-label="1 звезда">★</button>
+                <button type="button" class="star-btn active" data-val="2" aria-label="2 звезды">★</button>
+                <button type="button" class="star-btn active" data-val="3" aria-label="3 звезды">★</button>
+                <button type="button" class="star-btn active" data-val="4" aria-label="4 звезды">★</button>
+                <button type="button" class="star-btn active" data-val="5" aria-label="5 звёзд">★</button>
+              </div>
+              <span class="star-label" data-star-label>5 / 5 — Отлично!</span>
+            </div>
+            <input type="text" class="form-input" name="author" maxlength="24" placeholder="Ваше имя (например, Игрок)" required />
+            <textarea class="form-textarea" name="text" maxlength="400" placeholder="Поделитесь впечатлением о Змейке Pro или оставьте комментарий..." required></textarea>
+            <div class="form-footer">
+              <span class="char-count" data-char-count>0 / 400</span>
+              <button type="submit" class="submit-btn">Отправить отзыв</button>
+            </div>
+            <div class="form-msg" data-form-msg></div>
+          </form>
+
+          <div class="reviews-controls">
+            <span id="count-snake">Комментарии (0)</span>
+            <div class="sort-tabs">
+              <button type="button" class="sort-btn active" data-sort="newest" data-game="snake">Новые</button>
+              <button type="button" class="sort-btn" data-sort="best" data-game="snake">Лучшие</button>
+            </div>
+          </div>
+          <div class="reviews-list" id="list-snake"></div>
+        </section>
+      </div>
     </section>
 
     <section id="how-to-run" class="howto">
@@ -318,8 +773,481 @@
     </section>
 
     <footer>
-      Solyrka's Games • Игры про логистику и Змейка
+      Solyrka's Games • Logistics Inc. (💻 ПК) и Змейка Pro (📱💻 Все устройства)
     </footer>
   </div>
+
+  <script>
+    (function () {
+      const GAMES = ['logistics-inc', 'snake'];
+      const STORAGE_KEY = 'solyrkas_games_reviews_v1';
+      const CLIENT_ID_KEY = 'solyrkas_games_client_id_v1';
+      const AUTHOR_KEY = 'solyrkas_games_author_v1';
+      const TOPIC_PREFIX = 'solyrkas_games_v5_reviews';
+      const BROKERS = [
+        'wss://broker.emqx.io:8084/mqtt',
+        'wss://broker.hivemq.com:8884/mqtt'
+      ];
+      const RATING_LABELS = {
+        1: '1 / 5 — Слабо',
+        2: '2 / 5 — Так себе',
+        3: '3 / 5 — Нормально',
+        4: '4 / 5 — Хорошо',
+        5: '5 / 5 — Отлично!'
+      };
+      const AVATAR_COLORS = [
+        'linear-gradient(135deg, #38bdf8, #818cf8)',
+        'linear-gradient(135deg, #34d399, #10b981)',
+        'linear-gradient(135deg, #fbbf24, #f97316)',
+        'linear-gradient(135deg, #f472b6, #a855f7)',
+        'linear-gradient(135deg, #22d3ee, #0284c7)'
+      ];
+
+      function getClientId() {
+        let id = '';
+        try { id = localStorage.getItem(CLIENT_ID_KEY) || ''; } catch (e) {}
+        if (!id) {
+          id = 'u_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+          try { localStorage.setItem(CLIENT_ID_KEY, id); } catch (e) {}
+        }
+        return id;
+      }
+
+      const clientId = getClientId();
+      const state = {
+        reviews: { 'logistics-inc': {}, snake: {} },
+        likes: { 'logistics-inc': {}, snake: {} }, // likes[gameId][reviewId] = { [clientId]: true }
+        deleted: {},
+        sort: { 'logistics-inc': 'newest', snake: 'newest' },
+        selectedRating: { 'logistics-inc': 5, snake: 5 },
+        lastSubmitAt: 0
+      };
+
+      function loadCache() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.reviews) {
+            GAMES.forEach((g) => {
+              if (parsed.reviews[g] && typeof parsed.reviews[g] === 'object') {
+                state.reviews[g] = parsed.reviews[g];
+              }
+              if (parsed.likes && parsed.likes[g] && typeof parsed.likes[g] === 'object') {
+                state.likes[g] = parsed.likes[g];
+              }
+            });
+          }
+          if (parsed && parsed.deleted && typeof parsed.deleted === 'object') {
+            state.deleted = parsed.deleted;
+          }
+        } catch (e) {}
+      }
+
+      function saveCache() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            reviews: state.reviews,
+            likes: state.likes,
+            deleted: state.deleted
+          }));
+        } catch (e) {}
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function formatDate(ts) {
+        try {
+          return new Date(ts).toLocaleString('ru-RU', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+          });
+        } catch (e) {
+          return '';
+        }
+      }
+
+      function getAvatarStyle(name) {
+        let hash = 0;
+        for (let i = 0; i < name.length; i++) {
+          hash = ((hash << 5) - hash + name.charCodeAt(i)) | 0;
+        }
+        return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
+      }
+
+      function getLikeCount(gameId, reviewId) {
+        const map = state.likes[gameId][reviewId];
+        return map ? Object.keys(map).length : 0;
+      }
+
+      function isLikedByMe(gameId, reviewId) {
+        const map = state.likes[gameId][reviewId];
+        return Boolean(map && map[clientId]);
+      }
+
+      function pluralReviews(n) {
+        const mod10 = n % 10;
+        const mod100 = n % 100;
+        if (mod10 === 1 && mod100 !== 11) return `${n} отзыв`;
+        if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${n} отзыва`;
+        return `${n} отзывов`;
+      }
+
+      function renderGameReviews(gameId) {
+        const items = Object.values(state.reviews[gameId] || {});
+        const count = items.length;
+        const avg = count
+          ? (items.reduce((acc, r) => acc + r.rating, 0) / count).toFixed(1)
+          : null;
+
+        const cardRatingEl = document.getElementById(`card-rating-${gameId}`);
+        const summaryEl = document.getElementById(`summary-${gameId}`);
+        const countEl = document.getElementById(`count-${gameId}`);
+        const listEl = document.getElementById(`list-${gameId}`);
+
+        if (cardRatingEl) {
+          cardRatingEl.textContent = avg ? `★ ${avg} • ${pluralReviews(count)}` : '★ Нет оценок';
+        }
+        if (summaryEl) {
+          summaryEl.textContent = avg ? `Средняя оценка: ★ ${avg} (${pluralReviews(count)})` : 'Пока нет отзывов';
+        }
+        if (countEl) {
+          countEl.textContent = `Комментарии (${count})`;
+        }
+
+        if (!listEl) return;
+        if (!count) {
+          listEl.innerHTML = '<div class="review-empty">Отзывов пока нет — станьте первым, кто оценит игру!</div>';
+          return;
+        }
+
+        const sortMode = state.sort[gameId];
+        items.sort((a, b) => {
+          if (sortMode === 'best') {
+            const diffRating = b.rating - a.rating;
+            if (diffRating !== 0) return diffRating;
+            const diffLikes = getLikeCount(gameId, b.id) - getLikeCount(gameId, a.id);
+            if (diffLikes !== 0) return diffLikes;
+          }
+          return b.createdAt - a.createdAt;
+        });
+
+        listEl.innerHTML = items.map((r) => {
+          const stars = '★'.repeat(r.rating) + '☆'.repeat(5 - r.rating);
+          const likesCount = getLikeCount(gameId, r.id);
+          const liked = isLikedByMe(gameId, r.id);
+          const isOwn = r.clientId === clientId;
+          const initial = (r.author.trim()[0] || '?').toUpperCase();
+          return `
+            <article class="review-item" data-review-id="${escapeHtml(r.id)}">
+              <div class="review-head">
+                <div class="review-author-wrap">
+                  <div class="review-avatar" style="background:${getAvatarStyle(r.author)}">${escapeHtml(initial)}</div>
+                  <div style="min-width:0;">
+                    <div class="review-author">${escapeHtml(r.author)}</div>
+                    <div class="review-date">${escapeHtml(formatDate(r.createdAt))}</div>
+                  </div>
+                </div>
+                <div class="review-stars" aria-label="Оценка ${r.rating} из 5">${stars}</div>
+              </div>
+              <div class="review-text">${escapeHtml(r.text)}</div>
+              <div class="review-actions">
+                <button type="button" class="like-btn ${liked ? 'liked' : ''}" data-action="like" data-game="${gameId}" data-id="${escapeHtml(r.id)}">
+                  👍 Полезно${likesCount > 0 ? ` (${likesCount})` : ''}
+                </button>
+                ${isOwn ? `<button type="button" class="del-btn" data-action="delete" data-game="${gameId}" data-id="${escapeHtml(r.id)}">Удалить</button>` : ''}
+              </div>
+            </article>
+          `;
+        }).join('');
+      }
+
+      // ==================== MQTT ONLINE SYNC ====================
+      let mqttClient = null;
+      let brokerIdx = 0;
+      let isOnline = false;
+
+      function setSyncStatus(online, text) {
+        isOnline = online;
+        document.querySelectorAll('[data-sync-status]').forEach((el) => {
+          el.textContent = text;
+          el.classList.toggle('online', online);
+        });
+      }
+
+      function publishReview(review) {
+        if (!mqttClient || !mqttClient.connected) return;
+        const topic = `${TOPIC_PREFIX}/${review.gameId}/item/${review.id}`;
+        mqttClient.publish(topic, JSON.stringify(review), { qos: 1, retain: true });
+      }
+
+      function publishDelete(gameId, reviewId) {
+        if (!mqttClient || !mqttClient.connected) return;
+        const topic = `${TOPIC_PREFIX}/${gameId}/item/${reviewId}`;
+        mqttClient.publish(topic, '', { qos: 1, retain: true });
+      }
+
+      function publishLike(gameId, reviewId, active) {
+        if (!mqttClient || !mqttClient.connected) return;
+        const topic = `${TOPIC_PREFIX}/${gameId}/like/${reviewId}/${clientId}`;
+        mqttClient.publish(topic, active ? '1' : '', { qos: 1, retain: true });
+      }
+
+      function syncOwnLocalItems() {
+        GAMES.forEach((g) => {
+          Object.values(state.reviews[g]).forEach((r) => {
+            if (r.clientId === clientId && !state.deleted[r.id]) {
+              publishReview(r);
+            }
+          });
+          Object.entries(state.likes[g]).forEach(([reviewId, map]) => {
+            if (map && map[clientId]) {
+              publishLike(g, reviewId, true);
+            }
+          });
+        });
+      }
+
+      function connectMqtt() {
+        if (!window.mqtt) {
+          setSyncStatus(false, '🟡 Локальный режим');
+          return;
+        }
+        const url = BROKERS[brokerIdx % BROKERS.length];
+        setSyncStatus(false, '🟡 Подключение…');
+
+        try {
+          mqttClient = window.mqtt.connect(url, {
+            clientId: 'sg_rev_' + clientId + '_' + Math.random().toString(36).slice(2, 6),
+            clean: true,
+            connectTimeout: 8000,
+            reconnectPeriod: 6000
+          });
+        } catch (e) {
+          setSyncStatus(false, '🟡 Локальный режим');
+          return;
+        }
+
+        let switched = false;
+        const fallbackTimer = setTimeout(() => {
+          if (!isOnline && !switched && brokerIdx + 1 < BROKERS.length) {
+            switched = true;
+            brokerIdx++;
+            try { mqttClient.end(true); } catch (e) {}
+            connectMqtt();
+          } else if (!isOnline) {
+            setSyncStatus(false, '🟡 Локально (офлайн)');
+          }
+        }, 7000);
+
+        mqttClient.on('connect', () => {
+          clearTimeout(fallbackTimer);
+          setSyncStatus(true, '🟢 Онлайн');
+          mqttClient.subscribe(`${TOPIC_PREFIX}/+/item/+`, { qos: 1 });
+          mqttClient.subscribe(`${TOPIC_PREFIX}/+/like/+/+`, { qos: 1 });
+          syncOwnLocalItems();
+        });
+
+        mqttClient.on('offline', () => {
+          setSyncStatus(false, '🟡 Переподключение…');
+        });
+
+        mqttClient.on('error', () => {
+          if (!isOnline) setSyncStatus(false, '🟡 Локально');
+        });
+
+        mqttClient.on('message', (topic, payload) => {
+          const parts = topic.split('/');
+          if (parts[0] !== TOPIC_PREFIX) return;
+          const gameId = parts[1];
+          const kind = parts[2];
+          if (!GAMES.includes(gameId)) return;
+
+          const textPayload = payload ? payload.toString('utf8').trim() : '';
+
+          if (kind === 'item' && parts[3]) {
+            const reviewId = parts[3];
+            if (!textPayload) {
+              if (state.reviews[gameId][reviewId]) {
+                delete state.reviews[gameId][reviewId];
+                saveCache();
+                renderGameReviews(gameId);
+              }
+              return;
+            }
+            try {
+              const obj = JSON.parse(textPayload);
+              if (!obj || typeof obj.text !== 'string' || typeof obj.author !== 'string') return;
+              const rating = Math.max(1, Math.min(5, Math.round(Number(obj.rating) || 5)));
+              const cleanReview = {
+                id: String(obj.id || reviewId).slice(0, 48),
+                gameId,
+                author: obj.author.trim().slice(0, 24) || 'Игрок',
+                rating,
+                text: obj.text.trim().slice(0, 400),
+                createdAt: Number(obj.createdAt) || Date.now(),
+                clientId: String(obj.clientId || '')
+              };
+              if (!cleanReview.text || state.deleted[cleanReview.id]) return;
+              state.reviews[gameId][cleanReview.id] = cleanReview;
+              saveCache();
+              renderGameReviews(gameId);
+            } catch (e) {}
+          } else if (kind === 'like' && parts[3] && parts[4]) {
+            const reviewId = parts[3];
+            const likerId = parts[4];
+            if (!state.likes[gameId][reviewId]) state.likes[gameId][reviewId] = {};
+            if (textPayload === '1') {
+              state.likes[gameId][reviewId][likerId] = true;
+            } else {
+              delete state.likes[gameId][reviewId][likerId];
+            }
+            saveCache();
+            renderGameReviews(gameId);
+          }
+        });
+      }
+
+      // ==================== UI HANDLERS ====================
+      function updateStarsUI(form, value) {
+        form.querySelectorAll('.star-btn').forEach((btn) => {
+          btn.classList.toggle('active', Number(btn.dataset.val) <= value);
+        });
+        const label = form.querySelector('[data-star-label]');
+        if (label) label.textContent = RATING_LABELS[value] || '';
+      }
+
+      function initForms() {
+        let savedAuthor = '';
+        try { savedAuthor = localStorage.getItem(AUTHOR_KEY) || ''; } catch (e) {}
+
+        document.querySelectorAll('.review-form').forEach((form) => {
+          const gameId = form.dataset.game;
+          const authorInp = form.querySelector('input[name="author"]');
+          const textInp = form.querySelector('textarea[name="text"]');
+          const charEl = form.querySelector('[data-char-count]');
+          const msgEl = form.querySelector('[data-form-msg]');
+
+          if (savedAuthor && authorInp) authorInp.value = savedAuthor;
+
+          form.querySelectorAll('.star-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const val = Number(btn.dataset.val);
+              state.selectedRating[gameId] = val;
+              updateStarsUI(form, val);
+            });
+          });
+
+          if (textInp && charEl) {
+            textInp.addEventListener('input', () => {
+              charEl.textContent = `${textInp.value.length} / 400`;
+            });
+          }
+
+          form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const now = Date.now();
+            if (now - state.lastSubmitAt < 4000) {
+              msgEl.textContent = 'Подождите пару секунд перед следующим отзывом.';
+              msgEl.className = 'form-msg err';
+              return;
+            }
+            const author = (authorInp.value || '').trim().slice(0, 24);
+            const text = (textInp.value || '').trim().slice(0, 400);
+            if (!author || !text) {
+              msgEl.textContent = 'Укажите имя и напишите текст отзыва.';
+              msgEl.className = 'form-msg err';
+              return;
+            }
+
+            try { localStorage.setItem(AUTHOR_KEY, author); } catch (err) {}
+            document.querySelectorAll('.review-form input[name="author"]').forEach((inp) => {
+              if (!inp.value.trim()) inp.value = author;
+            });
+
+            const review = {
+              id: 'r_' + now.toString(36) + '_' + Math.random().toString(36).slice(2, 7),
+              gameId,
+              author,
+              rating: state.selectedRating[gameId] || 5,
+              text,
+              createdAt: now,
+              clientId
+            };
+
+            state.lastSubmitAt = now;
+            state.reviews[gameId][review.id] = review;
+            saveCache();
+            publishReview(review);
+            renderGameReviews(gameId);
+
+            textInp.value = '';
+            if (charEl) charEl.textContent = '0 / 400';
+            msgEl.textContent = isOnline
+              ? 'Спасибо! Отзыв опубликован для всех игроков.'
+              : 'Отзыв сохранён! Как только появится сеть, он синхронизируется.';
+            msgEl.className = 'form-msg ok';
+          });
+        });
+
+        document.querySelectorAll('.sort-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const gameId = btn.dataset.game;
+            const sort = btn.dataset.sort;
+            state.sort[gameId] = sort;
+            document.querySelectorAll(`.sort-btn[data-game="${gameId}"]`).forEach((b) => {
+              b.classList.toggle('active', b === btn);
+            });
+            renderGameReviews(gameId);
+          });
+        });
+
+        document.addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-action]');
+          if (!btn) return;
+          const action = btn.dataset.action;
+          const gameId = btn.dataset.game;
+          const reviewId = btn.dataset.id;
+          if (!GAMES.includes(gameId) || !reviewId) return;
+
+          if (action === 'like') {
+            if (!state.likes[gameId][reviewId]) state.likes[gameId][reviewId] = {};
+            const currentlyLiked = Boolean(state.likes[gameId][reviewId][clientId]);
+            if (currentlyLiked) {
+              delete state.likes[gameId][reviewId][clientId];
+            } else {
+              state.likes[gameId][reviewId][clientId] = true;
+            }
+            saveCache();
+            publishLike(gameId, reviewId, !currentlyLiked);
+            renderGameReviews(gameId);
+          } else if (action === 'delete') {
+            const item = state.reviews[gameId][reviewId];
+            if (!item || item.clientId !== clientId) return;
+            state.deleted[reviewId] = true;
+            delete state.reviews[gameId][reviewId];
+            saveCache();
+            publishDelete(gameId, reviewId);
+            renderGameReviews(gameId);
+          }
+        });
+      }
+
+      loadCache();
+      initForms();
+      GAMES.forEach(renderGameReviews);
+      connectMqtt();
+    })();
+  </script>
 </body>
 </html>
