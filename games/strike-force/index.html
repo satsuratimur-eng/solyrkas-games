@@ -499,160 +499,576 @@
         hard:   { name: 'Сложные', aimErr: 0.032, reactMs: 180, firePause: 0.16 }
       };
 
-      // ==================== 4 CS 1.6-STYLE MAPS ====================
+      // ==================== 4 FULL-SCALE CS 1.6 MAPS (STREETS, ENTERABLE BUILDINGS, ROOMS & TUNNELS) ====================
       const MAPS = {
         dust: {
-          id: 'dust', name: 'de_dust2 (Dust Arena)', desc: 'Пустынный Восток • Двери Mid, арки, военные ящики, A и B',
-          skyTop: '#5c8dc4', skyHor: '#e8cfa6', fog: 0xd9bf94, sun: 0xfff1cf, amb: 0x8d7b63,
+          id: 'dust', name: 'de_dust2 (Пустынный город)', desc: 'Улицы Длинная A и Мид • Дома с комнатами, Туннели B, арки и рыночные навесы',
+          skyTop: '#4e84c4', skyHor: '#ebd1a7', fog: 0xdcc296, sun: 0xfff2d2, amb: 0x948066,
           floorStyle: 'dust_sand', wallStyle: 'dust_wall', crateStyle: 'cs_crate', trimStyle: 'dust_trim',
+          skylineStyle: 'desert',
           spawns: {
-            ct: [[-28,28],[-24,30],[-20,28],[-28,24],[-23,25]],
-            t:  [[28,-28],[24,-30],[20,-28],[28,-24],[23,-25]]
+            ct: [[-24,38],[-20,40],[-16,38],[-24,34],[-18,35]],
+            t:  [[24,-38],[20,-40],[16,-38],[24,-34],[18,-35]]
           },
-          sites: { A: { x: -22, z: -20, r: 5.5 }, B: { x: 22, z: 20, r: 5.5 } },
-          boxes: [
-            // Mid double-door walls + overhead bridge
-            { x: 0, z: -13, w: 2.8, h: 6.5, d: 18, mat: 'wall' },
-            { x: 0, z: 14,  w: 2.8, h: 6.5, d: 16, mat: 'wall' },
-            { x: 0, z: 1,   w: 2.6, h: 1.8, d: 11, mat: 'arch', y: 4.7 },
-            // Wooden double doors on Mid (slightly ajar like Dust2!)
-            { x: -0.3, z: -2.2, w: 0.45, h: 4.5, d: 3.1, mat: 'door' },
-            { x:  0.3, z:  4.2, w: 0.45, h: 4.5, d: 3.1, mat: 'door' },
-            // Site A architecture & stacked crates
-            { x: -16, z: -10, w: 12, h: 5.8, d: 2.4, mat: 'wall' },
-            { x: -24, z: -22, w: 3.0, h: 2.4, d: 3.0, mat: 'crate' },
-            { x: -24, z: -22, w: 2.1, h: 1.7, d: 2.1, mat: 'milcrate', y: 2.4 },
-            { x: -18, z: -25, w: 2.4, h: 2.2, d: 4.4, mat: 'crate' },
-            { x: -10, z: -24, w: 2.4, h: 5.8, d: 10, mat: 'wall' },
-            // Site B architecture & crates
-            { x: 16, z: 10, w: 12, h: 5.8, d: 2.4, mat: 'wall' },
-            { x: 24, z: 22, w: 3.0, h: 2.4, d: 3.0, mat: 'crate' },
-            { x: 24, z: 22, w: 2.0, h: 1.6, d: 2.0, mat: 'milcrate', y: 2.4 },
-            { x: 18, z: 25, w: 4.4, h: 2.2, d: 2.4, mat: 'crate' },
-            { x: 10, z: 24, w: 2.4, h: 5.8, d: 10, mat: 'wall' },
-            // Mid & flank cover
-            { x: -5.5, z: 1.5, w: 2.6, h: 2.2, d: 2.6, mat: 'milcrate' },
-            { x: 6.0,  z: -2.0, w: 2.6, h: 2.2, d: 2.6, mat: 'crate' },
-            { x: -22, z: 8, w: 9.5, h: 5.8, d: 2.4, mat: 'wall' },
-            { x: 22, z: -8, w: 9.5, h: 5.8, d: 2.4, mat: 'wall' },
-            { x: -12, z: 18, w: 3.0, h: 2.2, d: 3.0, mat: 'crate' },
-            { x: 12, z: -18, w: 3.0, h: 2.2, d: 3.0, mat: 'milcrate' },
-            // Decorative rooftop towers around perimeter
-            { x: -32, z: -32, w: 7, h: 11, d: 7, mat: 'wall' },
-            { x:  32, z:  32, w: 7, h: 11, d: 7, mat: 'wall' }
+          sites: { A: { x: -29, z: -29, r: 6.2 }, B: { x: 29, z: 29, r: 6.2 } },
+          streets: [
+            // Long A Boulevard (West street)
+            { x: -33, z: 2, w: 12, d: 68, mat: 'asphalt_road', curb: true },
+            // Mid Canyon Street (North-South)
+            { x: 0, z: 0, w: 11, d: 86, mat: 'asphalt_road', curb: true },
+            // CT Rear Avenue (South)
+            { x: -4, z: 37, w: 72, d: 10, mat: 'asphalt_road', curb: true },
+            // T Rear Avenue (North)
+            { x: 4, z: -37, w: 72, d: 10, mat: 'asphalt_road', curb: true }
           ],
-          barrels: [[-15,-22],[15,22],[-7,12],[7,-12]],
+          rooms: [
+            // 1. Long A House (Double Doors building — enterable, ceiling, 2 wide doors + street window!)
+            {
+              x: -31, z: -6, w: 14, d: 12, h: 4.8, upperH: 3.4,
+              wallMat: 'dust_wall', floorMat: 'interior_tile', ceilMat: 'ceiling_panel',
+              roofType: 'parapet', lightColor: 0xffe4b5, label: 'ДОМ LONG A',
+              doors: [
+                { side: 'N', offset: 0, w: 4.4 },
+                { side: 'S', offset: 0, w: 4.4 },
+                { side: 'E', offset: 0, w: 3.8 }
+              ],
+              windows: [
+                { side: 'W', offset: 0, w: 4.2 }
+              ]
+            },
+            // 2. Mid Guardhouse (Xbox / Short A house with shoot-through window overlooking Mid!)
+            {
+              x: -13, z: 6, w: 12, d: 12, h: 4.6, upperH: 3.2,
+              wallMat: 'dust_wall', floorMat: 'interior_tile', ceilMat: 'ceiling_panel',
+              roofType: 'parapet', lightColor: 0xffdeb0, label: 'ДОМ МИДА',
+              doors: [
+                { side: 'N', offset: 0, w: 4.0 },
+                { side: 'S', offset: 0, w: 4.0 },
+                { side: 'W', offset: 0, w: 3.8 }
+              ],
+              windows: [
+                { side: 'E', offset: 0, w: 4.4 }
+              ]
+            },
+            // 3. Upper B Tunnels Bunker (Enterable dark concrete room leading to Site B!)
+            {
+              x: 31, z: 2, w: 15, d: 18, h: 4.5, upperH: 2.6,
+              wallMat: 'concrete_bunker', floorMat: 'concrete_bunker', ceilMat: 'ceiling_panel',
+              roofType: 'parapet', lightColor: 0xffd28a, label: 'ТУННЕЛИ B',
+              doors: [
+                { side: 'N', offset: 0, w: 4.4 },
+                { side: 'S', offset: 0, w: 4.4 },
+                { side: 'W', offset: -2, w: 4.0 }
+              ],
+              windows: [
+                { side: 'W', offset: 4.5, w: 3.2 }
+              ]
+            },
+            // 4. B Window Room (CT Guardhouse overlooking Site B through open window!)
+            {
+              x: 13, z: 27, w: 12, d: 11, h: 4.6, upperH: 3.2,
+              wallMat: 'dust_wall', floorMat: 'interior_tile', ceilMat: 'ceiling_panel',
+              roofType: 'parapet', lightColor: 0xffe4b5, label: 'ОКНО B',
+              doors: [
+                { side: 'W', offset: 0, w: 4.0 },
+                { side: 'N', offset: 0, w: 4.0 }
+              ],
+              windows: [
+                { side: 'E', offset: 0, w: 4.6 }
+              ]
+            },
+            // 5. T-Side Market House (North-East corner room overlooking Mid & Tunnels)
+            {
+              x: 14, z: -20, w: 12, d: 11, h: 4.6, upperH: 3.5,
+              wallMat: 'dust_wall', floorMat: 'interior_tile', ceilMat: 'ceiling_panel',
+              roofType: 'parapet', lightColor: 0xffe0a8, label: 'РЫНОК T',
+              doors: [
+                { side: 'N', offset: 0, w: 4.0 },
+                { side: 'E', offset: 0, w: 4.0 },
+                { side: 'S', offset: 0, w: 3.8 }
+              ],
+              windows: [
+                { side: 'W', offset: 0, w: 4.2 }
+              ]
+            }
+          ],
+          tunnels: [
+            // Overhead Catwalk Bridge crossing Mid!
+            { x: 0, z: -2, w: 14, d: 7, h: 4.5, wallMat: 'dust_wall', ceilMat: 'dust_wall', openAxis: 'z', bridgeOnly: true }
+          ],
+          boxes: [
+            // Iconic Mid Double Doors (ajar for sniper duels!)
+            { x: -3.2, z: -2, w: 3.4, h: 4.3, d: 0.5, mat: 'door' },
+            { x:  3.2, z: -2, w: 3.4, h: 4.3, d: 0.5, mat: 'door' },
+            // Site A Plaza tactical crates & compound walls
+            { x: -32, z: -31, w: 3.2, h: 2.4, d: 3.2, mat: 'crate' },
+            { x: -32, z: -31, w: 2.1, h: 1.7, d: 2.1, mat: 'milcrate', y: 2.4 },
+            { x: -24, z: -33, w: 4.6, h: 2.2, d: 2.4, mat: 'crate' },
+            { x: -16, z: -26, w: 2.2, h: 5.5, d: 12, mat: 'wall' },
+            // Site B Courtyard cover & stacked crates
+            { x: 32, z: 31, w: 3.2, h: 2.4, d: 3.2, mat: 'crate' },
+            { x: 32, z: 31, w: 2.0, h: 1.6, d: 2.0, mat: 'milcrate', y: 2.4 },
+            { x: 24, z: 34, w: 4.6, h: 2.2, d: 2.4, mat: 'milcrate' },
+            { x: 36, z: 22, w: 3.0, h: 2.2, d: 3.0, mat: 'crate' },
+            // Mid & Street cover crates
+            { x: -2.2, z: 10, w: 2.6, h: 2.1, d: 2.6, mat: 'milcrate' },
+            { x:  2.4, z: -13, w: 2.6, h: 2.1, d: 2.6, mat: 'crate' },
+            { x: -34, z: 18, w: 2.8, h: 2.2, d: 2.8, mat: 'crate' },
+            { x:  31, z: -15, w: 2.8, h: 2.2, d: 2.8, mat: 'milcrate' },
+            // Decorative sandstone corner towers
+            { x: -43, z: -43, w: 8, h: 13, d: 8, mat: 'facade_windows' },
+            { x:  43, z:  43, w: 8, h: 13, d: 8, mat: 'facade_windows' }
+          ],
+          props: [
+            { type: 'truck', x: -34, z: -19, ry: 0.15, color: 0x4b5842 },
+            { type: 'car',   x: -10, z: 32,  ry: Math.PI / 2, color: 0x3b4d63 },
+            { type: 'car',   x: 22,  z: 20,  ry: -0.35, color: 0x8a6d4b },
+            { type: 'awning', x: -24, z: -12.3, ry: 0, w: 5.5, color: 0xb91c1c },
+            { type: 'awning', x: 14,  z: -14.3, ry: 0, w: 6.0, color: 0x1d4ed8 },
+            { type: 'awning', x: -13, z: 12.3,  ry: Math.PI, w: 6.0, color: 0xb45309 },
+            { type: 'lamp', x: -26, z: 16 }, { type: 'lamp', x: -26, z: -22 },
+            { type: 'lamp', x: 6,   z: 18 }, { type: 'lamp', x: -6,  z: -20 },
+            { type: 'lamp', x: 22,  z: 36 }, { type: 'lamp', x: 22,  z: -32 },
+            { type: 'palm', x: -41, z: 22 }, { type: 'palm', x: 41, z: -24 }, { type: 'palm', x: -10, z: -41 },
+            { type: 'sign', x: -23.5, z: -6, ry: Math.PI / 2, text: '← ТОЧКА A' },
+            { type: 'sign', x: 23.2, z: 2, ry: -Math.PI / 2, text: 'ТУННЕЛИ B →' }
+          ],
+          barrels: [[-22,-24],[23,28],[-6,18],[7,-24],[31,6],[-31,-4]],
           waypoints: [
-            [-24,24],[24,-24],[-22,-20],[22,20],[0,1],[-12,0],[12,0],
-            [-26,0],[26,0],[-14,22],[14,-22],[-14,-22],[14,22],[0,-28],[0,28]
+            [-20,38],[20,-38],[-29,-29],[29,29],
+            [-31,-6],[-31,-16],[-31,8],[-31,24],[-31,37],
+            [-13,6],[-13,-5],[-13,18],[-22,6],
+            [0,37],[0,20],[0,8],[0,-10],[0,-24],[0,-37],
+            [14,-20],[14,-32],[14,-9],[24,-20],
+            [31,2],[31,-11],[31,15],[19,0],
+            [13,27],[13,17],[3,27],[22,37],[-18,-37]
           ]
         },
+
         inferno: {
-          id: 'inferno', name: 'de_inferno (Inferno Yard)', desc: 'Итальянская деревня • Брусчатка, Банан, арки и фонтан',
-          skyTop: '#3e5478', skyHor: '#d99672', fog: 0x9e7869, sun: 0xffcfa0, amb: 0x6e5a54,
+          id: 'inferno', name: 'de_inferno (Итальянский городок)', desc: 'Брусчатка, Апартаменты с комнатами, Библиотека, Церковь, Банан и Фонтан',
+          skyTop: '#364d75', skyHor: '#e09870', fog: 0xa67c6a, sun: 0xffd2a4, amb: 0x735d56,
           floorStyle: 'inf_cobble', wallStyle: 'inf_wall', crateStyle: 'cs_crate', trimStyle: 'inf_roof',
+          skylineStyle: 'italian',
           spawns: {
-            ct: [[-29,0],[-29,5],[-29,-5],[-25,3],[-25,-3]],
-            t:  [[29,0],[29,5],[29,-5],[25,3],[25,-3]]
+            ct: [[-40,0],[-40,5],[-40,-5],[-36,3],[-36,-3]],
+            t:  [[40,0],[40,5],[40,-5],[36,3],[36,-3]]
           },
-          sites: { A: { x: -10, z: -22, r: 5.5 }, B: { x: -10, z: 22, r: 5.5 } },
-          boxes: [
-            // Central villa with terracotta roof lip
-            { x: 4, z: 0, w: 12, h: 7.0, d: 12, mat: 'wall' },
-            { x: 4, z: 0, w: 13.2, h: 1.0, d: 13.2, mat: 'arch', y: 7.0 },
-            // Banana corridor (Site B lane)
-            { x: 12, z: 18, w: 16, h: 6.0, d: 2.6, mat: 'wall' },
-            { x: -18, z: 14, w: 2.6, h: 6.0, d: 12, mat: 'wall' },
-            { x: -8, z: 24, w: 3.2, h: 2.4, d: 3.2, mat: 'crate' },
-            { x: 2, z: 26, w: 2.6, h: 2.2, d: 4.4, mat: 'milcrate' },
-            // Archway over Banana entrance
-            { x: 4, z: 23, w: 2.4, h: 1.8, d: 11, mat: 'arch', y: 4.8 },
-            // Site A lane
-            { x: 12, z: -18, w: 16, h: 6.0, d: 2.6, mat: 'wall' },
-            { x: -18, z: -14, w: 2.6, h: 6.0, d: 12, mat: 'wall' },
-            { x: -8, z: -24, w: 3.2, h: 2.4, d: 3.2, mat: 'crate' },
-            { x: 2, z: -26, w: 4.4, h: 2.2, d: 2.6, mat: 'crate' },
-            // Fountain / Mid pillar & cover
-            { x: -12, z: 0, w: 3.6, h: 2.0, d: 3.6, mat: 'wall' },
-            { x: -12, z: 0, w: 1.4, h: 4.2, d: 1.4, mat: 'wall', y: 2.0 },
-            { x: 18, z: 0, w: 3.0, h: 2.4, d: 5.2, mat: 'crate' },
-            { x: -24, z: -24, w: 3.6, h: 2.4, d: 3.6, mat: 'milcrate' },
-            { x: -24, z: 24, w: 3.6, h: 2.4, d: 3.6, mat: 'milcrate' },
-            { x: 22, z: 10, w: 2.8, h: 2.2, d: 2.8, mat: 'crate' },
-            { x: 22, z: -10, w: 2.8, h: 2.2, d: 2.8, mat: 'crate' }
+          sites: { A: { x: -10, z: -30, r: 6.2 }, B: { x: -12, z: 30, r: 6.2 } },
+          streets: [
+            // Main Mid Cobblestone Boulevard (East-West)
+            { x: 0, z: 0, w: 86, d: 11, mat: 'inf_cobble', curb: true },
+            // Banana Street (South-East lane to Site B)
+            { x: 18, z: 28, w: 46, d: 10, mat: 'inf_cobble', curb: true },
+            // Site A Street (North)
+            { x: 8, z: -30, w: 58, d: 11, mat: 'inf_cobble', curb: true },
+            // CT Connector Avenue (West)
+            { x: -36, z: 0, w: 10, d: 68, mat: 'inf_cobble', curb: true }
           ],
-          barrels: [[16,13],[16,-13],[-14,22],[-14,-22]],
+          rooms: [
+            // 1. Apartments (2-room enterable Italian townhouse overlooking Site A through 2 windows!)
+            {
+              x: 14, z: -15, w: 20, d: 11, h: 4.6, upperH: 3.6,
+              wallMat: 'inf_wall', floorMat: 'wood_floor', ceilMat: 'ceiling_panel',
+              roofType: 'terracotta', lightColor: 0xffd9a0, label: 'АПАРТАМЕНТЫ',
+              doors: [
+                { side: 'W', offset: 0, w: 4.0 },
+                { side: 'E', offset: 0, w: 4.0 },
+                { side: 'S', offset: -4, w: 3.8 }
+              ],
+              windows: [
+                { side: 'N', offset: -4.5, w: 3.8 },
+                { side: 'N', offset: 4.5, w: 3.8 }
+              ]
+            },
+            // 2. Library Villa (North-West enterable room next to Site A!)
+            {
+              x: -26, z: -26, w: 13, d: 12, h: 4.7, upperH: 3.8,
+              wallMat: 'brick_wall', floorMat: 'wood_floor', ceilMat: 'ceiling_panel',
+              roofType: 'terracotta', lightColor: 0xffe2b5, label: 'БИБЛИОТЕКА',
+              doors: [
+                { side: 'E', offset: 0, w: 4.2 },
+                { side: 'S', offset: 0, w: 4.0 },
+                { side: 'W', offset: 0, w: 3.8 }
+              ],
+              windows: [
+                { side: 'N', offset: 0, w: 4.0 }
+              ]
+            },
+            // 3. Central Café Villa (South of Mid separating Mid & Banana, enterable!)
+            {
+              x: 6, z: 14, w: 15, d: 11, h: 4.6, upperH: 3.8,
+              wallMat: 'inf_wall', floorMat: 'interior_tile', ceilMat: 'ceiling_panel',
+              roofType: 'terracotta', lightColor: 0xffd89b, label: 'ВИЛЛА МИД',
+              doors: [
+                { side: 'N', offset: 0, w: 4.0 },
+                { side: 'S', offset: 0, w: 4.0 },
+                { side: 'W', offset: 0, w: 3.8 }
+              ],
+              windows: [
+                { side: 'E', offset: 0, w: 4.2 }
+              ]
+            },
+            // 4. Church / Ruins (South-West enterable stone building beside Site B Fountain!)
+            {
+              x: -28, z: 26, w: 13, d: 13, h: 5.0, upperH: 4.2,
+              wallMat: 'brick_wall', floorMat: 'interior_tile', ceilMat: 'ceiling_panel',
+              roofType: 'terracotta', lightColor: 0xffe5bd, label: 'ЦЕРКОВЬ B',
+              doors: [
+                { side: 'E', offset: 0, w: 4.2 },
+                { side: 'N', offset: 0, w: 4.0 }
+              ],
+              windows: [
+                { side: 'E', offset: -4.2, w: 2.8 },
+                { side: 'S', offset: 0, w: 3.8 }
+              ]
+            },
+            // 5. Banana House (East corner building with window down Banana street!)
+            {
+              x: 31, z: 15, w: 12, d: 11, h: 4.6, upperH: 3.5,
+              wallMat: 'inf_wall', floorMat: 'wood_floor', ceilMat: 'ceiling_panel',
+              roofType: 'terracotta', lightColor: 0xffd699, label: 'ДОМ БАНАНА',
+              doors: [
+                { side: 'N', offset: 0, w: 4.0 },
+                { side: 'S', offset: 0, w: 4.0 }
+              ],
+              windows: [
+                { side: 'W', offset: 0, w: 4.2 }
+              ]
+            }
+          ],
+          tunnels: [
+            // Iconic Archway over Banana entrance!
+            { x: 4, z: 30, w: 6, d: 14, h: 4.6, wallMat: 'inf_wall', ceilMat: 'inf_wall', openAxis: 'x', bridgeOnly: true },
+            // Archway leading to Site A!
+            { x: -16, z: -12, w: 12, d: 6, h: 4.6, wallMat: 'inf_wall', ceilMat: 'inf_wall', openAxis: 'z', bridgeOnly: true }
+          ],
+          boxes: [
+            // Site A crates & balcony cover
+            { x: -7, z: -33, w: 3.2, h: 2.4, d: 3.2, mat: 'crate' },
+            { x: -7, z: -33, w: 2.0, h: 1.6, d: 2.0, mat: 'milcrate', y: 2.4 },
+            { x: 4,  z: -35, w: 4.6, h: 2.2, d: 2.4, mat: 'crate' },
+            // Site B crates (around Fountain)
+            { x: -3, z: 35, w: 3.4, h: 2.3, d: 2.8, mat: 'milcrate' },
+            { x: -18, z: 38, w: 4.2, h: 2.2, d: 2.4, mat: 'crate' },
+            // Banana street cover
+            { x: 16, z: 32, w: 2.8, h: 2.2, d: 2.8, mat: 'crate' },
+            { x: 26, z: 27, w: 2.6, h: 2.1, d: 4.2, mat: 'milcrate' },
+            // Mid & CT cover
+            { x: -12, z: 2, w: 2.8, h: 2.2, d: 2.8, mat: 'crate' },
+            { x: 20,  z: -2, w: 2.8, h: 2.2, d: 2.8, mat: 'crate' },
+            // Interior partition wall inside Apartments (with wide middle gap)
+            { x: 14, z: -18, w: 0.7, h: 4.5, d: 4.2, mat: 'inf_wall' }
+          ],
+          props: [
+            { type: 'fountain', x: -12, z: 29 },
+            { type: 'car', x: 24, z: 33, ry: 0.1, color: 0xb91c1c },
+            { type: 'car', x: -2, z: -2, ry: 0.12, color: 0x334155 },
+            { type: 'awning', x: 6,   z: 8.3,   ry: Math.PI, w: 8.0, color: 0xdc2626 },
+            { type: 'awning', x: 14,  z: -9.3,  ry: 0,       w: 9.0, color: 0x15803d },
+            { type: 'awning', x: -26, z: -19.8, ry: 0,       w: 7.0, color: 0xb45309 },
+            { type: 'lamp', x: -20, z: -5 }, { type: 'lamp', x: 12, z: 5 },
+            { type: 'lamp', x: 18,  z: 22 }, { type: 'lamp', x: -4, z: -24 },
+            { type: 'lamp', x: -18, z: 20 }, { type: 'lamp', x: 34, z: -10 },
+            { type: 'cypress', x: -42, z: -14 }, { type: 'cypress', x: -42, z: 14 },
+            { type: 'cypress', x: 42,  z: -16 }, { type: 'cypress', x: 42,  z: 16 },
+            { type: 'cypress', x: -4,  z: 42 },  { type: 'cypress', x: 18,  z: -42 },
+            { type: 'sign', x: 14, z: -9.4, ry: 0, text: 'АПАРТАМЕНТЫ A' },
+            { type: 'sign', x: 6,  z: 19.7, ry: Math.PI, text: '← ФОНТАН B' }
+          ],
+          barrels: [[11,26],[21,24],[-18,28],[0,-27],[24,-24],[-30,-10]],
           waypoints: [
-            [-26,0],[26,0],[-10,-22],[-10,22],[14,-28],[14,28],[-10,-9],[-10,9],
-            [16,-10],[16,10],[-24,-18],[-24,18],[4,-12],[4,12],[22,0]
+            [-38,0],[38,0],[-10,-30],[-7,30],
+            [-24,0],[-8,0],[8,0],[24,0],
+            [-16,-12],[-16,-24],[0,-24],[14,-15],[26,-15],[26,-30],[4,-30],
+            [-26,-26],[-36,-26],[-36,-14],
+            [6,14],[6,26],[-6,14],[18,28],[31,28],[31,15],[31,4],
+            [-28,26],[-28,14],[-36,16],[-16,18]
           ]
         },
+
         office: {
-          id: 'office', name: 'cs_office (Office Complex)', desc: 'Офисный центр • Кабинеты, плитка, серверная и коридоры',
-          skyTop: '#1e293b', skyHor: '#64748b', fog: 0x4b5c70, sun: 0xe2f1ff, amb: 0x738496,
-          floorStyle: 'off_tile', wallStyle: 'off_wall', crateStyle: 'off_server', trimStyle: 'off_trim',
+          id: 'office', name: 'cs_office (Офисный центр)', desc: 'Заснеженный двор с машинами • Холл, Кабинеты с компьютерами, Серверная и Переговорная',
+          skyTop: '#1a273b', skyHor: '#6b7e94', fog: 0x52657a, sun: 0xe6f3ff, amb: 0x7b8ea1,
+          floorStyle: 'snow_ground', wallStyle: 'off_wall', crateStyle: 'off_server', trimStyle: 'off_trim',
+          skylineStyle: 'city',
           spawns: {
-            ct: [[0,29],[-5,29],[5,29],[-3,25],[3,25]],
-            t:  [[0,-29],[-5,-29],[5,-29],[-3,-25],[3,-25]]
+            ct: [[0,40],[-6,40],[6,40],[-4,35],[4,35]],
+            t:  [[0,-40],[-6,-40],[6,-40],[-4,-35],[4,-35]]
           },
-          sites: { A: { x: -22, z: -16, r: 5.5 }, B: { x: 22, z: -16, r: 5.5 } },
-          boxes: [
-            { x: -16, z: 12, w: 18, h: 5.8, d: 2.0, mat: 'wall' },
-            { x: 16,  z: 12, w: 18, h: 5.8, d: 2.0, mat: 'wall' },
-            { x: 0,   z: 12, w: 14, h: 1.4, d: 2.0, mat: 'arch', y: 4.4 },
-            { x: 0,   z: 0,  w: 16, h: 5.8, d: 2.2, mat: 'wall' },
-            { x: -20, z: -4, w: 2.0, h: 5.8, d: 14, mat: 'wall' },
-            { x: 20,  z: -4, w: 2.0, h: 5.8, d: 14, mat: 'wall' },
-            { x: 0,   z: -16, w: 2.4, h: 5.8, d: 14, mat: 'wall' },
-            { x: -10, z: 20, w: 4.5, h: 2.1, d: 2.4, mat: 'crate' },
-            { x: 10,  z: 20, w: 4.5, h: 2.1, d: 2.4, mat: 'crate' },
-            { x: -10, z: -10, w: 3.4, h: 2.6, d: 3.4, mat: 'crate' },
-            { x: 10,  z: -10, w: 3.4, h: 2.6, d: 3.4, mat: 'crate' },
-            { x: -26, z: -18, w: 3.0, h: 2.6, d: 4.5, mat: 'crate' },
-            { x: 26,  z: -18, w: 3.0, h: 2.6, d: 4.5, mat: 'crate' },
-            { x: -28, z: 2, w: 4.0, h: 2.3, d: 3.0, mat: 'milcrate' },
-            { x: 28,  z: 2, w: 4.0, h: 2.3, d: 3.0, mat: 'milcrate' },
-            { x: 0,   z: 8, w: 4.0, h: 2.1, d: 2.5, mat: 'crate' }
+          sites: { A: { x: -28, z: -18, r: 6.0 }, B: { x: 28, z: -18, r: 6.0 } },
+          streets: [
+            // Snowy CT Driveway & Courtyard (South)
+            { x: 0, z: 34, w: 78, d: 18, mat: 'asphalt_road', curb: true },
+            // West Exterior Alley
+            { x: -42, z: -4, w: 9, d: 64, mat: 'asphalt_road', curb: false },
+            // East Exterior Alley
+            { x: 42, z: -4, w: 9, d: 64, mat: 'asphalt_road', curb: false }
           ],
-          barrels: [[-15,15],[15,15],[-15,-20],[15,-20]],
+          rooms: [
+            // 1. Main Reception Lobby (Enterable front hall with ceiling & big lobby windows!)
+            {
+              x: 0, z: 16, w: 28, d: 13, h: 4.8, upperH: 4.0,
+              wallMat: 'off_wall', floorMat: 'off_tile', ceilMat: 'ceiling_panel',
+              roofType: 'office', lightColor: 0xe0f2fe, label: 'РЕСЕПШЕН',
+              doors: [
+                { side: 'S', offset: 0, w: 5.2 },
+                { side: 'N', offset: -6, w: 4.2 },
+                { side: 'N', offset: 6, w: 4.2 },
+                { side: 'W', offset: 0, w: 4.2 },
+                { side: 'E', offset: 0, w: 4.2 }
+              ],
+              windows: [
+                { side: 'S', offset: -8.5, w: 5.5 },
+                { side: 'S', offset: 8.5, w: 5.5 }
+              ]
+            },
+            // 2. Central Server Room (Glass-windowed server hub in the heart of the office!)
+            {
+              x: 0, z: -6, w: 18, d: 14, h: 4.6, upperH: 3.8,
+              wallMat: 'off_wall', floorMat: 'off_tile', ceilMat: 'ceiling_panel',
+              roofType: 'office', lightColor: 0xbae6fd, label: 'СЕРВЕРНАЯ',
+              doors: [
+                { side: 'W', offset: 0, w: 4.2 },
+                { side: 'E', offset: 0, w: 4.2 }
+              ],
+              windows: [
+                { side: 'N', offset: 0, w: 6.5 },
+                { side: 'S', offset: 0, w: 6.5 }
+              ]
+            },
+            // 3. Site A — West Projector Office (Carpeted enterable office with computers!)
+            {
+              x: -27, z: -18, w: 20, d: 18, h: 4.6, upperH: 3.8,
+              wallMat: 'off_wall', floorMat: 'office_carpet', ceilMat: 'ceiling_panel',
+              roofType: 'office', lightColor: 0xfef3c7, label: 'КАБИНЕТ A',
+              doors: [
+                { side: 'S', offset: 0, w: 4.4 },
+                { side: 'N', offset: 0, w: 4.4 },
+                { side: 'E', offset: 3, w: 4.2 }
+              ],
+              windows: [
+                { side: 'E', offset: -4.5, w: 4.5 },
+                { side: 'W', offset: 0, w: 5.5 }
+              ]
+            },
+            // 4. Site B — East Accounting & Storage Office (Carpeted enterable room!)
+            {
+              x: 27, z: -18, w: 20, d: 18, h: 4.6, upperH: 3.8,
+              wallMat: 'off_wall', floorMat: 'office_carpet', ceilMat: 'ceiling_panel',
+              roofType: 'office', lightColor: 0xfef3c7, label: 'КАБИНЕТ B',
+              doors: [
+                { side: 'S', offset: 0, w: 4.4 },
+                { side: 'N', offset: 0, w: 4.4 },
+                { side: 'W', offset: 3, w: 4.2 }
+              ],
+              windows: [
+                { side: 'W', offset: -4.5, w: 4.5 },
+                { side: 'E', offset: 0, w: 5.5 }
+              ]
+            },
+            // 5. West Garage / Conference Annex (South-West room connecting Courtyard & Site A!)
+            {
+              x: -27, z: 12, w: 16, d: 14, h: 4.6, upperH: 3.8,
+              wallMat: 'concrete_bunker', floorMat: 'off_tile', ceilMat: 'ceiling_panel',
+              roofType: 'office', lightColor: 0xe2e8f0, label: 'ГАРАЖ',
+              doors: [
+                { side: 'S', offset: 0, w: 4.6 },
+                { side: 'N', offset: 0, w: 4.4 },
+                { side: 'E', offset: 0, w: 4.0 }
+              ],
+              windows: [
+                { side: 'W', offset: 0, w: 4.5 }
+              ]
+            },
+            // 6. East Breakroom / Kitchen (South-East room connecting Courtyard & Site B!)
+            {
+              x: 27, z: 12, w: 16, d: 14, h: 4.6, upperH: 3.8,
+              wallMat: 'off_wall', floorMat: 'wood_floor', ceilMat: 'ceiling_panel',
+              roofType: 'office', lightColor: 0xffedd5, label: 'КУХНЯ',
+              doors: [
+                { side: 'S', offset: 0, w: 4.6 },
+                { side: 'N', offset: 0, w: 4.4 },
+                { side: 'W', offset: 0, w: 4.0 }
+              ],
+              windows: [
+                { side: 'E', offset: 0, w: 4.5 }
+              ]
+            },
+            // 7. North Executive T-Hall (Covered indoor corridor across the North!)
+            {
+              x: 0, z: -36, w: 42, d: 11, h: 4.6, upperH: 3.6,
+              wallMat: 'off_wall', floorMat: 'office_carpet', ceilMat: 'ceiling_panel',
+              roofType: 'office', lightColor: 0xe0f2fe, label: 'ЗАЛ СОВЕЩАНИЙ',
+              doors: [
+                { side: 'S', offset: -14, w: 4.4 },
+                { side: 'S', offset: 0, w: 4.4 },
+                { side: 'S', offset: 14, w: 4.4 },
+                { side: 'W', offset: 0, w: 4.4 },
+                { side: 'E', offset: 0, w: 4.4 }
+              ],
+              windows: [
+                { side: 'N', offset: -10, w: 5.5 },
+                { side: 'N', offset: 10, w: 5.5 }
+              ]
+            }
+          ],
+          tunnels: [],
+          boxes: [
+            // Server racks inside Server Room
+            { x: -4.2, z: -6, w: 1.8, h: 2.8, d: 4.8, mat: 'crate' },
+            { x:  4.2, z: -6, w: 1.8, h: 2.8, d: 4.8, mat: 'crate' },
+            // Reception counter & lobby pillars
+            { x: 0, z: 16, w: 6.5, h: 1.25, d: 2.0, mat: 'milcrate' },
+            // Paper crates in Site B & Storage
+            { x: 32, z: -22, w: 2.8, h: 2.2, d: 3.6, mat: 'crate' },
+            { x: -32, z: -22, w: 2.8, h: 2.2, d: 3.6, mat: 'crate' },
+            // Courtyard snow cover crates
+            { x: -16, z: 32, w: 3.6, h: 2.1, d: 2.4, mat: 'milcrate' },
+            { x:  16, z: 32, w: 3.6, h: 2.1, d: 2.4, mat: 'milcrate' }
+          ],
+          props: [
+            { type: 'truck', x: -11, z: 38, ry: Math.PI / 2 - 0.15, color: 0x1e3a5f },
+            { type: 'car',   x: 15,  z: 37, ry: Math.PI / 2 + 0.1,  color: 0x475569 },
+            { type: 'desk', x: -24, z: -15, ry: 0 },
+            { type: 'desk', x: -24, z: -22, ry: Math.PI },
+            { type: 'desk', x: 24,  z: -15, ry: 0 },
+            { type: 'desk', x: 24,  z: -22, ry: Math.PI },
+            { type: 'desk', x: 0,    z: -38.8, ry: 0 },
+            { type: 'desk', x: 31.5, z: 12,    ry: Math.PI / 2 },
+            { type: 'lamp', x: -22, z: 26 }, { type: 'lamp', x: 22, z: 26 },
+            { type: 'lamp', x: -38, z: 40 }, { type: 'lamp', x: 38, z: 40 },
+            { type: 'pine', x: -42, z: 36 }, { type: 'pine', x: 42, z: 36 },
+            { type: 'pine', x: -42, z: -38 }, { type: 'pine', x: 42, z: -38 },
+            { type: 'sign', x: 0, z: 22.7, ry: 0, text: 'ОФИСНЫЙ ЦЕНТР' },
+            { type: 'sign', x: -16.8, z: -18, ry: Math.PI / 2, text: 'КАБИНЕТ A' }
+          ],
+          barrels: [[-30,15],[30,15],[-14,-24],[14,-24]],
           waypoints: [
-            [0,26],[0,-26],[-22,-16],[22,-16],[0,16],[-28,16],[28,16],
-            [-14,4],[14,4],[-28,-6],[28,-6],[-10,-22],[10,-22],[-14,-16],[14,-16]
+            [0,38],[0,26],[0,19],[-10,16],[10,16],
+            [-14,5],[14,5],[-14,-6],[14,-6],[0,-6],
+            [-27,26],[-27,12],[-27,0],[-27,-18],[-27,-34],
+            [27,26],[27,12],[27,0],[27,-18],[27,-34],
+            [-14,-24],[14,-24],[0,-24],[0,-34],[-14,-36],[14,-36]
           ]
         },
+
         nuke: {
-          id: 'nuke', name: 'de_nuke (Nuke Facility)', desc: 'Атомный завод • Стальные ангары, контейнеры и реактор',
-          skyTop: '#243447', skyHor: '#7d92a6', fog: 0x3b4d5e, sun: 0xdbeafe, amb: 0x54687a,
-          floorStyle: 'nuke_metal', wallStyle: 'nuke_wall', crateStyle: 'nuke_cont', trimStyle: 'nuke_trim',
+          id: 'nuke', name: 'de_nuke (Атомный завод)', desc: 'Главный реакторный ангар A • Комната управления, Склад B, КПП, фуры и контейнеры',
+          skyTop: '#1f3145', skyHor: '#7990a6', fog: 0x3b4f61, sun: 0xdbeafe, amb: 0x566b7e,
+          floorStyle: 'asphalt_road', wallStyle: 'nuke_wall', crateStyle: 'nuke_cont', trimStyle: 'nuke_trim',
+          skylineStyle: 'industrial',
           spawns: {
-            ct: [[-28,-28],[-24,-30],[-28,-24],[-22,-26],[-26,-21]],
-            t:  [[28,28],[24,30],[28,24],[22,26],[26,21]]
+            ct: [[-38,-38],[-33,-40],[-38,-33],[-32,-35],[-36,-29]],
+            t:  [[38,38],[33,40],[38,33],[32,35],[36,29]]
           },
-          sites: { A: { x: 0, z: 0, r: 6.0 }, B: { x: -22, z: 20, r: 5.5 } },
-          boxes: [
-            // Central reactor silos + overhead steel beams
-            { x: -9, z: -9, w: 4.2, h: 7.0, d: 4.2, mat: 'wall' },
-            { x: 9,  z: 9,  w: 4.2, h: 7.0, d: 4.2, mat: 'wall' },
-            { x: -9, z: 9,  w: 4.2, h: 7.0, d: 4.2, mat: 'wall' },
-            { x: 9,  z: -9, w: 4.2, h: 7.0, d: 4.2, mat: 'wall' },
-            { x: 0,  z: -9, w: 14, h: 1.2, d: 1.8, mat: 'arch', y: 5.8 },
-            { x: 0,  z:  9, w: 14, h: 1.2, d: 1.8, mat: 'arch', y: 5.8 },
-            // Shipping containers (blue & red)
-            { x: 0,   z: -22, w: 12, h: 3.4, d: 3.8, mat: 'crate' },
-            { x: 0,   z: 22,  w: 12, h: 3.4, d: 3.8, mat: 'door' },
-            { x: -22, z: 0,   w: 3.8, h: 3.4, d: 12, mat: 'crate' },
-            { x: 22,  z: 0,   w: 3.8, h: 3.4, d: 12, mat: 'door' },
-            // Hangar walls
-            { x: -16, z: 16, w: 10, h: 6.2, d: 2.2, mat: 'wall' },
-            { x: 16,  z: -16, w: 10, h: 6.2, d: 2.2, mat: 'wall' },
-            { x: -26, z: 24, w: 3.6, h: 2.5, d: 3.0, mat: 'milcrate' },
-            { x: 24,  z: -24, w: 3.6, h: 2.5, d: 3.0, mat: 'milcrate' },
-            { x: 3,   z: -2, w: 2.6, h: 2.2, d: 2.6, mat: 'milcrate' }
+          sites: { A: { x: 0, z: 0, r: 7.0 }, B: { x: -28, z: 26, r: 6.2 } },
+          streets: [
+            // Outside Industrial Road (East Yard)
+            { x: 31, z: 0, w: 18, d: 84, mat: 'asphalt_road', curb: true },
+            // North CT Yard Road
+            { x: -6, z: -34, w: 72, d: 14, mat: 'asphalt_road', curb: true },
+            // South T Yard Road
+            { x: 6, z: 35, w: 68, d: 12, mat: 'asphalt_road', curb: true }
           ],
-          barrels: [[-3,3],[4,4],[-18,22],[18,-22],[12,18],[-12,-18]],
+          rooms: [
+            // 1. Main Reactor Hangar — SITE A (Giant enterable industrial hall with 3D Reactor Silo!)
+            {
+              x: 0, z: 0, w: 26, d: 26, h: 6.8, upperH: 3.4,
+              wallMat: 'nuke_wall', floorMat: 'nuke_metal', ceilMat: 'ceiling_panel',
+              roofType: 'industrial', lightColor: 0xbae6fd, label: 'РЕАКТОР A',
+              doors: [
+                { side: 'N', offset: 0, w: 5.4 },
+                { side: 'S', offset: 0, w: 5.4 },
+                { side: 'W', offset: 0, w: 5.2 },
+                { side: 'E', offset: 0, w: 5.2 }
+              ],
+              windows: [
+                { side: 'N', offset: -8, w: 4.5 },
+                { side: 'E', offset: 8, w: 4.5 },
+                { side: 'W', offset: -8, w: 4.5 }
+              ]
+            },
+            // 2. Control Room / Lobby (North-West enterable room with desks & window toward Reactor!)
+            {
+              x: -29, z: -15, w: 16, d: 14, h: 4.8, upperH: 2.8,
+              wallMat: 'concrete_bunker', floorMat: 'nuke_metal', ceilMat: 'ceiling_panel',
+              roofType: 'industrial', lightColor: 0xdbeafe, label: 'УПРАВЛЕНИЕ',
+              doors: [
+                { side: 'N', offset: 0, w: 4.4 },
+                { side: 'S', offset: 0, w: 4.4 },
+                { side: 'E', offset: 0, w: 4.2 }
+              ],
+              windows: [
+                { side: 'E', offset: 4.5, w: 3.2 },
+                { side: 'W', offset: 0, w: 4.5 }
+              ]
+            },
+            // 3. Storage Hangar — SITE B (South-West enterable industrial warehouse!)
+            {
+              x: -27, z: 26, w: 22, d: 20, h: 5.6, upperH: 3.0,
+              wallMat: 'nuke_wall', floorMat: 'concrete_bunker', ceilMat: 'ceiling_panel',
+              roofType: 'industrial', lightColor: 0xfef08a, label: 'АНГАР B',
+              doors: [
+                { side: 'N', offset: 0, w: 5.0 },
+                { side: 'E', offset: 0, w: 5.0 },
+                { side: 'S', offset: 4, w: 4.4 }
+              ],
+              windows: [
+                { side: 'E', offset: -5.5, w: 4.2 }
+              ]
+            },
+            // 4. Outside Security Gatehouse (East Yard enterable guard booth overlooking containers!)
+            {
+              x: 29, z: -12, w: 12, d: 11, h: 4.4, upperH: 2.2,
+              wallMat: 'concrete_bunker', floorMat: 'nuke_metal', ceilMat: 'ceiling_panel',
+              roofType: 'industrial', lightColor: 0xfde68a, label: 'КПП ОХРАНЫ',
+              doors: [
+                { side: 'N', offset: 0, w: 4.0 },
+                { side: 'S', offset: 0, w: 4.0 },
+                { side: 'W', offset: 0, w: 3.8 }
+              ],
+              windows: [
+                { side: 'E', offset: 0, w: 4.2 }
+              ]
+            }
+          ],
+          tunnels: [],
+          boxes: [
+            // Shipping containers on Outside Street & Yard (blue & red steel!)
+            { x: 28,  z: 10,  w: 4.0, h: 3.5, d: 12, mat: 'crate' },
+            { x: 18,  z: -24, w: 12,  h: 3.5, d: 4.0, mat: 'door' },
+            { x: 0,   z: -28, w: 10,  h: 3.5, d: 3.8, mat: 'crate' },
+            { x: 8,   z: 27,  w: 11,  h: 3.5, d: 3.8, mat: 'door' },
+            // Interior Reactor Hall cover crates
+            { x: -7,  z: -6,  w: 2.8, h: 2.2, d: 2.8, mat: 'milcrate' },
+            { x:  7,  z:  6,  w: 2.8, h: 2.2, d: 2.8, mat: 'milcrate' },
+            // Site B Hangar crates
+            { x: -32, z: 30,  w: 3.6, h: 2.6, d: 3.6, mat: 'crate' },
+            { x: -22, z: 22,  w: 2.8, h: 2.2, d: 4.0, mat: 'milcrate' },
+            // CT / T yard cover
+            { x: -24, z: -34, w: 3.6, h: 2.4, d: 3.0, mat: 'milcrate' },
+            { x:  24, z: 34,  w: 3.6, h: 2.4, d: 3.0, mat: 'milcrate' }
+          ],
+          props: [
+            { type: 'silo', x: 0, z: 0 },
+            { type: 'truck', x: 37, z: -28, ry: 0, color: 0x1e40af },
+            { type: 'truck', x: -6, z: 38,  ry: Math.PI / 2, color: 0x991b1b },
+            { type: 'desk', x: -31,  z: -15, ry: Math.PI / 2 },
+            { type: 'desk', x: 31.8, z: -12, ry: Math.PI / 2 },
+            { type: 'lamp', x: 20, z: -4 }, { type: 'lamp', x: 20, z: 20 },
+            { type: 'lamp', x: -18, z: -32 }, { type: 'lamp', x: 14, z: -36 },
+            { type: 'lamp', x: -40, z: 4 }, { type: 'lamp', x: 40, z: 18 },
+            { type: 'sign', x: 0, z: -13.3, ry: 0, text: 'РЕАКТОРНЫЙ ЗАЛ A' },
+            { type: 'sign', x: -15.7, z: 26, ry: Math.PI / 2, text: 'АНГАР B' }
+          ],
+          barrels: [[-8,7],[8,-7],[-20,30],[22,18],[-20,-8],[34,24]],
           waypoints: [
-            [-26,-26],[26,26],[0,0],[-22,20],[22,-20],[0,-14],[0,14],
-            [-14,0],[14,0],[-28,0],[28,0],[0,-28],[0,28],[-16,-16],[16,16]
+            [-34,-34],[34,34],[0,8],[0,-8],[8,0],[-8,0],
+            [0,-19],[0,19],[-19,0],[19,0],
+            [-29,-15],[-29,-28],[-29,2],[-29,12],
+            [-27,26],[-12,26],[-22,40],
+            [29,-12],[29,-26],[29,0],[38,10],[18,16],[18,34],[-14,-34],[14,-34]
           ]
         }
       };
@@ -987,6 +1403,105 @@
           }
           g.strokeStyle = '#1e3a8a'; g.lineWidth = 20; g.strokeRect(10, 10, S - 20, S - 20);
           addGrain(0.08, 3);
+        } else if (kind === 'asphalt_road') {
+          g.fillStyle = '#333840'; g.fillRect(0, 0, S, S);
+          for (let i = 0; i < 36; i++) {
+            g.fillStyle = i % 2 ? 'rgba(18,22,28,0.22)' : 'rgba(95,102,115,0.16)';
+            g.beginPath(); g.ellipse(Math.random()*S, Math.random()*S, 28+Math.random()*75, 14+Math.random()*40, Math.random()*3, 0, Math.PI*2); g.fill();
+          }
+          // Subtle center dashed road stripe
+          g.fillStyle = 'rgba(225, 210, 155, 0.28)';
+          g.fillRect(S/2 - 6, 36, 12, 160);
+          g.fillRect(S/2 - 6, 292, 12, 160);
+          addGrain(0.16, 3);
+        } else if (kind === 'interior_tile') {
+          g.fillStyle = '#bfb4a2'; g.fillRect(0, 0, S, S);
+          for (let y = 0; y < S; y += 64) {
+            for (let x = 0; x < S; x += 64) {
+              const alt = ((x / 64) + (y / 64)) % 2 === 0;
+              g.fillStyle = alt ? '#c9beac' : '#b2a692';
+              g.fillRect(x + 2, y + 2, 60, 60);
+            }
+          }
+          g.strokeStyle = 'rgba(72,62,48,0.45)'; g.lineWidth = 3;
+          for (let i = 0; i <= S; i += 64) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, S); g.moveTo(0, i); g.lineTo(S, i); g.stroke(); }
+          addGrain(0.08, 3);
+        } else if (kind === 'office_carpet') {
+          g.fillStyle = '#2d3b4e'; g.fillRect(0, 0, S, S);
+          for (let y = 0; y < S; y += 8) {
+            g.fillStyle = y % 16 === 0 ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.07)';
+            g.fillRect(0, y, S, 4);
+          }
+          g.strokeStyle = 'rgba(15,23,42,0.28)'; g.lineWidth = 2;
+          for (let i = 0; i <= S; i += 128) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, S); g.moveTo(0, i); g.lineTo(S, i); g.stroke(); }
+          addGrain(0.11, 3);
+        } else if (kind === 'wood_floor') {
+          g.fillStyle = '#7e5232'; g.fillRect(0, 0, S, S);
+          for (let y = 0; y < S; y += 42) {
+            const shade = (y % 84 === 0) ? '#8a5b38' : '#73492b';
+            g.fillStyle = shade; g.fillRect(0, y + 2, S, 38);
+            g.strokeStyle = 'rgba(34,18,8,0.5)'; g.lineWidth = 3;
+            g.beginPath(); g.moveTo(0, y); g.lineTo(S, y); g.stroke();
+            const off = ((y / 42) % 2) * 128;
+            for (let x = off; x < S; x += 256) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 42); g.stroke(); }
+          }
+          addGrain(0.09, 3);
+        } else if (kind === 'ceiling_panel') {
+          g.fillStyle = '#cdd3db'; g.fillRect(0, 0, S, S);
+          g.strokeStyle = '#8b95a3'; g.lineWidth = 5;
+          for (let i = 0; i <= S; i += 128) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, S); g.moveTo(0, i); g.lineTo(S, i); g.stroke(); }
+          addGrain(0.06, 4);
+        } else if (kind === 'roof_terracotta') {
+          g.fillStyle = '#9a3b24'; g.fillRect(0, 0, S, S);
+          for (let y = 0; y < S; y += 36) {
+            g.fillStyle = y % 72 === 0 ? '#ad442a' : '#85311d';
+            g.fillRect(0, y, S, 32);
+            for (let x = 0; x < S; x += 32) {
+              g.strokeStyle = 'rgba(42,14,6,0.45)'; g.lineWidth = 3;
+              g.beginPath(); g.arc(x + 16, y + 32, 16, Math.PI, 0); g.stroke();
+            }
+          }
+          addGrain(0.11, 3);
+        } else if (kind === 'facade_windows') {
+          g.fillStyle = '#6c665d'; g.fillRect(0, 0, S, S);
+          // Floor ledges
+          for (let y = 0; y < S; y += 128) {
+            g.fillStyle = '#4b4640'; g.fillRect(0, y, S, 14);
+            for (let x = 28; x < S - 24; x += 96) {
+              const lit = ((x + y) % 192 === 28);
+              g.fillStyle = '#252930'; g.fillRect(x - 4, y + 26, 56, 78);
+              g.fillStyle = lit ? '#e2c58a' : '#2d3b4d'; g.fillRect(x, y + 30, 48, 70);
+              g.strokeStyle = '#1b1f26'; g.lineWidth = 4;
+              g.beginPath(); g.moveTo(x + 24, y + 30); g.lineTo(x + 24, y + 100); g.moveTo(x, y + 65); g.lineTo(x + 48, y + 65); g.stroke();
+            }
+          }
+          addGrain(0.09, 4);
+        } else if (kind === 'snow_ground') {
+          g.fillStyle = '#dde6f0'; g.fillRect(0, 0, S, S);
+          for (let i = 0; i < 40; i++) {
+            g.fillStyle = i % 2 ? 'rgba(182,199,220,0.28)' : 'rgba(255,255,255,0.42)';
+            g.beginPath(); g.ellipse(Math.random()*S, Math.random()*S, 45+Math.random()*95, 18+Math.random()*45, 0.2, 0, Math.PI*2); g.fill();
+          }
+          addGrain(0.07, 3);
+        } else if (kind === 'brick_wall') {
+          g.fillStyle = '#9c523b'; g.fillRect(0, 0, S, S);
+          for (let y = 0; y < S; y += 28) {
+            const off = ((y / 28) % 2) * 32;
+            for (let x = -32; x < S + 32; x += 64) {
+              const s = 135 + Math.floor(Math.random() * 38);
+              g.fillStyle = `rgb(${s + 18}, ${Math.floor(s * 0.54)}, ${Math.floor(s * 0.39)})`;
+              g.fillRect(x + off + 3, y + 3, 58, 22);
+            }
+          }
+          addGrain(0.12, 3);
+        } else if (kind === 'concrete_bunker') {
+          g.fillStyle = '#737980'; g.fillRect(0, 0, S, S);
+          g.strokeStyle = 'rgba(30,35,42,0.45)'; g.lineWidth = 4;
+          for (let y = 0; y <= S; y += 128) { g.beginPath(); g.moveTo(0, y); g.lineTo(S, y); g.stroke(); }
+          for (let x = 0; x <= S; x += 256) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, S); g.stroke(); }
+          g.fillStyle = 'rgba(30,35,42,0.42)';
+          for (let y = 32; y < S; y += 128) for (let x = 36; x < S; x += 128) { g.beginPath(); g.arc(x, y, 5, 0, Math.PI*2); g.fill(); }
+          addGrain(0.14, 3);
         } else if (kind === 'camo_ct') {
           g.fillStyle = '#1e3352'; g.fillRect(0, 0, S, S);
           const cols = ['#16263d', '#2b456b', '#121e30', '#35547d'];
@@ -2186,8 +2701,9 @@
         setTimeout(() => { if (wf) wf.visible = false; }, 55);
       }
 
-      // ==================== PBR MAP BUILDER (2048 SHADOWS, NORMAL MAPS, LAMPS & SANDBAGS) ====================
+      // ==================== ARCHITECTURAL MAP BUILDER (STREETS, ENTERABLE ROOMS, WINDOWS, ROOFS & SKYLINE) ====================
       let colliders = [];
+      let radarWalls = [];
       let bombMesh = null;
 
       function clearDecals() {
@@ -2208,68 +2724,98 @@
         return tex;
       }
 
+      function makeWallSignTex(text) {
+        const c = document.createElement('canvas');
+        c.width = 512; c.height = 128;
+        const g = c.getContext('2d');
+        g.fillStyle = '#18202c'; g.fillRect(0, 0, 512, 128);
+        g.strokeStyle = '#f59e0b'; g.lineWidth = 8; g.strokeRect(8, 8, 496, 112);
+        g.fillStyle = '#fef3c7'; g.font = '900 44px Inter, Segoe UI, sans-serif';
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(text, 256, 66);
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+
       function buildMap(mapId) {
         while (worldGroup.children.length) worldGroup.remove(worldGroup.children[0]);
         clearDecals();
         colliders = [];
+        radarWalls = [];
 
         const m = MAPS[mapId] || MAPS.dust;
-        scene.fog = new THREE.FogExp2(m.fog, 0.0075);
+        scene.fog = new THREE.FogExp2(m.fog, 0.0058);
         worldGroup.add(makeSkyDome(m.skyTop, m.skyHor));
         updateEnvironmentMap(m.skyTop, m.skyHor);
 
-        // High-res 2048x2048 directional sunlight + warm/cool hemisphere fill
-        const hemi = new THREE.HemisphereLight(m.sun, m.amb, 0.72);
-        const dir = new THREE.DirectionalLight(m.sun, 1.25);
-        dir.position.set(32, 56, 26);
+        // High-res 2048x2048 directional sunlight + hemisphere fill covering full 98x98 city!
+        const hemi = new THREE.HemisphereLight(m.sun, m.amb, 0.78);
+        const dir = new THREE.DirectionalLight(m.sun, 1.28);
+        dir.position.set(38, 66, 30);
         dir.castShadow = true;
         dir.shadow.mapSize.set(2048, 2048);
-        dir.shadow.camera.near = 6; dir.shadow.camera.far = 150;
-        dir.shadow.camera.left = -44; dir.shadow.camera.right = 44;
-        dir.shadow.camera.top = 44; dir.shadow.camera.bottom = -44;
+        dir.shadow.camera.near = 6; dir.shadow.camera.far = 185;
+        dir.shadow.camera.left = -56; dir.shadow.camera.right = 56;
+        dir.shadow.camera.top = 56; dir.shadow.camera.bottom = -56;
         dir.shadow.bias = -0.0006;
         worldGroup.add(hemi, dir);
 
-        // PBR Ground with Normal Map
+        // PBR Ground (98x98 playable city footprint)
         const floorTex = getTexture(m.floorStyle).clone();
-        floorTex.needsUpdate = true; floorTex.repeat.set(15, 15);
+        floorTex.needsUpdate = true; floorTex.repeat.set(20, 20);
         const floorNorm = getNormal(m.floorStyle)?.clone();
-        if (floorNorm) { floorNorm.needsUpdate = true; floorNorm.repeat.set(15, 15); }
+        if (floorNorm) { floorNorm.needsUpdate = true; floorNorm.repeat.set(20, 20); }
         const floor = new THREE.Mesh(
-          new THREE.PlaneGeometry(76, 76),
+          new THREE.PlaneGeometry(98, 98),
           new THREE.MeshStandardMaterial({
             map: floorTex,
             normalMap: floorNorm,
             normalScale: new THREE.Vector2(0.8, 0.8),
-            roughness: mapId === 'office' || mapId === 'nuke' ? 0.52 : 0.88,
-            metalness: mapId === 'nuke' ? 0.32 : 0.04
+            roughness: mapId === 'office' || mapId === 'nuke' ? 0.56 : 0.88,
+            metalness: mapId === 'nuke' ? 0.24 : 0.04
           })
         );
         floor.rotation.x = -Math.PI / 2;
         floor.receiveShadow = true;
         worldGroup.add(floor);
 
-        function addBox(x, z, w, h, d, matType, baseY = 0) {
-          const texKey = matType === 'wall' || matType === 'arch' ? m.wallStyle
+        // Shared decorative materials for frames, trim, roofs & glass
+        const frameMat   = new THREE.MeshStandardMaterial({ color: 0x26211d, roughness: 0.65, metalness: 0.25 });
+        const curbMat    = new THREE.MeshStandardMaterial({ color: 0x8f8a82, roughness: 0.85 });
+        const lampGlow   = new THREE.MeshBasicMaterial({ color: 0xfff3d1 });
+        const darkMetal  = new THREE.MeshStandardMaterial({ color: 0x1e2530, roughness: 0.35, metalness: 0.78 });
+        const roofMat    = new THREE.MeshStandardMaterial({ map: getTexture('roof_terracotta'), normalMap: getNormal('roof_terracotta'), roughness: 0.78 });
+
+        const directTexSet = new Set([
+          'dust_sand','dust_wall','cs_crate','milcrate','door','inf_cobble','inf_wall','off_tile','off_wall',
+          'off_server','nuke_metal','nuke_wall','nuke_cont','asphalt_road','interior_tile','office_carpet',
+          'wood_floor','ceiling_panel','roof_terracotta','facade_windows','snow_ground','brick_wall','concrete_bunker'
+        ]);
+
+        function addBox(x, z, w, h, d, matType, baseY = 0, addCap = true, recordRadar = true) {
+          const texKey = directTexSet.has(matType) ? matType
+            : (matType === 'wall' || matType === 'arch') ? m.wallStyle
             : matType === 'milcrate' ? 'milcrate'
             : matType === 'door' ? 'door'
             : m.crateStyle;
+
           const repX = Math.max(1, Math.round(Math.max(w, d) / 4.2));
-          const repY = Math.max(1, Math.round(h / 4.2));
+          const repY = Math.max(1, Math.round(h / 4.0));
           const tex = getTexture(texKey).clone();
           tex.needsUpdate = true; tex.repeat.set(repX, repY);
           const norm = getNormal(texKey)?.clone();
           if (norm) { norm.needsUpdate = true; norm.repeat.set(repX, repY); }
 
-          const isMetal = texKey === 'nuke_wall' || texKey === 'nuke_cont' || texKey === 'off_server';
+          const isMetal = texKey === 'nuke_wall' || texKey === 'nuke_cont' || texKey === 'off_server' || texKey === 'nuke_metal';
           const mesh = new THREE.Mesh(
             new THREE.BoxGeometry(w, h, d),
             new THREE.MeshStandardMaterial({
               map: tex,
               normalMap: norm,
-              normalScale: new THREE.Vector2(0.95, 0.95),
-              roughness: isMetal ? 0.42 : 0.82,
-              metalness: isMetal ? 0.45 : 0.05
+              normalScale: new THREE.Vector2(0.92, 0.92),
+              roughness: isMetal ? 0.42 : (texKey === 'facade_windows' ? 0.52 : 0.82),
+              metalness: isMetal ? 0.45 : (texKey === 'facade_windows' ? 0.28 : 0.05)
             })
           );
           mesh.position.set(x, baseY + h / 2, z);
@@ -2277,8 +2823,7 @@
           mesh.receiveShadow = true;
           worldGroup.add(mesh);
 
-          // Architectural cornice cap on top of walls for realism
-          if (matType === 'wall' && h >= 5 && Math.max(w, d) < 50) {
+          if (addCap && matType === 'wall' && h >= 5 && Math.max(w, d) < 55) {
             const cap = new THREE.Mesh(
               new THREE.BoxGeometry(w + 0.28, 0.24, d + 0.28),
               new THREE.MeshStandardMaterial({ color: 0x3b3530, roughness: 0.78 })
@@ -2293,16 +2838,440 @@
             minY: baseY, maxY: baseY + h,
             minZ: z - d / 2, maxZ: z + d / 2
           });
+
+          if (recordRadar && baseY < 1.6 && baseY + h > 0.8) {
+            radarWalls.push({ x, z, w, d, isWall: h >= 2.8 });
+          }
         }
 
-        // Perimeter walls
-        addBox(0, -37, 76, 9, 2, 'wall');
-        addBox(0,  37, 76, 9, 2, 'wall');
-        addBox(-37, 0, 2, 9, 76, 'wall');
-        addBox(37,  0, 2, 9, 76, 'wall');
+        // Streets / Roads with raised visual stone curbs
+        function addStreet(st) {
+          const tex = getTexture(st.mat || 'asphalt_road').clone();
+          tex.needsUpdate = true;
+          const alongX = st.w > st.d;
+          tex.repeat.set(Math.max(1, Math.round(st.w / 6)), Math.max(1, Math.round(st.d / 6)));
+          const norm = getNormal(st.mat || 'asphalt_road')?.clone();
+          if (norm) { norm.needsUpdate = true; norm.repeat.copy(tex.repeat); }
+          const road = new THREE.Mesh(
+            new THREE.PlaneGeometry(st.w, st.d),
+            new THREE.MeshStandardMaterial({ map: tex, normalMap: norm, normalScale: new THREE.Vector2(0.7, 0.7), roughness: 0.86 })
+          );
+          road.rotation.x = -Math.PI / 2;
+          road.position.set(st.x, 0.018, st.z);
+          road.receiveShadow = true;
+          worldGroup.add(road);
 
-        // Map architecture
-        m.boxes.forEach((b) => addBox(b.x, b.z, b.w, b.h, b.d, b.mat, b.y || 0));
+          if (st.curb) {
+            if (alongX) {
+              const c1 = new THREE.Mesh(new THREE.BoxGeometry(st.w, 0.12, 0.28), curbMat);
+              c1.position.set(st.x, 0.06, st.z - st.d / 2); c1.receiveShadow = true;
+              const c2 = c1.clone(); c2.position.z = st.z + st.d / 2;
+              worldGroup.add(c1, c2);
+            } else {
+              const c1 = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, st.d), curbMat);
+              c1.position.set(st.x - st.w / 2, 0.06, st.z); c1.receiveShadow = true;
+              const c2 = c1.clone(); c2.position.x = st.x + st.w / 2;
+              worldGroup.add(c1, c2);
+            }
+          }
+        }
+
+        // Full Enterable 3D Building / Room with carved doorways, shoot-through windows, interior floor, ceiling, lamps & upper facade!
+        function addRoom(rm) {
+          const T = 0.72; // wall thickness
+          const doorH = 3.25;
+          const winBot = 1.05;
+          const winTop = 2.65;
+
+          // 1. Distinct interior floor
+          const flTex = getTexture(rm.floorMat || 'interior_tile').clone();
+          flTex.needsUpdate = true;
+          flTex.repeat.set(Math.max(1, Math.round(rm.w / 3.5)), Math.max(1, Math.round(rm.d / 3.5)));
+          const flNorm = getNormal(rm.floorMat || 'interior_tile')?.clone();
+          if (flNorm) { flNorm.needsUpdate = true; flNorm.repeat.copy(flTex.repeat); }
+          const inFloor = new THREE.Mesh(
+            new THREE.PlaneGeometry(rm.w - 0.15, rm.d - 0.15),
+            new THREE.MeshStandardMaterial({ map: flTex, normalMap: flNorm, roughness: 0.72 })
+          );
+          inFloor.rotation.x = -Math.PI / 2;
+          inFloor.position.set(rm.x, 0.028, rm.z);
+          inFloor.receiveShadow = true;
+          worldGroup.add(inFloor);
+
+          // 2. Solid ceiling slab + glowing recessed ceiling lamp panels
+          addBox(rm.x, rm.z, rm.w + 0.12, 0.42, rm.d + 0.12, rm.ceilMat || 'ceiling_panel', rm.h, false, false);
+          const lxStep = rm.w > 18 ? 7 : 0;
+          const lzStep = rm.d > 16 ? 6 : 0;
+          const lampOffsets = (lxStep || lzStep)
+            ? [[-lxStep * 0.5, -lzStep * 0.5], [lxStep * 0.5, lzStep * 0.5]]
+            : [[0, 0]];
+          lampOffsets.forEach(([ox, oz]) => {
+            const fixture = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.07, 0.65), lampGlow);
+            fixture.position.set(rm.x + ox, rm.h - 0.04, rm.z + oz);
+            worldGroup.add(fixture);
+          });
+          // Subtle interior warm/cool room lighting
+          const rLight = new THREE.PointLight(rm.lightColor || 0xffe8c2, 0.95, Math.max(rm.w, rm.d) * 1.15);
+          rLight.position.set(rm.x, rm.h - 0.6, rm.z);
+          worldGroup.add(rLight);
+
+          // 3. Build 4 walls with real carved doorways & shoot-through windows
+          const sides = [
+            { id: 'N', len: rm.w, horiz: true,  cx: rm.x, cz: rm.z - rm.d / 2 },
+            { id: 'S', len: rm.w, horiz: true,  cx: rm.x, cz: rm.z + rm.d / 2 },
+            { id: 'W', len: rm.d, horiz: false, cx: rm.x - rm.w / 2, cz: rm.z },
+            { id: 'E', len: rm.d, horiz: false, cx: rm.x + rm.w / 2, cz: rm.z }
+          ];
+
+          const addWallSeg = (side, a, b, y0, y1, recRadar = true) => {
+            const segLen = b - a;
+            const segH = y1 - y0;
+            if (segLen <= 0.15 || segH <= 0.1) return;
+            const mid = (a + b) / 2;
+            if (side.horiz) addBox(side.cx + mid, side.cz, segLen, segH, T, rm.wallMat, y0, false, recRadar);
+            else            addBox(side.cx, side.cz + mid, T, segH, segLen, rm.wallMat, y0, false, recRadar);
+          };
+
+          const addTrimBar = (side, posAlong, spanLen, y0, y1) => {
+            const h = y1 - y0;
+            if (h <= 0.02 || spanLen <= 0.02) return;
+            const mBar = side.horiz
+              ? new THREE.Mesh(new THREE.BoxGeometry(spanLen, h, T + 0.14), frameMat)
+              : new THREE.Mesh(new THREE.BoxGeometry(T + 0.14, h, spanLen), frameMat);
+            if (side.horiz) mBar.position.set(side.cx + posAlong, y0 + h / 2, side.cz);
+            else            mBar.position.set(side.cx, y0 + h / 2, side.cz + posAlong);
+            worldGroup.add(mBar);
+          };
+
+          sides.forEach((side) => {
+            const half = side.len / 2;
+            const ops = [];
+            (rm.doors || []).forEach((dr) => {
+              if (dr.side === side.id) ops.push({ type: 'door', a: Math.max(-half + 0.4, dr.offset - dr.w / 2), b: Math.min(half - 0.4, dr.offset + dr.w / 2) });
+            });
+            (rm.windows || []).forEach((wn) => {
+              if (wn.side === side.id) ops.push({ type: 'win', a: Math.max(-half + 0.4, wn.offset - wn.w / 2), b: Math.min(half - 0.4, wn.offset + wn.w / 2) });
+            });
+            ops.sort((u, v) => u.a - v.a);
+
+            let cursor = -half;
+            ops.forEach((op) => {
+              if (op.a > cursor + 0.15) addWallSeg(side, cursor, op.a, 0, rm.h, true);
+              if (op.type === 'door') {
+                // Overhead lintel above doorway + architectural doorframe trim
+                addWallSeg(side, op.a, op.b, doorH, rm.h, false);
+                addTrimBar(side, op.a, 0.18, 0, doorH);
+                addTrimBar(side, op.b, 0.18, 0, doorH);
+                addTrimBar(side, (op.a + op.b) / 2, op.b - op.a + 0.2, doorH - 0.14, doorH + 0.04);
+              } else {
+                // Shoot-through window: lower sill wall + upper lintel + window frame & sill lip!
+                addWallSeg(side, op.a, op.b, 0, winBot, true);
+                addWallSeg(side, op.a, op.b, winTop, rm.h, false);
+                addTrimBar(side, (op.a + op.b) / 2, op.b - op.a + 0.22, winBot - 0.06, winBot + 0.08);
+                addTrimBar(side, (op.a + op.b) / 2, op.b - op.a + 0.22, winTop - 0.08, winTop + 0.06);
+                addTrimBar(side, op.a, 0.16, winBot, winTop);
+                addTrimBar(side, op.b, 0.16, winBot, winTop);
+              }
+              cursor = Math.max(cursor, op.b);
+            });
+            if (half > cursor + 0.15) addWallSeg(side, cursor, half, 0, rm.h, true);
+          });
+
+          // 4. Second-story upper facade & roof architecture (makes buildings tower over streets!)
+          const topY = rm.h + 0.42;
+          const upH = rm.upperH || 3.2;
+          const facadeTex = rm.roofType === 'industrial' ? 'nuke_wall' : 'facade_windows';
+          addBox(rm.x, rm.z, rm.w + 0.16, upH, rm.d + 0.16, facadeTex, topY, false, false);
+
+          const roofBaseY = topY + upH;
+          if (rm.roofType === 'terracotta') {
+            // Authentic pitched Mediterranean red-tile hip roof!
+            const rad = Math.hypot(rm.w, rm.d) * 0.54;
+            const roofMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.45, rad, 2.9, 4), roofMat);
+            roofMesh.rotation.y = Math.PI / 4;
+            roofMesh.scale.set(rm.w / Math.max(rm.w, rm.d) * 1.15, 1, rm.d / Math.max(rm.w, rm.d) * 1.15);
+            roofMesh.position.set(rm.x, roofBaseY + 1.45, rm.z);
+            roofMesh.castShadow = true;
+            worldGroup.add(roofMesh);
+          } else if (rm.roofType === 'industrial') {
+            // Industrial skylight monitor + twin exhaust vents
+            const mon = new THREE.Mesh(new THREE.BoxGeometry(rm.w * 0.55, 1.3, rm.d * 0.35), darkMetal);
+            mon.position.set(rm.x, roofBaseY + 0.65, rm.z);
+            const vent1 = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.5, 2.2, 10), darkMetal);
+            vent1.position.set(rm.x - rm.w * 0.28, roofBaseY + 1.1, rm.z - rm.d * 0.25);
+            const vent2 = vent1.clone(); vent2.position.x = rm.x + rm.w * 0.28;
+            worldGroup.add(mon, vent1, vent2);
+          } else {
+            // Parapet cornice ledge + rooftop HVAC / AC unit
+            const ledge = new THREE.Mesh(new THREE.BoxGeometry(rm.w + 0.55, 0.36, rm.d + 0.55), frameMat);
+            ledge.position.set(rm.x, roofBaseY + 0.18, rm.z);
+            const hvac = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.1, 1.8), darkMetal);
+            hvac.position.set(rm.x + rm.w * 0.22, roofBaseY + 0.72, rm.z - rm.d * 0.18);
+            worldGroup.add(ledge, hvac);
+          }
+        }
+
+        // Overhead stone archways & street bridges
+        function addTunnel(tn) {
+          addBox(tn.x, tn.z, tn.w, 1.65, tn.d, tn.ceilMat || m.wallStyle, tn.h, true, false);
+          // Supporting corner pillars
+          const px = tn.w / 2 - 0.65, pz = tn.d / 2 - 0.65;
+          [[-px, -pz], [px, -pz], [-px, pz], [px, pz]].forEach(([ox, oz]) => {
+            addBox(tn.x + ox, tn.z + oz, 1.3, tn.h, 1.3, tn.wallMat || m.wallStyle, 0, false, true);
+          });
+          const lamp = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.08, 0.5), lampGlow);
+          lamp.position.set(tn.x, tn.h - 0.05, tn.z);
+          worldGroup.add(lamp);
+        }
+
+        // Rich 3D City & Interior Props (Trucks, Cars, Fountain, Nuclear Reactor, Office Desks, Awnings, Streetlamps, Trees, Signs)
+        function addProp(pr) {
+          const g = new THREE.Group();
+          g.position.set(pr.x, 0, pr.z);
+          g.rotation.y = pr.ry || 0;
+
+          if (pr.type === 'car' || pr.type === 'truck') {
+            const isTruck = pr.type === 'truck';
+            const bodyMat = new THREE.MeshStandardMaterial({ color: pr.color || 0x3b4d63, roughness: 0.42, metalness: 0.52 });
+            const glassMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.08, metalness: 0.92, envMapIntensity: 1.6 });
+            const tireMat = new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.9 });
+            const rimMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.28, metalness: 0.85 });
+
+            const L = isTruck ? 5.8 : 4.2, W = isTruck ? 2.3 : 1.95;
+            const chassis = new THREE.Mesh(new THREE.BoxGeometry(W, 0.72, L), bodyMat);
+            chassis.position.y = 0.72; chassis.castShadow = true; chassis.receiveShadow = true;
+            g.add(chassis);
+
+            if (isTruck) {
+              const cab = new THREE.Mesh(new THREE.BoxGeometry(W - 0.1, 1.25, 1.95), bodyMat);
+              cab.position.set(0, 1.65, 1.55); cab.castShadow = true;
+              const glass = new THREE.Mesh(new THREE.BoxGeometry(W - 0.18, 0.65, 1.8), glassMat);
+              glass.position.set(0, 1.75, 1.68);
+              const cargo = new THREE.Mesh(new THREE.BoxGeometry(W + 0.08, 1.75, 3.6), new THREE.MeshStandardMaterial({ color: 0x3b4238, roughness: 0.78 }));
+              cargo.position.set(0, 1.88, -1.1); cargo.castShadow = true; cargo.receiveShadow = true;
+              g.add(cab, glass, cargo);
+            } else {
+              const cabin = new THREE.Mesh(new THREE.BoxGeometry(W - 0.18, 0.78, 2.05), bodyMat);
+              cabin.position.set(0, 1.44, -0.15); cabin.castShadow = true;
+              const glass = new THREE.Mesh(new THREE.BoxGeometry(W - 0.1, 0.52, 1.88), glassMat);
+              glass.position.set(0, 1.46, -0.15);
+              g.add(cabin, glass);
+            }
+            // 4 Wheels
+            const wz = isTruck ? 1.85 : 1.3;
+            [[-W/2, wz],[W/2, wz],[-W/2, -wz],[W/2, -wz]].forEach(([wx, zz]) => {
+              const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.34, 14), tireMat);
+              tire.rotation.z = Math.PI / 2; tire.position.set(wx, 0.42, zz); tire.castShadow = true;
+              const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.36, 10), rimMat);
+              rim.rotation.z = Math.PI / 2; rim.position.set(wx, 0.42, zz);
+              g.add(tire, rim);
+            });
+            // Headlights & Taillights
+            const hlMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+            const tlMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+            [-W * 0.32, W * 0.32].forEach((hx) => {
+              const hl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.08), hlMat);
+              hl.position.set(hx, 0.8, L / 2 + 0.02);
+              const tl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.08), tlMat);
+              tl.position.set(hx, 0.8, -L / 2 - 0.02);
+              g.add(hl, tl);
+            });
+            worldGroup.add(g);
+
+            // Compute rotated bounding AABB for accurate solid vehicle cover!
+            const c = Math.abs(Math.cos(pr.ry || 0)), s = Math.abs(Math.sin(pr.ry || 0));
+            const bw = W * c + L * s, bd = W * s + L * c;
+            const bh = isTruck ? 2.65 : 1.82;
+            colliders.push({ minX: pr.x - bw/2, maxX: pr.x + bw/2, minY: 0, maxY: bh, minZ: pr.z - bd/2, maxZ: pr.z + bd/2 });
+            radarWalls.push({ x: pr.x, z: pr.z, w: bw, d: bd, isWall: false });
+          } else if (pr.type === 'fountain') {
+            const stone = new THREE.MeshStandardMaterial({ map: getTexture('inf_cobble'), normalMap: getNormal('inf_cobble'), color: 0xcbc2b6, roughness: 0.75 });
+            const water = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.06, metalness: 0.35, envMapIntensity: 1.8, transparent: true, opacity: 0.88 });
+            const base = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 3.0, 0.85, 8), stone);
+            base.position.y = 0.42; base.castShadow = true; base.receiveShadow = true;
+            const pool = new THREE.Mesh(new THREE.CylinderGeometry(2.45, 2.45, 0.12, 8), water);
+            pool.position.y = 0.78;
+            const col = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.75, 2.3, 12), stone);
+            col.position.y = 1.65; col.castShadow = true;
+            const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 0.65, 0.45, 12), stone);
+            bowl.position.y = 2.65; bowl.castShadow = true;
+            const topW = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.08, 12), water);
+            topW.position.y = 2.86;
+            g.add(base, pool, col, bowl, topW);
+            worldGroup.add(g);
+            colliders.push({ minX: pr.x - 2.8, maxX: pr.x + 2.8, minY: 0, maxY: 0.9, minZ: pr.z - 2.8, maxZ: pr.z + 2.8 });
+            colliders.push({ minX: pr.x - 0.8, maxX: pr.x + 0.8, minY: 0.9, maxY: 2.9, minZ: pr.z - 0.8, maxZ: pr.z + 0.8 });
+            radarWalls.push({ x: pr.x, z: pr.z, w: 5.4, d: 5.4, isWall: false });
+          } else if (pr.type === 'silo') {
+            // Iconic Nuke Nuclear Reactor Core Cylinder!
+            const steel = new THREE.MeshStandardMaterial({ map: getTexture('nuke_wall'), normalMap: getNormal('nuke_wall'), roughness: 0.38, metalness: 0.68 });
+            const glowRing = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+            const mainCyl = new THREE.Mesh(new THREE.CylinderGeometry(2.45, 2.65, 6.4, 24), steel);
+            mainCyl.position.y = 3.2; mainCyl.castShadow = true; mainCyl.receiveShadow = true;
+            const ring1 = new THREE.Mesh(new THREE.TorusGeometry(2.58, 0.11, 8, 28), glowRing);
+            ring1.rotation.x = Math.PI / 2; ring1.position.y = 2.2;
+            const ring2 = ring1.clone(); ring2.position.y = 4.6;
+            const collar = new THREE.Mesh(new THREE.CylinderGeometry(2.85, 2.85, 0.55, 24), darkMetal);
+            collar.position.y = 0.28;
+            g.add(mainCyl, ring1, ring2, collar);
+            worldGroup.add(g);
+            colliders.push({ minX: pr.x - 2.6, maxX: pr.x + 2.6, minY: 0, maxY: 6.5, minZ: pr.z - 2.6, maxZ: pr.z + 2.6 });
+            radarWalls.push({ x: pr.x, z: pr.z, w: 5.2, d: 5.2, isWall: true });
+          } else if (pr.type === 'desk') {
+            const deskTop = new THREE.MeshStandardMaterial({ color: 0x6b4c35, roughness: 0.62 });
+            const top = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.1, 1.15), deskTop);
+            top.position.y = 0.82; top.castShadow = true; top.receiveShadow = true;
+            const legL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.82, 1.05), darkMetal);
+            legL.position.set(-1.1, 0.41, 0);
+            const legR = legL.clone(); legR.position.x = 1.1;
+            const monitor = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.48, 0.06), darkMetal);
+            monitor.position.set(0, 1.2, -0.2);
+            const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.40), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+            screen.position.set(0, 1.2, -0.165);
+            const chairSeat = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.1, 0.55), darkMetal);
+            chairSeat.position.set(0, 0.48, 0.85);
+            const chairBack = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.62, 0.1), darkMetal);
+            chairBack.position.set(0, 0.82, 1.1);
+            g.add(top, legL, legR, monitor, screen, chairSeat, chairBack);
+            worldGroup.add(g);
+            const c = Math.abs(Math.cos(pr.ry || 0)), s = Math.abs(Math.sin(pr.ry || 0));
+            const bw = 2.4 * c + 1.2 * s, bd = 2.4 * s + 1.2 * c;
+            colliders.push({ minX: pr.x - bw/2, maxX: pr.x + bw/2, minY: 0, maxY: 0.95, minZ: pr.z - bd/2, maxZ: pr.z + bd/2 });
+          } else if (pr.type === 'awning') {
+            const awMat = new THREE.MeshStandardMaterial({ color: pr.color || 0xb91c1c, roughness: 0.82, side: THREE.DoubleSide });
+            const cloth = new THREE.Mesh(new THREE.BoxGeometry(pr.w || 6, 0.12, 2.2), awMat);
+            cloth.position.set(0, 3.35, 1.0);
+            cloth.rotation.x = 0.28;
+            cloth.castShadow = true;
+            g.add(cloth);
+            worldGroup.add(g);
+          } else if (pr.type === 'lamp') {
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.13, 5.4, 8), darkMetal);
+            pole.position.y = 2.7; pole.castShadow = true;
+            const arm = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 1.1), darkMetal);
+            arm.position.set(0, 5.3, 0.45);
+            const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.14, 0.65), lampGlow);
+            bulb.position.set(0, 5.2, 0.85);
+            g.add(pole, arm, bulb);
+            worldGroup.add(g);
+          } else if (pr.type === 'palm' || pr.type === 'cypress' || pr.type === 'pine') {
+            const trunk = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.18, 0.28, pr.type === 'palm' ? 5.6 : 2.6, 8),
+              new THREE.MeshStandardMaterial({ color: 0x5c4028, roughness: 0.9 })
+            );
+            trunk.position.y = pr.type === 'palm' ? 2.8 : 1.3; trunk.castShadow = true;
+            g.add(trunk);
+            if (pr.type === 'palm') {
+              const leafMat = new THREE.MeshStandardMaterial({ color: 0x3f6e2d, roughness: 0.85, side: THREE.DoubleSide });
+              for (let i = 0; i < 6; i++) {
+                const frond = new THREE.Mesh(new THREE.ConeGeometry(0.55, 2.8, 4), leafMat);
+                const ang = (i / 6) * Math.PI * 2;
+                frond.position.set(Math.cos(ang) * 1.1, 5.5, Math.sin(ang) * 1.1);
+                frond.rotation.z = -Math.cos(ang) * 1.15;
+                frond.rotation.x = Math.sin(ang) * 1.15;
+                g.add(frond);
+              }
+            } else if (pr.type === 'cypress') {
+              const fol = new THREE.Mesh(new THREE.ConeGeometry(1.15, 6.2, 10), new THREE.MeshStandardMaterial({ color: 0x264b2a, roughness: 0.88 }));
+              fol.position.y = 4.2; fol.castShadow = true;
+              g.add(fol);
+            } else {
+              // Snowy pine for CS Office
+              const pineMat = new THREE.MeshStandardMaterial({ color: 0x1e4231, roughness: 0.86 });
+              const snowMat = new THREE.MeshStandardMaterial({ color: 0xe6eff8, roughness: 0.82 });
+              [0, 1.4, 2.6].forEach((dy, idx) => {
+                const r = 1.9 - idx * 0.42;
+                const tier = new THREE.Mesh(new THREE.ConeGeometry(r, 2.2, 10), pineMat);
+                tier.position.y = 2.4 + dy; tier.castShadow = true;
+                const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.65, 0.85, 10), snowMat);
+                cap.position.y = 3.1 + dy;
+                g.add(tier, cap);
+              });
+            }
+            worldGroup.add(g);
+            colliders.push({ minX: pr.x - 0.4, maxX: pr.x + 0.4, minY: 0, maxY: 4.5, minZ: pr.z - 0.4, maxZ: pr.z + 0.4 });
+          } else if (pr.type === 'sign') {
+            const plaque = new THREE.Mesh(
+              new THREE.BoxGeometry(3.2, 0.8, 0.1),
+              new THREE.MeshBasicMaterial({ map: makeWallSignTex(pr.text || 'SECTOR') })
+            );
+            plaque.position.y = 3.65;
+            g.add(plaque);
+            worldGroup.add(g);
+          }
+        }
+
+        // 360° Horizon City / Village / Industrial Skyline surrounding the playable 98x98 map!
+        function buildSkyline(style) {
+          const skyTex = getTexture('facade_windows');
+          const bldMat1 = new THREE.MeshStandardMaterial({
+            map: skyTex,
+            color: style === 'desert' ? 0xdcc39b : (style === 'italian' ? 0xd9a888 : (style === 'city' ? 0x9fb5cc : 0x8b99a8)),
+            roughness: 0.72
+          });
+          const bldMat2 = new THREE.MeshStandardMaterial({
+            map: skyTex,
+            color: style === 'desert' ? 0xc4a478 : (style === 'italian' ? 0xc48b6c : (style === 'city' ? 0x6c8299 : 0x677585)),
+            roughness: 0.76
+          });
+
+          for (let i = 0; i < 28; i++) {
+            const ang = (i / 28) * Math.PI * 2;
+            const dist = 62 + (i % 3) * 10;
+            const bx = Math.cos(ang) * dist;
+            const bz = Math.sin(ang) * dist;
+            const bw = 11 + (i % 4) * 4;
+            const bd = 11 + ((i + 2) % 3) * 4;
+            const bh = style === 'city' ? (24 + (i % 5) * 9) : (14 + (i % 4) * 5);
+            const bm = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), i % 2 ? bldMat1 : bldMat2);
+            bm.position.set(bx, bh / 2 - 0.5, bz);
+            worldGroup.add(bm);
+
+            if (style === 'italian') {
+              const r = new THREE.Mesh(new THREE.ConeGeometry(Math.max(bw, bd) * 0.72, 4.2, 4), roofMat);
+              r.rotation.y = Math.PI / 4; r.position.set(bx, bh + 1.6, bz);
+              worldGroup.add(r);
+            } else if (style === 'desert' && i % 5 === 0) {
+              // Iconic Middle-Eastern Mosque Dome & Minaret!
+              const dome = new THREE.Mesh(new THREE.SphereGeometry(bw * 0.36, 14, 10), new THREE.MeshStandardMaterial({ color: 0xe3cb9e, roughness: 0.7 }));
+              dome.position.set(bx, bh - 0.4, bz);
+              const min = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.3, 14, 10), bldMat1);
+              min.position.set(bx + bw * 0.38, bh + 6.5, bz);
+              worldGroup.add(dome, min);
+            }
+          }
+
+          if (style === 'industrial') {
+            // Iconic giant twin nuclear plant cooling towers on the horizon!
+            const towerMat = new THREE.MeshStandardMaterial({ map: getTexture('concrete_bunker'), color: 0x9aa3ad, roughness: 0.85 });
+            [[-66, -60], [64, -66]].forEach(([tx, tz]) => {
+              const ct = new THREE.Mesh(new THREE.CylinderGeometry(8.5, 13.5, 36, 20), towerMat);
+              ct.position.set(tx, 18, tz);
+              worldGroup.add(ct);
+            });
+          } else if (style === 'italian') {
+            // Tall Tuscan bell tower (campanile)
+            const bell = new THREE.Mesh(new THREE.BoxGeometry(7, 36, 7), bldMat1);
+            bell.position.set(-66, 18, -56);
+            const spire = new THREE.Mesh(new THREE.ConeGeometry(5.5, 8, 4), roofMat);
+            spire.rotation.y = Math.PI / 4; spire.position.set(-66, 40, -56);
+            worldGroup.add(bell, spire);
+          }
+        }
+
+        // Tall perimeter boundary facades (98x98 playable area)
+        addBox(0, -49, 100, 10, 2, m.wallStyle, 0, false, false);
+        addBox(0,  49, 100, 10, 2, m.wallStyle, 0, false, false);
+        addBox(-49, 0, 2, 10, 100, m.wallStyle, 0, false, false);
+        addBox(49,  0, 2, 10, 100, m.wallStyle, 0, false, false);
+
+        // Build Streets, Enterable Buildings/Rooms, Tunnels, Tactical Boxes, Props & 360° Skyline!
+        (m.streets || []).forEach(addStreet);
+        (m.rooms || []).forEach(addRoom);
+        (m.tunnels || []).forEach(addTunnel);
+        (m.boxes || []).forEach((b) => addBox(b.x, b.z, b.w, b.h, b.d, b.mat, b.y || 0));
+        (m.props || []).forEach(addProp);
+        buildSkyline(m.skylineStyle || 'desert');
 
         // Metallic ribbed industrial barrels + sculpted sandbag clusters!
         const barrelMat = new THREE.MeshStandardMaterial({ color: mapId === 'nuke' ? 0xc81e1e : 0x3b4d61, roughness: 0.34, metalness: 0.72 });
@@ -2321,8 +3290,7 @@
           worldGroup.add(drum);
           colliders.push({ minX: bx - 0.56, maxX: bx + 0.56, minY: 0, maxY: 1.44, minZ: bz - 0.56, maxZ: bz + 0.56 });
 
-          // Add sculpted sandbag stack next to every second barrel
-          if (idx % 2 === 0) {
+          if (idx % 2 === 0 && mapId !== 'office') {
             for (let row = 0; row < 2; row++) {
               for (let k = 0; k < 2; k++) {
                 const bag = new THREE.Mesh(new THREE.CapsuleGeometry(0.19, 0.42, 6, 10), bagMat);
@@ -2336,22 +3304,18 @@
           }
         });
 
-        // Atmospheric glowing tactical site floodlights
+        // Atmospheric glowing tactical site floodlights & painted floor graffiti
         Object.entries(m.sites).forEach(([key, site]) => {
           const dec = new THREE.Mesh(
-            new THREE.PlaneGeometry(4.4, 4.4),
+            new THREE.PlaneGeometry(4.8, 4.8),
             new THREE.MeshBasicMaterial({ map: makeSiteGraffiti(key, key === 'A' ? '#dc2626' : '#ea580c'), transparent: true, opacity: 0.86, depthWrite: false })
           );
           dec.rotation.x = -Math.PI / 2;
-          dec.position.set(site.x, 0.03, site.z);
+          dec.position.set(site.x, 0.036, site.z);
           worldGroup.add(dec);
 
-          const siteLight = new THREE.PointLight(key === 'A' ? 0xffd79a : 0x93c5fd, 1.4, 18);
-          siteLight.position.set(site.x, 5.2, site.z);
-          worldGroup.add(siteLight);
-
           const sp = makeNameSprite(`ТОЧКА ${key}`, key === 'A' ? '#fde68a' : '#fca5a5');
-          sp.position.set(site.x, 3.0, site.z);
+          sp.position.set(site.x, 3.1, site.z);
           worldGroup.add(sp);
         });
 
@@ -2391,8 +3355,8 @@
             }
           }
         }
-        pos.x = Math.max(-35.2, Math.min(35.2, pos.x));
-        pos.z = Math.max(-35.2, Math.min(35.2, pos.z));
+        pos.x = Math.max(-46.2, Math.min(46.2, pos.x));
+        pos.z = Math.max(-46.2, Math.min(46.2, pos.z));
       }
 
       function rayBoxHit(ox, oy, oz, dx, dy, dz, b, maxDist) {
@@ -3214,22 +4178,49 @@
               }
             }
           } else {
+            // Smart street/room/doorway waypoint navigation using direct line-of-sight!
+            const pickNextWp = () => {
+              const visible = [];
+              m.waypoints.forEach((wp, idx) => {
+                const d = Math.hypot(wp[0] - bot.x, wp[1] - bot.z);
+                if (d > 3.2 && d < 36 && hasLineOfSight(bot.x, 1.05, bot.z, wp[0], 1.05, wp[1])) {
+                  visible.push({ idx, wp, d });
+                }
+              });
+              if (visible.length > 0) {
+                if (state.bomb.planted && bot.team === 'ct') {
+                  visible.sort((a, b) => Math.hypot(a.wp[0] - state.bomb.x, a.wp[1] - state.bomb.z) - Math.hypot(b.wp[0] - state.bomb.x, b.wp[1] - state.bomb.z));
+                  return visible[0].idx;
+                }
+                // Pick among top visible routes with tactical variety (avoids immediate backtracking)
+                const filtered = visible.filter((v) => v.idx !== bot.prevWpIdx);
+                const pool = filtered.length ? filtered : visible;
+                return pool[Math.floor(Math.random() * pool.length)].idx;
+              }
+              return Math.floor(Math.random() * m.waypoints.length);
+            };
+
             let gx, gz;
-            if (state.bomb.planted && bot.team === 'ct') { gx = state.bomb.x; gz = state.bomb.z; }
-            else {
+            if (state.bomb.planted && bot.team === 'ct' && hasLineOfSight(bot.x, 1.05, bot.z, state.bomb.x, 1.05, state.bomb.z)) {
+              gx = state.bomb.x; gz = state.bomb.z;
+            } else {
               const wp = m.waypoints[bot.wpIdx % m.waypoints.length];
               gx = wp[0]; gz = wp[1];
-              if (Math.hypot(gx - bot.x, gz - bot.z) < 2.2) bot.wpIdx = Math.floor(Math.random() * m.waypoints.length);
+              if (Math.hypot(gx - bot.x, gz - bot.z) < 2.5) {
+                bot.prevWpIdx = bot.wpIdx;
+                bot.wpIdx = pickNextWp();
+              }
             }
             const dx = gx - bot.x, dz = gz - bot.z;
             const d = Math.hypot(dx, dz) || 1;
             bot.yaw = Math.atan2(-dx, -dz);
             const prevX = bot.x, prevZ = bot.z;
-            const np = new THREE.Vector3(bot.x + (dx / d) * 4.6 * dt, 0, bot.z + (dz / d) * 4.6 * dt);
-            resolveCollisions(np, 0.48);
+            const np = new THREE.Vector3(bot.x + (dx / d) * 4.7 * dt, 0, bot.z + (dz / d) * 4.7 * dt);
+            resolveCollisions(np, 0.44);
             bot.x = np.x; bot.z = np.z;
-            if (Math.hypot(bot.x - prevX, bot.z - prevZ) < 4.6 * dt * 0.25) {
-              bot.wpIdx = Math.floor(Math.random() * m.waypoints.length);
+            if (Math.hypot(bot.x - prevX, bot.z - prevZ) < 4.7 * dt * 0.25) {
+              bot.prevWpIdx = bot.wpIdx;
+              bot.wpIdx = pickNextWp();
             }
           }
           bot.walkAnim += dt * 8.5;
@@ -3567,7 +4558,7 @@
         const m = MAPS[state.mapId];
         const lp = getLocalPlayer();
         if (!m || !lp) return;
-        const S = 136, scale = S / 76;
+        const S = 136, scale = S / 98;
         const toX = (x) => S / 2 + x * scale;
         const toY = (z) => S / 2 + z * scale;
 
@@ -3575,15 +4566,25 @@
         rctx.fillStyle = '#07170d';
         rctx.fillRect(0, 0, S, S);
 
+        // Draw streets & indoor rooms on radar for a real tactical CS minimap!
+        rctx.fillStyle = 'rgba(74, 222, 128, 0.09)';
+        (m.streets || []).forEach((st) => {
+          rctx.fillRect(toX(st.x - st.w / 2), toY(st.z - st.d / 2), st.w * scale, st.d * scale);
+        });
+        rctx.fillStyle = 'rgba(56, 189, 248, 0.12)';
+        (m.rooms || []).forEach((rm) => {
+          rctx.fillRect(toX(rm.x - rm.w / 2), toY(rm.z - rm.d / 2), rm.w * scale, rm.d * scale);
+        });
+
         // Classic CS radar crosshairs
-        rctx.strokeStyle = 'rgba(74, 222, 128, 0.22)';
+        rctx.strokeStyle = 'rgba(74, 222, 128, 0.20)';
         rctx.lineWidth = 1;
         rctx.beginPath(); rctx.moveTo(S/2, 0); rctx.lineTo(S/2, S); rctx.moveTo(0, S/2); rctx.lineTo(S, S/2); rctx.stroke();
 
-        rctx.fillStyle = 'rgba(74, 222, 128, 0.24)';
-        m.boxes.forEach((b) => {
-          if (b.mat === 'arch') return;
-          rctx.fillRect(toX(b.x - b.w / 2), toY(b.z - b.d / 2), b.w * scale, b.d * scale);
+        // Building walls, doorways & cover boxes
+        radarWalls.forEach((b) => {
+          rctx.fillStyle = b.isWall ? 'rgba(134, 239, 172, 0.42)' : 'rgba(74, 222, 128, 0.24)';
+          rctx.fillRect(toX(b.x - b.w / 2), toY(b.z - b.d / 2), Math.max(1.2, b.w * scale), Math.max(1.2, b.d * scale));
         });
 
         rctx.font = 'bold 10px sans-serif'; rctx.textAlign = 'center'; rctx.textBaseline = 'middle';
@@ -3712,6 +4713,7 @@
           b.onclick = () => {
             save.mapId = b.dataset.map; persistSave();
             modalBox.querySelectorAll('[data-map]').forEach((x) => x.classList.toggle('active', x === b));
+            buildMap(save.mapId);
           };
         });
         modalBox.querySelectorAll('[data-team]').forEach((b) => {
@@ -4281,6 +5283,10 @@
 
           drawRadar();
           updateHUD();
+        } else if (state.phase === 'menu' || state.phase === 'lobby') {
+          const ang = now * 0.00014;
+          camera.position.set(Math.sin(ang) * 44, 24, Math.cos(ang) * 44);
+          camera.lookAt(0, 3, 0);
         }
 
         renderer.render(scene, camera);
@@ -4289,8 +5295,8 @@
 
       // ==================== INIT ====================
       buildMap(save.mapId || 'dust');
-      camera.position.set(0, 14, 28);
-      camera.lookAt(0, 2, 0);
+      camera.position.set(0, 26, 46);
+      camera.lookAt(0, 3, 0);
       showMainMenu();
       preloadAllModels();
       updateModelLoadUI();
