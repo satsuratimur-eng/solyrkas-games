@@ -111,8 +111,8 @@
     #reload-hud-lbl { font-size: 10.5px; font-weight: 850; color: var(--cs-amber); letter-spacing: 0.7px; text-transform: uppercase; text-shadow: 0 1px 3px #000; }
     #reload-hud-bar { width: 100%; height: 5px; border-radius: 99px; background: rgba(0,0,0,0.65); border: 1px solid rgba(255,190,59,0.45); overflow: hidden; margin-top: 3px; }
     #reload-hud-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #f59e0b, #fde047); }
-    #crosshair.ads .ch-line { opacity: 0.35; }
-    #crosshair.ads .ch-dot { width: 4px; height: 4px; left: 20px; top: 20px; border-radius: 50%; background: #ff3b3b; box-shadow: 0 0 6px #ff3b3b; }
+    #crosshair.ads .ch-line { opacity: 0.14; }
+    #crosshair.ads .ch-dot { width: 5px; height: 5px; left: 19.5px; top: 19.5px; border-radius: 50%; background: #ff2b2b; border: 1px solid rgba(0,0,0,0.85); box-shadow: 0 0 6px #ff2b2b; }
 
     /* Sniper scope overlay (AWP) */
     #scope-overlay {
@@ -1076,155 +1076,175 @@
       const BOT_NAMES_CT = ['SAS_Alpha', 'GIGN_Wolf', 'Urban_V', 'GSG9_Rex', 'Seal_Six', 'Bravo_CT'];
       const BOT_NAMES_T  = ['Phoenix_1', 'Guerilla', 'Leet_Pro', 'Arctic_K', 'Viper_T', 'Bandit'];
 
-      // ==================== REALISTIC MULTI-LAYER SOUND ENGINE ====================
+      // ==================== REAL COUNTER-STRIKE .WAV AUDIO ENGINE ====================
+      const SOUND_URLS = {
+        ak47:      'sounds/ak47.wav',
+        m4a1s:     'sounds/m4a1s.wav',
+        awp:       'sounds/awp.wav',
+        awp_bolt:  'sounds/awp_bolt.wav',
+        deagle:    'sounds/deagle.wav',
+        usp:       'sounds/usp.wav',
+        glock:     'sounds/glock.wav',
+        p250:      'sounds/p250.wav',
+        nova:      'sounds/nova.wav',
+        nova_pump: 'sounds/nova_pump.wav',
+        mp9:       'sounds/mp9.wav',
+        p90:       'sounds/p90.wav',
+        famas:     'sounds/famas.wav',
+        knife:     'sounds/knife.wav',
+        clipout:   'sounds/clipout.wav',
+        clipin:    'sounds/clipin.wav',
+        boltpull:  'sounds/boltpull.wav',
+        zoom:      'sounds/zoom.wav',
+        headshot:  'sounds/headshot.wav',
+        hit:       'sounds/hit.wav',
+        death:     'sounds/death.wav',
+        explode:   'sounds/explode.wav',
+        c4_beep:   'sounds/c4_beep.wav',
+        c4_plant:  'sounds/c4_plant.wav',
+        c4_defuse: 'sounds/c4_defuse.wav',
+        step1:     'sounds/step1.wav',
+        step2:     'sounds/step2.wav',
+        buy:       'sounds/buy.wav'
+      };
+
       class RealisticAudio {
-        constructor() { this.ctx = null; this.on = true; this.noiseBuf = null; }
+        constructor() {
+          this.ctx = null;
+          this.master = null;
+          this.on = true;
+          this.rawCache = {};
+          this.buffers = {};
+          this.decoding = {};
+          this.stepToggle = false;
+        }
+        preload() {
+          Object.entries(SOUND_URLS).forEach(([key, url]) => {
+            if (this.rawCache[key] || this.buffers[key]) return;
+            fetch(url).then((r) => (r.ok ? r.arrayBuffer() : null)).then((ab) => {
+              if (!ab) return;
+              this.rawCache[key] = ab;
+              if (this.ctx) this.decodeKey(key);
+            }).catch(() => {});
+          });
+        }
         init() {
           if (!this.ctx) {
             const C = window.AudioContext || window.webkitAudioContext;
-            if (C) this.ctx = new C();
+            if (C) {
+              this.ctx = new C();
+              const comp = this.ctx.createDynamicsCompressor();
+              comp.threshold.value = -10;
+              comp.knee.value = 18;
+              comp.ratio.value = 6;
+              comp.attack.value = 0.002;
+              comp.release.value = 0.12;
+              comp.connect(this.ctx.destination);
+              this.master = comp;
+            }
           }
           if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
-          if (this.ctx && !this.noiseBuf) {
-            const sr = this.ctx.sampleRate;
-            const buf = this.ctx.createBuffer(1, sr * 1.2, sr);
-            const d = buf.getChannelData(0);
-            for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-            this.noiseBuf = buf;
+          if (this.ctx) {
+            Object.keys(this.rawCache).forEach((k) => {
+              if (!this.buffers[k] && !this.decoding[k]) this.decodeKey(k);
+            });
           }
         }
-        burst(dur, filterType, freqStart, freqEnd, q, vol, delay = 0, decay = 0.25) {
-          if (!this.on) return; this.init(); if (!this.ctx || !this.noiseBuf) return;
+        decodeKey(key) {
+          if (!this.ctx || !this.rawCache[key] || this.buffers[key] || this.decoding[key]) return;
+          this.decoding[key] = true;
+          const copy = this.rawCache[key].slice(0);
+          this.ctx.decodeAudioData(copy).then((buf) => {
+            this.buffers[key] = buf;
+            delete this.rawCache[key];
+            delete this.decoding[key];
+          }).catch(() => { delete this.decoding[key]; });
+        }
+        playSample(key, vol = 0.8, delay = 0, rate = 1.0, lowpassHz = 0) {
+          if (!this.on) return false;
+          this.init();
+          if (!this.ctx || !this.master) return false;
+          const buf = this.buffers[key];
+          if (!buf) {
+            if (this.rawCache[key]) this.decodeKey(key);
+            return false;
+          }
           try {
             const now = this.ctx.currentTime + delay;
             const src = this.ctx.createBufferSource();
-            src.buffer = this.noiseBuf;
-            const flt = this.ctx.createBiquadFilter();
-            flt.type = filterType;
-            flt.frequency.setValueAtTime(freqStart, now);
-            if (freqEnd && freqEnd !== freqStart) {
-              flt.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + dur);
-            }
-            flt.Q.value = q;
+            src.buffer = buf;
+            src.playbackRate.setValueAtTime(rate, now);
             const g = this.ctx.createGain();
-            g.gain.setValueAtTime(0.001, now);
-            g.gain.linearRampToValueAtTime(vol, now + 0.003);
-            g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
-            src.connect(flt); flt.connect(g); g.connect(this.ctx.destination);
-            src.start(now, Math.random() * 0.3, dur + 0.03);
-          } catch (e) {}
+            g.gain.setValueAtTime(Math.max(0.001, Math.min(1.5, vol)), now);
+            if (lowpassHz > 0) {
+              const flt = this.ctx.createBiquadFilter();
+              flt.type = 'lowpass';
+              flt.frequency.setValueAtTime(lowpassHz, now);
+              src.connect(flt);
+              flt.connect(g);
+            } else {
+              src.connect(g);
+            }
+            g.connect(this.master);
+            src.start(now);
+            return true;
+          } catch (e) { return false; }
         }
-        punch(fStart, fEnd, dur, type, vol, delay = 0) {
-          if (!this.on) return; this.init(); if (!this.ctx) return;
+        tone(fStart, fEnd, dur, type, vol, delay = 0) {
+          if (!this.on) return; this.init(); if (!this.ctx || !this.master) return;
           try {
             const now = this.ctx.currentTime + delay;
             const osc = this.ctx.createOscillator();
             const g = this.ctx.createGain();
             osc.type = type;
             osc.frequency.setValueAtTime(fStart, now);
-            osc.frequency.exponentialRampToValueAtTime(Math.max(25, fEnd), now + dur);
+            osc.frequency.exponentialRampToValueAtTime(Math.max(30, fEnd), now + dur);
             g.gain.setValueAtTime(vol, now);
             g.gain.exponentialRampToValueAtTime(0.001, now + dur);
-            osc.connect(g); g.connect(this.ctx.destination);
+            osc.connect(g); g.connect(this.master);
             osc.start(now); osc.stop(now + dur + 0.02);
           } catch (e) {}
         }
         shoot(wId, dist = 0) {
           if (!this.on) return;
-          const att = Math.max(0.06, Math.min(1, 1 - dist / 72));
-          if (wId === 'knife') {
-            this.burst(0.09, 'bandpass', 2400, 900, 1.8, 0.22 * att);
-            return;
+          const att = dist <= 1 ? 1.0 : Math.max(0.08, 1 / (1 + dist * 0.085));
+          const lp = dist > 8 ? Math.max(900, 9000 - dist * 130) : 0;
+          const rate = 0.97 + Math.random() * 0.06;
+          const baseVol = (wId === 'awp' || wId === 'ak47' || wId === 'deagle' || wId === 'nova') ? 0.95 : 0.80;
+          const key = SOUND_URLS[wId] ? wId : 'ak47';
+          this.playSample(key, baseVol * att, 0, rate, lp);
+          if (dist < 4) {
+            if (wId === 'awp') this.playSample('awp_bolt', 0.62, 0.36, 1.0);
+            else if (wId === 'nova') this.playSample('nova_pump', 0.65, 0.24, 1.0);
           }
-          if (wId === 'awp') {
-            // Iconic CS 1.6 AWP thunder boom + echo tail + bolt pull!
-            this.punch(180, 32, 0.28, 'sawtooth', 0.42 * att);
-            this.burst(0.11, 'bandpass', 3600, 800, 0.8, 0.48 * att);
-            this.burst(0.55, 'lowpass', 900, 140, 0.6, 0.42 * att, 0.01);
-            this.burst(0.45, 'bandpass', 650, 220, 0.9, 0.16 * att, 0.14); // canyon echo
-            if (dist < 4) {
-              this.burst(0.06, 'highpass', 3400, 2600, 2.0, 0.14, 0.48); // bolt unlock
-              this.burst(0.07, 'highpass', 2800, 3800, 2.2, 0.15, 0.68); // bolt lock
-            }
-            return;
-          }
-          if (wId === 'ak47') {
-            // Punchy heavy metallic AK-47 bark!
-            this.punch(210, 48, 0.12, 'sawtooth', 0.34 * att);
-            this.burst(0.04, 'highpass', 2800, 1600, 1.0, 0.42 * att); // sharp crack
-            this.burst(0.22, 'bandpass', 1100, 260, 0.85, 0.38 * att); // body blast
-            this.burst(0.28, 'lowpass', 620, 160, 0.7, 0.18 * att, 0.05); // room tail
-            if (dist < 4) this.punch(5200, 3900, 0.04, 'sine', 0.03, 0.22); // brass shell clink
-            return;
-          }
-          if (wId === 'deagle') {
-            // Thunderous hand cannon crack!
-            this.punch(240, 45, 0.16, 'sawtooth', 0.38 * att);
-            this.burst(0.05, 'bandpass', 4200, 1200, 0.9, 0.45 * att);
-            this.burst(0.32, 'lowpass', 1200, 190, 0.7, 0.36 * att, 0.01);
-            return;
-          }
-          if (wId === 'nova') {
-            // Heavy 12-gauge shotgun boom + pump rack!
-            this.punch(165, 36, 0.22, 'triangle', 0.42 * att);
-            this.burst(0.26, 'lowpass', 1400, 180, 0.65, 0.46 * att);
-            this.burst(0.06, 'highpass', 3000, 1200, 1.0, 0.35 * att);
-            if (dist < 4) {
-              this.burst(0.06, 'bandpass', 2200, 1500, 2.0, 0.16, 0.30);
-              this.burst(0.07, 'bandpass', 1800, 2600, 2.2, 0.18, 0.44);
-            }
-            return;
-          }
-          if (wId === 'usp' || wId === 'm4a1s') {
-            // Crisp CS 1.6 silenced "pff-thwip" + bolt click!
-            this.punch(320, 110, 0.045, 'triangle', 0.14 * att);
-            this.burst(0.065, 'bandpass', 3600, 1400, 1.5, 0.24 * att);
-            this.burst(0.09, 'highpass', 2400, 900, 1.2, 0.12 * att, 0.015);
-            return;
-          }
-          if (wId === 'mp9' || wId === 'p90') {
-            // Tight rapid SMG snap
-            this.punch(280, 85, 0.07, 'sawtooth', 0.22 * att);
-            this.burst(0.035, 'highpass', 3100, 1500, 1.1, 0.30 * att);
-            this.burst(0.13, 'bandpass', 1500, 420, 1.0, 0.26 * att);
-            return;
-          }
-          // FAMAS / Glock / P250 sharp rifle/pistol crack
-          this.punch(240, 62, 0.10, 'sawtooth', 0.28 * att);
-          this.burst(0.04, 'highpass', 3200, 1400, 1.0, 0.36 * att);
-          this.burst(0.18, 'bandpass', 1300, 320, 0.9, 0.32 * att);
         }
         hit(head) {
-          if (head) {
-            // Classic CS 1.6 helmet dink + crunch!
-            this.punch(2650, 1850, 0.08, 'square', 0.16);
-            this.punch(1550, 900, 0.11, 'triangle', 0.15, 0.015);
-            this.burst(0.07, 'bandpass', 2200, 800, 1.5, 0.22);
-          } else {
-            // Meaty flesh impact thud
-            this.punch(180, 65, 0.06, 'sine', 0.16);
-            this.burst(0.05, 'lowpass', 900, 300, 1.0, 0.15);
-          }
+          this.playSample(head ? 'headshot' : 'hit', head ? 0.92 : 0.72, 0, 0.98 + Math.random() * 0.05);
+        }
+        death(dist = 0) {
+          const att = Math.max(0.15, 1 / (1 + dist * 0.08));
+          this.playSample('death', 0.65 * att, 0, 0.95 + Math.random() * 0.1);
         }
         step(quiet = false) {
-          this.burst(0.055, 'lowpass', 620, 180, 0.9, quiet ? 0.035 : 0.095);
+          this.stepToggle = !this.stepToggle;
+          this.playSample(this.stepToggle ? 'step1' : 'step2', quiet ? 0.16 : 0.38, 0, 0.94 + Math.random() * 0.12);
         }
-        reload() {
-          this.burst(0.05, 'bandpass', 2600, 1600, 2.5, 0.13, 0.0);  // mag out
-          this.burst(0.06, 'bandpass', 1800, 2900, 2.5, 0.15, 0.55); // mag in
-          this.burst(0.07, 'highpass', 3000, 2200, 2.0, 0.16, 1.05); // bolt rack
+        reload(dur = 2.0) {
+          this.playSample('clipout', 0.65, 0.05);
+          this.playSample('clipin',  0.72, dur * 0.48);
+          this.playSample('boltpull', 0.68, dur * 0.78);
         }
-        buy() { this.punch(780, 920, 0.06, 'triangle', 0.09); this.punch(1120, 1280, 0.08, 'triangle', 0.09, 0.06); }
-        explode() {
-          this.punch(110, 24, 0.55, 'sawtooth', 0.45);
-          this.burst(0.75, 'lowpass', 580, 70, 0.6, 0.55);
-          this.burst(0.4, 'bandpass', 1200, 240, 0.8, 0.28, 0.06);
-        }
-        beep() { this.punch(1480, 1480, 0.08, 'square', 0.10); }
-        roundWin() { [523, 659, 784].forEach((f, i) => this.punch(f, f, 0.2, 'triangle', 0.11, i * 0.09)); }
-        roundLose() { [330, 262, 196].forEach((f, i) => this.punch(f, f, 0.22, 'sawtooth', 0.08, i * 0.1)); }
+        zoom() { this.playSample('zoom', 0.55, 0, 1.05); }
+        buy() { this.playSample('buy', 0.65); }
+        explode() { this.playSample('explode', 1.15); }
+        beep() { this.playSample('c4_beep', 0.68); }
+        c4Plant() { this.playSample('c4_plant', 0.8); }
+        c4Defuse() { this.playSample('c4_defuse', 0.8); }
+        roundWin() { [523, 659, 784].forEach((f, i) => this.tone(f, f, 0.2, 'triangle', 0.10, i * 0.09)); }
+        roundLose() { [330, 262, 196].forEach((f, i) => this.tone(f, f, 0.22, 'sawtooth', 0.07, i * 0.1)); }
       }
       const sfx = new RealisticAudio();
+      sfx.preload();
 
       // ==================== FULL PBR 512x512 TEXTURES + SOBEL NORMAL MAPS ====================
       const texCache = {};
@@ -2225,13 +2245,24 @@
             }
           }
 
-          // Compute crisp ADS (Aim Down Sights) position lining sights dead-center on crosshair!
+          // Calibrated unobstructed ADS sight alignment per weapon (centers X cleanly, keeps gun JUST below crosshair dot!)
+          const VM_ADS_TWEAK = {
+            usp:    { x: -0.112, y:  0.014, z: 0.055 },
+            glock:  { x: -0.105, y:  0.012, z: 0.055 },
+            p250:   { x: -0.112, y:  0.014, z: 0.055 },
+            deagle: { x: -0.110, y:  0.008, z: 0.050 },
+            ak47:   { x: -0.118, y:  0.010, z: 0.045 },
+            m4a1s:  { x: -0.125, y: -0.008, z: 0.045 },
+            famas:  { x: -0.115, y: -0.012, z: 0.045 },
+            mp9:    { x: -0.115, y:  0.006, z: 0.050 },
+            p90:    { x: -0.114, y: -0.010, z: 0.045 },
+            nova:   { x: -0.132, y:  0.012, z: 0.045 },
+            awp:    { x: -0.120, y:  0.005, z: 0.040 }
+          };
           vmHipPos.set(0, 0, 0);
           if (w.cat !== 'melee' && w.cat !== 'nade') {
-            const absX = Math.max(0.085, Math.min(0.165, Math.abs(muzzlePos.x) || 0.12));
-            const adsY = Math.max(0.032, Math.min(0.105, -muzzlePos.y - 0.018));
-            const adsZ = w.cat === 'pistol' ? 0.085 : 0.06;
-            vmAdsPos.set(-absX, adsY, adsZ);
+            const tw = VM_ADS_TWEAK[wId] || { x: -0.115, y: 0.008, z: 0.05 };
+            vmAdsPos.set(tw.x, tw.y, tw.z);
           } else {
             vmAdsPos.set(0, 0, 0);
           }
@@ -3973,11 +4004,16 @@
             state.local.aiming = false;
             state.local.aimBlend = 0;
             state.local.reloading = false;
+            specCam.initialized = false;
             camera.fov = 75; camera.updateProjectionMatrix();
             scopeOverlay.classList.add('hidden');
             reloadHud.classList.add('hidden');
             crosshairEl.classList.remove('ads');
             showBanner('ВЫ УБИТЫ — НАБЛЮДЕНИЕ ЗА КОМАНДОЙ', 3.0);
+          } else {
+            const lp = getLocalPlayer();
+            const dKill = lp ? Math.hypot(victim.x - lp.x, victim.z - lp.z) : 12;
+            sfx.death(dKill);
           }
           checkRoundConditions();
         }
@@ -4105,8 +4141,14 @@
         reloadHudFill.style.width = '0%';
         reloadHud.classList.remove('hidden');
         playVmAnim('reload', w.reload);
-        sfx.reload();
+        sfx.reload(w.reload);
         updateHUD();
+      }
+
+      function smoothAngle(cur, target, maxStep) {
+        const diff = Math.atan2(Math.sin(target - cur), Math.cos(target - cur));
+        if (Math.abs(diff) <= maxStep) return target;
+        return cur + Math.sign(diff) * maxStep;
       }
 
       // ==================== BOT AI ====================
@@ -4133,7 +4175,7 @@
 
           if (target) {
             const dx = target.x - bot.x, dz = target.z - bot.z;
-            bot.yaw = Math.atan2(-dx, -dz);
+            bot.yaw = smoothAngle(bot.yaw, Math.atan2(-dx, -dz), dt * 9.5);
 
             const perpX = -dz / (bestDist || 1) * bot.strafeDir;
             const perpZ = dx / (bestDist || 1) * bot.strafeDir;
@@ -4213,7 +4255,7 @@
             }
             const dx = gx - bot.x, dz = gz - bot.z;
             const d = Math.hypot(dx, dz) || 1;
-            bot.yaw = Math.atan2(-dx, -dz);
+            bot.yaw = smoothAngle(bot.yaw, Math.atan2(-dx, -dz), dt * 6.0);
             const prevX = bot.x, prevZ = bot.z;
             const np = new THREE.Vector3(bot.x + (dx / d) * 4.7 * dt, 0, bot.z + (dz / d) * 4.7 * dt);
             resolveCollisions(np, 0.44);
@@ -4868,6 +4910,7 @@
           const w = WEAPONS[getCurrentWeaponId()];
           if (w && w.cat !== 'melee' && w.cat !== 'nade' && !state.local.reloading) {
             state.local.aiming = !state.local.aiming;
+            sfx.zoom();
           }
         }
       });
@@ -4924,6 +4967,13 @@
 
       // ==================== MAIN LOOP ====================
       let lastTs = performance.now();
+      const specCam = {
+        targetId: null,
+        yaw: 0,
+        pos: new THREE.Vector3(),
+        look: new THREE.Vector3(),
+        initialized: false
+      };
 
       function tick(now) {
         const dt = Math.min(0.05, (now - lastTs) / 1000);
@@ -5037,7 +5087,7 @@
                     state.plantProgress = 0;
                     state.bomb = { planted: true, site: inSite, x: lp.x, z: lp.z, timer: BOMB_TIME, beepAcc: 0 };
                     if (bombMesh) { bombMesh.position.set(lp.x, 0.1, lp.z); bombMesh.visible = true; }
-                    sfx.beep();
+                    sfx.c4Plant();
                     showBanner(`💣 БОМБА ЗАЛОЖЕНА НА ТОЧКЕ ${inSite}!`, 3.0);
                     if (state.mode === 'online') netPublish('bomb', { act: 'plant', site: inSite, x: lp.x, z: lp.z });
                   }
@@ -5052,6 +5102,7 @@
                     state.defuseProgress = 0;
                     state.bomb.planted = false;
                     if (bombMesh) bombMesh.visible = false;
+                    sfx.c4Defuse();
                     if (state.mode === 'online') netPublish('bomb', { act: 'defuse' });
                     finishRound('ct', 'Бомба C4 обезврежена!');
                   }
@@ -5064,11 +5115,11 @@
               actionPrompt.classList.remove('hidden');
             } else actionPrompt.classList.add('hidden');
 
-            // Camera FPS
+            // Camera FPS (ALWAYS reset roll z = 0 so menu/spectator lookAt NEVER tilts the player!)
+            specCam.initialized = false;
+            camera.up.set(0, 1, 0);
             camera.position.set(state.local.pos.x, state.local.pos.y + 1.62, state.local.pos.z);
-            camera.rotation.order = 'YXZ';
-            camera.rotation.y = state.local.yaw;
-            camera.rotation.x = state.local.pitch;
+            camera.rotation.set(state.local.pitch, state.local.yaw, 0, 'YXZ');
 
             // Smooth Universal ADS (All Firearms!) + CS First-Person Viewmodel AnimationMixer
             const canAim = Boolean(state.local.aiming && !state.local.reloading && w.cat !== 'melee' && w.cat !== 'nade');
@@ -5092,38 +5143,67 @@
 
             if (vmMesh) {
               vmMesh.visible = !isSniperScoped;
-              // Smoothly slide viewmodel from hip-fire to centered iron-sight ADS!
+              // Smoothly slide viewmodel from hip-fire to centered unobstructed ADS!
               vmMesh.position.lerpVectors(vmHipPos, vmAdsPos, w.scoped ? state.local.aimBlend * 0.55 : state.local.aimBlend);
 
               if (vl > 0.5 && state.local.onGround) state.local.bobT += dt * (quiet ? 6.5 : 10);
               state.local.recoilKick = Math.max(0, state.local.recoilKick - dt * 0.72);
-              const bobScale = 1 - state.local.aimBlend * 0.78;
+              const bobScale = 1 - state.local.aimBlend * 0.85;
               const fallbackReloadDrop = (state.local.reloading && !vmActions.reload) ? 0.16 : 0;
               const fallbackReloadTilt = (state.local.reloading && !vmActions.reload) ? 0.52 : 0;
-              const recoilVisual = vmActions.shoots && vmActions.shoots.length ? state.local.recoilKick * 0.35 : state.local.recoilKick;
+              const recoilVisual = vmActions.shoots && vmActions.shoots.length ? state.local.recoilKick * 0.32 : state.local.recoilKick;
 
               vmPivot.position.set(
-                Math.cos(state.local.bobT) * 0.009 * bobScale,
-                -Math.abs(Math.sin(state.local.bobT)) * 0.011 * bobScale - fallbackReloadDrop,
+                Math.cos(state.local.bobT) * 0.008 * bobScale,
+                -Math.abs(Math.sin(state.local.bobT)) * 0.010 * bobScale - fallbackReloadDrop,
                 recoilVisual
               );
-              vmPivot.rotation.x = recoilVisual * 1.6 - fallbackReloadTilt;
+              vmPivot.rotation.set(recoilVisual * 1.4 - fallbackReloadTilt, 0, 0);
             }
 
-            const gap = Math.round(((state.local.spreadAdd * 185) + (vl > 0.5 ? 4 : 0)) * (1 - state.local.aimBlend * 0.72));
+            const gap = Math.round(((state.local.spreadAdd * 185) + (vl > 0.5 ? 4 : 0)) * (1 - state.local.aimBlend * 0.78));
             document.querySelector('.ch-t').style.transform = `translateY(${-gap}px)`;
             document.querySelector('.ch-b').style.transform = `translateY(${gap}px)`;
             document.querySelector('.ch-l').style.transform = `translateX(${-gap}px)`;
             document.querySelector('.ch-r').style.transform = `translateX(${gap}px)`;
           } else {
+            // Silky-smooth, wall-aware Spectator Camera (ZERO jitter when watching bots!)
             actionPrompt.classList.add('hidden');
             reloadHud.classList.add('hidden');
             if (vmMesh) vmMesh.visible = false;
             const allies = Object.values(state.players).filter((p) => p.alive && lp && p.team === lp.team);
-            const sp = allies[0];
+            let sp = allies.find((p) => p.id === specCam.targetId) || allies[0];
             if (sp) {
-              camera.position.set(sp.x - Math.sin(sp.yaw) * 3.6, 2.8, sp.z - Math.cos(sp.yaw) * 3.6);
-              camera.lookAt(sp.x, 1.4, sp.z);
+              if (specCam.targetId !== sp.id) {
+                specCam.targetId = sp.id;
+                specCam.initialized = false;
+              }
+              const lookTarget = new THREE.Vector3(sp.x, 1.55, sp.z);
+              if (!specCam.initialized) {
+                specCam.yaw = sp.yaw;
+                specCam.look.copy(lookTarget);
+                specCam.pos.set(sp.x + Math.sin(specCam.yaw) * 3.2, 2.45, sp.z + Math.cos(specCam.yaw) * 3.2);
+                specCam.initialized = true;
+              } else {
+                const diff = Math.atan2(Math.sin(sp.yaw - specCam.yaw), Math.cos(sp.yaw - specCam.yaw));
+                specCam.yaw += diff * Math.min(1, dt * 2.6);
+              }
+
+              // Ideal over-the-shoulder position BEHIND the bot (+sin(yaw), +cos(yaw) since forward is -sin/-cos)
+              const backX = Math.sin(specCam.yaw), backZ = Math.cos(specCam.yaw);
+              let camDist = 3.35;
+              const wallCheck = raycastWorldDetailed(sp.x, 1.85, sp.z, backX, 0.18, backZ, camDist + 0.5);
+              if (wallCheck.hit && wallCheck.t < camDist) camDist = Math.max(1.0, wallCheck.t - 0.35);
+
+              const desiredPos = new THREE.Vector3(sp.x + backX * camDist, 1.85 + camDist * 0.20, sp.z + backZ * camDist);
+              const posLerp = 1 - Math.exp(-dt * 5.2);
+              const lookLerp = 1 - Math.exp(-dt * 8.5);
+              specCam.pos.lerp(desiredPos, posLerp);
+              specCam.look.lerp(lookTarget, lookLerp);
+
+              camera.up.set(0, 1, 0);
+              camera.position.copy(specCam.pos);
+              camera.lookAt(specCam.look);
             }
           }
 
