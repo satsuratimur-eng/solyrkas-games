@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Strike Force 3D (CS 1.6 Edition) — Тактический 3D-шутер | Solyrka's Games</title>
   <link rel="icon" type="image/svg+xml" href="../../assets/icon-shooter.svg" />
   <script type="importmap">
@@ -32,6 +32,8 @@
       width: 100%; height: 100%; overflow: hidden;
       background: var(--bg); color: var(--text);
       font-family: Inter, 'Segoe UI', system-ui, sans-serif;
+      touch-action: none; overscroll-behavior: none;
+      -webkit-tap-highlight-color: transparent;
     }
     #viewport { position: fixed; inset: 0; width: 100vw; height: 100vh; }
     #vignette {
@@ -197,6 +199,7 @@
     .w-slot {
       background: rgba(8, 12, 18, 0.78); border: 1px solid rgba(148,163,184,0.22);
       border-radius: 7px; padding: 4px 9px; font-size: 11.5px; font-weight: 800; color: var(--muted);
+      pointer-events: auto; cursor: pointer; font-family: inherit;
     }
     .w-slot.active {
       background: rgba(255, 190, 59, 0.2); border-color: var(--cs-amber); color: #fef08a;
@@ -412,10 +415,121 @@
     #spectate-hud.free-cam #spec-title { color: #fbbf24; }
     #spec-keys { font-size: 11.5px; color: #cbd5e1; margin-top: 3px; }
     .row-5 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+
+    /* ==================== MOBILE / TOUCH CONTROLS (STANDOFF 2 / CS MOBILE FEEL) ==================== */
+    #mobile-controls {
+      position: fixed; inset: 0; pointer-events: none; z-index: 16; display: none;
+      touch-action: none;
+    }
+    body.touch-ui #mobile-controls { display: block; }
+    body.touch-ui #hud-hints { display: none !important; }
+    body.touch-ui #chat-wrap { display: none !important; }
+    #mob-look-zone {
+      position: absolute; top: 0; right: 0; width: 58vw; height: 100vh;
+      pointer-events: auto; touch-action: none; z-index: 1;
+    }
+    #mob-joy-zone {
+      position: absolute; left: 0; bottom: 0; width: 42vw; height: 58vh;
+      pointer-events: auto; touch-action: none; z-index: 2;
+    }
+    #mob-joy-base {
+      position: absolute; left: 26px; bottom: 26px; width: 126px; height: 126px;
+      border-radius: 50%; background: rgba(15, 23, 42, 0.34);
+      border: 2px solid rgba(255, 255, 255, 0.24);
+      box-shadow: inset 0 0 22px rgba(56, 189, 248, 0.14);
+      pointer-events: none; transition: opacity 0.12s ease;
+    }
+    #mob-joy-thumb {
+      position: absolute; left: 50%; top: 50%; width: 52px; height: 52px;
+      margin: -26px 0 0 -26px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, rgba(255,255,255,0.88), rgba(56,189,248,0.58));
+      border: 2px solid rgba(255,255,255,0.75);
+      box-shadow: 0 4px 16px rgba(0,0,0,0.45);
+      pointer-events: none;
+    }
+    #mob-top-bar {
+      position: absolute; top: 10px; right: 10px; z-index: 5;
+      display: flex; gap: 7px; pointer-events: auto;
+    }
+    .mob-mini {
+      width: 40px; height: 40px; border-radius: 10px;
+      background: rgba(8, 13, 22, 0.78); border: 1.5px solid rgba(148, 163, 184, 0.36);
+      color: #f8fafc; font-size: 17px; display: flex; align-items: center; justify-content: center;
+      cursor: pointer; touch-action: none; backdrop-filter: blur(4px);
+    }
+    .mob-mini:active { transform: scale(0.92); border-color: var(--cs-amber); }
+    #mob-actions {
+      position: absolute; right: 16px; bottom: 64px; z-index: 4;
+      width: 190px; height: 195px; pointer-events: none;
+    }
+    .mob-btn {
+      position: absolute; border-radius: 50%; pointer-events: auto; touch-action: none;
+      background: rgba(8, 13, 22, 0.62); border: 2px solid rgba(255, 255, 255, 0.30);
+      color: #f8fafc; font-weight: 900; font-family: inherit;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); backdrop-filter: blur(4px);
+      line-height: 1.05; cursor: pointer;
+    }
+    .mob-btn span { font-size: 9px; font-weight: 800; opacity: 0.82; margin-top: 1px; }
+    .mob-btn:active, .mob-btn.active { transform: scale(0.93); }
+    #mob-btn-fire {
+      right: 6px; bottom: 16px; width: 78px; height: 78px; font-size: 26px;
+      background: radial-gradient(circle at 35% 30%, rgba(249, 115, 22, 0.88), rgba(220, 38, 38, 0.82));
+      border-color: rgba(254, 215, 170, 0.85);
+      box-shadow: 0 0 22px rgba(239, 68, 68, 0.55);
+    }
+    #mob-btn-ads { right: 94px; bottom: 72px; width: 56px; height: 56px; font-size: 20px; }
+    #mob-btn-ads.active { background: rgba(56, 189, 248, 0.45); border-color: #38bdf8; }
+    #mob-btn-jump { right: 14px; bottom: 108px; width: 54px; height: 54px; font-size: 19px; }
+    #mob-btn-crouch { right: 96px; bottom: 6px; width: 52px; height: 52px; font-size: 18px; }
+    #mob-btn-crouch.active { background: rgba(245, 158, 11, 0.42); border-color: #fbbf24; }
+    #mob-btn-reload { right: 76px; bottom: 136px; width: 48px; height: 48px; font-size: 17px; }
+    #mob-btn-use {
+      right: 152px; bottom: 38px; width: 54px; height: 54px; font-size: 18px;
+      border-color: rgba(74, 222, 128, 0.65); background: rgba(22, 163, 74, 0.48);
+    }
+    #mob-spec-btns {
+      display: flex; gap: 8px; justify-content: center; margin-top: 7px; pointer-events: auto;
+    }
+    .spec-act-btn {
+      background: rgba(56, 189, 248, 0.22); border: 1.5px solid rgba(56, 189, 248, 0.7);
+      color: #e0f2fe; border-radius: 8px; padding: 6px 12px; font-size: 12px;
+      font-weight: 850; font-family: inherit; cursor: pointer; touch-action: none;
+    }
+    #spectate-hud.free-cam .spec-act-btn.primary {
+      background: rgba(251, 191, 36, 0.24); border-color: #fbbf24; color: #fef08a;
+    }
+
+    /* Compact Mobile HUD Positioning (prevents overlap with joystick & fire cluster!) */
+    body.touch-ui #radar-wrap { top: 8px; left: 8px; padding: 4px; border-radius: 10px; }
+    body.touch-ui #radar-canvas { width: 88px; height: 88px; }
+    body.touch-ui #radar-meta { font-size: 9px; max-width: 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    body.touch-ui #round-bar { top: 8px; padding: 4px 10px; gap: 8px; }
+    body.touch-ui .team-score { font-size: 17px; min-width: 24px; }
+    body.touch-ui #hud-timer { font-size: 15px; }
+    body.touch-ui #hud-round-info { font-size: 9px; }
+    body.touch-ui #hold-hud { top: 64px; min-width: 230px; padding: 5px 10px; }
+    body.touch-ui #hold-status { font-size: 10px; }
+    body.touch-ui #killfeed { top: 56px; right: 10px; max-width: 220px; }
+    body.touch-ui .kf-item { font-size: 10.5px; padding: 3px 7px; }
+    body.touch-ui #hud-bottom-left { left: 112px; top: 8px; bottom: auto; gap: 5px; }
+    body.touch-ui .hud-pill { padding: 4px 8px; font-size: 14px; border-radius: 7px; gap: 4px; }
+    body.touch-ui #hud-bottom-right { bottom: 8px; right: 12px; gap: 4px; }
+    body.touch-ui #ammo-box { padding: 4px 10px; }
+    body.touch-ui #ammo-cur { font-size: 19px; }
+    body.touch-ui #ammo-res { font-size: 12px; }
+    body.touch-ui #weapon-name { font-size: 10px; }
+    body.touch-ui .w-slot { padding: 4px 7px; font-size: 10.5px; }
+    body.touch-ui #spectate-hud { bottom: 14px; padding: 7px 12px; max-width: 90vw; }
+    body.touch-ui #spec-keys { display: none; }
+    body.touch-ui #action-prompt { bottom: 135px; }
+
     @media (max-width: 720px) {
       .row-4, .row-5 { grid-template-columns: 1fr 1fr; }
       .row-2 { grid-template-columns: 1fr; }
       .sb-grid { grid-template-columns: 1fr; }
+      .modal { padding: 14px 14px; max-height: 94vh; }
+      .logo-title { font-size: 20px; }
     }
   </style>
 </head>
@@ -476,6 +590,10 @@
     <div id="spectate-hud" class="hidden">
       <div id="spec-title">👁 НАБЛЮДЕНИЕ</div>
       <div id="spec-keys"><b>ПКМ / V</b> — Свободная камера • <b>ЛКМ</b> — Следующий игрок</div>
+      <div id="mob-spec-btns">
+        <button type="button" class="spec-act-btn primary" id="mob-btn-freecam">🎥 Свободная камера</button>
+        <button type="button" class="spec-act-btn" id="mob-btn-nextspec">➡ След. игрок</button>
+      </div>
     </div>
     <div id="action-prompt" class="hidden">
       <span id="action-text">Удерживайте [E] для закладки C4</span>
@@ -503,6 +621,28 @@
         <span id="ammo-cur">12</span>
         <span id="ammo-res">/ 48</span>
         <span id="weapon-name">USP-S</span>
+      </div>
+    </div>
+
+    <!-- MOBILE / TOUCH CONTROLS OVERLAY -->
+    <div id="mobile-controls">
+      <div id="mob-look-zone"></div>
+      <div id="mob-joy-zone">
+        <div id="mob-joy-base"><div id="mob-joy-thumb"></div></div>
+      </div>
+      <div id="mob-top-bar">
+        <button type="button" class="mob-mini" id="mob-btn-inspect" title="Осмотр (F)">👁</button>
+        <button type="button" class="mob-mini" id="mob-btn-tab" title="Табло">📊</button>
+        <button type="button" class="mob-mini" id="mob-btn-shop" title="Магазин">🛒</button>
+        <button type="button" class="mob-mini" id="mob-btn-pause" title="Пауза">⏸</button>
+      </div>
+      <div id="mob-actions">
+        <button type="button" class="mob-btn" id="mob-btn-reload">🔄<span>R</span></button>
+        <button type="button" class="mob-btn" id="mob-btn-jump">⬆<span>Прыж</span></button>
+        <button type="button" class="mob-btn" id="mob-btn-ads">🎯<span>Приц</span></button>
+        <button type="button" class="mob-btn" id="mob-btn-crouch">⬇<span>Прис</span></button>
+        <button type="button" class="mob-btn" id="mob-btn-use">✋<span>E</span></button>
+        <button type="button" class="mob-btn" id="mob-btn-fire">🔥<span>Огонь</span></button>
       </div>
     </div>
   </div>
@@ -2235,37 +2375,53 @@
         );
       }
 
+      // ==================== MOBILE / DEVICE DETECTION & ADAPTIVE QUALITY ENGINE ====================
+      const IS_TOUCH_HW = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+      const IS_MOBILE_HW = IS_TOUCH_HW && Math.min(window.screen.width || window.innerWidth, window.screen.height || window.innerHeight) < 960;
+      const GFX_PRESETS = {
+        high:   { id: 'high',   name: 'Высокая', dprMax: 2.0,  bloom: true,  shadowSize: 4096, shadowRad: 2.2, particles: 1.0,  maxDecals: 70, radarEvery: 2, far: 240 },
+        medium: { id: 'medium', name: 'Средняя', dprMax: 1.35, bloom: false, shadowSize: 1024, shadowRad: 1.5, particles: 0.40, maxDecals: 32, radarEvery: 3, far: 185 },
+        low:    { id: 'low',    name: 'Низкая',  dprMax: 1.0,  bloom: false, shadowSize: 512,  shadowRad: 1.0, particles: 0.22, maxDecals: 18, radarEvery: 4, far: 155 }
+      };
+      let activeGfx = IS_MOBILE_HW ? GFX_PRESETS.medium : GFX_PRESETS.high;
+      function getGfxPreset(pref) {
+        if (pref && GFX_PRESETS[pref]) return GFX_PRESETS[pref];
+        return IS_MOBILE_HW ? GFX_PRESETS.medium : GFX_PRESETS.high;
+      }
+
       // ==================== FULL PBR THREE.JS RENDERER, PMREM & SELECTIVE BLOOM POST-PROCESSING ====================
       const viewport = document.getElementById('viewport');
-      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      const renderer = new THREE.WebGLRenderer({ antialias: !IS_MOBILE_HW, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, activeGfx.dprMax));
       renderer.setSize(window.innerWidth, window.innerHeight);
       renderer.shadowMap.enabled = true;
-      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.shadowMap.type = IS_MOBILE_HW ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.24;
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       viewport.appendChild(renderer.domElement);
 
       const pmremGen = new THREE.PMREMGenerator(renderer);
-      let currentEnvRT = null;
+      const envCache = {};
 
       function updateEnvironmentMap(topHex, horHex) {
-        const envScene = new THREE.Scene();
-        envScene.add(makeSkyDome(topHex, horHex));
-        const gnd = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshBasicMaterial({ color: horHex }));
-        gnd.rotation.x = -Math.PI / 2; gnd.position.y = -20;
-        envScene.add(gnd);
-        if (currentEnvRT) currentEnvRT.dispose();
-        currentEnvRT = pmremGen.fromScene(envScene, 0.04);
-        scene.environment = currentEnvRT.texture;
+        const key = `${topHex}_${horHex}`;
+        if (!envCache[key]) {
+          const envScene = new THREE.Scene();
+          envScene.add(makeSkyDome(topHex, horHex));
+          const gnd = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshBasicMaterial({ color: horHex }));
+          gnd.rotation.x = -Math.PI / 2; gnd.position.y = -20;
+          envScene.add(gnd);
+          envCache[key] = pmremGen.fromScene(envScene, 0.04);
+        }
+        scene.environment = envCache[key].texture;
       }
 
       const scene = new THREE.Scene();
-      const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.025, 240);
+      const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.025, activeGfx.far);
       scene.add(camera);
 
-      // Selective UnrealBloom + ACES OutputPass composer (gives cinematic glow on muzzle flashes, lamps, sun & reactor!)
+      // Selective UnrealBloom + ACES OutputPass composer (used on High preset; bypassed on Mobile/Medium/Low for 2.5x FPS!)
       let composer = null;
       let bloomPass = null;
       try {
@@ -2276,6 +2432,17 @@
         composer.addPass(new OutputPass());
       } catch (e) {
         composer = null;
+      }
+
+      function applyGraphicsQuality(rebuild = false) {
+        activeGfx = getGfxPreset(save ? save.gfxQuality : 'auto');
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, activeGfx.dprMax));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        if (composer) composer.setSize(window.innerWidth, window.innerHeight);
+        if (bloomPass) bloomPass.resolution.set(window.innerWidth, window.innerHeight);
+        camera.far = activeGfx.far;
+        camera.updateProjectionMatrix();
+        if (rebuild && state && state.mapId) buildMap(state.mapId);
       }
 
       const worldGroup = new THREE.Group();
@@ -3773,14 +3940,14 @@
         const dir = new THREE.DirectionalLight(m.sun, 1.48);
         dir.position.set(42, 68, 32);
         dir.castShadow = true;
-        const smSize = Math.min(4096, renderer.capabilities.maxTextureSize || 2048);
+        const smSize = Math.min(activeGfx.shadowSize, renderer.capabilities.maxTextureSize || 2048);
         dir.shadow.mapSize.set(smSize, smSize);
         dir.shadow.camera.near = 8; dir.shadow.camera.far = 190;
         dir.shadow.camera.left = -54; dir.shadow.camera.right = 54;
         dir.shadow.camera.top = 54; dir.shadow.camera.bottom = -54;
         dir.shadow.bias = -0.00035;
         dir.shadow.normalBias = 0.035;
-        dir.shadow.radius = 2.2;
+        dir.shadow.radius = activeGfx.shadowRad;
         // Cool sky bounce fill from opposite azimuth so shadowed building walls look deeply sculpted
         const fill = new THREE.DirectionalLight(mapId === 'inferno' ? 0x9bb8e8 : 0x8ec5fc, 0.42);
         fill.position.set(-40, 28, -36);
@@ -3803,9 +3970,9 @@
           worldGroup.add(cone);
         });
 
-        // Floating GPU Weather / Atmospheric Particle Field (desert sand / sunset embers / falling snow / industrial mist!)
+        // Floating GPU Weather / Atmospheric Particle Field (scaled by graphics quality for crisp mobile FPS!)
         ambientParticleStyle = mapId;
-        const pCount = mapId === 'office' ? 950 : 420;
+        const pCount = Math.max(80, Math.round((mapId === 'office' ? 900 : 400) * activeGfx.particles));
         const pPos = new Float32Array(pCount * 3);
         for (let i = 0; i < pCount; i++) {
           pPos[i * 3]     = (Math.random() - 0.5) * 94;
@@ -5746,44 +5913,47 @@
       const shellCasings = [];
       const activeNades = [];
 
+      let _decalPlaneGeo = null, _bloodDecalMat = null, _bulletDecalMat = null;
       function addDecal(texKey, x, y, z, nx, ny, nz, size) {
-        if (decalsGroup.children.length > 100) decalsGroup.remove(decalsGroup.children[0]);
+        const cap = activeGfx ? activeGfx.maxDecals : 70;
+        while (decalsGroup.children.length >= cap) decalsGroup.remove(decalsGroup.children[0]);
+        if (!_decalPlaneGeo) _decalPlaneGeo = new THREE.PlaneGeometry(1, 1);
         const isBlood = texKey === 'blood_decal';
-        const mat = isBlood
-          ? new THREE.MeshStandardMaterial({
-              map: getTexture(texKey),
-              transparent: true,
-              opacity: 0.92,
-              roughness: 0.08,
-              metalness: 0.14,
-              depthWrite: false,
-              polygonOffset: true,
-              polygonOffsetFactor: -2
-            })
-          : new THREE.MeshBasicMaterial({
-              map: getTexture(texKey),
-              transparent: true,
-              opacity: 0.82,
-              depthWrite: false,
-              polygonOffset: true,
-              polygonOffsetFactor: -2
-            });
-        const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat);
+        if (isBlood && !_bloodDecalMat) {
+          _bloodDecalMat = new THREE.MeshStandardMaterial({
+            map: getTexture('blood_decal'), transparent: true, opacity: 0.92,
+            roughness: 0.08, metalness: 0.14, depthWrite: false,
+            polygonOffset: true, polygonOffsetFactor: -2
+          });
+        } else if (!isBlood && !_bulletDecalMat) {
+          _bulletDecalMat = new THREE.MeshBasicMaterial({
+            map: getTexture('bullet_hole'), transparent: true, opacity: 0.82,
+            depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2
+          });
+        }
+        const m = new THREE.Mesh(_decalPlaneGeo, isBlood ? _bloodDecalMat : _bulletDecalMat);
+        m.scale.set(size, size, 1);
         m.position.set(x + nx * 0.025, y + ny * 0.025, z + nz * 0.025);
         m.lookAt(x + nx * 2, y + ny * 2, z + nz * 2);
         m.rotation.z = Math.random() * Math.PI * 2;
         decalsGroup.add(m);
       }
 
+        // Shared reusable blood geometry & materials (zero GPU allocation churn during firefights!)
+        const _bloodGeo = new THREE.SphereGeometry(1, 5, 5);
+        const _bloodMat1 = new THREE.MeshBasicMaterial({ color: 0x9b0a0a });
+        const _bloodMat2 = new THREE.MeshBasicMaterial({ color: 0xcc1414 });
+        const _sparkGeo = new THREE.SphereGeometry(0.11, 6, 6);
+
       function spawnBloodSpray(x, y, z, dx, dy, dz, headshot = false, kill = false) {
         // 1. Volumetric 3D blood droplets flying with gravity!
-        const count = kill ? 24 : (headshot ? 18 : 11);
-        const bloodMat = new THREE.MeshBasicMaterial({ color: 0x9b0a0a });
-        const brightMat = new THREE.MeshBasicMaterial({ color: 0xcc1414 });
+        const rawCount = kill ? 22 : (headshot ? 16 : 10);
+        const count = Math.max(5, Math.round(rawCount * activeGfx.particles));
 
         for (let i = 0; i < count; i++) {
           const r = 0.03 + Math.random() * (headshot ? 0.055 : 0.04);
-          const drop = new THREE.Mesh(new THREE.SphereGeometry(r, 5, 5), i % 3 === 0 ? brightMat : bloodMat);
+          const drop = new THREE.Mesh(_bloodGeo, i % 3 === 0 ? _bloodMat2 : _bloodMat1);
+          drop.scale.setScalar(r);
           drop.position.set(x, y, z);
           fxGroup.add(drop);
           bloodDrops.push({
@@ -5856,7 +6026,7 @@
 
       function spawnSpark(x, y, z, color = 0xfbbf24) {
         const m = new THREE.Mesh(
-          new THREE.SphereGeometry(0.11, 6, 6),
+          _sparkGeo,
           new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9 })
         );
         m.position.set(x, y, z);
@@ -5883,6 +6053,7 @@
       let save = {
         playerName: 'Player', mapId: 'dust', team: 'ct', diff: 'medium', gameMode: 'bomb',
         wins: 0, winTokens: 0, compRating: 1000, leftHand: false,
+        gfxQuality: 'auto', touchMode: 'auto',
         ownedSkins: ['default'], activeSkin: 'default',
         ownedAttach: {}, equipAttach: {}
       };
@@ -5905,6 +6076,10 @@
       else if (save.gameMode === 'hold') save.mapId = 'ranch';
       else if (save.mapId === 'ranch') save.mapId = 'dust';
       function persistSave() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(save)); } catch (e) {} }
+      function isTouchControlsActive() {
+        return save.touchMode === 'on' || (save.touchMode !== 'off' && IS_TOUCH_HW);
+      }
+      applyGraphicsQuality(false);
 
       const myId = 'p_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
 
@@ -6732,6 +6907,9 @@
 
         hud.classList.remove('hidden');
         overlay.classList.add('hidden');
+        sfx.init();
+        syncTouchUI();
+        resetTouchInputs();
         startRound(true);
         requestPointer();
       }
@@ -6749,6 +6927,8 @@
         state.hold = { owner: 'ct', contested: false, ctIn: 0, tIn: 0, ctPct: 0, tPct: 0, capProg: 0 };
         specCam.mode = 'follow';
         specCam.initialized = false;
+        touchInput.crouchToggle = false;
+        resetTouchInputs();
         if (spectateHud) spectateHud.classList.add('hidden');
         crosshairEl.classList.remove('hidden');
         state.local.blindAlpha = 0;
@@ -7622,15 +7802,24 @@
         while (chatLog.children.length > 6) chatLog.firstChild.remove();
       }
 
+      const _hudCache = { dotsCT: '', dotsT: '', slots: '', meta: '', roundInfo: '', timer: '' };
+      let _frameCount = 0;
+
       function updateHUD() {
         const lp = getLocalPlayer();
-        document.getElementById('score-ct').textContent = state.scoreCT;
-        document.getElementById('score-t').textContent = state.scoreT;
+        const scCT = document.getElementById('score-ct');
+        const scT = document.getElementById('score-t');
+        if (scCT.textContent !== String(state.scoreCT)) scCT.textContent = state.scoreCT;
+        if (scT.textContent !== String(state.scoreT)) scT.textContent = state.scoreT;
         const mInfo = GAME_MODES[state.gameMode];
         const hostTxt = state.gameMode === 'hostage'
           ? ` • 🏃 ${state.hostagesRescued}/2`
           : (state.gameMode === 'hold' ? ` • 🛡️ ${Math.round(state.hold.ctPct)}%/${Math.round(state.hold.tPct)}%` : '');
-        document.getElementById('hud-round-info').textContent = `Раунд ${state.roundNum} • До ${getWinRounds()}${hostTxt}`;
+        const rInfoStr = `Раунд ${state.roundNum} • До ${getWinRounds()}${hostTxt}`;
+        if (_hudCache.roundInfo !== rInfoStr) {
+          _hudCache.roundInfo = rInfoStr;
+          document.getElementById('hud-round-info').textContent = rInfoStr;
+        }
 
         if (holdHud) {
           const showHold = state.gameMode === 'hold' && (state.phase === 'playing' || state.phase === 'round_end');
@@ -7661,15 +7850,22 @@
         const tVal = state.bomb.planted ? state.bomb.timer : state.roundTimer;
         const mm = Math.floor(Math.max(0, tVal) / 60);
         const ss = Math.floor(Math.max(0, tVal) % 60);
-        timerEl.textContent = state.bomb.planted ? `💣 ${Math.ceil(tVal)}s` : `${String(mm).padStart(2,'0')}:${String(ss).padStart(2,'0')}`;
+        const tStr = state.bomb.planted ? `💣 ${Math.ceil(tVal)}s` : `${String(mm).padStart(2,'0')}:${String(ss).padStart(2,'0')}`;
+        if (_hudCache.timer !== tStr) {
+          _hudCache.timer = tStr;
+          timerEl.textContent = tStr;
+        }
         timerEl.classList.toggle('bomb', state.bomb.planted);
 
         const ctPlayers = Object.values(state.players).filter((p) => p.team === 'ct');
         const tPlayers = Object.values(state.players).filter((p) => p.team === 't');
-        document.getElementById('dots-ct').innerHTML = ctPlayers.map((p) => `<span class="dot ct ${p.alive ? 'on' : ''}"></span>`).join('');
-        document.getElementById('dots-t').innerHTML = tPlayers.map((p) => `<span class="dot t ${p.alive ? 'on' : ''}"></span>`).join('');
+        const dCtHtml = ctPlayers.map((p) => `<span class="dot ct ${p.alive ? 'on' : ''}"></span>`).join('');
+        const dTHtml  = tPlayers.map((p) => `<span class="dot t ${p.alive ? 'on' : ''}"></span>`).join('');
+        if (_hudCache.dotsCT !== dCtHtml) { _hudCache.dotsCT = dCtHtml; document.getElementById('dots-ct').innerHTML = dCtHtml; }
+        if (_hudCache.dotsT !== dTHtml)   { _hudCache.dotsT = dTHtml;   document.getElementById('dots-t').innerHTML = dTHtml; }
 
-        radarMeta.textContent = `${MAPS[state.mapId]?.name.split(' ')[0] || ''} • ${mInfo?.short || 'Бомба'} • ${state.mode === 'online' ? `#${state.roomId}` : 'Боты'}`;
+        const metaStr = `${MAPS[state.mapId]?.name.split(' ')[0] || ''} • ${mInfo?.short || 'Бомба'} • ${state.mode === 'online' ? `#${state.roomId}` : 'Боты'}`;
+        if (_hudCache.meta !== metaStr) { _hudCache.meta = metaStr; radarMeta.textContent = metaStr; }
 
         if (!lp) return;
         const hpEl = document.getElementById('hud-hp');
@@ -7692,9 +7888,21 @@
           [3, 'Нож'],
           [4, inv.nade ? WEAPONS[inv.nade].name : '—']
         ];
-        document.getElementById('weapon-slots').innerHTML = slots.map(([n, nm]) =>
-          `<span class="w-slot ${state.local.curSlot === n ? 'active' : ''}">${n}: ${nm}</span>`
+        const slotsHtml = slots.map(([n, nm]) =>
+          `<button type="button" class="w-slot ${state.local.curSlot === n ? 'active' : ''}" data-slot="${n}">${n}: ${nm}</button>`
         ).join('');
+        if (_hudCache.slots !== slotsHtml) {
+          _hudCache.slots = slotsHtml;
+          const wsEl = document.getElementById('weapon-slots');
+          wsEl.innerHTML = slotsHtml;
+          wsEl.querySelectorAll('[data-slot]').forEach((btn) => {
+            btn.addEventListener('pointerdown', (ev) => {
+              ev.stopPropagation();
+              sfx.init();
+              equipSlot(Number(btn.dataset.slot));
+            });
+          });
+        }
       }
 
       function drawRadar() {
@@ -7811,6 +8019,8 @@
         laserBeamLine.visible = false;
         laserDotMesh.visible = false;
         menuHeroGroup.visible = true;
+        resetTouchInputs();
+        syncTouchUI();
         if (document.pointerLockElement) document.exitPointerLock();
 
         const wins = save.wins || 0;
@@ -7862,9 +8072,11 @@
           <div class="m-top">
             <div>
               <div class="logo-title">STRIKE FORCE 3D • CS 1.6</div>
-              <span class="device-badge">💻 Для ПК • 🏆 Побед: ${wins} • 🪙 Жетонов: ${save.winTokens || 0}${compUnlocked ? ' • ' + getCompRank(save.compRating || 1000) : ` (${wins}/3 до Соревн.)`}</span>
+              <span class="device-badge">📱💻 ПК и Телефон • 🏆 Побед: ${wins} • 🪙 Жетонов: ${save.winTokens || 0}${compUnlocked ? ' • ' + getCompRank(save.compRating || 1000) : ` (${wins}/3 до Соревн.)`}</span>
             </div>
             <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;">
+              <button type="button" class="back-btn" id="btn-gfx-cycle" style="cursor:pointer;border-color:rgba(74,222,128,0.5);color:#86efac;">⚡ Графика: ${activeGfx.name}</button>
+              <button type="button" class="back-btn" id="btn-touch-cycle" style="cursor:pointer;border-color:rgba(168,85,247,0.55);color:#d8b4fe;">${isTouchControlsActive() ? '📱 Тач: ВКЛ' : '💻 ПК-упр.'}</button>
               <button type="button" class="back-btn" id="btn-open-attach" style="cursor:pointer;border-color:rgba(56,189,248,0.55);color:#7dd3fc;">🔧 Обвесы</button>
               <button type="button" class="back-btn" id="btn-open-skins" style="cursor:pointer;border-color:rgba(251,191,36,0.55);color:#fde68a;">🎨 Скины (${save.ownedSkins.length}/${SKINS.length})</button>
               <button type="button" class="back-btn" id="btn-open-admin" style="cursor:pointer;border-color:${state.admin.unlocked ? '#4ade80' : 'rgba(239,68,68,0.5)'};color:${state.admin.unlocked ? '#4ade80' : '#fca5a5'};">${state.admin.unlocked ? '⚡ Админ' : '🔑 Админ'}</button>
@@ -7971,6 +8183,20 @@
             updateMenuHero();
           };
         });
+        document.getElementById('btn-gfx-cycle').onclick = () => {
+          const order = ['high', 'medium', 'low'];
+          const cur = activeGfx.id;
+          save.gfxQuality = order[(order.indexOf(cur) + 1) % order.length];
+          persistSave();
+          applyGraphicsQuality(true);
+          showMainMenu();
+        };
+        document.getElementById('btn-touch-cycle').onclick = () => {
+          save.touchMode = isTouchControlsActive() ? 'off' : 'on';
+          persistSave();
+          syncTouchUI();
+          showMainMenu();
+        };
         document.getElementById('btn-open-attach').onclick = () => { syncNick(); openAttachmentsModal('ak47', 'menu'); };
         document.getElementById('btn-open-skins').onclick = () => { syncNick(); openSkinsModal('menu'); };
         document.getElementById('btn-open-admin').onclick = () => { syncNick(); openAdminAuthModal('menu'); };
@@ -8343,20 +8569,37 @@
       function showPauseModal() {
         showModal(`
           <div class="logo-title" style="font-size:26px;">ПАУЗА</div>
-          <div class="sub-txt">Нажмите «Продолжить бой», чтобы вернуть захват мыши.</div>
+          <div class="sub-txt">${isTouchControlsActive() ? 'Нажмите «Продолжить бой», чтобы вернуться в игру.' : 'Нажмите «Продолжить бой», чтобы вернуть захват мыши.'}</div>
           <button type="button" class="btn-main green" id="p-resume">▶ Продолжить бой</button>
           <button type="button" class="btn-main orange" style="margin-top:8px;" id="p-shop">🛒 Магазин оружия (B)</button>
           <button type="button" class="btn-main sec" style="margin-top:8px;color:#7dd3fc;" id="p-attach">🔧 Обвесы оружия (Лазер / Прицел / Маг)</button>
           <button type="button" class="btn-main sec" style="margin-top:8px;color:#fde68a;" id="p-skins">🎨 Скины оружия (${save.ownedSkins.length}/${SKINS.length})</button>
+          <div class="row-2" style="margin-top:8px;">
+            <button type="button" class="btn-main sec" id="p-gfx" style="color:#86efac;">⚡ Графика: ${activeGfx.name}</button>
+            <button type="button" class="btn-main sec" id="p-touch" style="color:#d8b4fe;">${isTouchControlsActive() ? '📱 Тач: ВКЛ' : '💻 ПК-упр.'}</button>
+          </div>
           <button type="button" class="btn-main sec" style="margin-top:8px;" id="p-hand">${save.leftHand ? '🤚 Оружие: Левая рука (H)' : '✋ Оружие: Правая рука (H)'}</button>
           <button type="button" class="btn-main sec" style="margin-top:8px;" id="p-sound">${sfx.on ? '🔊 Звук: ВКЛ' : '🔇 Звук: ВЫКЛ'}</button>
           <button type="button" class="btn-main sec" style="margin-top:8px;color:${state.admin.unlocked ? '#4ade80' : '#fca5a5'};" id="p-admin">${state.admin.unlocked ? '⚡ Панель администратора' : '🔑 Админский доступ'}</button>
           <button type="button" class="btn-main sec" style="margin-top:8px;" id="p-exit">🏠 Выйти в главное меню</button>
         `, true);
-        document.getElementById('p-resume').onclick = () => { overlay.classList.add('hidden'); requestPointer(); };
+        document.getElementById('p-resume').onclick = () => { sfx.init(); overlay.classList.add('hidden'); requestPointer(); };
         document.getElementById('p-shop').onclick = () => openShopModal();
         document.getElementById('p-attach').onclick = () => openAttachmentsModal(getCurrentWeaponId() === 'knife' ? 'ak47' : getCurrentWeaponId(), 'pause');
         document.getElementById('p-skins').onclick = () => openSkinsModal('pause');
+        document.getElementById('p-gfx').onclick = () => {
+          const order = ['high', 'medium', 'low'];
+          save.gfxQuality = order[(order.indexOf(activeGfx.id) + 1) % order.length];
+          persistSave();
+          applyGraphicsQuality(true);
+          showPauseModal();
+        };
+        document.getElementById('p-touch').onclick = () => {
+          save.touchMode = isTouchControlsActive() ? 'off' : 'on';
+          persistSave();
+          syncTouchUI();
+          showPauseModal();
+        };
         document.getElementById('p-hand').onclick = () => {
           save.leftHand = !save.leftHand; persistSave();
           buildViewmodel(getCurrentWeaponId());
@@ -8413,14 +8656,251 @@
       let mouseDown = false;
 
       function requestPointer() {
+        if (isTouchControlsActive()) return;
         if ((state.phase === 'playing' || state.phase === 'round_end') && !state.shopOpen && !state.chatOpen) {
           renderer.domElement.requestPointerLock?.();
         }
       }
       document.addEventListener('pointerlockchange', () => {
         state.pointerLocked = document.pointerLockElement === renderer.domElement;
+        if (isTouchControlsActive()) return;
         if (!state.pointerLocked && state.phase === 'playing' && !state.shopOpen && !state.chatOpen) showPauseModal();
       });
+
+      // ==================== MULTI-TOUCH MOBILE CONTROLS ENGINE ====================
+      const touchInput = {
+        moveX: 0, moveY: 0,
+        firing: false,
+        crouchToggle: false,
+        useHeld: false,
+        flyUp: false,
+        flyDown: false,
+        joyId: null, joyOriginX: 0, joyOriginY: 0,
+        lookId: null, lookLastX: 0, lookLastY: 0,
+        fireId: null, fireLastX: 0, fireLastY: 0
+      };
+
+      const mobJoyZone   = document.getElementById('mob-joy-zone');
+      const mobJoyBase   = document.getElementById('mob-joy-base');
+      const mobJoyThumb  = document.getElementById('mob-joy-thumb');
+      const mobLookZone  = document.getElementById('mob-look-zone');
+      const mobBtnFire   = document.getElementById('mob-btn-fire');
+      const mobBtnAds    = document.getElementById('mob-btn-ads');
+      const mobBtnJump   = document.getElementById('mob-btn-jump');
+      const mobBtnCrouch = document.getElementById('mob-btn-crouch');
+      const mobBtnReload = document.getElementById('mob-btn-reload');
+      const mobBtnUse    = document.getElementById('mob-btn-use');
+      const mobBtnPause  = document.getElementById('mob-btn-pause');
+      const mobBtnShop   = document.getElementById('mob-btn-shop');
+      const mobBtnTab    = document.getElementById('mob-btn-tab');
+      const mobBtnInsp   = document.getElementById('mob-btn-inspect');
+      const mobBtnFree   = document.getElementById('mob-btn-freecam');
+      const mobBtnNext   = document.getElementById('mob-btn-nextspec');
+
+      function syncTouchUI() {
+        document.body.classList.toggle('touch-ui', isTouchControlsActive());
+      }
+      function resetTouchInputs() {
+        touchInput.moveX = 0; touchInput.moveY = 0;
+        touchInput.firing = false; touchInput.useHeld = false;
+        touchInput.flyUp = false; touchInput.flyDown = false;
+        touchInput.joyId = null; touchInput.lookId = null; touchInput.fireId = null;
+        if (mobJoyThumb) mobJoyThumb.style.transform = 'translate(0px, 0px)';
+        if (mobJoyBase) { mobJoyBase.style.left = '26px'; mobJoyBase.style.bottom = '26px'; mobJoyBase.style.top = 'auto'; }
+      }
+      function applyTouchLookDelta(dx, dy) {
+        const lp = getLocalPlayer();
+        if (lp && !lp.alive && specCam.mode === 'free') {
+          specCam.freeYaw -= dx * 0.0052;
+          specCam.freePitch = Math.max(-1.48, Math.min(1.48, specCam.freePitch - dy * 0.0046));
+          return;
+        }
+        const w = WEAPONS[getCurrentWeaponId()];
+        const adsSens = (w && w.scoped) ? 0.0018 : 0.0030;
+        const sens = 0.0052 * (1 - state.local.aimBlend) + adsSens * state.local.aimBlend;
+        state.local.yaw -= dx * sens;
+        state.local.pitch = Math.max(-1.45, Math.min(1.45, state.local.pitch - dy * sens));
+      }
+
+      if (mobJoyZone) {
+        const MAX_R = 54;
+        mobJoyZone.addEventListener('touchstart', (e) => {
+          if (state.shopOpen || state.chatOpen) return;
+          e.preventDefault(); sfx.init();
+          if (touchInput.joyId !== null) return;
+          const t = e.changedTouches[0];
+          touchInput.joyId = t.identifier;
+          const rect = mobJoyZone.getBoundingClientRect();
+          const lx = Math.max(66, Math.min(rect.width - 66, t.clientX - rect.left));
+          const ly = Math.max(66, Math.min(rect.height - 66, t.clientY - rect.top));
+          touchInput.joyOriginX = rect.left + lx;
+          touchInput.joyOriginY = rect.top + ly;
+          mobJoyBase.style.left = `${lx - 63}px`;
+          mobJoyBase.style.top = `${ly - 63}px`;
+          mobJoyBase.style.bottom = 'auto';
+          mobJoyThumb.style.transform = 'translate(0px, 0px)';
+        }, { passive: false });
+        mobJoyZone.addEventListener('touchmove', (e) => {
+          if (touchInput.joyId === null) return;
+          e.preventDefault();
+          for (const t of e.changedTouches) {
+            if (t.identifier !== touchInput.joyId) continue;
+            let dx = t.clientX - touchInput.joyOriginX;
+            let dy = t.clientY - touchInput.joyOriginY;
+            const dist = Math.hypot(dx, dy);
+            if (dist > MAX_R) { dx = (dx / dist) * MAX_R; dy = (dy / dist) * MAX_R; }
+            mobJoyThumb.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+            touchInput.moveX = dx / MAX_R;
+            touchInput.moveY = -dy / MAX_R; // up = forward (+1)
+          }
+        }, { passive: false });
+        const endJoy = (e) => {
+          for (const t of e.changedTouches) {
+            if (t.identifier !== touchInput.joyId) continue;
+            touchInput.joyId = null; touchInput.moveX = 0; touchInput.moveY = 0;
+            mobJoyThumb.style.transform = 'translate(0px, 0px)';
+          }
+        };
+        mobJoyZone.addEventListener('touchend', endJoy, { passive: false });
+        mobJoyZone.addEventListener('touchcancel', endJoy, { passive: false });
+      }
+
+      if (mobLookZone) {
+        mobLookZone.addEventListener('touchstart', (e) => {
+          if (state.shopOpen || state.chatOpen) return;
+          e.preventDefault(); sfx.init();
+          if (touchInput.lookId !== null) return;
+          const t = e.changedTouches[0];
+          touchInput.lookId = t.identifier;
+          touchInput.lookLastX = t.clientX;
+          touchInput.lookLastY = t.clientY;
+        }, { passive: false });
+        mobLookZone.addEventListener('touchmove', (e) => {
+          if (touchInput.lookId === null) return;
+          e.preventDefault();
+          for (const t of e.changedTouches) {
+            if (t.identifier !== touchInput.lookId) continue;
+            applyTouchLookDelta(t.clientX - touchInput.lookLastX, t.clientY - touchInput.lookLastY);
+            touchInput.lookLastX = t.clientX;
+            touchInput.lookLastY = t.clientY;
+          }
+        }, { passive: false });
+        const endLook = (e) => {
+          for (const t of e.changedTouches) {
+            if (t.identifier === touchInput.lookId) touchInput.lookId = null;
+          }
+        };
+        mobLookZone.addEventListener('touchend', endLook, { passive: false });
+        mobLookZone.addEventListener('touchcancel', endLook, { passive: false });
+      }
+
+      // Pro Aim-While-Firing button (tap/hold shoots + dragging thumb aims smoothly!)
+      if (mobBtnFire) {
+        mobBtnFire.addEventListener('touchstart', (e) => {
+          e.preventDefault(); e.stopPropagation(); sfx.init();
+          const t = e.changedTouches[0];
+          touchInput.fireId = t.identifier;
+          touchInput.fireLastX = t.clientX; touchInput.fireLastY = t.clientY;
+          touchInput.firing = true;
+          fireLocalWeapon();
+        }, { passive: false });
+        mobBtnFire.addEventListener('touchmove', (e) => {
+          if (touchInput.fireId === null) return;
+          e.preventDefault(); e.stopPropagation();
+          for (const t of e.changedTouches) {
+            if (t.identifier !== touchInput.fireId) continue;
+            applyTouchLookDelta(t.clientX - touchInput.fireLastX, t.clientY - touchInput.fireLastY);
+            touchInput.fireLastX = t.clientX; touchInput.fireLastY = t.clientY;
+          }
+        }, { passive: false });
+        const endFire = (e) => {
+          for (const t of e.changedTouches) {
+            if (t.identifier === touchInput.fireId) { touchInput.fireId = null; touchInput.firing = false; }
+          }
+        };
+        mobBtnFire.addEventListener('touchend', endFire, { passive: false });
+        mobBtnFire.addEventListener('touchcancel', endFire, { passive: false });
+      }
+
+      if (mobBtnAds) {
+        mobBtnAds.addEventListener('pointerdown', (e) => {
+          e.preventDefault(); e.stopPropagation(); sfx.init();
+          const w = WEAPONS[getCurrentWeaponId()];
+          if (w && w.cat !== 'melee' && w.cat !== 'nade' && !state.local.reloading) {
+            state.local.inspecting = false; state.local.inspectT = 0;
+            state.local.aiming = !state.local.aiming;
+            sfx.zoom();
+          }
+        });
+      }
+      if (mobBtnReload) {
+        mobBtnReload.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); sfx.init(); startReload(); });
+      }
+      if (mobBtnJump) {
+        mobBtnJump.addEventListener('pointerdown', (e) => {
+          e.preventDefault(); e.stopPropagation(); sfx.init();
+          touchInput.flyUp = true;
+          const lp = getLocalPlayer();
+          if (lp && lp.alive && state.local.onGround && !state.shopOpen) {
+            state.local.vel.y = 6.2; state.local.onGround = false;
+            touchInput.crouchToggle = false;
+          }
+        });
+        const stopJump = () => { touchInput.flyUp = false; };
+        mobBtnJump.addEventListener('pointerup', stopJump);
+        mobBtnJump.addEventListener('pointercancel', stopJump);
+        mobBtnJump.addEventListener('pointerleave', stopJump);
+      }
+      if (mobBtnCrouch) {
+        mobBtnCrouch.addEventListener('pointerdown', (e) => {
+          e.preventDefault(); e.stopPropagation(); sfx.init();
+          touchInput.flyDown = true;
+          const lp = getLocalPlayer();
+          if (lp && lp.alive) touchInput.crouchToggle = !touchInput.crouchToggle;
+        });
+        const stopCrouch = () => { touchInput.flyDown = false; };
+        mobBtnCrouch.addEventListener('pointerup', stopCrouch);
+        mobBtnCrouch.addEventListener('pointercancel', stopCrouch);
+        mobBtnCrouch.addEventListener('pointerleave', stopCrouch);
+      }
+      if (mobBtnUse) {
+        mobBtnUse.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); sfx.init(); touchInput.useHeld = true; });
+        const stopUse = () => { touchInput.useHeld = false; };
+        mobBtnUse.addEventListener('pointerup', stopUse);
+        mobBtnUse.addEventListener('pointercancel', stopUse);
+        mobBtnUse.addEventListener('pointerleave', stopUse);
+      }
+      if (mobBtnPause) {
+        mobBtnPause.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); resetTouchInputs(); showPauseModal(); });
+      }
+      if (mobBtnShop) {
+        mobBtnShop.addEventListener('pointerdown', (e) => {
+          e.preventDefault(); e.stopPropagation(); resetTouchInputs();
+          if (state.shopOpen) closeShop(); else openShopModal();
+        });
+      }
+      if (mobBtnTab) {
+        mobBtnTab.addEventListener('pointerdown', (e) => {
+          e.preventDefault(); e.stopPropagation();
+          if (scoreboard.classList.contains('hidden')) { renderScoreboard(); scoreboard.classList.remove('hidden'); }
+          else scoreboard.classList.add('hidden');
+        });
+      }
+      if (mobBtnInsp) {
+        mobBtnInsp.addEventListener('pointerdown', (e) => {
+          e.preventDefault(); e.stopPropagation(); sfx.init();
+          if (!state.shopOpen && !state.local.reloading && !state.local.aiming) {
+            state.local.inspecting = true; state.local.inspectT = 0.001; sfx.zoom();
+          }
+        });
+      }
+      if (mobBtnFree) {
+        mobBtnFree.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); sfx.init(); toggleSpectateMode(); });
+      }
+      if (mobBtnNext) {
+        mobBtnNext.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); sfx.init(); cycleSpectateTarget(); });
+      }
+      syncTouchUI();
 
       renderer.domElement.addEventListener('mousedown', (e) => {
         if ((state.phase !== 'playing' && state.phase !== 'round_end') || state.shopOpen || state.chatOpen) return;
@@ -8680,10 +9160,11 @@
           // Local player physics
           if (lp && lp.alive && state.phase === 'playing') {
             const w = WEAPONS[getCurrentWeaponId()] || WEAPONS.usp;
-            const crouchKey = Boolean(!state.shopOpen && !state.chatOpen && (keys['ControlLeft'] || keys['ControlRight'] || keys['KeyC']));
+            const crouchKey = Boolean(!state.shopOpen && !state.chatOpen && (keys['ControlLeft'] || keys['ControlRight'] || keys['KeyC'] || touchInput.crouchToggle));
             state.local.crouching = crouchKey;
             state.local.crouchBlend += ((crouchKey ? 1 : 0) - state.local.crouchBlend) * Math.min(1, dt * 13);
-            const quiet = Boolean(keys['ShiftLeft'] || crouchKey);
+            const joyMag = Math.hypot(touchInput.moveX, touchInput.moveY);
+            const quiet = Boolean(keys['ShiftLeft'] || crouchKey || (joyMag > 0.05 && joyMag < 0.52));
             const baseSpd = crouchKey ? 3.5 : (quiet ? 3.8 : 6.9);
             const moveSpd = baseSpd * (w.speed || 1) * (state.admin.superSpeed ? 1.65 : 1.0);
             let fwd = 0, strafe = 0;
@@ -8692,7 +9173,10 @@
               if (keys['KeyS']) fwd -= 1;
               if (keys['KeyD']) strafe += 1;
               if (keys['KeyA']) strafe -= 1;
+              if (joyMag > 0.08) { fwd += touchInput.moveY; strafe += touchInput.moveX; }
             }
+            if (mobBtnAds) mobBtnAds.classList.toggle('active', state.local.aiming);
+            if (mobBtnCrouch) mobBtnCrouch.classList.toggle('active', crouchKey);
             const sin = Math.sin(state.local.yaw), cos = Math.cos(state.local.yaw);
             let vx = -sin * fwd + cos * strafe;
             let vz = -cos * fwd - sin * strafe;
@@ -8725,7 +9209,7 @@
             // Fire / Auto-fire / Reload
             state.local.fireCd = Math.max(0, state.local.fireCd - dt);
             state.local.spreadAdd = Math.max(0, state.local.spreadAdd - dt * 0.085);
-            if (mouseDown && w.auto && state.pointerLocked) fireLocalWeapon();
+            if ((mouseDown && state.pointerLocked || touchInput.firing) && w.auto) fireLocalWeapon();
 
             if (state.local.reloading) {
               state.local.reloadTimer -= dt;
@@ -8744,7 +9228,8 @@
               reloadHud.classList.add('hidden');
             }
 
-            // Bomb plant/defuse OR Hostage Rescue interaction ([E])
+            // Bomb plant/defuse OR Hostage Rescue interaction ([E] or mobile Action button!)
+            const usePressed = Boolean(keys['KeyE'] || touchInput.useHeld);
             let promptMsg = '', prog = 0;
             if (state.gameMode === 'hostage') {
               if (lp.team === 'ct') {
@@ -8752,7 +9237,7 @@
                 const carrying = state.hostages.some((h) => !h.rescued && h.followingId === myId);
                 if (nearH) {
                   promptMsg = 'Удерживайте [E], чтобы повести заложника в зону спасения';
-                  if (keys['KeyE']) {
+                  if (usePressed) {
                     state.rescueProgress += dt / 1.25; prog = state.rescueProgress;
                     if (state.rescueProgress >= 1) {
                       state.rescueProgress = 0;
@@ -8787,7 +9272,7 @@
               Object.entries(m.sites).forEach(([k, s]) => { if (Math.hypot(lp.x - s.x, lp.z - s.z) <= s.r) inSite = k; });
               if (inSite) {
                 promptMsg = `Точка ${inSite}: удерживайте [E] для закладки C4`;
-                if (keys['KeyE']) {
+                if (usePressed) {
                   state.plantProgress += dt / 2.4; prog = state.plantProgress;
                   if (state.plantProgress >= 1) {
                     state.plantProgress = 0;
@@ -8802,7 +9287,7 @@
             } else if (lp.team === 'ct' && state.bomb.planted) {
               if (Math.hypot(lp.x - state.bomb.x, lp.z - state.bomb.z) <= 3.6) {
                 promptMsg = 'Удерживайте [E] для обезвреживания C4';
-                if (keys['KeyE']) {
+                if (usePressed) {
                   state.defuseProgress += dt / 2.8; prog = state.defuseProgress;
                   if (state.defuseProgress >= 1) {
                     state.defuseProgress = 0;
@@ -8968,8 +9453,9 @@
                 if (keys['KeyS']) fwd -= 1;
                 if (keys['KeyD']) strafe += 1;
                 if (keys['KeyA']) strafe -= 1;
-                if (keys['Space'] || keys['KeyE']) up += 1;
-                if (keys['ControlLeft'] || keys['ControlRight'] || keys['KeyQ']) up -= 1;
+                if (Math.hypot(touchInput.moveX, touchInput.moveY) > 0.08) { fwd += touchInput.moveY; strafe += touchInput.moveX; }
+                if (keys['Space'] || keys['KeyE'] || touchInput.flyUp) up += 1;
+                if (keys['ControlLeft'] || keys['ControlRight'] || keys['KeyQ'] || touchInput.flyDown) up -= 1;
               }
               const cosP = Math.cos(specCam.freePitch), sinP = Math.sin(specCam.freePitch);
               const sinY = Math.sin(specCam.freeYaw),   cosY = Math.cos(specCam.freeYaw);
@@ -8995,6 +9481,8 @@
                 spectateHud.classList.add('free-cam');
                 specTitleEl.textContent = '🎥 СВОБОДНАЯ КАМЕРА (ПОЛЁТ)';
                 specKeysEl.innerHTML = '<b>WASD</b> полёт • <b>Space / E</b> вверх • <b>Ctrl / Q</b> вниз • <b>Shift</b> ускорение • <b>ПКМ / V</b> к игрокам';
+                if (mobBtnFree) mobBtnFree.textContent = '👁 К игрокам';
+                if (mobBtnNext) mobBtnNext.classList.add('hidden');
               }
             } else {
               let sp = specList.find((p) => p.id === specCam.targetId) || specList[0];
@@ -9034,6 +9522,8 @@
                   spectateHud.classList.remove('free-cam');
                   specTitleEl.textContent = `👁 НАБЛЮДЕНИЕ: ${sp.name} (${sp.hp} HP)`;
                   specKeysEl.innerHTML = '<b>ПКМ / V</b> — Свободная камера • <b>ЛКМ</b> — Следующий игрок';
+                  if (mobBtnFree) mobBtnFree.textContent = '🎥 Свободная камера';
+                  if (mobBtnNext) mobBtnNext.classList.remove('hidden');
                 }
               }
             }
@@ -9279,8 +9769,9 @@
             }
           }
 
-          drawRadar();
-          updateHUD();
+          _frameCount++;
+          if (_frameCount % activeGfx.radarEvery === 0) drawRadar();
+          if (_frameCount % 4 === 0) updateHUD();
         } else if (state.phase === 'menu' || state.phase === 'lobby') {
           updateChickens(dt);
           updateFarmAnimals(dt);
@@ -9330,7 +9821,7 @@
           ambientParticles.geometry.attributes.position.needsUpdate = true;
         }
 
-        if (composer) composer.render();
+        if (composer && activeGfx.bloom) composer.render();
         else renderer.render(scene, camera);
         requestAnimationFrame(tick);
       }
