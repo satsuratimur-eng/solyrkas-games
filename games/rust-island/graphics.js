@@ -2,7 +2,7 @@
 // 6 Detailed Glass-Windowed Interior Radtowns, Visible 3D Armor & Rust Survivalist 3D Preview
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE } from './items.js?v=9';
+import { MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE } from './items.js?v=10';
 
 export const ISLAND_SIZE = 2000; // -1000 .. +1000m (Giant 4.0 km² Rust Island!)
 export const RING_ROAD_R = 560;
@@ -572,13 +572,13 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
   tGeo.rotateX(-Math.PI / 2);
   const pos = tGeo.attributes.position;
   const cols = new Float32Array(pos.count * 3);
-  const cSand   = new THREE.Color(0xdec894);
-  const cDesert = new THREE.Color(0xd4b072);
-  const cGrass  = new THREE.Color(0x4f7b35);
-  const cLush   = new THREE.Color(0x3c622a);
-  const cSnow   = new THREE.Color(0xe6eef6);
-  const cRock   = new THREE.Color(0x7c807c);
-  const cRoad   = new THREE.Color(0x8a7254);
+  const cSand   = new THREE.Color(0xe6cf9a);
+  const cDesert = new THREE.Color(0xd9b26f);
+  const cGrass  = new THREE.Color(0x4b7f32);
+  const cLush   = new THREE.Color(0x345e24);
+  const cSnow   = new THREE.Color(0xe8f1fa);
+  const cRock   = new THREE.Color(0x747b82);
+  const cRoad   = new THREE.Color(0x8c7355);
   const tmpC    = new THREE.Color();
 
   for (let i = 0; i < pos.count; i++) {
@@ -693,10 +693,25 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
   };
 
   // Detailed Interior Props: Recycler, Stocked Store Shelf, Checkout Desk, Server Rack, Ceiling Lamp!
+  const recyclers = [];
   const addRecycler = (x, y, z) => {
     addBox(x, y, z, 1.8, 1.35, 1.2, grnMat, true);
-    addBox(x, y + 1.35, z, 1.4, 0.35, 0.9, drkMat, false);
-    addBox(x + 0.6, y + 0.9, z + 0.62, 0.25, 0.25, 0.06, ledGrn, false);
+    addBox(x, y + 1.35, z, 1.45, 0.32, 0.95, drkMat, false);
+    // Spinning crusher roller inside the hopper + status LED!
+    const roller = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 1.2, 10), metMat);
+    roller.rotation.z = Math.PI / 2; roller.position.set(x, y + 1.48, z);
+    const ledMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b });
+    const led = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.24, 0.08), ledMat);
+    led.position.set(x + 0.62, y + 0.92, z + 0.62);
+    const sp = makeSignSprite('♻️ ПЕРЕРАБОТЧИК [E]', 'rgba(6,32,18,0.90)', '#4ade80');
+    sp.scale.set(3.2, 0.56, 1); sp.position.set(x, y + 2.35, z);
+    worldGroup.add(roller, led, sp);
+    recyclers.push({
+      id: 'rec_' + recyclers.length,
+      x, y, z, on: false, acc: 0,
+      slots: new Array(12).fill(null), // 0..5 = Input, 6..11 = Output!
+      ledMat, rollerMesh: roller
+    });
   };
   const addStoreShelf = (x, y, z, len = 5.4, alongZ = true) => {
     const w = alongZ ? 0.9 : len, d = alongZ ? len : 0.9;
@@ -1206,7 +1221,7 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     addGlassWindow(cx + 2.4, by + 1.1, cz + 3.4, 3.6, 2.1, false);
     addBox(cx, by + 3.7, cz, 9.4, 0.4, 7.8, rustMat, false);
     addDeskMonitor(cx + 2.2, by + 0.3, cz - 2.2, false);
-    addStoreShelf(cx - 2.6, by + 0.3, cz - 2.4, 2.6, false);
+    addRecycler(cx - 2.4, by + 0.3, cz - 2.3);
     addCeilingLamp(cx, by + 3.5, cz, 0xfde68a);
 
     const sp = makeSignSprite('⚓ МАЯК (БЕЗ БОТОВ • 🟩 ЗЕЛЁНАЯ КАРТА)', 'rgba(20,14,10,0.88)', '#fef08a');
@@ -1510,7 +1525,7 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     rockInst.setMatrixAt(ri, dummy.matrix);
     ri++;
   }
-  rockInst.count = ri; rockInst.receiveShadow = true;
+  rockInst.count = ri; rockInst.castShadow = true; rockInst.receiveShadow = true;
   worldGroup.add(rockInst);
 
   // 85 Giant Monumental Rust Cliff Rock Formations (mountains & coastlines!)
@@ -1752,7 +1767,36 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     boats.push({ id: 'boat_oilrig', x: bx, z: bz, yaw: Math.PI * 0.75, speed: 0, mesh });
   }
 
-  return { oceanMesh, waterNorm, cloudsGroup, lighthouseBeam, outpostVendors, scientistSpawnPoints, keycardDoors, oilRigLockedCrate, oilRigBeacon, boats };
+  return { oceanMesh, waterNorm, cloudsGroup, lighthouseBeam, outpostVendors, scientistSpawnPoints, keycardDoors, oilRigLockedCrate, oilRigBeacon, boats, recyclers };
+}
+
+// ==================== SOFT SUN HALO SPRITE + DRIFTING ATMOSPHERIC PARTICLES ====================
+export function createSunHaloSprite() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(128, 128, 6, 128, 128, 126);
+  gr.addColorStop(0.0, 'rgba(255,255,235,1.0)');
+  gr.addColorStop(0.18, 'rgba(255,244,190,0.92)');
+  gr.addColorStop(0.45, 'rgba(255,212,128,0.34)');
+  gr.addColorStop(1.0, 'rgba(255,180,90,0.0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  sp.scale.set(95, 95, 1);
+  return sp;
+}
+
+export function createAmbientParticles(count = 240) {
+  const geo = new THREE.BufferGeometry();
+  const pos = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    pos[i * 3]     = (Math.random() - 0.5) * 44;
+    pos[i * 3 + 1] = Math.random() * 16;
+    pos[i * 3 + 2] = (Math.random() - 0.5) * 44;
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const mat = new THREE.PointsMaterial({ color: 0xfff8dc, size: 0.12, transparent: true, opacity: 0.45, depthWrite: false });
+  return new THREE.Points(geo, mat);
 }
 
 // ==================== REAL HAZMAT SUIT MODEL STYLING (BLUE NPC SCIENTISTS & YELLOW PLAYER HAZMAT!) ====================
@@ -2226,11 +2270,14 @@ export function buildFirstPersonItemMesh(id, armorSlots, texLib) {
     const rMat = new THREE.MeshStandardMaterial({ map: texLib.getTex('granite'), normalMap: texLib.getNorm('granite'), normalScale: new THREE.Vector2(1.5, 1.5), vertexColors: true, roughness: 0.88 });
     const m = new THREE.Mesh(createSculptedRockGeo(77, 0.118, 2), rMat);
     m.scale.set(1.18, 0.86, 0.96); m.position.set(0.26, -0.18, -0.49); g.add(m);
-  } else if (id === 'door_wood' || id === 'door_metal' || id === 'door_hqm') {
-    const dMat = id === 'door_hqm'
+  } else if (id === 'door_wood' || id === 'door_metal' || id === 'door_hqm' || id === 'win_wood' || id === 'win_metal' || id === 'win_glass' || id === 'win_hqm') {
+    const isWin = id.startsWith('win_');
+    const dMat = (id === 'door_hqm' || id === 'win_hqm')
       ? new THREE.MeshStandardMaterial({ map: texLib.getTex('hqm_armor'), color: 0x4b5563, roughness: 0.32, metalness: 0.84 })
-      : (id === 'door_metal' ? mt : wd);
-    const panel = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.32, 0.03), dMat);
+      : (id === 'win_glass'
+        ? new THREE.MeshPhysicalMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.52, roughness: 0.08, metalness: 0.25 })
+        : ((id === 'door_metal' || id === 'win_metal') ? mt : wd));
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(isWin ? 0.24 : 0.18, isWin ? 0.18 : 0.32, 0.03), dMat);
     panel.position.set(0.24, -0.16, -0.50); panel.rotation.y = -0.35;
     g.add(panel);
   } else if (id === 'torch') {

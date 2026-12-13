@@ -3,15 +3,16 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import {
-  SURVIVOR_SKINS, ARMOR_SLOT_DEFS, ITEMS, CRAFT_TABS, CRAFT_LIST, DOOR_DEFS,
+  SURVIVOR_SKINS, ARMOR_SLOT_DEFS, ITEMS, CRAFT_TABS, CRAFT_LIST, DOOR_DEFS, WINDOW_DEFS,
   BUILD_PIECES, BUILD_TIERS, MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE, OUTPOST_SHOPS, OUTPOST_SELL_OFFERS,
-  rollCrateLoot, rollOilRigCrateLoot, rollScientistLoot, getItemSvg, getArmorSlotPlaceholderSvg
-} from './items.js?v=9';
+  rollCrateLoot, rollOilRigCrateLoot, rollScientistLoot, getRecycleYield, getItemSvg, getArmorSlotPlaceholderSvg
+} from './items.js?v=10';
 import {
   ISLAND_SIZE, RING_ROAD_R, WATER_Y, getTerrainHeight, getBiomeAt,
   createTextureLibrary, createSkyEnvironment, createSkyDome, buildIslandWorld,
+  createSunHaloSprite, createAmbientParticles,
   mountArmorOnCharacter, styleHazmatRig, styleScientistModel, buildFirstPersonHands, buildFirstPersonItemMesh, createCharPreview3D
-} from './graphics.js?v=9';
+} from './graphics.js?v=10';
 
 (function () {
   // ==================== CONSTANTS & SINGLE GLOBAL SERVER (MAX 15 REAL PLAYERS, ZERO BOTS!) ====================
@@ -214,6 +215,11 @@ import {
       this.noise(0.18, 'bandpass', 2400, 620, 1.8, 0.28, 0.02);
     }
     geiger() { this.noise(0.014, 'highpass', 3600, 2800, 1.0, 0.16); }
+    recycle() {
+      this.tone(115, 72, 0.24, 'sawtooth', 0.16);
+      this.noise(0.28, 'bandpass', 1400, 520, 2.2, 0.20, 0.04);
+      this.tone(240, 150, 0.14, 'square', 0.08, 0.14);
+    }
     step() { this.stepT = !this.stepT; this.play(this.stepT ? 'step1' : 'step2', 0.28, 0.92 + Math.random() * 0.16); }
   }
   const sfx = new RustAudio();
@@ -240,7 +246,7 @@ import {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = IS_MOBILE_HW ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.12;
+  renderer.toneMappingExposure = 1.18;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   viewport.appendChild(renderer.domElement);
 
@@ -248,31 +254,32 @@ import {
   const { getTex, getNorm } = texLib;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x74aee6);
+  scene.background = new THREE.Color(0x6da9e4);
   scene.environment = createSkyEnvironment(renderer);
-  scene.fog = new THREE.FogExp2(0x9bc4e6, 0.00085);
+  scene.fog = new THREE.FogExp2(0x9bc4e6, 0.00060);
   const skyDome = createSkyDome();
   scene.add(skyDome);
 
   const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.03, Math.max(activeGfx.far, 1500));
   scene.add(camera);
 
-  // Tight Crisp Following Shadow Frustum (5x sharper shadows around the player!)
-  const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x4b6236, 0.72);
-  const sunLight = new THREE.DirectionalLight(0xfff5dc, 1.85);
+  // High-Contrast Crisp Soft Shadows + Sunlit Golden Hour Lighting + Ambient Atmosphere!
+  const hemiLight = new THREE.HemisphereLight(0xcde6ff, 0x3b4d2a, 0.50);
+  const sunLight = new THREE.DirectionalLight(0xfff4d6, 2.45);
   sunLight.position.set(110, 145, 75);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(activeGfx.shadow, activeGfx.shadow);
+  sunLight.shadow.radius = 2.4;
   sunLight.shadow.camera.near = 10;
-  sunLight.shadow.camera.far = 260;
-  const SHADOW_SPAN = 54;
+  sunLight.shadow.camera.far = 320;
+  const SHADOW_SPAN = 72;
   sunLight.shadow.camera.left = -SHADOW_SPAN;
   sunLight.shadow.camera.right = SHADOW_SPAN;
   sunLight.shadow.camera.top = SHADOW_SPAN;
   sunLight.shadow.camera.bottom = -SHADOW_SPAN;
-  sunLight.shadow.bias = -0.00035;
-  sunLight.shadow.normalBias = 0.03;
-  const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.42);
+  sunLight.shadow.bias = -0.00025;
+  sunLight.shadow.normalBias = 0.025;
+  const fillLight = new THREE.DirectionalLight(0x7db7f8, 0.36);
   fillLight.position.set(-90, 60, -80);
   scene.add(hemiLight, sunLight, sunLight.target, fillLight);
 
@@ -280,11 +287,10 @@ import {
   torchLight.position.set(0.2, -0.1, -0.6);
   camera.add(torchLight);
 
-  const sunDisc = new THREE.Mesh(
-    new THREE.SphereGeometry(12, 16, 12),
-    new THREE.MeshBasicMaterial({ color: 0xfff8c4, fog: false })
-  );
+  const sunDisc = createSunHaloSprite();
   scene.add(sunDisc);
+  const ambientParticles = createAmbientParticles(240);
+  scene.add(ambientParticles);
 
   const worldGroup = new THREE.Group(); scene.add(worldGroup);
   const nodesGroup = new THREE.Group(); scene.add(nodesGroup);
@@ -296,7 +302,7 @@ import {
   const resourceNodes = [];
   const lootBags = {};
 
-  const { oceanMesh, waterNorm, cloudsGroup, lighthouseBeam, outpostVendors, scientistSpawnPoints, keycardDoors, oilRigLockedCrate, oilRigBeacon, boats } = buildIslandWorld({
+  const { oceanMesh, waterNorm, cloudsGroup, lighthouseBeam, outpostVendors, scientistSpawnPoints, keycardDoors, oilRigLockedCrate, oilRigBeacon, boats, recyclers } = buildIslandWorld({
     worldGroup, nodesGroup, worldColliders, resourceNodes, texLib, rollCrateLoot
   });
 
@@ -754,6 +760,52 @@ import {
       const top = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.72, T), mat); top.position.set(0, H - 0.36, -S / 2 + T / 2);
       if (!isGhost) [sL, sR, bot, top].forEach((m) => { m.castShadow = true; m.receiveShadow = true; });
       g.add(sL, sR, bot, top);
+
+      // Separate Craftable Window Inserts (Wood Bars / Iron Bars / Bulletproof Glass / HQM Embrasure!)
+      const wTier = pieceData ? (pieceData.winTier || 0) : 0;
+      if (wTier > 0 && !isGhost) {
+        const wz = -S / 2 + T / 2;
+        const wy = 1.675; // center of 1.12 .. 2.23 opening
+        const wH = 1.11, wW = 1.28;
+        const frameMat = wTier === 1
+          ? new THREE.MeshStandardMaterial({ map: getTex('wood'), color: 0x8d5c34, roughness: 0.84 })
+          : (wTier >= 4
+            ? new THREE.MeshStandardMaterial({ map: getTex('hqm_armor'), color: 0x3b4858, roughness: 0.30, metalness: 0.84 })
+            : new THREE.MeshStandardMaterial({ map: getTex('metal'), color: 0x475569, roughness: 0.36, metalness: 0.76 }));
+        // Outer trim frame
+        const fT = new THREE.Mesh(new THREE.BoxGeometry(wW, 0.08, 0.14), frameMat); fT.position.set(0, wy + wH / 2 - 0.04, wz);
+        const fB = fT.clone(); fB.position.y = wy - wH / 2 + 0.04;
+        const fL = new THREE.Mesh(new THREE.BoxGeometry(0.08, wH, 0.14), frameMat); fL.position.set(-wW / 2 + 0.04, wy, wz);
+        const fR = fL.clone(); fR.position.x = wW / 2 - 0.04;
+        g.add(fT, fB, fL, fR);
+
+        if (wTier === 1 || wTier === 2) {
+          const barCount = wTier === 2 ? 4 : 3;
+          const barTh = wTier === 2 ? 0.045 : 0.068;
+          for (let i = 1; i <= barCount; i++) {
+            const bx = -wW / 2 + (wW / (barCount + 1)) * i;
+            const bar = new THREE.Mesh(new THREE.BoxGeometry(barTh, wH - 0.08, barTh), frameMat);
+            bar.position.set(bx, wy, wz); bar.castShadow = true; g.add(bar);
+          }
+          const cross = new THREE.Mesh(new THREE.BoxGeometry(wW - 0.08, barTh, barTh + 0.01), frameMat);
+          cross.position.set(0, wy, wz); g.add(cross);
+        }
+        if (wTier === 3 || wTier === 4) {
+          const pane = new THREE.Mesh(
+            new THREE.BoxGeometry(wW - 0.10, wH - 0.10, 0.05),
+            new THREE.MeshPhysicalMaterial({ color: wTier === 4 ? 0x0ea5e9 : 0x7dd3fc, transparent: true, opacity: 0.42, roughness: 0.08, metalness: 0.25 })
+          );
+          pane.position.set(0, wy, wz); g.add(pane);
+          if (wTier === 4) {
+            [-0.28, 0.28].forEach((bx) => {
+              const b = new THREE.Mesh(new THREE.BoxGeometry(0.08, wH - 0.08, 0.16), frameMat);
+              b.position.set(bx, wy, wz); b.castShadow = true; g.add(b);
+            });
+            const hBar = new THREE.Mesh(new THREE.BoxGeometry(wW - 0.08, 0.12, 0.17), frameMat);
+            hBar.position.set(0, wy, wz); g.add(hBar);
+          }
+        }
+      }
     } else if (kind === 'floor') {
       const m = new THREE.Mesh(new THREE.BoxGeometry(S, 0.24, S), mat);
       m.position.y = H; if (!isGhost) { m.castShadow = true; m.receiveShadow = true; }
@@ -905,6 +957,7 @@ import {
     if (p.lit !== undefined) out.lit = p.lit;
     if (p.codeLock) { out.codeLock = true; out.pin = p.pin || null; out.auth = p.auth || []; }
     if (p.doorTier !== undefined) { out.doorTier = p.doorTier; out.doorHp = p.doorHp || 0; out.doorMaxHp = p.doorMaxHp || 0; }
+    if (p.winTier !== undefined) { out.winTier = p.winTier; out.winHp = p.winHp || 0; out.winMaxHp = p.winMaxHp || 0; }
     return out;
   }
 
@@ -974,8 +1027,27 @@ import {
     ghostSnap = null;
     const item = getCurItem();
     const buildBar = document.getElementById('build-bar');
-    if (!item || (item.id !== 'plan' && item.cat !== 'deploy' && item.cat !== 'door') || state.phase !== 'playing') {
+    if (!item || (item.id !== 'plan' && item.cat !== 'deploy' && item.cat !== 'door' && item.cat !== 'window_item') || state.phase !== 'playing') {
       buildBar.classList.add('hidden');
+      return;
+    }
+    // Separate Craftable Window Ghost snapped cleanly into an aimed Window Wall Frame!
+    if (item.cat === 'window_item') {
+      const tgt = getAimedPiece(5.5);
+      const validWin = tgt && tgt.kind === 'window' && (!tgt.winTier || (canAccessPiece(tgt) && item.winTier > tgt.winTier));
+      if (tgt && tgt.kind === 'window') {
+        const wm = new THREE.Mesh(new THREE.BoxGeometry(1.28, 1.11, 0.14), validWin ? ghostMatOk : ghostMatNo);
+        const ry = (tgt.rot || 0) * (Math.PI / 2);
+        const off = -GRID_STEP / 2 + 0.13;
+        wm.position.set(tgt.x + off * Math.sin(ry), tgt.y + 1.675, tgt.z + off * Math.cos(ry));
+        wm.rotation.y = ry;
+        ghostGroup.add(wm);
+      }
+      buildBar.textContent = validWin
+        ? `🪟 ЛКМ — установить ${item.name} (${item.winHp} HP) в Оконный проём!`
+        : `🪟 ${item.name} (${item.winHp} HP) — наведите на Оконный проём и нажмите ЛКМ`;
+      buildBar.classList.remove('hidden');
+      ghostSnap = validWin ? { isWindowInstall: true, target: tgt } : null;
       return;
     }
     // Separate Craftable Door Ghost snapped cleanly into an aimed Doorway!
@@ -1127,8 +1199,23 @@ import {
       return;
     }
 
-    // 2. If Container is open (Box/Furnace/Campfire/Crate): move from Player -> Container!
+    // 2. If Container is open (Box/Furnace/Campfire/Crate/Recycler): move from Player -> Container!
     if (state.activeContainer && (ref.area === 'inv' || ref.area === 'hotbar')) {
+      if (state.activeContainer.type === 'recycler') {
+        if (!getRecycleYield(s.id)) {
+          addToast('Этот предмет нельзя переработать (кладите шестерни, пружины, оружие, броню, двери, карты)!', 'red');
+          return;
+        }
+        // Only insert into Recycler INPUT slots (0..5)!
+        const inView = state.activeContainer.slots.slice(0, 6);
+        const rem = addItemToList(inView, s.id, s.qty);
+        for (let i = 0; i < 6; i++) state.activeContainer.slots[i] = inView[i];
+        if (rem === 0) setSlotAt(ref, null);
+        else s.qty = rem;
+        sfx.equip();
+        afterInvMutate(false);
+        return;
+      }
       const rem = addItemToList(state.activeContainer.slots, s.id, s.qty);
       if (rem === 0) setSlotAt(ref, null);
       else s.qty = rem;
@@ -1546,6 +1633,7 @@ import {
     if (state.activeContainer) {
       const c = state.activeContainer;
       const isBurner = c.type === 'piece' && (c.obj.kind === 'furnace' || c.obj.kind === 'campfire');
+      const isRecycler = c.type === 'recycler';
       const isTc = c.type === 'piece' && c.obj.kind === 'tc';
       const burnerNote = c.obj.kind === 'furnace'
         ? 'Положите <b>🪵 Дерево</b> + сырую руду (<b>Железную / Серную / МВК-руду</b>) и зажгите — печь плавит руду в <b>Металл / Серу / МВК</b> и производит <b>⬛ Уголь</b>!'
@@ -1574,7 +1662,7 @@ import {
             <button type="button" class="btn sec sm" id="btn-to-craft">⚒️ Крафт</button>
           </div>
         </div>
-        <div class="cont-hint">Перетащите предметы в свой инвентарь или нажмите <b>ПКМ / Shift+Клик</b> для быстрого переноса</div>
+        <div class="cont-hint">${isRecycler ? 'Положите компоненты (<b>Шестерни/Пружины</b>), оружие, броню или карты во <b>Вход</b> и включите переработчик!' : 'Перетащите предметы в свой инвентарь или нажмите <b>ПКМ / Shift+Клик</b> для быстрого переноса'}</div>
         ${tcHtml}
         ${isBurner ? `
           <div class="burner-bar">
@@ -1582,9 +1670,24 @@ import {
             <button type="button" class="btn ${c.obj.lit ? 'sec' : 'green'} sm" id="btn-toggle-fire">${c.obj.lit ? '🔥 Горит (Потушить)' : '❄️ Потушено (Зажечь)'}</button>
           </div>
         ` : ''}
-        <div class="container-grid">
-          ${c.slots.map((s, i) => renderSlotHtml(s, 'container', i)).join('')}
-        </div>
+        ${isRecycler ? `
+          <div class="burner-bar" style="border-color:${c.obj.on ? '#4ade80' : 'rgba(245,158,11,0.55)'};background:${c.obj.on ? 'rgba(6,44,22,0.75)' : 'rgba(38,28,10,0.72)'};">
+            <div style="font-size:11px;color:#dcfce7;">Перерабатывает предметы каждые 2с → <b>Скрап, МВК, Металл, Ткань</b>!</div>
+            <button type="button" class="btn ${c.obj.on ? 'sec' : 'green'} sm" id="btn-toggle-recycler">${c.obj.on ? '⏹ Остановить' : '▶ Включить ♻️'}</button>
+          </div>
+          <div style="font-size:10.5px;font-weight:850;color:#fde68a;margin:6px 0 4px;">📥 ВХОД (6 слотов — класть сюда):</div>
+          <div class="container-grid">
+            ${c.slots.slice(0, 6).map((s, i) => renderSlotHtml(s, 'container', i)).join('')}
+          </div>
+          <div style="font-size:10.5px;font-weight:850;color:#4ade80;margin:8px 0 4px;">📤 ВЫХОД (6 слотов — забирайте ресурсы):</div>
+          <div class="container-grid">
+            ${c.slots.slice(6, 12).map((s, i) => renderSlotHtml(s, 'container', i + 6)).join('')}
+          </div>
+        ` : `
+          <div class="container-grid">
+            ${c.slots.map((s, i) => renderSlotHtml(s, 'container', i)).join('')}
+          </div>
+        `}
       `;
     } else {
       const tabsHtml = CRAFT_TABS.map((t) => `<button type="button" class="ctab ${state.craftCat === t.id ? 'active' : ''}" data-cat="${t.id}">${t.name}</button>`).join('');
@@ -1592,7 +1695,7 @@ import {
         const it = ITEMS[id];
         if (!it || !it.cost) return false;
         if (state.craftCat === 'all') return true;
-        if (state.craftCat === 'build') return it.cat === 'build' || it.cat === 'deploy' || it.cat === 'door';
+        if (state.craftCat === 'build') return it.cat === 'build' || it.cat === 'deploy' || it.cat === 'door' || it.cat === 'window_item';
         if (state.craftCat === 'med') return it.cat === 'med' || it.cat === 'ammo';
         return it.cat === state.craftCat;
       });
@@ -1730,6 +1833,17 @@ import {
         if (p.mesh.userData.fireLight) p.mesh.userData.fireLight.visible = p.lit;
         if (p.mesh.userData.fireMesh) p.mesh.userData.fireMesh.visible = p.lit;
         pub(`build/${p.id}`, cleanPieceForNet(p), true);
+        sfx.equip();
+        renderInventoryUI();
+      };
+    }
+    const recBtn = document.getElementById('btn-toggle-recycler');
+    if (recBtn && state.activeContainer?.type === 'recycler') {
+      recBtn.onclick = () => {
+        const rec = state.activeContainer.obj;
+        rec.on = !rec.on;
+        rec.acc = 0;
+        if (rec.ledMat) rec.ledMat.color.setHex(rec.on ? 0x22c55e : 0xf59e0b);
         sfx.equip();
         renderInventoryUI();
       };
@@ -2505,7 +2619,27 @@ import {
       return;
     }
 
-    // 1. BUILDING PLAN / DEPLOYABLE / SEPARATE CRAFTABLE DOORS
+    // 1. BUILDING PLAN / DEPLOYABLE / SEPARATE CRAFTABLE DOORS & WINDOWS
+    if (item.cat === 'window_item') {
+      const tgt = getAimedPiece(5.5);
+      if (!tgt || tgt.kind !== 'window') {
+        addToast('Наведите окно на Оконный проём (постройте его через План постройки)!', '', item.id); return;
+      }
+      if (tgt.winTier > 0 && !canAccessPiece(tgt)) { addToast('В чужом проёме уже стоит окно!', 'red'); return; }
+      if (tgt.winTier >= item.winTier) { addToast('В проёме уже стоит такое же или более прочное окно!', ''); return; }
+      tgt.winTier = item.winTier;
+      tgt.winHp = item.winHp;
+      tgt.winMaxHp = item.winHp;
+      const clean = cleanPieceForNet(tgt);
+      upsertWorldPiece(clean);
+      pub(`build/${tgt.id}`, clean, true);
+      slotObj.qty--;
+      if (slotObj.qty <= 0) state.hotbar[state.curSlot] = null;
+      rebuildViewmodel(); sfx.buildPlace();
+      addToast(`🪟 Установлено: ${item.name} (${item.winHp} HP)!`, 'green', item.id);
+      state.fireCd = 0.35; updateHUD();
+      return;
+    }
     if (item.cat === 'door') {
       const tgt = getAimedPiece(5.5);
       if (!tgt || tgt.kind !== 'doorway') {
@@ -2711,6 +2845,17 @@ import {
               pub(`build/${bp.id}`, cleanPieceForNet(bp), true);
               addToast(`Урон по двери (${DOOR_DEFS[bp.doorTier]?.name || 'Дверь'}): ${bp.doorHp}/${bp.doorMaxHp} HP`, '');
             }
+          } else if (bp.kind === 'window' && bp.winTier > 0) {
+            bp.winHp = (bp.winHp || WINDOW_DEFS[bp.winTier]?.hp || 250) - rdmg;
+            if (bp.winHp <= 0) {
+              bp.winTier = 0; bp.winHp = 0; bp.winMaxHp = 0;
+              const clean = cleanPieceForNet(bp);
+              upsertWorldPiece(clean); pub(`build/${bp.id}`, clean, true);
+              sfx.play('explode', 0.8); addToast('💥 Окно разбито!', 'green');
+            } else {
+              pub(`build/${bp.id}`, cleanPieceForNet(bp), true);
+              addToast(`Урон по окну (${WINDOW_DEFS[bp.winTier]?.name || 'Окно'}): ${bp.winHp}/${bp.winMaxHp} HP`, '');
+            }
           } else {
             bp.hp -= rdmg;
             if (bp.hp <= 0) {
@@ -2824,6 +2969,10 @@ import {
       const d = Math.hypot(v.x - state.pos.x, v.z - state.pos.z);
       if (d < 4.4 && Math.abs(v.y - state.pos.y) < 3.0) { bestD = d; best = { type: 'vendor', obj: v }; }
     });
+    (recyclers || []).forEach((rc) => {
+      const d = Math.hypot(rc.x - state.pos.x, rc.z - state.pos.z);
+      if (d < 4.2 && Math.abs(rc.y - state.pos.y) < 3.0) { bestD = d; best = { type: 'recycler', obj: rc }; }
+    });
     return best;
   }
 
@@ -2929,6 +3078,10 @@ import {
       const b = it.obj;
       sfx.door();
       openInventoryModal({ type: 'bag', obj: b, title: `🎒 Мешок игрока ${b.ownerName}`, slots: b.slots });
+    } else if (it.type === 'recycler') {
+      const rc = it.obj;
+      sfx.door();
+      openInventoryModal({ type: 'recycler', obj: rc, title: '♻️ ПЕРЕРАБОТЧИК (RECYCLER)', slots: rc.slots });
     } else if (it.type === 'vendor') {
       const v = it.obj;
       sfx.loot();
@@ -3158,9 +3311,10 @@ import {
   function repairBuildingPiece(target) {
     const needFrame = target && target.hp < target.maxHp;
     const needDoor = target && target.kind === 'doorway' && target.doorTier > 0 && target.doorHp < target.doorMaxHp;
-    if (!target || (!needFrame && !needDoor)) { addToast('Постройка уже полностью целая!', ''); return; }
+    const needWin = target && target.kind === 'window' && target.winTier > 0 && target.winHp < target.winMaxHp;
+    if (!target || (!needFrame && !needDoor && !needWin)) { addToast('Постройка уже полностью целая!', ''); return; }
     const t = BUILD_TIERS[target.tier || 0] || BUILD_TIERS[0];
-    const repairCost = Math.max(5, Math.round(((target.maxHp - target.hp) + (needDoor ? (target.doorMaxHp - target.doorHp) * 0.5 : 0)) * 0.12));
+    const repairCost = Math.max(5, Math.round(((target.maxHp - target.hp) + (needDoor ? (target.doorMaxHp - target.doorHp) * 0.5 : 0) + (needWin ? (target.winMaxHp - target.winHp) * 0.5 : 0)) * 0.12));
     if (countItem(t.resKey) < repairCost) {
       addToast(`Для ремонта нужно ${repairCost} ${ITEMS[t.resKey]?.name || t.resKey}`, 'red', t.resKey);
       return;
@@ -3168,9 +3322,10 @@ import {
     consumeItem(t.resKey, repairCost);
     target.hp = target.maxHp;
     if (needDoor) target.doorHp = target.doorMaxHp;
+    if (needWin) target.winHp = target.winMaxHp;
     pub(`build/${target.id}`, cleanPieceForNet(target), true);
     sfx.upgrade();
-    addToast(`🔧 Отремонтировано (${target.maxHp} HP${needDoor ? ' + Дверь' : ''})!`, 'green', 'hammer');
+    addToast(`🔧 Отремонтировано (${target.maxHp} HP${needDoor ? ' + Дверь' : ''}${needWin ? ' + Окно' : ''})!`, 'green', 'hammer');
     updateHUD();
   }
 
@@ -3410,7 +3565,7 @@ import {
 
     showModal(`
       <div class="m-head">
-        <div class="logo" style="font-size:21px;">👑 АДМИН-ПАНЕЛЬ (КОД 0207)</div>
+        <div class="logo" style="font-size:21px;">👑 АДМИН-ПАНЕЛЬ</div>
         <button type="button" class="btn sm" id="adm-done">✕ Закрыть</button>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
@@ -3494,8 +3649,8 @@ import {
     showModal(`
       <div class="m-head">
         <div>
-          <div class="logo">RUST ISLAND 3D <span style="font-size:12.5px;vertical-align:middle;padding:2px 8px;border-radius:6px;background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;-webkit-text-fill-color:#fde68a;">v8.0 • 🚧 В РАЗРАБОТКЕ</span></div>
-          <div style="font-size:12px;color:#cbd5e1;font-weight:750;">Нефтянка (🟥 + 5 мин ящик) • Лодки на топливе • 9 уникальных 3D-пушек • Химзащита • Карты доступа • Админ 0207</div>
+          <div class="logo">RUST ISLAND 3D <span style="font-size:12.5px;vertical-align:middle;padding:2px 8px;border-radius:6px;background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;-webkit-text-fill-color:#fde68a;">v9.0 • 🚧 В РАЗРАБОТКЕ</span></div>
+          <div style="font-size:12px;color:#cbd5e1;font-weight:750;">Переработчик ♻️ • Окна и решётки • Нефтянка и лодки • 9 уникальных 3D-пушек • Карты доступа • Мягкие тени HD</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button type="button" class="btn sec sm" id="m-admin">🔐 Админ</button>
@@ -3576,7 +3731,7 @@ import {
       <button type="button" class="btn" style="width:100%;margin-top:8px;" id="p-inv">🎒 Инвентарь, броня и крафт (Tab)</button>
       <button type="button" class="btn sec" style="width:100%;margin-top:8px;" id="p-map">🗺️ Открыть карту (M)</button>
       <button type="button" class="btn sec" style="width:100%;margin-top:8px;" id="p-team">👥 Команда / Клан (P)</button>
-      <button type="button" class="btn sec" style="width:100%;margin-top:8px;color:#fde68a;" id="p-admin">🔐 Админ-панель (код 0207)</button>
+      <button type="button" class="btn sec" style="width:100%;margin-top:8px;color:#fde68a;" id="p-admin">🔐 Админ-панель</button>
       <button type="button" class="btn sec" style="width:100%;margin-top:8px;" id="p-touch">${isTouchOn() ? '📱 Тач-управление: ВКЛ' : '💻 ПК-управление'}</button>
       <button type="button" class="btn sec" style="width:100%;margin-top:8px;" id="p-snd">${sfx.on ? '🔊 Звук: ВКЛ' : '🔇 Звук: ВЫКЛ'}</button>
       <button type="button" class="btn sec" style="width:100%;margin-top:8px;color:#fca5a5;" id="p-exit">🏠 Выйти с сервера</button>
@@ -3874,28 +4029,40 @@ import {
     const dt = Math.min(0.05, (now - lastTs) / 1000);
     lastTs = now;
 
-    // 1. Synchronized Global Day/Night Cycle + Player-Following Crisp Shadows!
+    // 1. Synchronized Global Day/Night Cycle + High-Contrast Player-Following Crisp Soft Shadows!
     const dayPhase = ((Date.now() / 1000) % 720) / 720;
     const sunAng = dayPhase * Math.PI * 2;
     const sunEl = Math.sin(sunAng);
-    const sx = Math.cos(sunAng) * 95, sy = Math.max(22, sunEl * 115), sz = 48;
+    const sx = Math.cos(sunAng) * 105, sy = Math.max(28, sunEl * 130), sz = 52;
     const anchorX = Math.round(state.pos.x / 2) * 2;
+    const anchorY = Math.max(0, Math.round(state.pos.y));
     const anchorZ = Math.round(state.pos.z / 2) * 2;
-    sunLight.target.position.set(anchorX, 0, anchorZ);
-    sunLight.position.set(anchorX + sx, sy, anchorZ + sz);
-    sunDisc.position.set(anchorX + Math.cos(sunAng) * 220, sunEl * 200, anchorZ + 95);
+    sunLight.target.position.set(anchorX, anchorY, anchorZ);
+    sunLight.target.updateMatrixWorld();
+    sunLight.position.set(anchorX + sx, anchorY + sy, anchorZ + sz);
+    sunDisc.position.set(camera.position.x + Math.cos(sunAng) * 420, Math.max(-40, sunEl * 360), camera.position.z + 185);
     sunDisc.visible = sunEl > -0.15;
 
-    const dayFactor = Math.max(0, Math.min(1, (sunEl + 0.18) / 0.55));
-    const sunsetFactor = Math.max(0, 1 - Math.abs(sunEl - 0.08) / 0.24);
-    sunLight.intensity = 0.28 + dayFactor * 1.62;
-    sunLight.color.setRGB(1.0, 0.74 + dayFactor * 0.24 - sunsetFactor * 0.14, 0.56 + dayFactor * 0.36 - sunsetFactor * 0.22);
-    hemiLight.intensity = 0.30 + dayFactor * 0.56;
-    const skyCol = new THREE.Color(0x0b1224).lerp(new THREE.Color(0x6da9e2), dayFactor).lerp(new THREE.Color(0xd97a48), sunsetFactor * 0.5);
+    const dayFactor = Math.max(0, Math.min(1, (sunEl + 0.18) / 0.52));
+    const sunsetFactor = Math.max(0, 1 - Math.abs(sunEl - 0.10) / 0.25);
+    sunLight.intensity = 0.24 + dayFactor * 2.30;
+    sunLight.color.setRGB(1.0, 0.72 + dayFactor * 0.24 - sunsetFactor * 0.16, 0.52 + dayFactor * 0.36 - sunsetFactor * 0.24);
+    hemiLight.intensity = 0.22 + dayFactor * 0.36;
+    const skyCol = new THREE.Color(0x091122).lerp(new THREE.Color(0x63a6e6), dayFactor).lerp(new THREE.Color(0xe07842), sunsetFactor * 0.52);
     scene.background.copy(skyCol);
     scene.fog.color.copy(skyCol);
     skyDome.position.set(camera.position.x, 0, camera.position.z);
     skyDome.material.color.setRGB(0.14 + dayFactor * 0.86, 0.16 + dayFactor * 0.84 - sunsetFactor * 0.14, 0.24 + dayFactor * 0.76 - sunsetFactor * 0.25);
+
+    // Soft drifting ambient dust / falling snow particles around player!
+    if (ambientParticles) {
+      const inSnow = getBiomeAt(state.pos.x, state.pos.z) === 'snow';
+      ambientParticles.material.color.setHex(inSnow ? 0xffffff : 0xfff5d6);
+      ambientParticles.material.opacity = inSnow ? 0.75 : (0.18 + dayFactor * 0.28);
+      ambientParticles.position.set(state.pos.x, state.pos.y, state.pos.z);
+      ambientParticles.rotation.y += dt * (inSnow ? 0.12 : 0.04);
+      ambientParticles.position.y = state.pos.y - ((now * (inSnow ? 0.0022 : 0.0004)) % 6);
+    }
 
     // Animate ocean wave normals & lighthouse beam
     if (oceanMesh) {
@@ -4141,6 +4308,8 @@ import {
             : (countItem(kd.cardId) > 0 ? `[E] Провести 💳 ${cname} — открыть ${kd.title}` : `🔒 ${kd.title} — нужна 💳 ${cname}`);
         } else if (inter.type === 'bag') {
           ipEl.textContent = `[E] Открыть рюкзак игрока ${inter.obj.ownerName}`;
+        } else if (inter.type === 'recycler') {
+          ipEl.textContent = `[E] Открыть ♻️ ПЕРЕРАБОТЧИК (${inter.obj.on ? '🟢 РАБОТАЕТ' : 'положить вещи → Скрап/МВК'})`;
         } else if (inter.type === 'vendor') {
           ipEl.textContent = inter.obj.kind === 'shop' ? `[E] Открыть ${inter.obj.label}` : `[E] ${inter.obj.label} — Изучение чертежей`;
         } else if (inter.obj.kind === 'wb1' || inter.obj.kind === 'wb2' || inter.obj.kind === 'wb3') {
@@ -4179,10 +4348,13 @@ import {
           const doorInfo = (tgt.kind === 'doorway' && tgt.doorTier > 0)
             ? `<div style="font-size:11px;color:#7dd3fc;font-weight:800;">🚪 ${DOOR_DEFS[tgt.doorTier]?.name || 'Дверь'}: ${Math.ceil(tgt.doorHp || 0)}/${tgt.doorMaxHp || 0} HP</div>`
             : (tgt.kind === 'doorway' ? `<div style="font-size:11px;color:#fbbf24;">🚪 Дверь не установлена (скрафтите отдельно)</div>` : '');
+          const winInfo = (tgt.kind === 'window' && tgt.winTier > 0)
+            ? `<div style="font-size:11px;color:#7dd3fc;font-weight:800;">🪟 ${WINDOW_DEFS[tgt.winTier]?.name || 'Окно'}: ${Math.ceil(tgt.winHp || 0)}/${tgt.winMaxHp || 0} HP</div>`
+            : (tgt.kind === 'window' ? `<div style="font-size:11px;color:#fbbf24;">🪟 Окно пустое (скрафтите решётки/бронестекло)</div>` : '');
           hiEl.innerHTML = `
             <div style="font-weight:900;color:#fde68a;">🔨 ${bpName} • ${t.name} (${Math.ceil(tgt.hp)}/${tgt.maxHp} HP)</div>
             <div class="hi-hp"><div style="width:${pct}%;"></div></div>
-            ${doorInfo}
+            ${doorInfo}${winInfo}
             <div style="font-size:11px;font-weight:850;color:${protTc ? '#4ade80' : '#f87171'};">
               ${protTc ? '🟢 Защита Шкафа TC (не гниёт)' : '🔴 ГНИЕНИЕ! Поставьте Шкаф (TC) и положите ресурсы'}
             </div>
@@ -4368,6 +4540,37 @@ import {
     }
     if (cloudsGroup) cloudsGroup.rotation.y += dt * 0.0025;
     if (oilRigBeacon) oilRigBeacon.visible = Math.floor(now / 600) % 2 === 0;
+
+    // Active Interactive Recycler Processing Tick (every 2.0s: grinds input[0..5] -> output[6..11]!)
+    (recyclers || []).forEach((rec) => {
+      if (!rec.on) return;
+      if (rec.rollerMesh) rec.rollerMesh.rotation.x += dt * 8.0;
+      rec.acc += dt;
+      if (rec.acc < 2.0) return;
+      rec.acc = 0;
+      let srcIdx = -1;
+      for (let i = 0; i < 6; i++) {
+        if (rec.slots[i] && getRecycleYield(rec.slots[i].id)) { srcIdx = i; break; }
+      }
+      if (srcIdx < 0) {
+        rec.on = false;
+        if (rec.ledMat) rec.ledMat.color.setHex(0xf59e0b);
+        if (state.invOpen && state.activeContainer?.obj === rec) renderInventoryUI();
+        return;
+      }
+      const src = rec.slots[srcIdx];
+      const yld = getRecycleYield(src.id);
+      const batch = src.id === 'ammo' ? Math.min(10, src.qty) : 1;
+      src.qty -= batch;
+      if (src.qty <= 0) rec.slots[srcIdx] = null;
+      const outView = rec.slots.slice(6, 12);
+      Object.entries(yld).forEach(([rk, rv]) => {
+        addItemToList(outView, rk, rv * batch);
+      });
+      for (let i = 0; i < 6; i++) rec.slots[i + 6] = outView[i];
+      if (Math.hypot(rec.x - state.pos.x, rec.z - state.pos.z) < 20) sfx.recycle();
+      if (state.invOpen && state.activeContainer?.obj === rec) renderInventoryUI();
+    });
 
     // Smoothly animate Remote Players
     Object.values(remotePlayers).forEach((rp) => {

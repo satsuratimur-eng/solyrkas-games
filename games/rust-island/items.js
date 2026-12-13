@@ -48,6 +48,10 @@ export const ITEMS = {
   door_wood:  { id: 'door_wood',  name: 'Деревянная дверь', cat: 'door',  stack: 2, wbTier: 0, bpCost: 0,   doorTier: 1, doorHp: 200,  cost: { wood: 300 }, desc: 'Отдельная дверь (200 HP). Наведите на пустой Дверной проём и нажмите ЛКМ для установки!' },
   door_metal: { id: 'door_metal', name: 'Железная дверь',   cat: 'door',  stack: 2, wbTier: 1, bpCost: 0,   doorTier: 2, doorHp: 600,  cost: { metal: 150 }, desc: 'Листовая железная дверь (600 HP, Верстак Ур.1). Ставится в Дверной проём (ЛКМ)!' },
   door_hqm:   { id: 'door_hqm',   name: 'МВК дверь',        cat: 'door',  stack: 2, wbTier: 3, bpCost: 250, doorTier: 3, doorHp: 2200, cost: { hqm: 20, gears: 5 }, desc: 'Бронированная бункерная МВК-дверь со смотровым люком (2200 HP, Верстак Ур.3)!' },
+  win_wood:   { id: 'win_wood',   name: 'Деревянное окно',  cat: 'window_item', stack: 4, wbTier: 0, bpCost: 0,   winTier: 1, winHp: 250,  cost: { wood: 150 }, desc: 'Деревянные оконные решётки (250 HP). Наведите на Оконный проём и нажмите ЛКМ!' },
+  win_metal:  { id: 'win_metal',  name: 'Железное окно',    cat: 'window_item', stack: 4, wbTier: 1, bpCost: 0,   winTier: 2, winHp: 600,  cost: { metal: 120 }, desc: 'Сварные железные решётки в окно (600 HP, Верстак Ур.1). Ставится в Оконный проём (ЛКМ)!' },
+  win_glass:  { id: 'win_glass',  name: 'Бронестекло',      cat: 'window_item', stack: 4, wbTier: 2, bpCost: 125, winTier: 3, winHp: 900,  cost: { metal: 150, hqm: 10 }, desc: 'Укреплённое прозрачное пулестойкое окно (900 HP, Верстак Ур.2). Ставится в Оконный проём!' },
+  win_hqm:    { id: 'win_hqm',    name: 'МВК окно-бойница', cat: 'window_item', stack: 4, wbTier: 3, bpCost: 225, winTier: 4, winHp: 2000, cost: { hqm: 20, gears: 4 }, desc: 'Тяжёлая бронированная МВК-рама с решёткой и бронестеклом (2000 HP, Верстак Ур.3)!' },
 
   // ==================== BASE DEPLOYABLES ====================
   tc:       { id: 'tc',       name: 'Шкаф (TC)',    cat: 'deploy', stack: 1, placeKind: 'tc',       cost: { wood: 280 }, desc: 'Защищает базу в радиусе 26м от гниения! Положите внутрь [E] дерево/камень/металл/МВК.' },
@@ -111,7 +115,9 @@ export const CRAFT_TABS = [
 
 export const CRAFT_LIST = [
   'hatchet', 'pickaxe', 'torch', 'plan', 'hammer',
-  'door_wood', 'door_metal', 'door_hqm', 'codelock',
+  'door_wood', 'door_metal', 'door_hqm',
+  'win_wood', 'win_metal', 'win_glass', 'win_hqm',
+  'codelock',
   'tc', 'bag', 'campfire', 'furnace', 'crate', 'wb1', 'wb2', 'wb3',
   'gunpowder', 'ammo',
   'bow', 'revolver', 'shotgun', 'smg', 'ak47', 'bolt', 'c4raid',
@@ -126,6 +132,42 @@ export const DOOR_DEFS = {
   2: { id: 'door_metal', name: 'Железная дверь',   hp: 600,  tex: 'metal',     resKey: 'metal' },
   3: { id: 'door_hqm',   name: 'МВК дверь',        hp: 2200, tex: 'hqm_armor', resKey: 'hqm'   }
 };
+
+export const WINDOW_DEFS = {
+  1: { id: 'win_wood',  name: 'Деревянное окно',  hp: 250,  resKey: 'wood'  },
+  2: { id: 'win_metal', name: 'Железное окно',    hp: 600,  resKey: 'metal' },
+  3: { id: 'win_glass', name: 'Бронестекло',      hp: 900,  resKey: 'hqm'   },
+  4: { id: 'win_hqm',   name: 'МВК окно-бойница', hp: 2000, resKey: 'hqm'   }
+};
+
+// AUTHENTIC RUST RECYCLER YIELDS (breaks components, weapons, armor, doors & items into Scrap / HQM / Metal / Cloth!)
+export function getRecycleYield(itemId) {
+  const special = {
+    gears:         { scrap: 10, metal: 15 },
+    spring:        { scrap: 12, hqm: 3 },
+    card_green:    { scrap: 15 },
+    card_blue:     { scrap: 35, metal: 15 },
+    card_red:      { scrap: 75, hqm: 5 },
+    m4:            { hqm: 24, spring: 2, gears: 2, scrap: 55 },
+    mp5_mil:       { hqm: 18, spring: 2, gears: 1, scrap: 45 },
+    m249:          { hqm: 40, spring: 4, gears: 3, scrap: 90 },
+    l96:           { hqm: 32, spring: 3, gears: 2, scrap: 75 },
+    mil_rifle_kit: { hqm: 25, gears: 3, spring: 3, scrap: 80 },
+    food_can:      { metal: 8 },
+    water_bottle:  { cloth: 6 },
+    ammo:          { metal: 1, gunpowder: 1 }
+  };
+  if (special[itemId]) return special[itemId];
+  const it = ITEMS[itemId];
+  if (!it || !it.cost) return null;
+  const out = {};
+  const div = it.craftQty && it.craftQty > 1 ? it.craftQty : 1;
+  for (const [k, v] of Object.entries(it.cost)) {
+    const amt = Math.max(1, Math.floor((v / div) * 0.55));
+    if (amt > 0) out[k] = amt;
+  }
+  return Object.keys(out).length ? out : null;
+}
 
 export const OUTPOST_ZONE = {
   id: 'outpost',
@@ -419,6 +461,41 @@ const ITEM_SHAPES = {
       <rect x="20" y="34" width="24" height="17" rx="1.5" fill="#475569" stroke="#1e293b" stroke-width="1.8"/>
       <path d="M22 18 H42 M22 24 H42 M22 40 H42 M22 46 H42" stroke="#334155" stroke-width="1.6"/>
       <rect x="39" y="29" width="6" height="4" rx="1" fill="#e2e8f0" stroke="#0f172a" stroke-width="1.4"/>
+    </g>`,
+  win_wood: `
+    <g>
+      <rect x="10" y="14" width="44" height="36" rx="2.5" fill="none" stroke="#8b5a2b" stroke-width="5"/>
+      <rect x="10" y="14" width="44" height="36" rx="2.5" fill="none" stroke="#3b210c" stroke-width="1.8"/>
+      <line x1="21" y1="16" x2="21" y2="48" stroke="#a16207" stroke-width="4"/>
+      <line x1="32" y1="16" x2="32" y2="48" stroke="#a16207" stroke-width="4"/>
+      <line x1="43" y1="16" x2="43" y2="48" stroke="#a16207" stroke-width="4"/>
+      <line x1="12" y1="32" x2="52" y2="32" stroke="#78350f" stroke-width="4"/>
+    </g>`,
+  win_metal: `
+    <g>
+      <rect x="10" y="14" width="44" height="36" rx="2" fill="none" stroke="#475569" stroke-width="5"/>
+      <rect x="10" y="14" width="44" height="36" rx="2" fill="none" stroke="#0f172a" stroke-width="1.8"/>
+      <line x1="20" y1="16" x2="20" y2="48" stroke="#94a3b8" stroke-width="3.6"/>
+      <line x1="32" y1="16" x2="32" y2="48" stroke="#94a3b8" stroke-width="3.6"/>
+      <line x1="44" y1="16" x2="44" y2="48" stroke="#94a3b8" stroke-width="3.6"/>
+      <line x1="12" y1="26" x2="52" y2="26" stroke="#64748b" stroke-width="3"/>
+      <line x1="12" y1="38" x2="52" y2="38" stroke="#64748b" stroke-width="3"/>
+    </g>`,
+  win_glass: `
+    <g>
+      <rect x="10" y="14" width="44" height="36" rx="2.5" fill="#0284c7" fill-opacity="0.45" stroke="#334155" stroke-width="5"/>
+      <rect x="10" y="14" width="44" height="36" rx="2.5" fill="none" stroke="#0f172a" stroke-width="1.8"/>
+      <path d="M16 42 L34 20 M26 44 L44 22" stroke="#bae6fd" stroke-width="3" stroke-linecap="round" opacity="0.85"/>
+    </g>`,
+  win_hqm: `
+    <g>
+      <rect x="8" y="12" width="48" height="40" rx="3" fill="#0ea5e9" fill-opacity="0.35" stroke="#334155" stroke-width="6"/>
+      <rect x="8" y="12" width="48" height="40" rx="3" fill="none" stroke="#0f172a" stroke-width="2"/>
+      <line x1="22" y1="15" x2="22" y2="49" stroke="#64748b" stroke-width="4.5"/>
+      <line x1="42" y1="15" x2="42" y2="49" stroke="#64748b" stroke-width="4.5"/>
+      <line x1="11" y1="32" x2="53" y2="32" stroke="#475569" stroke-width="4.5"/>
+      <circle cx="13" cy="17" r="1.8" fill="#cbd5e1"/><circle cx="51" cy="17" r="1.8" fill="#cbd5e1"/>
+      <circle cx="13" cy="47" r="1.8" fill="#cbd5e1"/><circle cx="51" cy="47" r="1.8" fill="#cbd5e1"/>
     </g>`,
   door_hqm: `
     <g>
