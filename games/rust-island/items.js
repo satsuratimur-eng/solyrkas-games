@@ -1,0 +1,482 @@
+// Rust Island 3D — Complete Item Registry, Armor System, Loot Tables & Crisp SVG Item Illustrations
+
+export const SURVIVOR_SKINS = [
+  { id: 't_phoenix', name: 'Выживший', url: '../strike-force/models/t_phoenix.glb' },
+  { id: 'ct_urban',  name: 'Рейдер',   url: '../strike-force/models/ct_urban.glb'  },
+  { id: 'ct_gsg9',   name: 'Сталкер',  url: '../strike-force/models/ct_gsg9.glb'   },
+  { id: 'ct_sas',    name: 'Спецназ',  url: '../strike-force/models/ct_sas.glb'    }
+];
+
+export const ARMOR_SLOT_DEFS = [
+  { key: 'head',  label: 'Шлем',     hint: 'Голова' },
+  { key: 'chest', label: 'Торс',     hint: 'Броня' },
+  { key: 'legs',  label: 'Ноги',     hint: 'Штаны/Килт' },
+  { key: 'feet',  label: 'Обувь',    hint: 'Ботинки' },
+  { key: 'hands', label: 'Перчатки', hint: 'Руки' },
+  { key: 'suit',  label: 'Костюм',   hint: 'Антирад' }
+];
+
+export const ITEMS = {
+  // ==================== RESOURCES & AMMO ====================
+  wood:   { id: 'wood',   name: 'Дерево',      cat: 'res',  stack: 1000, desc: 'Основной ресурс для строительства, крафта и топки печи.' },
+  stone:  { id: 'stone',  name: 'Камень',      cat: 'res',  stack: 1000, desc: 'Для каменных стен, печей и инструментов.' },
+  metal:  { id: 'metal',  name: 'Металл',      cat: 'res',  stack: 1000, desc: 'Фрагменты металла для оружия, брони и металлических дверей.' },
+  sulfur: { id: 'sulfur', name: 'Сера',        cat: 'res',  stack: 1000, desc: 'Нужна для крафта патронов и взрывчатки C4.' },
+  cloth:  { id: 'cloth',  name: 'Ткань',       cat: 'res',  stack: 500,  desc: 'Добывается из конопли. Для бинтов, спальников и одежды.' },
+  scrap:  { id: 'scrap',  name: 'Скрап',       cat: 'res',  stack: 1000, desc: 'Металлолом из бочек и РТшек для топ-оружия и брони.' },
+  ammo:   { id: 'ammo',   name: 'Патроны',     cat: 'ammo', stack: 250,  craftQty: 30, cost: { metal: 55, sulfur: 35 }, desc: 'Универсальные боеприпасы (крафт даёт ×30 шт.).' },
+
+  // ==================== TOOLS & BUILDING ====================
+  rock:    { id: 'rock',    name: 'Камень-орудие', cat: 'tool',  stack: 1, dmg: 14, rate: 0.62, range: 3.5, gatherW: 16, gatherS: 14, melee: true, desc: 'Стартовый камень для добычи дерева и руды.' },
+  torch:   { id: 'torch',   name: 'Факел',         cat: 'tool',  stack: 1, dmg: 10, rate: 0.62, range: 3.2, melee: true, light: true, cost: { wood: 30, cloth: 5 }, desc: 'Освещает темноту ночью и в пещерах.' },
+  hatchet: { id: 'hatchet', name: 'Топор',         cat: 'tool',  stack: 1, dmg: 26, rate: 0.50, range: 3.7, gatherW: 52, gatherS: 20, melee: true, cost: { wood: 180, stone: 90 }, desc: '×3 добыча дерева и хороший урон в ближнем бою.' },
+  pickaxe: { id: 'pickaxe', name: 'Кирка',         cat: 'tool',  stack: 1, dmg: 24, rate: 0.56, range: 3.7, gatherW: 18, gatherS: 52, melee: true, cost: { wood: 180, stone: 110 }, desc: '×3 добыча камня, металлической и серной руды.' },
+  plan:    { id: 'plan',    name: 'План постройки',cat: 'build', stack: 1, cost: { wood: 40 }, desc: 'Строительство базы по сетке 3.2м (ПКМ/R — деталь, Q — поворот).' },
+  hammer:  { id: 'hammer',  name: 'Киянка',        cat: 'build', stack: 1, cost: { wood: 80 }, desc: 'Улучшение стен: Солома → Дерево → Камень → Металл и ремонт.' },
+
+  // ==================== BASE DEPLOYABLES ====================
+  tc:       { id: 'tc',       name: 'Шкаф (TC)',    cat: 'deploy', stack: 1, placeKind: 'tc',       cost: { wood: 280 }, desc: 'Приват территории базы и фиолетовая метка на карте.' },
+  bag:      { id: 'bag',      name: 'Спальник',     cat: 'deploy', stack: 2, placeKind: 'bag',      cost: { cloth: 60 }, desc: 'Точка возрождения после смерти (голубая метка на карте).' },
+  campfire: { id: 'campfire', name: 'Костёр',       cat: 'deploy', stack: 2, placeKind: 'campfire', cost: { wood: 100 }, desc: 'Свет ночью, лечение рядом и слоты для готовки (открывается на E).' },
+  furnace:  { id: 'furnace',  name: 'Печь',         cat: 'deploy', stack: 2, placeKind: 'furnace',  cost: { stone: 200, wood: 100 }, desc: 'Плавка ресурсов в металл и серу — открывается инвентарь печи (E).' },
+  crate:    { id: 'crate',    name: 'Сундук (18 сл.)', cat: 'deploy', stack: 2, placeKind: 'box',   cost: { wood: 150 }, desc: 'Вместительный деревянный ящик на 18 слотов для хранения лута!' },
+
+  // ==================== WEAPONS & RAIDING ====================
+  bow:      { id: 'bow',      name: 'Охотничий лук', cat: 'weapon', stack: 1, dmg: 44, rate: 0.82, range: 90,  mag: 1,  auto: false, spread: 0.012, cost: { wood: 200, cloth: 45 }, desc: 'Тихий и смертоносный лук (не тратит патроны).' },
+  revolver: { id: 'revolver', name: 'Револьвер',     cat: 'weapon', stack: 1, dmg: 38, rate: 0.28, range: 95,  mag: 8,  auto: false, spread: 0.020, glb: 'v_deagle', wglb: 'w_deagle', sfx: 'deagle', cost: { metal: 130, cloth: 30, scrap: 25 }, desc: 'Надёжный 8-зарядный револьвер для старта.' },
+  shotgun:  { id: 'shotgun',  name: 'Дробовик',      cat: 'weapon', stack: 1, dmg: 19, pellets: 7, rate: 0.80, range: 50, mag: 6, auto: false, spread: 0.056, glb: 'v_nova', wglb: 'w_nova', sfx: 'nova', cost: { metal: 220, wood: 100, scrap: 70 }, desc: 'Помповый дробовик (7 дробин, ваншот в упор).' },
+  smg:      { id: 'smg',      name: 'Custom SMG',    cat: 'weapon', stack: 1, dmg: 25, rate: 0.092, range: 98, mag: 24, auto: true,  spread: 0.030, glb: 'v_mp9', wglb: 'w_mp9', sfx: 'mp9', cost: { metal: 260, scrap: 105 }, desc: 'Высокая скорострельность для боёв на РТшках.' },
+  ak47:     { id: 'ak47',     name: 'Автомат АК-47', cat: 'weapon', stack: 1, dmg: 39, rate: 0.112, range: 145, mag: 30, auto: true, spread: 0.019, glb: 'v_ak47', wglb: 'w_ak47', sfx: 'ak47', cost: { metal: 400, wood: 140, scrap: 150 }, desc: 'Легендарный штурмовой автомат Rust!' },
+  m4:       { id: 'm4',       name: 'LR-300',        cat: 'weapon', stack: 1, dmg: 35, rate: 0.096, range: 150, mag: 30, auto: true, spread: 0.013, glb: 'v_m4a1', wglb: 'w_m4a1', sfx: 'm4a1s', cost: { metal: 450, scrap: 190 }, desc: 'Военная винтовка с минимальной отдачей.' },
+  bolt:     { id: 'bolt',     name: 'Болтовка',      cat: 'weapon', stack: 1, dmg: 90, rate: 1.22, range: 220, mag: 4,  auto: false, spread: 0.004, scoped: true, glb: 'v_awp', wglb: 'w_awp', sfx: 'awp', cost: { metal: 480, scrap: 220 }, desc: 'Снайперская винтовка Bolt Action с оптикой (ПКМ).' },
+  c4raid:   { id: 'c4raid',   name: 'Заряд C4',      cat: 'weapon', stack: 5, dmg: 260, rate: 1.0, range: 6.5, raidDmg: 450, melee: true, consumable: true, cost: { sulfur: 150, metal: 100, cloth: 30 }, desc: 'Рейд-взрывчатка: сносит стены и двери врагов!' },
+
+  // ==================== WEARABLE ARMOR & CLOTHING (REAL 3D EQUIPPED!) ====================
+  burlap_headwrap: { id: 'burlap_headwrap', name: 'Тканевая повязка',   cat: 'armor', stack: 1, slot: 'head',  prot: { bullet: 10, melee: 12, rad: 8 },  cost: { cloth: 20 }, desc: 'Лёгкая защита головы от ветра и радиации.' },
+  wood_helmet:     { id: 'wood_helmet',     name: 'Деревянный шлем',    cat: 'armor', stack: 1, slot: 'head',  prot: { bullet: 18, melee: 22, rad: 6 },  cost: { wood: 140, cloth: 15 }, desc: 'Самодельный шлем из плотного дерева.' },
+  coffee_helmet:   { id: 'coffee_helmet',   name: 'Кофейный шлем',      cat: 'armor', stack: 1, slot: 'head',  prot: { bullet: 34, melee: 32, rad: 12 }, cost: { metal: 120, cloth: 25, scrap: 40 }, desc: 'Классический шлем Coffee Can из стали!' },
+  metal_facemask:  { id: 'metal_facemask',  name: 'Железная маска',     cat: 'armor', stack: 1, slot: 'head',  prot: { bullet: 48, melee: 45, rad: 16 }, cost: { metal: 240, cloth: 40, scrap: 110 }, desc: 'Топовая металлическая маска Rust (HQM).' },
+
+  burlap_shirt:    { id: 'burlap_shirt',    name: 'Тканевая куртка',    cat: 'armor', stack: 1, slot: 'chest', prot: { bullet: 10, melee: 12, rad: 10 }, cost: { cloth: 30 }, desc: 'Стартовая одежда из мешковины.' },
+  wood_chest:      { id: 'wood_chest',      name: 'Деревянная кираса',  cat: 'armor', stack: 1, slot: 'chest', prot: { bullet: 22, melee: 26, rad: 8 },  cost: { wood: 220, cloth: 25 }, desc: 'Защита груди из деревянных пластин.' },
+  roadsign_jacket: { id: 'roadsign_jacket', name: 'Броня из знаков',    cat: 'armor', stack: 1, slot: 'chest', prot: { bullet: 36, melee: 36, rad: 15 }, cost: { metal: 160, cloth: 40, scrap: 60 }, desc: 'Бронежилет из дорожных знаков (Roadsign Jacket).' },
+  metal_chest:     { id: 'metal_chest',     name: 'Металл. нагрудник',  cat: 'armor', stack: 1, slot: 'chest', prot: { bullet: 52, melee: 48, rad: 18 }, cost: { metal: 320, cloth: 50, scrap: 135 }, desc: 'Тяжёлый стальной нагрудник для топ-PvP!' },
+
+  burlap_pants:    { id: 'burlap_pants',    name: 'Тканевые штаны',     cat: 'armor', stack: 1, slot: 'legs',  prot: { bullet: 8,  melee: 10, rad: 8 },  cost: { cloth: 25 }, desc: 'Простые штаны выжившего.' },
+  roadsign_kilt:   { id: 'roadsign_kilt',   name: 'Килт из знаков',     cat: 'armor', stack: 1, slot: 'legs',  prot: { bullet: 24, melee: 28, rad: 12 }, cost: { metal: 130, cloth: 35, scrap: 45 }, desc: 'Защитный килт из дорожных знаков.' },
+
+  boots:           { id: 'boots',           name: 'Кожаные ботинки',    cat: 'armor', stack: 1, slot: 'feet',  prot: { bullet: 12, melee: 16, rad: 10 }, cost: { cloth: 45, metal: 30 }, desc: 'Прочные ботинки, снижают урон и радиацию.' },
+  tact_gloves:     { id: 'tact_gloves',     name: 'Такт. перчатки',     cat: 'armor', stack: 1, slot: 'hands', prot: { bullet: 10, melee: 14, rad: 8 },  cost: { cloth: 40, metal: 40, scrap: 20 }, desc: 'Армейские перчатки — видны от 1-го лица!' },
+  hazmat:          { id: 'hazmat',          name: 'Антирад-костюм',     cat: 'armor', stack: 1, slot: 'suit',  prot: { bullet: 30, melee: 28, rad: 95 }, cost: { cloth: 90, metal: 120, scrap: 95 }, desc: 'Жёлтый костюм химзащиты (Hazmat): 95% защита от радиации на всех РТшках!' },
+
+  // ==================== MEDICAL & FOOD (USABLE ITEMS!) ====================
+  bandage:      { id: 'bandage',      name: 'Бинт',           cat: 'med', stack: 10, usable: 'heal30', cost: { cloth: 15 }, desc: 'Восстанавливает +30 HP (ПКМ в инвентаре или ЛКМ в руке).' },
+  syringe:      { id: 'syringe',      name: 'Мед. шприц',     cat: 'med', stack: 6,  usable: 'heal65', cost: { cloth: 30, metal: 20 }, desc: '+65 HP и мгновенно выводит всю радиацию!' },
+  food_can:     { id: 'food_can',     name: 'Тушёнка',        cat: 'med', stack: 10, usable: 'food',   cost: { wood: 25, cloth: 10 }, desc: '+45 сытости и +10 здоровья.' },
+  water_bottle: { id: 'water_bottle', name: 'Фляга воды',     cat: 'med', stack: 10, usable: 'water',  cost: { wood: 20 }, desc: '+55 жажды и -15 радиации.' }
+};
+
+export const CRAFT_TABS = [
+  { id: 'all',    name: 'Все' },
+  { id: 'tool',   name: 'Инструм.' },
+  { id: 'build',  name: 'База' },
+  { id: 'weapon', name: 'Оружие' },
+  { id: 'armor',  name: 'Броня' },
+  { id: 'med',    name: 'Мед/Патр.' }
+];
+
+export const CRAFT_LIST = [
+  'hatchet', 'pickaxe', 'torch', 'plan', 'hammer',
+  'tc', 'bag', 'campfire', 'furnace', 'crate',
+  'bow', 'revolver', 'shotgun', 'smg', 'ak47', 'm4', 'bolt', 'c4raid',
+  'burlap_headwrap', 'wood_helmet', 'coffee_helmet', 'metal_facemask',
+  'burlap_shirt', 'wood_chest', 'roadsign_jacket', 'metal_chest',
+  'burlap_pants', 'roadsign_kilt', 'boots', 'tact_gloves', 'hazmat',
+  'ammo', 'bandage', 'syringe', 'food_can', 'water_bottle'
+];
+
+export const BUILD_PIECES = [
+  { id: 'foundation', name: 'Фундамент',     costWood: 50 },
+  { id: 'wall',       name: 'Стена',         costWood: 40 },
+  { id: 'doorway',    name: 'Дверь (проём)', costWood: 55 },
+  { id: 'window',     name: 'Окно',          costWood: 40 },
+  { id: 'floor',      name: 'Потолок / Пол', costWood: 40 },
+  { id: 'stairs',     name: 'Лестница',      costWood: 50 }
+];
+
+export const BUILD_TIERS = [
+  { id: 'twig',  name: 'Солома', hp: 60,   tex: 'twig',  upCost: { wood: 120 } },
+  { id: 'wood',  name: 'Дерево', hp: 250,  tex: 'wood',  upCost: { stone: 160 } },
+  { id: 'stone', name: 'Камень', hp: 550,  tex: 'stone', upCost: { metal: 180 } },
+  { id: 'metal', name: 'Металл', hp: 1100, tex: 'metal', upCost: null }
+];
+
+export const MONUMENTS = [
+  { id: 'dome',       name: 'Сфера (Dome)',  ico: '🌐', x:    0, z:  -6, r: 24, rad: 1.0, desc: 'Купол с элитным военным лутом' },
+  { id: 'gas',        name: 'Заправка Oxum', ico: '⛽', x:  -78, z: -68, r: 20, rad: 0.4, desc: 'Заправка, магазин, ящики и бочки' },
+  { id: 'market',     name: 'Супермаркет',   ico: '🛒', x:   84, z: -62, r: 20, rad: 0.4, desc: 'Заброшенный магазин с лутом и едой' },
+  { id: 'satellite',  name: 'Спутники',      ico: '📡', x:  -88, z:  68, r: 24, rad: 0.7, desc: 'Гигантские тарелки и военные ящики' },
+  { id: 'airfield',   name: 'Аэродром',      ico: '✈️', x:   82, z:  72, r: 28, rad: 0.8, desc: 'Ангар, полоса и вышка с топ-лутом' },
+  { id: 'lighthouse', name: 'Маяк',          ico: '⚓', x: -144, z:  -8, r: 16, rad: 0.2, desc: 'Береговой маяк с вращающимся лучом' }
+];
+
+export function rollCrateLoot(isMilitary = false) {
+  const slots = new Array(12).fill(null);
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const rInt = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  let idx = 0;
+  const push = (id, qty = 1) => { if (idx < 12) slots[idx++] = { id, qty }; };
+
+  if (isMilitary) {
+    push('scrap', rInt(35, 85));
+    push('metal', rInt(70, 160));
+    push('sulfur', rInt(45, 110));
+    push('ammo', rInt(18, 42));
+    push('syringe', rInt(1, 2));
+    if (Math.random() < 0.72) push(pick(['coffee_helmet', 'roadsign_jacket', 'roadsign_kilt', 'tact_gloves', 'boots', 'hazmat', 'metal_facemask', 'metal_chest']), 1);
+    if (Math.random() < 0.78) push(pick(['revolver', 'shotgun', 'smg', 'ak47', 'm4', 'bolt']), 1);
+    if (Math.random() < 0.25) push('c4raid', 1);
+  } else {
+    push('scrap', rInt(15, 40));
+    push('metal', rInt(30, 75));
+    push('cloth', rInt(15, 40));
+    push('ammo', rInt(8, 20));
+    push(pick(['food_can', 'water_bottle', 'bandage']), rInt(1, 3));
+    if (Math.random() < 0.55) push(pick(['burlap_headwrap', 'wood_helmet', 'wood_chest', 'burlap_shirt', 'burlap_pants', 'boots', 'coffee_helmet', 'hazmat']), 1);
+    if (Math.random() < 0.45) push(pick(['hatchet', 'pickaxe', 'bow', 'revolver', 'shotgun']), 1);
+  }
+  return slots;
+}
+
+// ==================== CRISP ILLUSTRATED RUST-STYLE SVG ITEM ARTWORK ====================
+const svgCache = {};
+
+const ITEM_SHAPES = {
+  wood: `
+    <g transform="translate(4,6)">
+      <ellipse cx="46" cy="18" rx="9" ry="7" fill="#d4a373" stroke="#4a2c12" stroke-width="2.2"/>
+      <path d="M12 30 L42 12 L50 24 L20 42 Z" fill="#8b5a2b" stroke="#3e220d" stroke-width="2.2" stroke-linejoin="round"/>
+      <ellipse cx="16" cy="36" rx="8" ry="6.5" fill="#e6be8a" stroke="#4a2c12" stroke-width="2.2"/>
+      <circle cx="16" cy="36" r="2.8" fill="none" stroke="#9c6b3b" stroke-width="1.4"/>
+      <path d="M18 44 L48 26 L54 36 L24 52 Z" fill="#6f4518" stroke="#3e220d" stroke-width="2.2" stroke-linejoin="round"/>
+      <ellipse cx="21" cy="48" rx="7.5" ry="6" fill="#deb887" stroke="#4a2c12" stroke-width="2.2"/>
+      <path d="M24 27 L36 20 M29 36 L44 28" stroke="#4a2c12" stroke-width="1.6" stroke-linecap="round"/>
+    </g>`,
+  stone: `
+    <g>
+      <polygon points="10,46 16,22 36,12 54,24 56,46 38,54 18,52" fill="#94a3b8" stroke="#1e293b" stroke-width="2.6" stroke-linejoin="round"/>
+      <polygon points="16,22 36,12 40,30 22,34" fill="#cbd5e1"/>
+      <polygon points="40,30 54,24 56,46 38,54" fill="#64748b"/>
+      <path d="M22 34 L38 54 M36 12 L40 30" stroke="#334155" stroke-width="2"/>
+    </g>`,
+  metal: `
+    <g>
+      <polygon points="8,42 20,24 44,24 56,42 44,52 20,52" fill="#475569" stroke="#0f172a" stroke-width="2.4" stroke-linejoin="round"/>
+      <polygon points="14,34 24,18 48,18 54,32 42,40 20,40" fill="#94a3b8" stroke="#0f172a" stroke-width="2.4" stroke-linejoin="round"/>
+      <polygon points="24,18 48,18 42,28 20,28" fill="#e2e8f0"/>
+      <path d="M22 44 L42 44" stroke="#cbd5e1" stroke-width="2" stroke-linecap="round"/>
+    </g>`,
+  sulfur: `
+    <g>
+      <polygon points="14,48 22,16 34,26 42,10 52,32 48,52 24,54" fill="#facc15" stroke="#713f12" stroke-width="2.5" stroke-linejoin="round"/>
+      <polygon points="22,16 34,26 28,48 14,48" fill="#fef08a"/>
+      <polygon points="42,10 52,32 48,52 36,44" fill="#ca8a04"/>
+      <circle cx="28" cy="28" r="2.2" fill="#fff"/>
+    </g>`,
+  cloth: `
+    <g>
+      <rect x="12" y="16" width="34" height="34" rx="5" fill="#d6c5a3" stroke="#443828" stroke-width="2.4"/>
+      <ellipse cx="46" cy="33" rx="7" ry="17" fill="#b8a178" stroke="#443828" stroke-width="2.4"/>
+      <ellipse cx="46" cy="33" rx="3" ry="8" fill="#7c6848"/>
+      <path d="M18 22 L38 22 M18 30 L38 30 M18 38 L38 38 M24 18 L24 48 M32 18 L32 48" stroke="#9e8963" stroke-width="1.3" opacity="0.7"/>
+    </g>`,
+  scrap: `
+    <g>
+      <circle cx="28" cy="34" r="14" fill="#78716c" stroke="#1c1917" stroke-width="2.6"/>
+      <circle cx="28" cy="34" r="5" fill="#1c1917"/>
+      <g stroke="#44403c" stroke-width="4.5" stroke-linecap="round">
+        <line x1="28" y1="15" x2="28" y2="21"/><line x1="28" y1="47" x2="28" y2="53"/>
+        <line x1="9" y1="34" x2="15" y2="34"/><line x1="41" y1="34" x2="47" y2="34"/>
+      </g>
+      <rect x="38" y="14" width="14" height="10" rx="2" transform="rotate(24 45 19)" fill="#b45309" stroke="#1c1917" stroke-width="2"/>
+      <rect x="34" y="42" width="18" height="7" rx="2" transform="rotate(-18 43 45)" fill="#a8a29e" stroke="#1c1917" stroke-width="2"/>
+    </g>`,
+  ammo: `
+    <g>
+      ${[14, 27, 40].map((x) => `
+        <rect x="${x}" y="26" width="10" height="26" rx="1.5" fill="#eab308" stroke="#422006" stroke-width="2"/>
+        <path d="M${x} 26 Q${x+5} 8 ${x+10} 26 Z" fill="#b45309" stroke="#422006" stroke-width="2"/>
+        <rect x="${x-1}" y="49" width="12" height="4" rx="1" fill="#ca8a04" stroke="#422006" stroke-width="1.6"/>
+      `).join('')}
+    </g>`,
+  rock: `
+    <g>
+      <path d="M14,44 C8,34 14,16 30,14 C46,12 56,24 52,40 C48,52 22,54 14,44 Z" fill="#8b949e" stroke="#1f2937" stroke-width="2.6"/>
+      <path d="M18,28 C22,19 36,16 44,24 C36,28 24,32 18,28 Z" fill="#cbd5e1"/>
+      <path d="M24,42 L38,34 L46,44" fill="none" stroke="#475569" stroke-width="2"/>
+    </g>`,
+  torch: `
+    <g>
+      <path d="M14,54 L36,28 L42,33 L20,58 Z" fill="#8b5a2b" stroke="#3b210c" stroke-width="2.2" stroke-linejoin="round"/>
+      <rect x="33" y="23" width="12" height="10" rx="2" transform="rotate(40 39 28)" fill="#d6c5a3" stroke="#3b210c" stroke-width="2"/>
+      <path d="M40,26 C36,14 45,6 50,8 C56,14 54,26 44,30 Z" fill="#f97316" stroke="#9a3412" stroke-width="2"/>
+      <path d="M43,25 C42,18 46,13 49,14 C51,18 49,24 44,26 Z" fill="#fef08a"/>
+    </g>`,
+  hatchet: `
+    <g>
+      <path d="M12,52 L42,20 L47,25 L17,57 Z" fill="#9c6631" stroke="#3b210c" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M34,14 L52,18 C55,26 52,35 44,38 L32,26 Z" fill="#cbd5e1" stroke="#1e293b" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M48,20 C51,26 49,33 44,36" fill="none" stroke="#f8fafc" stroke-width="2.5"/>
+    </g>`,
+  pickaxe: `
+    <g>
+      <path d="M12,52 L42,20 L47,25 L17,57 Z" fill="#9c6631" stroke="#3b210c" stroke-width="2.4"/>
+      <path d="M18,14 C32,8 48,16 54,34 L46,34 C41,22 31,17 20,20 Z" fill="#94a3b8" stroke="#0f172a" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M22,15 C32,12 42,17 48,27" fill="none" stroke="#e2e8f0" stroke-width="2"/>
+    </g>`,
+  plan: `
+    <g>
+      <rect x="10" y="14" width="44" height="36" rx="3" fill="#0284c7" stroke="#0c4a6e" stroke-width="2.5"/>
+      <path d="M10 26 H54 M10 38 H54 M24 14 V50 M38 14 V50" stroke="#7dd3fc" stroke-width="1.2" opacity="0.65"/>
+      <path d="M20 42 V28 L32 20 L44 28 V42 Z" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round"/>
+    </g>`,
+  hammer: `
+    <g>
+      <path d="M12,52 L38,26 L43,31 L17,57 Z" fill="#a16207" stroke="#422006" stroke-width="2.4"/>
+      <rect x="26" y="10" width="26" height="16" rx="4" transform="rotate(42 39 18)" fill="#92400e" stroke="#422006" stroke-width="2.5"/>
+      <line x1="34" y1="14" x2="46" y2="25" stroke="#d97706" stroke-width="2.2"/>
+    </g>`,
+  tc: `
+    <g>
+      <rect x="16" y="10" width="32" height="46" rx="3" fill="#8b5a2b" stroke="#3b210c" stroke-width="2.5"/>
+      <line x1="32" y1="10" x2="32" y2="56" stroke="#3b210c" stroke-width="2"/>
+      <rect x="20" y="16" width="24" height="8" rx="1.5" fill="#0284c7" stroke="#0c4a6e" stroke-width="1.6"/>
+      <circle cx="28" cy="34" r="2.2" fill="#e2e8f0"/><circle cx="36" cy="34" r="2.2" fill="#e2e8f0"/>
+    </g>`,
+  bag: `
+    <g>
+      <rect x="16" y="10" width="32" height="46" rx="9" fill="#2563eb" stroke="#1e3a8a" stroke-width="2.5"/>
+      <rect x="21" y="14" width="22" height="11" rx="4" fill="#e2e8f0" stroke="#1e3a8a" stroke-width="2"/>
+      <path d="M18 32 H46 M18 42 H46" stroke="#60a5fa" stroke-width="2"/>
+    </g>`,
+  campfire: `
+    <g>
+      <path d="M14 48 L50 38 M14 38 L50 48" stroke="#7c4a26" stroke-width="6" stroke-linecap="round"/>
+      <circle cx="16" cy="48" r="5" fill="#94a3b8" stroke="#1e293b" stroke-width="2"/>
+      <circle cx="32" cy="52" r="5.5" fill="#94a3b8" stroke="#1e293b" stroke-width="2"/>
+      <circle cx="48" cy="48" r="5" fill="#94a3b8" stroke="#1e293b" stroke-width="2"/>
+      <path d="M32 10 C42 20 44 36 32 42 C20 36 22 20 32 10 Z" fill="#f97316" stroke="#9a3412" stroke-width="2"/>
+      <path d="M32 20 C37 26 37 35 32 39 C27 35 27 26 32 20 Z" fill="#fde047"/>
+    </g>`,
+  furnace: `
+    <g>
+      <path d="M22 10 H42 L50 54 H14 Z" fill="#78716c" stroke="#1c1917" stroke-width="2.5" stroke-linejoin="round"/>
+      <rect x="20" y="8" width="24" height="6" rx="2" fill="#57534e" stroke="#1c1917" stroke-width="2"/>
+      <path d="M24 54 V39 C24 34 40 34 40 39 V54 Z" fill="#1c1917"/>
+      <path d="M27 53 C27 42 37 42 37 53 Z" fill="#f97316"/>
+      <path d="M29 53 C29 46 35 46 35 53 Z" fill="#fef08a"/>
+    </g>`,
+  crate: `
+    <g>
+      <rect x="10" y="16" width="44" height="34" rx="3" fill="#a16207" stroke="#422006" stroke-width="2.5"/>
+      <path d="M10 27 H54 M10 39 H54" stroke="#422006" stroke-width="2"/>
+      <rect x="10" y="16" width="44" height="7" fill="#78350f" stroke="#422006" stroke-width="2"/>
+      <rect x="27" y="21" width="10" height="7" rx="1.5" fill="#cbd5e1" stroke="#1e293b" stroke-width="1.8"/>
+    </g>`,
+  bow: `
+    <g>
+      <path d="M18 10 C48 16 48 48 18 54" fill="none" stroke="#92400e" stroke-width="5" stroke-linecap="round"/>
+      <line x1="18" y1="11" x2="18" y2="53" stroke="#e2e8f0" stroke-width="1.8"/>
+      <line x1="12" y1="32" x2="54" y2="32" stroke="#d97706" stroke-width="3"/>
+      <polygon points="56,32 46,27 48,32 46,37" fill="#cbd5e1" stroke="#1e293b" stroke-width="1.5"/>
+    </g>`,
+  revolver: `
+    <g>
+      <path d="M12 24 H52 V32 H34 L28 48 H18 L22 33 H12 Z" fill="#475569" stroke="#0f172a" stroke-width="2.4" stroke-linejoin="round"/>
+      <circle cx="30" cy="28" r="6" fill="#94a3b8" stroke="#0f172a" stroke-width="2"/>
+      <path d="M18 48 L22 34 L27 36 L24 49 Z" fill="#92400e" stroke="#3b210c" stroke-width="1.8"/>
+    </g>`,
+  shotgun: `
+    <g>
+      <rect x="18" y="22" width="40" height="7" rx="1.5" fill="#475569" stroke="#0f172a" stroke-width="2.2"/>
+      <rect x="30" y="29" width="18" height="6" rx="1.5" fill="#92400e" stroke="#3b210c" stroke-width="2"/>
+      <path d="M6 34 L22 25 L26 33 L10 43 Z" fill="#78350f" stroke="#3b210c" stroke-width="2.2"/>
+    </g>`,
+  smg: `
+    <g>
+      <rect x="14" y="20" width="34" height="12" rx="2" fill="#334155" stroke="#0f172a" stroke-width="2.2"/>
+      <rect x="48" y="23" width="10" height="5" fill="#64748b" stroke="#0f172a" stroke-width="2"/>
+      <rect x="32" y="32" width="7" height="18" rx="1" transform="rotate(8 35 40)" fill="#1e293b" stroke="#0f172a" stroke-width="2"/>
+      <path d="M18 32 L15 46 H22 L24 32 Z" fill="#475569" stroke="#0f172a" stroke-width="2"/>
+    </g>`,
+  ak47: `
+    <g>
+      <path d="M6 34 L18 26 V35 L8 42 Z" fill="#b45309" stroke="#3b210c" stroke-width="2"/>
+      <rect x="18" y="23" width="24" height="10" rx="1.5" fill="#334155" stroke="#0f172a" stroke-width="2.2"/>
+      <rect x="36" y="25" width="12" height="7" fill="#b45309" stroke="#3b210c" stroke-width="1.8"/>
+      <rect x="42" y="24" width="18" height="4.5" fill="#475569" stroke="#0f172a" stroke-width="1.8"/>
+      <path d="M31 33 Q35 44 41 49 L35 51 Q29 44 26 33 Z" fill="#78350f" stroke="#0f172a" stroke-width="2"/>
+      <path d="M21 33 L18 44 H24 L26 33 Z" fill="#92400e" stroke="#0f172a" stroke-width="1.8"/>
+    </g>`,
+  m4: `
+    <g>
+      <rect x="7" y="24" width="12" height="11" rx="1.5" fill="#1e293b" stroke="#0f172a" stroke-width="2"/>
+      <rect x="19" y="22" width="28" height="10" rx="1.5" fill="#475569" stroke="#0f172a" stroke-width="2.2"/>
+      <rect x="24" y="17" width="14" height="5" rx="1" fill="#0f172a"/>
+      <rect x="47" y="25" width="13" height="4.5" fill="#334155" stroke="#0f172a" stroke-width="1.8"/>
+      <rect x="31" y="32" width="7" height="16" rx="1" transform="rotate(6 34 40)" fill="#334155" stroke="#0f172a" stroke-width="2"/>
+      <path d="M22 32 L19 44 H25 L27 32 Z" fill="#1e293b" stroke="#0f172a" stroke-width="1.8"/>
+    </g>`,
+  bolt: `
+    <g>
+      <path d="M5 35 L22 27 H44 V32 L10 42 Z" fill="#8b5a2b" stroke="#3b210c" stroke-width="2.2"/>
+      <rect x="22" y="24" width="37" height="5" fill="#475569" stroke="#0f172a" stroke-width="2"/>
+      <rect x="24" y="15" width="20" height="6" rx="2" fill="#0f172a" stroke="#38bdf8" stroke-width="1.6"/>
+      <line x1="29" y1="21" x2="29" y2="24" stroke="#94a3b8" stroke-width="2.4"/>
+      <line x1="39" y1="21" x2="39" y2="24" stroke="#94a3b8" stroke-width="2.4"/>
+    </g>`,
+  c4raid: `
+    <g>
+      <rect x="12" y="18" width="40" height="30" rx="4" fill="#475569" stroke="#0f172a" stroke-width="2.4"/>
+      <rect x="22" y="18" width="20" height="30" fill="#334155" stroke="#0f172a" stroke-width="2"/>
+      <rect x="25" y="23" width="14" height="10" rx="1.5" fill="#020617" stroke="#64748b" stroke-width="1.4"/>
+      <text x="32" y="31" text-anchor="middle" fill="#ef4444" font-size="8" font-family="monospace" font-weight="bold">0:05</text>
+      <path d="M16 24 C12 12 28 10 30 18" fill="none" stroke="#ef4444" stroke-width="2.2"/>
+      <path d="M48 24 C52 12 36 10 34 18" fill="none" stroke="#22c55e" stroke-width="2.2"/>
+    </g>`,
+  // ==================== ARMOR ARTWORK ====================
+  burlap_headwrap: `
+    <g>
+      <path d="M16 44 C14 22 22 12 32 12 C42 12 50 22 48 44 L40 50 H24 Z" fill="#c9b38c" stroke="#4a3c28" stroke-width="2.5"/>
+      <rect x="21" y="26" width="22" height="9" rx="4" fill="#1e293b"/>
+      <path d="M17 20 H47 M18 39 H46" stroke="#8c7552" stroke-width="2"/>
+    </g>`,
+  wood_helmet: `
+    <g>
+      <path d="M14 44 C12 18 22 10 32 10 C42 10 52 18 50 44 L44 48 H20 Z" fill="#9c6631" stroke="#3b210c" stroke-width="2.5"/>
+      <path d="M22 12 V46 M32 10 V46 M42 12 V46" stroke="#5c3614" stroke-width="2"/>
+      <rect x="20" y="27" width="24" height="8" rx="3" fill="#1c1917"/>
+    </g>`,
+  coffee_helmet: `
+    <g>
+      <path d="M16 14 H48 V44 C48 50 40 53 32 53 C24 53 16 50 16 44 Z" fill="#64748b" stroke="#0f172a" stroke-width="2.6"/>
+      <rect x="14" y="12" width="36" height="6" rx="2" fill="#94a3b8" stroke="#0f172a" stroke-width="2"/>
+      <rect x="20" y="26" width="24" height="7" rx="2" fill="#0f172a"/>
+      <rect x="16" y="39" width="32" height="4" fill="#b45309"/>
+      <circle cx="21" cy="20" r="1.8" fill="#cbd5e1"/><circle cx="43" cy="20" r="1.8" fill="#cbd5e1"/>
+    </g>`,
+  metal_facemask: `
+    <g>
+      <path d="M15 14 L32 9 L49 14 L46 46 L32 54 L18 46 Z" fill="#475569" stroke="#0f172a" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M18 16 L32 12 L46 16 L44 26 L20 26 Z" fill="#94a3b8"/>
+      <polygon points="21,28 29,30 28,34 21,33" fill="#0f172a"/>
+      <polygon points="43,28 35,30 36,34 43,33" fill="#0f172a"/>
+      <path d="M26 43 H38" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="20" cy="20" r="1.8" fill="#f97316"/><circle cx="44" cy="20" r="1.8" fill="#f97316"/>
+    </g>`,
+  burlap_shirt: `
+    <g>
+      <path d="M18 14 L26 12 Q32 18 38 12 L46 14 L56 26 L48 33 L44 28 V52 H20 V28 L16 33 L8 26 Z" fill="#c9b38c" stroke="#4a3c28" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M32 16 V32" stroke="#6b5638" stroke-width="2"/>
+    </g>`,
+  wood_chest: `
+    <g>
+      <path d="M16 14 H48 L52 28 L46 52 H18 L12 28 Z" fill="#9c6631" stroke="#3b210c" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M15 26 H49 M16 39 H48 M32 14 V52" stroke="#4a2c12" stroke-width="2.4"/>
+      <path d="M20 12 L24 22 M44 12 L40 22" stroke="#d6c5a3" stroke-width="3"/>
+    </g>`,
+  roadsign_jacket: `
+    <g>
+      <path d="M16 14 H48 L52 28 L46 52 H18 L12 28 Z" fill="#475569" stroke="#0f172a" stroke-width="2.5" stroke-linejoin="round"/>
+      <polygon points="32,18 45,32 32,46 19,32" fill="#facc15" stroke="#1e293b" stroke-width="2.2"/>
+      <text x="32" y="36" text-anchor="middle" fill="#0f172a" font-size="14" font-weight="900">!</text>
+      <path d="M20 12 V20 M44 12 V20" stroke="#92400e" stroke-width="4"/>
+    </g>`,
+  metal_chest: `
+    <g>
+      <path d="M13 15 L24 11 H40 L51 15 L54 27 L46 31 L45 53 H19 L18 31 L10 27 Z" fill="#64748b" stroke="#0f172a" stroke-width="2.6" stroke-linejoin="round"/>
+      <polygon points="22,19 42,19 40,36 32,41 24,36" fill="#94a3b8" stroke="#1e293b" stroke-width="2"/>
+      <rect x="22" y="42" width="20" height="7" rx="1.5" fill="#334155"/>
+      <circle cx="17" cy="21" r="2" fill="#e2e8f0"/><circle cx="47" cy="21" r="2" fill="#e2e8f0"/>
+    </g>`,
+  burlap_pants: `
+    <g>
+      <path d="M18 12 H46 L48 54 H36 L32 30 L28 54 H16 Z" fill="#b8a178" stroke="#4a3c28" stroke-width="2.5" stroke-linejoin="round"/>
+      <rect x="18" y="12" width="28" height="6" fill="#7c6848" stroke="#4a3c28" stroke-width="2"/>
+    </g>`,
+  roadsign_kilt: `
+    <g>
+      <rect x="14" y="12" width="36" height="8" rx="2" fill="#78350f" stroke="#1e293b" stroke-width="2.2"/>
+      <rect x="14" y="20" width="11" height="28" rx="2" fill="#dc2626" stroke="#0f172a" stroke-width="2.2"/>
+      <rect x="26.5" y="20" width="11" height="30" rx="2" fill="#facc15" stroke="#0f172a" stroke-width="2.2"/>
+      <rect x="39" y="20" width="11" height="28" rx="2" fill="#64748b" stroke="#0f172a" stroke-width="2.2"/>
+    </g>`,
+  boots: `
+    <g>
+      <path d="M12 16 H26 V40 H36 V49 H12 Z" fill="#78350f" stroke="#291407" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M32 22 H46 V42 H54 V51 H32 Z" fill="#92400e" stroke="#291407" stroke-width="2.4" stroke-linejoin="round"/>
+      <rect x="12" y="46" width="24" height="4" fill="#1c1917"/>
+      <rect x="32" y="48" width="22" height="4" fill="#1c1917"/>
+    </g>`,
+  tact_gloves: `
+    <g>
+      <path d="M16 48 V24 C16 20 21 20 21 24 V30 V16 C21 12 27 12 27 16 V28 V14 C27 10 33 10 33 14 V28 V17 C33 13 39 13 39 17 V30 L44 26 C48 24 51 28 47 33 L40 48 Z" fill="#334155" stroke="#0f172a" stroke-width="2.4" stroke-linejoin="round"/>
+      <rect x="18" y="34" width="21" height="6" rx="2" fill="#64748b"/>
+    </g>`,
+  hazmat: `
+    <g>
+      <circle cx="32" cy="18" r="10" fill="#eab308" stroke="#422006" stroke-width="2.4"/>
+      <rect x="25" y="13" width="14" height="8" rx="3" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5"/>
+      <path d="M18 28 H46 L52 40 L45 43 L42 35 V55 H34 V43 H30 V55 H22 V35 L19 43 L12 40 Z" fill="#facc15" stroke="#422006" stroke-width="2.4" stroke-linejoin="round"/>
+      <rect x="26" y="31" width="12" height="6" rx="1" fill="#0f172a"/>
+    </g>`,
+  // ==================== MEDS & FOOD ====================
+  bandage: `
+    <g>
+      <rect x="12" y="20" width="40" height="24" rx="11" transform="rotate(-24 32 32)" fill="#f8fafc" stroke="#475569" stroke-width="2.4"/>
+      <rect x="25" y="22" width="14" height="20" rx="2" transform="rotate(-24 32 32)" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/>
+      <path d="M32 26 V38 M26 32 H38" stroke="#ef4444" stroke-width="3.2" stroke-linecap="round"/>
+    </g>`,
+  syringe: `
+    <g>
+      <path d="M12 52 L24 40" stroke="#cbd5e1" stroke-width="3" stroke-linecap="round"/>
+      <rect x="20" y="24" width="24" height="12" rx="2" transform="rotate(-45 32 30)" fill="#e2e8f0" stroke="#0f172a" stroke-width="2.2"/>
+      <rect x="22" y="28" width="14" height="8" transform="rotate(-45 29 32)" fill="#ef4444"/>
+      <line x1="40" y1="22" x2="50" y2="12" stroke="#64748b" stroke-width="4" stroke-linecap="round"/>
+      <line x1="46" y1="8" x2="54" y2="16" stroke="#334155" stroke-width="3.5" stroke-linecap="round"/>
+    </g>`,
+  food_can: `
+    <g>
+      <rect x="16" y="16" width="32" height="36" rx="4" fill="#dc2626" stroke="#450a0a" stroke-width="2.4"/>
+      <ellipse cx="32" cy="16" rx="16" ry="5" fill="#cbd5e1" stroke="#1e293b" stroke-width="2.2"/>
+      <rect x="16" y="26" width="32" height="14" fill="#fef3c7"/>
+      <text x="32" y="36" text-anchor="middle" fill="#991b1b" font-size="9" font-weight="900">MEAT</text>
+    </g>`,
+  water_bottle: `
+    <g>
+      <rect x="26" y="8" width="12" height="7" rx="2" fill="#0284c7" stroke="#0c4a6e" stroke-width="2"/>
+      <path d="M24 15 H40 L45 25 V52 C45 55 42 56 32 56 C22 56 19 55 19 52 V25 Z" fill="#38bdf8" stroke="#0c4a6e" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M21 31 H43 V47 H21 Z" fill="#0ea5e9" opacity="0.65"/>
+      <path d="M24 26 V48" stroke="#e0f2fe" stroke-width="2.5" stroke-linecap="round" opacity="0.7"/>
+    </g>`
+};
+
+export function getItemSvg(id) {
+  if (svgCache[id]) return svgCache[id];
+  const body = ITEM_SHAPES[id] || `<rect x="14" y="14" width="36" height="36" rx="8" fill="#64748b" stroke="#0f172a" stroke-width="2.5"/>`;
+  const svg = `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" class="item-svg">${body}</svg>`;
+  svgCache[id] = svg;
+  return svg;
+}
+
+export function getArmorSlotPlaceholderSvg(slotKey) {
+  const shapes = {
+    head:  `<path d="M18 46 C16 20 24 12 32 12 C40 12 48 20 46 46 Z" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="4 3"/>`,
+    chest: `<path d="M18 14 H46 L52 28 L45 50 H19 L12 28 Z" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="4 3"/>`,
+    legs:  `<path d="M18 14 H46 L48 52 H36 L32 30 L28 52 H16 Z" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="4 3"/>`,
+    feet:  `<path d="M14 20 H28 V42 H44 V50 H14 Z" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="4 3"/>`,
+    hands: `<rect x="18" y="16" width="28" height="32" rx="7" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="4 3"/>`,
+    suit:  `<circle cx="32" cy="18" r="8" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M18 30 H46 L44 54 H20 Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-dasharray="4 3"/>`
+  };
+  return `<svg viewBox="0 0 64 64" class="slot-ph-svg">${shapes[slotKey] || shapes.chest}</svg>`;
+}

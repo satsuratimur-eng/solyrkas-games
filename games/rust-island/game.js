@@ -1,0 +1,2804 @@
+// Rust Island 3D — Main Engine: Unified Rust Inventory (Tab), Visual Craft, Loot Containers (E), 3D Character & Armor, 15-Player Online Server (0 Bots)
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import {
+  SURVIVOR_SKINS, ARMOR_SLOT_DEFS, ITEMS, CRAFT_TABS, CRAFT_LIST,
+  BUILD_PIECES, BUILD_TIERS, MONUMENTS, rollCrateLoot,
+  getItemSvg, getArmorSlotPlaceholderSvg
+} from './items.js';
+import {
+  ISLAND_SIZE, WATER_Y, getTerrainHeight,
+  createTextureLibrary, createSkyEnvironment, buildIslandWorld,
+  buildArmorAttachments, buildFirstPersonItemMesh, createCharPreview3D
+} from './graphics.js';
+
+(function () {
+  // ==================== CONSTANTS & SINGLE GLOBAL SERVER (MAX 15 REAL PLAYERS, ZERO BOTS!) ====================
+  const SAVE_KEY = 'solyrkas_rust3d_save_v2';
+  const SERVER_TOPIC = 'solyrkas_rust_global_srv_v1';
+  const MAX_PLAYERS = 15;
+  const MQTT_BROKERS = [
+    'wss://broker.emqx.io:8084/mqtt',
+    'wss://broker.hivemq.com:8884/mqtt'
+  ];
+  const GRID_STEP = 3.2;
+
+  const IS_TOUCH_HW = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  const IS_MOBILE_HW = IS_TOUCH_HW && Math.min(window.screen.width || window.innerWidth, window.screen.height || window.innerHeight) < 960;
+  const GFX_PRESETS = {
+    high:   { id: 'high',   name: 'Высокая', dpr: 2.0,  shadow: 2048, far: 380 },
+    medium: { id: 'medium', name: 'Средняя', dpr: 1.35, shadow: 1024, far: 300 },
+    low:    { id: 'low',    name: 'Низкая',  dpr: 1.0,  shadow: 512,  far: 240 }
+  };
+
+  // ==================== AUDIO ENGINE ====================
+  const SOUND_URLS = {
+    ak47: '../strike-force/sounds/ak47.wav',
+    m4a1s: '../strike-force/sounds/m4a1s.wav',
+    nova: '../strike-force/sounds/nova.wav',
+    deagle: '../strike-force/sounds/deagle.wav',
+    awp: '../strike-force/sounds/awp.wav',
+    mp9: '../strike-force/sounds/mp9.wav',
+    hit: '../strike-force/sounds/hit.wav',
+    headshot: '../strike-force/sounds/headshot.wav',
+    death: '../strike-force/sounds/death.wav',
+    step1: '../strike-force/sounds/step1.wav',
+    step2: '../strike-force/sounds/step2.wav',
+    explode: '../strike-force/sounds/explode.wav',
+    clipin: '../strike-force/sounds/clipin.wav',
+    boltpull: '../strike-force/sounds/boltpull.wav'
+  };
+
+  class RustAudio {
+    constructor() { this.ctx = null; this.master = null; this.bufs = {}; this.on = true; this.stepT = false; }
+    init() {
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        this.ctx = new AC();
+        this.master = this.ctx.createGain();
+        this.master.gain.value = 0.65;
+        this.master.connect(this.ctx.destination);
+        Object.entries(SOUND_URLS).forEach(([k, u]) => {
+          fetch(u).then((r) => r.arrayBuffer()).then((ab) => this.ctx.decodeAudioData(ab)).then((b) => { this.bufs[k] = b; }).catch(() => {});
+        });
+      }
+      if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+    }
+    play(key, vol = 0.75, rate = 1.0) {
+      if (!this.on || !this.ctx || !this.bufs[key]) return;
+      try {
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.bufs[key]; src.playbackRate.value = rate;
+        const g = this.ctx.createGain(); g.gain.value = vol;
+        src.connect(g); g.connect(this.master); src.start();
+      } catch (e) {}
+    }
+    tone(f0, f1, dur, type = 'triangle', vol = 0.14, delay = 0) {
+      if (!this.on || !this.ctx) return;
+      try {
+        const now = this.ctx.currentTime + delay;
+        const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+        o.type = type; o.frequency.setValueAtTime(f0, now);
+        o.frequency.exponentialRampToValueAtTime(Math.max(30, f1), now + dur);
+        g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        o.connect(g); g.connect(this.master); o.start(now); o.stop(now + dur + 0.02);
+      } catch (e) {}
+    }
+    shoot(key, dist = 0) {
+      const att = dist <= 1 ? 1.0 : Math.max(0.06, 1 / (1 + dist * 0.045));
+      if (key && this.bufs[key]) this.play(key, 0.85 * att, 0.96 + Math.random() * 0.08);
+      else this.tone(280, 95, 0.14, 'sawtooth', 0.18 * att);
+    }
+    chopWood()   { this.tone(185, 78, 0.09, 'square', 0.18); this.tone(310, 120, 0.07, 'triangle', 0.12, 0.02); }
+    mineRock()   { this.tone(1150, 520, 0.11, 'triangle', 0.16); this.tone(1680, 920, 0.08, 'sine', 0.10, 0.02); }
+    smashBarrel(){ this.tone(360, 90, 0.14, 'sawtooth', 0.18); this.tone(620, 210, 0.10, 'triangle', 0.12, 0.03); }
+    buildPlace() { this.tone(240, 380, 0.09, 'triangle', 0.16); this.tone(420, 560, 0.10, 'sine', 0.12, 0.06); }
+    upgrade()    { this.tone(380, 680, 0.12, 'triangle', 0.16); this.tone(680, 960, 0.14, 'sine', 0.14, 0.08); }
+    craft()      { this.tone(440, 660, 0.12, 'triangle', 0.14); this.tone(660, 880, 0.15, 'sine', 0.12, 0.09); }
+    loot()       { this.tone(520, 780, 0.10, 'sine', 0.13); this.tone(780, 1040, 0.12, 'triangle', 0.12, 0.07); }
+    equip()      { this.tone(320, 520, 0.08, 'triangle', 0.13); }
+    door()       { this.tone(160, 110, 0.16, 'sawtooth', 0.12); }
+    bow()        { this.tone(220, 480, 0.12, 'triangle', 0.16); }
+    geiger()     { this.tone(1800, 1200, 0.015, 'square', 0.07); }
+    step()       { this.stepT = !this.stepT; this.play(this.stepT ? 'step1' : 'step2', 0.28, 0.92 + Math.random() * 0.16); }
+  }
+  const sfx = new RustAudio();
+
+  // ==================== THREE.JS CRISP PBR RENDERER, PMREM ENV & FOLLOWING SHADOWS ====================
+  let save = {
+    name: 'Survivor_' + Math.floor(100 + Math.random() * 899),
+    skin: 't_phoenix',
+    gfx: IS_MOBILE_HW ? 'medium' : 'high',
+    touch: 'auto'
+  };
+  try { const p = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'); save = Object.assign(save, p); } catch (e) {}
+  function persistSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
+  let activeGfx = GFX_PRESETS[save.gfx] || (IS_MOBILE_HW ? GFX_PRESETS.medium : GFX_PRESETS.high);
+  function isTouchOn() { return save.touch === 'on' || (save.touch !== 'off' && IS_TOUCH_HW); }
+
+  const viewport = document.getElementById('viewport');
+  const renderer = new THREE.WebGLRenderer({ antialias: !IS_MOBILE_HW, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, activeGfx.dpr));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = IS_MOBILE_HW ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  viewport.appendChild(renderer.domElement);
+
+  const texLib = createTextureLibrary(renderer);
+  const { getTex, getNorm } = texLib;
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x74aee6);
+  scene.environment = createSkyEnvironment(renderer);
+  // Crisp distant atmospheric haze — NO blurry foreground fog!
+  scene.fog = new THREE.FogExp2(0x9bc4e6, 0.00145);
+
+  const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.05, activeGfx.far);
+  scene.add(camera);
+
+  // Tight Crisp Following Shadow Frustum (5x sharper shadows around the player!)
+  const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x4b6236, 0.72);
+  const sunLight = new THREE.DirectionalLight(0xfff5dc, 1.85);
+  sunLight.position.set(110, 145, 75);
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.set(activeGfx.shadow, activeGfx.shadow);
+  sunLight.shadow.camera.near = 10;
+  sunLight.shadow.camera.far = 260;
+  const SHADOW_SPAN = 54;
+  sunLight.shadow.camera.left = -SHADOW_SPAN;
+  sunLight.shadow.camera.right = SHADOW_SPAN;
+  sunLight.shadow.camera.top = SHADOW_SPAN;
+  sunLight.shadow.camera.bottom = -SHADOW_SPAN;
+  sunLight.shadow.bias = -0.00035;
+  sunLight.shadow.normalBias = 0.03;
+  const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.42);
+  fillLight.position.set(-90, 60, -80);
+  scene.add(hemiLight, sunLight, sunLight.target, fillLight);
+
+  const torchLight = new THREE.PointLight(0xff8c2b, 0, 16);
+  torchLight.position.set(0.2, -0.1, -0.6);
+  camera.add(torchLight);
+
+  const sunDisc = new THREE.Mesh(
+    new THREE.SphereGeometry(12, 16, 12),
+    new THREE.MeshBasicMaterial({ color: 0xfff8c4, fog: false })
+  );
+  scene.add(sunDisc);
+
+  const worldGroup = new THREE.Group(); scene.add(worldGroup);
+  const nodesGroup = new THREE.Group(); scene.add(nodesGroup);
+  const buildsGroup = new THREE.Group(); scene.add(buildsGroup);
+  const playersGroup = new THREE.Group(); scene.add(playersGroup);
+  const fxGroup = new THREE.Group(); scene.add(fxGroup);
+
+  const worldColliders = [];
+  const resourceNodes = [];
+  const lootBags = {};
+
+  const { oceanMesh, waterNorm, lighthouseBeam } = buildIslandWorld({
+    worldGroup, nodesGroup, worldColliders, resourceNodes, texLib, rollCrateLoot
+  });
+
+  // Live 3D Character Preview for Tab Inventory!
+  const charPreview3D = createCharPreview3D(texLib);
+
+  // ==================== READY-MADE 3D .GLB MODELS LOADER ====================
+  const gltfLoader = new GLTFLoader();
+  const loadedModels = {};
+  const MODEL_URLS = {
+    t_phoenix: '../strike-force/models/t_phoenix.glb',
+    ct_urban:  '../strike-force/models/ct_urban.glb',
+    ct_gsg9:   '../strike-force/models/ct_gsg9.glb',
+    ct_sas:    '../strike-force/models/ct_sas.glb',
+    v_ak47:    '../strike-force/models/cs_ak47.glb',
+    v_m4a1:    '../strike-force/models/cs_m4a1.glb',
+    v_nova:    '../strike-force/models/cs_nova.glb',
+    v_deagle:  '../strike-force/models/cs_deagle.glb',
+    v_mp9:     '../strike-force/models/cs_mp9.glb',
+    v_awp:     '../strike-force/models/cs_awp.glb',
+    w_ak47:    '../strike-force/models/w_ak47.glb',
+    w_m4a1:    '../strike-force/models/w_m4a1.glb',
+    w_nova:    '../strike-force/models/w_nova.glb',
+    w_deagle:  '../strike-force/models/w_deagle.glb',
+    w_mp9:     '../strike-force/models/w_mp9.glb',
+    w_awp:     '../strike-force/models/w_awp.glb'
+  };
+  const loadingSet = new Set();
+  function ensureModel(key, onDone) {
+    if (!key || !MODEL_URLS[key]) return;
+    if (loadedModels[key]) { if (onDone) onDone(loadedModels[key]); return; }
+    if (loadingSet.has(key)) return;
+    loadingSet.add(key);
+    gltfLoader.load(MODEL_URLS[key], (gltf) => {
+      loadedModels[key] = gltf;
+      if (onDone) onDone(gltf);
+      if (key === getCurItem()?.glb) rebuildViewmodel();
+      if (key === save.skin) {
+        rebuildLocalCharacter();
+        charPreview3D.rebuild(save.skin, state.armorSlots, loadedModels);
+      }
+      Object.values(remotePlayers).forEach((rp) => {
+        if (!rp.hasRealModel && rp.skin === key) upgradeRemoteMesh(rp);
+      });
+    }, undefined, () => {});
+  }
+  SURVIVOR_SKINS.forEach((s) => ensureModel(s.id));
+
+  // ==================== UNIFIED SLOT-BASED PLAYER & WORLD STATE ====================
+  const myId = 'rust_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+  const state = {
+    phase: 'menu',
+    modalOpen: true,
+    invOpen: false,
+    mapOpen: false,
+    chatOpen: false,
+    pointerLocked: false,
+    thirdPerson: false,
+    hp: 100, hunger: 100, water: 100, rad: 0,
+    pos: new THREE.Vector3(0, 6, 152),
+    vel: new THREE.Vector3(),
+    yaw: 0, pitch: 0,
+    onGround: false,
+    aiming: false,
+    swingT: 0,
+    fireCd: 0,
+    stepAcc: 0,
+    geigerAcc: 0,
+    smeltAcc: 0,
+    // REAL RUST SLOT INVENTORY: 24 Main + 6 Hotbar + 6 Armor Slots!
+    inv: new Array(24).fill(null),
+    hotbar: new Array(6).fill(null),
+    armorSlots: { head: null, chest: null, legs: null, feet: null, hands: null, suit: null },
+    curSlot: 0,
+    buildIdx: 0,
+    buildRot: 0,
+    teamId: null,
+    pendingInvite: null,
+    // Inventory UI state
+    craftCat: 'all',
+    selectedRef: null,   // { area: 'inv'|'hotbar'|'armor'|'container', idx }
+    activeContainer: null // { type: 'node'|'piece'|'bag', obj, title, slots }
+  };
+
+  function resetStarterInventory() {
+    state.inv = new Array(24).fill(null);
+    state.hotbar = [
+      { id: 'rock', qty: 1 },
+      { id: 'torch', qty: 1 },
+      { id: 'plan', qty: 1 },
+      { id: 'hammer', qty: 1 },
+      { id: 'bandage', qty: 2 },
+      null
+    ];
+    state.inv[0] = { id: 'wood', qty: 180 };
+    state.inv[1] = { id: 'stone', qty: 60 };
+    state.inv[2] = { id: 'cloth', qty: 40 };
+    state.inv[3] = { id: 'food_can', qty: 2 };
+    state.inv[4] = { id: 'water_bottle', qty: 2 };
+    state.armorSlots = { head: null, chest: null, legs: null, feet: null, hands: null, suit: null };
+    state.curSlot = 0;
+  }
+  resetStarterInventory();
+
+  const worldPieces = {};
+  const remotePlayers = {};
+  const serverPresence = {};
+  const teams = {};
+  const activeFx = [];
+
+  // ==================== INVENTORY HELPERS ====================
+  function getCurSlotObj() { return state.hotbar[state.curSlot] || null; }
+  function getCurItem() { const s = getCurSlotObj(); return s ? ITEMS[s.id] : null; }
+
+  function countItem(id) {
+    let total = 0;
+    for (const s of state.inv) if (s && s.id === id) total += s.qty;
+    for (const s of state.hotbar) if (s && s.id === id) total += s.qty;
+    return total;
+  }
+
+  function addItemToList(list, id, qty) {
+    const it = ITEMS[id];
+    if (!it || qty <= 0) return 0;
+    const maxS = it.stack || 1;
+    let rem = qty;
+    if (maxS > 1) {
+      for (let i = 0; i < list.length && rem > 0; i++) {
+        if (list[i] && list[i].id === id && list[i].qty < maxS) {
+          const take = Math.min(rem, maxS - list[i].qty);
+          list[i].qty += take; rem -= take;
+        }
+      }
+    }
+    for (let i = 0; i < list.length && rem > 0; i++) {
+      if (!list[i]) {
+        const put = Math.min(rem, maxS);
+        list[i] = { id, qty: put };
+        rem -= put;
+      }
+    }
+    return rem;
+  }
+
+  function addItem(id, qty = 1, preferHotbar = false) {
+    let rem = qty;
+    if (preferHotbar) {
+      rem = addItemToList(state.hotbar, id, rem);
+      rem = addItemToList(state.inv, id, rem);
+    } else {
+      rem = addItemToList(state.inv, id, rem);
+      rem = addItemToList(state.hotbar, id, rem);
+    }
+    return rem;
+  }
+
+  function consumeItem(id, qty) {
+    let rem = qty;
+    const drain = (list) => {
+      for (let i = 0; i < list.length && rem > 0; i++) {
+        if (list[i] && list[i].id === id) {
+          const take = Math.min(rem, list[i].qty);
+          list[i].qty -= take; rem -= take;
+          if (list[i].qty <= 0) list[i] = null;
+        }
+      }
+    };
+    drain(state.inv);
+    drain(state.hotbar);
+    return rem === 0;
+  }
+
+  function getArmorStats() {
+    let bullet = 0, melee = 0, rad = 0;
+    if (state.armorSlots.suit && ITEMS[state.armorSlots.suit.id]?.prot) {
+      const p = ITEMS[state.armorSlots.suit.id].prot;
+      bullet += p.bullet; melee += p.melee; rad += p.rad;
+    }
+    for (const k of ['head', 'chest', 'legs', 'feet', 'hands']) {
+      const s = state.armorSlots[k];
+      if (s && ITEMS[s.id]?.prot) {
+        const p = ITEMS[s.id].prot;
+        bullet += p.bullet; melee += p.melee; rad += p.rad;
+      }
+    }
+    return {
+      bullet: Math.min(85, bullet),
+      melee:  Math.min(85, melee),
+      rad:    Math.min(100, rad)
+    };
+  }
+
+  function getArmorNetSummary() {
+    const out = {};
+    for (const d of ARMOR_SLOT_DEFS) {
+      if (state.armorSlots[d.key]) out[d.key] = state.armorSlots[d.key].id;
+    }
+    return out;
+  }
+
+  function addToast(text, cls = '', itemId = null) {
+    const feed = document.getElementById('toast-feed');
+    const el = document.createElement('div');
+    el.className = 'toast-line ' + cls;
+    el.innerHTML = (itemId ? `<span class="toast-ico">${getItemSvg(itemId)}</span>` : '') + `<span>${escapeHtml(text)}</span>`;
+    feed.prepend(el);
+    while (feed.children.length > 6) feed.lastChild.remove();
+    setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 220); }, 3400);
+  }
+
+  // ==================== LOCAL 3D CHARACTER (3RD PERSON + VISIBLE ARMOR) & 1ST PERSON ARMS ====================
+  const vmRoot = new THREE.Group();
+  camera.add(vmRoot);
+  let vmObj = null;
+
+  const localCharGroup = new THREE.Group();
+  scene.add(localCharGroup);
+  let localCharMixer = null, localCharActions = null, localCharAnim = 'idle';
+
+  function rebuildLocalCharacter() {
+    while (localCharGroup.children.length) localCharGroup.remove(localCharGroup.children[0]);
+    localCharMixer = null; localCharActions = null; localCharAnim = 'idle';
+
+    if (loadedModels[save.skin]) {
+      const gltf = loadedModels[save.skin];
+      const model = SkeletonUtils.clone(gltf.scene);
+      model.rotation.y = Math.PI;
+      model.scale.setScalar(0.95);
+      model.traverse((ch) => { if (ch.isMesh) { ch.castShadow = true; ch.receiveShadow = true; ch.frustumCulled = false; } });
+      localCharGroup.add(model);
+      const clips = gltf.animations || [];
+      const findC = (ns) => {
+        for (const n of ns) { const f = clips.find((c) => c.name.toLowerCase().includes(n)); if (f) return f; }
+        return clips[0] || null;
+      };
+      const idleC = findC(['idle_lower', 'idle']);
+      const runC  = findC(['a_runn', 'run', 'walk']);
+      localCharMixer = new THREE.AnimationMixer(model);
+      localCharActions = {
+        idle: idleC ? localCharMixer.clipAction(idleC) : null,
+        run:  runC  ? localCharMixer.clipAction(runC)  : null
+      };
+      if (localCharActions.idle) localCharActions.idle.play();
+    } else {
+      ensureModel(save.skin);
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.30, 0.92, 6, 12), new THREE.MeshStandardMaterial({ color: 0x3b4856, roughness: 0.8 }));
+      body.position.y = 0.92; body.castShadow = true;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), new THREE.MeshStandardMaterial({ color: 0xdca882, roughness: 0.7 }));
+      head.position.y = 1.64; head.castShadow = true;
+      localCharGroup.add(body, head);
+    }
+
+    const armorMesh = buildArmorAttachments(state.armorSlots, texLib);
+    armorMesh.rotation.y = Math.PI;
+    localCharGroup.add(armorMesh);
+    localCharGroup.visible = state.thirdPerson && state.phase === 'playing';
+  }
+
+  function rebuildViewmodel() {
+    while (vmRoot.children.length) vmRoot.remove(vmRoot.children[0]);
+    vmObj = null;
+    const item = getCurItem();
+    if (!item) return;
+    if (item.glb && loadedModels[item.glb]) {
+      const clone = SkeletonUtils.clone(loadedModels[item.glb].scene);
+      clone.traverse((ch) => { if (ch.isMesh) { ch.frustumCulled = false; ch.castShadow = false; } });
+      const box = new THREE.Box3().setFromObject(clone);
+      const sz = new THREE.Vector3(); box.getSize(sz);
+      const maxD = Math.max(sz.x, sz.y, sz.z) || 1;
+      clone.scale.setScalar(0.85 / maxD);
+      clone.rotation.y = Math.PI;
+      clone.position.set(0.18, -0.22, -0.45);
+      vmRoot.add(clone);
+      vmObj = clone;
+    } else {
+      if (item.glb) ensureModel(item.glb);
+      vmObj = buildFirstPersonItemMesh(item.id, state.armorSlots, texLib);
+      vmRoot.add(vmObj);
+    }
+    vmRoot.visible = !state.thirdPerson;
+  }
+
+  function onArmorChanged() {
+    rebuildLocalCharacter();
+    rebuildViewmodel();
+    charPreview3D.rebuild(save.skin, state.armorSlots, loadedModels);
+    updateHUD();
+  }
+
+  // ==================== RUST 3.2m GRID BUILDING SYSTEM ====================
+  const ghostMatOk = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.42, depthWrite: false });
+  const ghostMatNo = new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.45, depthWrite: false });
+  const ghostGroup = new THREE.Group();
+  scene.add(ghostGroup);
+  let ghostSnap = null;
+
+  function makePieceGeometryGroup(kind, tierIdx = 0, isGhost = false, openDoor = false) {
+    const tier = BUILD_TIERS[tierIdx] || BUILD_TIERS[0];
+    const mat = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({
+      map: getTex(tier.tex), normalMap: getNorm(tier.tex), normalScale: new THREE.Vector2(1.15, 1.15),
+      roughness: tier.id === 'metal' ? 0.38 : 0.84,
+      metalness: tier.id === 'metal' ? 0.68 : 0.05
+    });
+    const g = new THREE.Group();
+    const S = GRID_STEP, H = 2.95, T = 0.26;
+    let doorPivot = null;
+
+    if (kind === 'foundation') {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(S, 1.5, S), mat);
+      m.position.y = -0.55; if (!isGhost) { m.castShadow = true; m.receiveShadow = true; }
+      g.add(m);
+    } else if (kind === 'wall') {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(S, H, T), mat);
+      m.position.set(0, H / 2, -S / 2 + T / 2); if (!isGhost) { m.castShadow = true; m.receiveShadow = true; }
+      g.add(m);
+    } else if (kind === 'doorway') {
+      const sL = new THREE.Mesh(new THREE.BoxGeometry(1.0, H, T), mat);
+      sL.position.set(-1.1, H / 2, -S / 2 + T / 2);
+      const sR = sL.clone(); sR.position.x = 1.1;
+      const top = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.72, T), mat);
+      top.position.set(0, H - 0.36, -S / 2 + T / 2);
+      doorPivot = new THREE.Group();
+      doorPivot.position.set(-0.6, 0, -S / 2 + T / 2);
+      const doorMat = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({
+        map: getTex(tierIdx >= 2 ? 'metal' : 'wood'), normalMap: getNorm(tierIdx >= 2 ? 'metal' : 'wood'),
+        color: tierIdx >= 2 ? 0x64748b : 0x8a5a32, roughness: 0.48, metalness: tierIdx >= 2 ? 0.65 : 0.1
+      });
+      const doorMesh = new THREE.Mesh(new THREE.BoxGeometry(1.18, 2.22, 0.12), doorMat);
+      doorMesh.position.set(0.59, 1.11, 0);
+      if (!isGhost) {
+        doorMesh.castShadow = true; doorMesh.receiveShadow = true;
+        const lock = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.22, 0.18), new THREE.MeshStandardMaterial({ color: 0x111827 }));
+        lock.position.set(1.02, 1.15, 0);
+        const led = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.20), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
+        led.position.set(1.02, 1.22, 0);
+        doorPivot.add(lock, led);
+      }
+      doorPivot.add(doorMesh);
+      doorPivot.rotation.y = openDoor ? -Math.PI * 0.48 : 0;
+      if (!isGhost) [sL, sR, top].forEach((m) => { m.castShadow = true; m.receiveShadow = true; });
+      g.add(sL, sR, top, doorPivot);
+    } else if (kind === 'window') {
+      const sL = new THREE.Mesh(new THREE.BoxGeometry(0.95, H, T), mat); sL.position.set(-1.12, H / 2, -S / 2 + T / 2);
+      const sR = sL.clone(); sR.position.x = 1.12;
+      const bot = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.12, T), mat); bot.position.set(0, 0.56, -S / 2 + T / 2);
+      const top = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.72, T), mat); top.position.set(0, H - 0.36, -S / 2 + T / 2);
+      if (!isGhost) [sL, sR, bot, top].forEach((m) => { m.castShadow = true; m.receiveShadow = true; });
+      g.add(sL, sR, bot, top);
+    } else if (kind === 'floor') {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(S, 0.24, S), mat);
+      m.position.y = H; if (!isGhost) { m.castShadow = true; m.receiveShadow = true; }
+      g.add(m);
+    } else if (kind === 'stairs') {
+      for (let i = 0; i < 8; i++) {
+        const stp = new THREE.Mesh(new THREE.BoxGeometry(S - 0.16, 0.36, S / 8 + 0.08), mat);
+        stp.position.set(0, 0.18 + i * (H / 8), S / 2 - (i + 0.5) * (S / 8));
+        if (!isGhost) { stp.castShadow = true; stp.receiveShadow = true; }
+        g.add(stp);
+      }
+    } else if (kind === 'tc') {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.85, 0.72), isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ map: getTex('wood'), normalMap: getNorm('wood'), color: 0x9c6b3b, roughness: 0.80 }));
+      m.position.y = 0.92; if (!isGhost) { m.castShadow = true; m.receiveShadow = true; }
+      const sign = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.22, 0.06), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      sign.position.set(0, 1.5, 0.37);
+      g.add(m, sign);
+    } else if (kind === 'bag') {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.18, 2.05), isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.88 }));
+      m.position.y = 0.09;
+      const pil = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.24, 0.45), isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.88 }));
+      pil.position.set(0, 0.14, -0.72);
+      g.add(m, pil);
+    } else if (kind === 'campfire') {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.14, 6, 12), isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ map: getTex('stone'), roughness: 0.88 }));
+      ring.rotation.x = Math.PI / 2; ring.position.y = 0.12;
+      const fl = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.72, 7), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
+      fl.position.y = 0.42;
+      g.add(ring, fl);
+      if (!isGhost) {
+        const pt = new THREE.PointLight(0xff7b29, 1.8, 16);
+        pt.position.y = 0.85; g.add(pt);
+        g.userData.fireLight = pt; g.userData.fireMesh = fl;
+      }
+    } else if (kind === 'furnace') {
+      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.78, 1.95, 12), isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ map: getTex('stone'), normalMap: getNorm('stone'), roughness: 0.88 }));
+      b.position.y = 0.98; if (!isGhost) { b.castShadow = true; b.receiveShadow = true; }
+      const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.42, 0.12), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
+      mouth.position.set(0, 0.48, 0.68);
+      g.add(b, mouth);
+      if (!isGhost) {
+        const pt = new THREE.PointLight(0xff6b1a, 1.4, 12); pt.position.set(0, 0.6, 0.9); g.add(pt);
+        g.userData.fireLight = pt; g.userData.fireMesh = mouth;
+      }
+    } else if (kind === 'box') {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.72, 0.85), isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ map: getTex('crate_wood'), normalMap: getNorm('crate_wood'), roughness: 0.80 }));
+      b.position.y = 0.36; if (!isGhost) { b.castShadow = true; b.receiveShadow = true; }
+      g.add(b);
+    }
+    g.userData.doorPivot = doorPivot;
+    return g;
+  }
+
+  function computePieceColliders(p) {
+    const S = GRID_STEP, H = 2.95, T = 0.30;
+    const ry = (p.rot || 0) * (Math.PI / 2);
+    const cols = [];
+    if (p.kind === 'foundation') {
+      cols.push({ minX: p.x - S / 2, maxX: p.x + S / 2, minY: p.y - 1.5, maxY: p.y + 0.22, minZ: p.z - S / 2, maxZ: p.z + S / 2, walkTop: true });
+    } else if (p.kind === 'floor') {
+      cols.push({ minX: p.x - S / 2, maxX: p.x + S / 2, minY: p.y + H - 0.12, maxY: p.y + H + 0.16, minZ: p.z - S / 2, maxZ: p.z + S / 2, walkTop: true });
+    } else if (p.kind === 'wall' || p.kind === 'window' || (p.kind === 'doorway' && !p.open)) {
+      const sin = Math.sin(ry), cos = Math.cos(ry);
+      const off = -S / 2 + T / 2;
+      const wx = p.x + off * sin, wz = p.z + off * cos;
+      const horiz = Math.abs(cos) > 0.5;
+      const hx = horiz ? S / 2 : T / 2, hz = horiz ? T / 2 : S / 2;
+      cols.push({ minX: wx - hx, maxX: wx + hx, minY: p.y, maxY: p.y + H, minZ: wz - hz, maxZ: wz + hz });
+    } else if (p.kind === 'stairs') {
+      cols.push({ minX: p.x - S / 2, maxX: p.x + S / 2, minY: p.y, maxY: p.y + H, minZ: p.z - S / 2, maxZ: p.z + S / 2, isStairs: true, rot: p.rot || 0 });
+    } else if (p.kind === 'tc' || p.kind === 'furnace' || p.kind === 'box') {
+      cols.push({ minX: p.x - 0.65, maxX: p.x + 0.65, minY: p.y, maxY: p.y + 1.4, minZ: p.z - 0.65, maxZ: p.z + 0.65 });
+    }
+    return cols;
+  }
+
+  function upsertWorldPiece(data) {
+    if (!data || !data.id) return;
+    if (worldPieces[data.id]) buildsGroup.remove(worldPieces[data.id].mesh);
+    const mesh = makePieceGeometryGroup(data.kind, data.tier || 0, false, Boolean(data.open));
+    mesh.position.set(data.x, data.y, data.z);
+    mesh.rotation.y = (data.rot || 0) * (Math.PI / 2);
+    buildsGroup.add(mesh);
+    const rec = Object.assign({}, data, { mesh, doorPivot: mesh.userData.doorPivot });
+    if (rec.kind === 'box' && !Array.isArray(rec.slots)) rec.slots = new Array(18).fill(null);
+    if ((rec.kind === 'furnace' || rec.kind === 'campfire') && !Array.isArray(rec.slots)) rec.slots = new Array(6).fill(null);
+    if (rec.kind === 'furnace' || rec.kind === 'campfire') {
+      if (rec.lit === undefined) rec.lit = true;
+      if (mesh.userData.fireLight) mesh.userData.fireLight.visible = Boolean(rec.lit);
+      if (mesh.userData.fireMesh) mesh.userData.fireMesh.visible = Boolean(rec.lit);
+    }
+    rec.colliders = computePieceColliders(rec);
+    worldPieces[data.id] = rec;
+    // Refresh open container if we are viewing this piece!
+    if (state.invOpen && state.activeContainer && state.activeContainer.type === 'piece' && state.activeContainer.obj.id === data.id) {
+      state.activeContainer.obj = rec;
+      state.activeContainer.slots = rec.slots;
+      renderInventoryUI();
+    }
+  }
+
+  function removeWorldPiece(id) {
+    const p = worldPieces[id];
+    if (!p) return;
+    buildsGroup.remove(p.mesh);
+    delete worldPieces[id];
+  }
+
+  function canAccessPiece(p) {
+    if (!p) return false;
+    if (p.ownerId === myId) return true;
+    if (state.teamId && p.teamId && p.teamId === state.teamId) return true;
+    return false;
+  }
+
+  function cleanPieceForNet(p) {
+    const out = { id: p.id, kind: p.kind, x: p.x, y: p.y, z: p.z, rot: p.rot, tier: p.tier, hp: p.hp, maxHp: p.maxHp, ownerId: p.ownerId, teamId: p.teamId, open: p.open };
+    if (p.slots) out.slots = p.slots;
+    if (p.lit !== undefined) out.lit = p.lit;
+    return out;
+  }
+
+  function updateBuildGhost() {
+    while (ghostGroup.children.length) ghostGroup.remove(ghostGroup.children[0]);
+    ghostSnap = null;
+    const item = getCurItem();
+    const buildBar = document.getElementById('build-bar');
+    if (!item || (item.id !== 'plan' && item.cat !== 'deploy') || state.phase !== 'playing') {
+      buildBar.classList.add('hidden');
+      return;
+    }
+    const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+    const dist = item.id === 'plan' ? 4.8 : 3.4;
+    const tx = state.pos.x + fwd.x * dist;
+    const tz = state.pos.z + fwd.z * dist;
+
+    let kind, gx, gy, gz, rot = state.buildRot;
+    if (item.id === 'plan') {
+      const bp = BUILD_PIECES[state.buildIdx % BUILD_PIECES.length];
+      kind = bp.id;
+      gx = Math.round(tx / GRID_STEP) * GRID_STEP;
+      gz = Math.round(tz / GRID_STEP) * GRID_STEP;
+      const under = Object.values(worldPieces).find((p) => (p.kind === 'foundation' || p.kind === 'floor') && Math.hypot(p.x - gx, p.z - gz) < 0.8);
+      gy = under ? (under.kind === 'floor' ? under.y + 2.95 : under.y + 0.22) : Math.max(WATER_Y + 0.35, getTerrainHeight(gx, gz) + 0.2);
+      buildBar.textContent = `📐 Стройка: ${bp.name} (${bp.costWood} Дерева) • ПКМ / R — сменить деталь • Q — поворот • ЛКМ — построить`;
+    } else {
+      kind = item.placeKind;
+      gx = tx; gz = tz;
+      gy = Math.max(WATER_Y + 0.2, getGroundAt(gx, gz, state.pos.y));
+      buildBar.textContent = `📦 Установка: ${item.name} • Q — поворот • ЛКМ — поставить`;
+    }
+    buildBar.classList.remove('hidden');
+
+    const blocked = MONUMENTS.some((m) => Math.hypot(gx - m.x, gz - m.z) < m.r + 3);
+    const m = makePieceGeometryGroup(kind, 0, true, false);
+    m.traverse((ch) => { if (ch.isMesh) ch.material = blocked ? ghostMatNo : ghostMatOk; });
+    m.position.set(gx, gy, gz);
+    m.rotation.y = rot * (Math.PI / 2);
+    ghostGroup.add(m);
+    ghostSnap = { kind, x: gx, y: gy, z: gz, rot, blocked };
+  }
+
+  // ==================== FULL RUST TAB INVENTORY + CRAFT WITH ARTWORK + INTERACTIVE LOOT CONTAINERS ====================
+  function getSlotAt(ref) {
+    if (!ref) return null;
+    if (ref.area === 'inv') return state.inv[ref.idx] || null;
+    if (ref.area === 'hotbar') return state.hotbar[ref.idx] || null;
+    if (ref.area === 'armor') return state.armorSlots[ref.idx] || null;
+    if (ref.area === 'container' && state.activeContainer) return state.activeContainer.slots[ref.idx] || null;
+    return null;
+  }
+
+  function setSlotAt(ref, val) {
+    if (!ref) return;
+    if (ref.area === 'inv') state.inv[ref.idx] = val;
+    else if (ref.area === 'hotbar') state.hotbar[ref.idx] = val;
+    else if (ref.area === 'armor') state.armorSlots[ref.idx] = val;
+    else if (ref.area === 'container' && state.activeContainer) state.activeContainer.slots[ref.idx] = val;
+  }
+
+  function syncActiveContainerIfNeeded() {
+    const c = state.activeContainer;
+    if (!c) return;
+    if (c.type === 'piece') {
+      pub(`build/${c.obj.id}`, cleanPieceForNet(c.obj), true);
+    } else if (c.type === 'bag') {
+      const hasAny = c.slots.some(Boolean);
+      if (!hasAny) {
+        pub(`bag/${c.obj.id}`, '', true);
+        if (lootBags[c.obj.id]) { nodesGroup.remove(lootBags[c.obj.id].mesh); delete lootBags[c.obj.id]; }
+        state.activeContainer = null;
+      } else {
+        c.obj.slots = c.slots;
+        pub(`bag/${c.obj.id}`, { id: c.obj.id, ownerName: c.obj.ownerName, x: c.obj.x, y: c.obj.y, z: c.obj.z, slots: c.slots }, true);
+      }
+    }
+  }
+
+  function moveSlotData(fromRef, toRef) {
+    if (!fromRef || !toRef) return false;
+    if (fromRef.area === toRef.area && String(fromRef.idx) === String(toRef.idx)) return false;
+    const src = getSlotAt(fromRef);
+    if (!src) return false;
+    const dst = getSlotAt(toRef);
+    const srcIt = ITEMS[src.id];
+
+    // Validate armor slot placement!
+    if (toRef.area === 'armor') {
+      if (!srcIt || srcIt.cat !== 'armor' || srcIt.slot !== toRef.idx) {
+        addToast('Этот предмет нельзя надеть в данный слот брони!', 'red');
+        return false;
+      }
+    }
+    if (fromRef.area === 'armor' && dst) {
+      const dstIt = ITEMS[dst.id];
+      if (!dstIt || dstIt.cat !== 'armor' || dstIt.slot !== fromRef.idx) {
+        addToast('Слот брони принимает только подходящую броню!', 'red');
+        return false;
+      }
+    }
+
+    // Merge identical stacks if possible!
+    if (dst && dst.id === src.id && (srcIt.stack || 1) > 1 && toRef.area !== 'armor') {
+      const space = (srcIt.stack || 1) - dst.qty;
+      if (space > 0) {
+        const take = Math.min(space, src.qty);
+        dst.qty += take;
+        src.qty -= take;
+        if (src.qty <= 0) setSlotAt(fromRef, null);
+        sfx.equip();
+        afterInvMutate(fromRef.area === 'armor' || toRef.area === 'armor');
+        return true;
+      }
+    }
+
+    // Swap!
+    setSlotAt(toRef, src);
+    setSlotAt(fromRef, dst || null);
+    sfx.equip();
+    afterInvMutate(fromRef.area === 'armor' || toRef.area === 'armor');
+    return true;
+  }
+
+  function quickTransfer(ref) {
+    const s = getSlotAt(ref);
+    if (!s) return;
+    const it = ITEMS[s.id];
+
+    // 1. From Container -> Player Inventory (or Hotbar if weapon/tool!)
+    if (ref.area === 'container') {
+      const preferHb = it.cat === 'weapon' || it.cat === 'tool' || it.cat === 'med';
+      const rem = addItem(s.id, s.qty, preferHb);
+      if (rem === 0) setSlotAt(ref, null);
+      else s.qty = rem;
+      sfx.loot();
+      addToast(`Взято: ${it.name}${s.qty > 1 ? ' ×' + (s.qty - rem) : ''}`, 'green', s.id);
+      afterInvMutate(false);
+      return;
+    }
+
+    // 2. If Container is open (Box/Furnace/Campfire/Crate): move from Player -> Container!
+    if (state.activeContainer && (ref.area === 'inv' || ref.area === 'hotbar')) {
+      const rem = addItemToList(state.activeContainer.slots, s.id, s.qty);
+      if (rem === 0) setSlotAt(ref, null);
+      else s.qty = rem;
+      sfx.equip();
+      afterInvMutate(false);
+      return;
+    }
+
+    // 3. From Armor -> Unequip back into Inventory
+    if (ref.area === 'armor') {
+      const rem = addItem(s.id, 1, false);
+      if (rem === 0) { setSlotAt(ref, null); sfx.equip(); afterInvMutate(true); }
+      else addToast('Инвентарь переполнен!', 'red');
+      return;
+    }
+
+    // 4. Armor item in Inv/Hotbar -> Equip directly into matching Armor Slot!
+    if (it.cat === 'armor' && it.slot) {
+      moveSlotData(ref, { area: 'armor', idx: it.slot });
+      return;
+    }
+
+    // 5. Otherwise toggle between Inv <-> Hotbar
+    if (ref.area === 'inv') {
+      const rem = addItemToList(state.hotbar, s.id, s.qty);
+      if (rem === 0) setSlotAt(ref, null); else s.qty = rem;
+    } else if (ref.area === 'hotbar') {
+      const rem = addItemToList(state.inv, s.id, s.qty);
+      if (rem === 0) setSlotAt(ref, null); else s.qty = rem;
+    }
+    sfx.equip();
+    afterInvMutate(false);
+  }
+
+  function useConsumableSlot(ref) {
+    const s = getSlotAt(ref);
+    if (!s) return false;
+    const it = ITEMS[s.id];
+    if (!it || !it.usable) return false;
+    if (it.usable === 'heal30') {
+      state.hp = Math.min(100, state.hp + 30);
+      addToast('Бинт: +30 HP', 'green', it.id);
+    } else if (it.usable === 'heal65') {
+      state.hp = Math.min(100, state.hp + 65); state.rad = 0;
+      addToast('Мед. шприц: +65 HP, радиация снята!', 'green', it.id);
+    } else if (it.usable === 'food') {
+      state.hunger = Math.min(100, state.hunger + 45);
+      state.hp = Math.min(100, state.hp + 10);
+      addToast('Тушёнка: +45 сытости, +10 HP', 'green', it.id);
+    } else if (it.usable === 'water') {
+      state.water = Math.min(100, state.water + 55);
+      state.rad = Math.max(0, state.rad - 15);
+      addToast('Вода: +55 жажды', 'green', it.id);
+    }
+    s.qty--;
+    if (s.qty <= 0) setSlotAt(ref, null);
+    sfx.loot();
+    afterInvMutate(false);
+    return true;
+  }
+
+  function splitSlotHalf(ref) {
+    const s = getSlotAt(ref);
+    if (!s || s.qty < 2) return;
+    const half = Math.floor(s.qty / 2);
+    const list = ref.area === 'container' && state.activeContainer ? state.activeContainer.slots : state.inv;
+    const empty = list.findIndex((x) => !x);
+    if (empty < 0) { addToast('Нет свободного слота для разделения!', 'red'); return; }
+    s.qty -= half;
+    list[empty] = { id: s.id, qty: half };
+    sfx.equip();
+    afterInvMutate(false);
+  }
+
+  function dropSlotItem(ref) {
+    const s = getSlotAt(ref);
+    if (!s) return;
+    setSlotAt(ref, null);
+    addToast(`Выброшено: ${ITEMS[s.id]?.name || s.id}`, '');
+    afterInvMutate(ref.area === 'armor');
+  }
+
+  function lootAllFromContainer() {
+    if (!state.activeContainer) return;
+    let moved = 0;
+    const slots = state.activeContainer.slots;
+    for (let i = 0; i < slots.length; i++) {
+      const s = slots[i];
+      if (!s) continue;
+      const it = ITEMS[s.id];
+      const preferHb = it.cat === 'weapon' || it.cat === 'tool';
+      const rem = addItem(s.id, s.qty, preferHb);
+      if (rem < s.qty) moved++;
+      if (rem === 0) slots[i] = null;
+      else slots[i].qty = rem;
+    }
+    if (moved > 0) { sfx.loot(); addToast(`📥 Забрано предметов: ${moved}`, 'green'); }
+    else addToast('Нет места в инвентаре или ящик пуст!', 'red');
+    afterInvMutate(false);
+  }
+
+  function afterInvMutate(armorTouched) {
+    syncActiveContainerIfNeeded();
+    if (armorTouched) onArmorChanged();
+    else { rebuildViewmodel(); updateHUD(); }
+    if (state.invOpen) renderInventoryUI();
+  }
+
+  function tryCraft(itemId) {
+    const it = ITEMS[itemId];
+    if (!it || !it.cost) return;
+    for (const [rk, rv] of Object.entries(it.cost)) {
+      if (countItem(rk) < rv) { addToast(`Не хватает: ${ITEMS[rk]?.name || rk}!`, 'red'); return; }
+    }
+    const qty = it.craftQty || 1;
+    // Check space first
+    const testSpace = state.inv.some((s) => !s || (s.id === itemId && s.qty < (it.stack || 1))) ||
+                      state.hotbar.some((s) => !s || (s.id === itemId && s.qty < (it.stack || 1)));
+    if (!testSpace) { addToast('Инвентарь переполнен!', 'red'); return; }
+
+    for (const [rk, rv] of Object.entries(it.cost)) consumeItem(rk, rv);
+    sfx.craft();
+
+    const preferHb = it.cat === 'tool' || it.cat === 'build' || it.cat === 'weapon' || it.cat === 'deploy';
+    addItem(itemId, qty, preferHb);
+    if (it.mag && it.id !== 'bow') addItem('ammo', it.mag, false);
+    addToast(`Скрафчено: ${it.name}${qty > 1 ? ' ×' + qty : ''}`, 'green', itemId);
+    rebuildViewmodel();
+    updateHUD();
+    if (state.invOpen) renderInventoryUI();
+  }
+
+  let dragSourceRef = null;
+
+  function renderSlotHtml(slotObj, area, idx, extraClass = '', phHtml = '') {
+    const isSel = state.selectedRef && state.selectedRef.area === area && String(state.selectedRef.idx) === String(idx);
+    const it = slotObj ? ITEMS[slotObj.id] : null;
+    const qtyHtml = slotObj && slotObj.qty > 1 ? `<span class="slot-qty">×${slotObj.qty}</span>` : '';
+    const title = it ? `${it.name}${slotObj.qty > 1 ? ' ×' + slotObj.qty : ''}` : '';
+    return `
+      <div class="inv-slot ${extraClass} ${isSel ? 'selected' : ''} ${slotObj ? 'filled' : ''}"
+           draggable="${slotObj ? 'true' : 'false'}"
+           data-area="${area}" data-idx="${idx}" title="${escapeHtml(title)}">
+        ${slotObj ? `<div class="slot-art">${getItemSvg(slotObj.id)}</div><div class="slot-lbl">${escapeHtml(it?.name || '')}</div>${qtyHtml}` : phHtml}
+      </div>
+    `;
+  }
+
+  function openInventoryModal(container = null) {
+    state.modalOpen = true;
+    state.invOpen = true;
+    state.mapOpen = false;
+    state.activeContainer = container;
+    if (document.pointerLockElement) document.exitPointerLock();
+    charPreview3D.rebuild(save.skin, state.armorSlots, loadedModels);
+    renderInventoryUI();
+  }
+
+  function renderInventoryUI() {
+    const prot = getArmorStats();
+    const selObj = getSlotAt(state.selectedRef);
+    const selIt = selObj ? ITEMS[selObj.id] : null;
+
+    // 1. Selected Item Action Bar
+    let inspectorHtml = `<div class="insp-empty">Нажмите на предмет, чтобы увидеть описание • Перетаскивайте мышкой (Drag & Drop) • <b>ПКМ / Shift+Клик</b> — быстрый перенос или надеть</div>`;
+    if (selObj && selIt) {
+      const isArmor = selIt.cat === 'armor';
+      const isEquipped = state.selectedRef.area === 'armor';
+      const statBadges = [];
+      if (selIt.dmg) statBadges.push(`⚔️ Урон ${selIt.dmg}`);
+      if (selIt.prot) statBadges.push(`🛡️ Пули +${selIt.prot.bullet}% • ☢️ Рад +${selIt.prot.rad}%`);
+      if (selObj.qty > 1) statBadges.push(`📦 Кол-во: ${selObj.qty}`);
+      inspectorHtml = `
+        <div class="insp-card">
+          <div class="insp-art">${getItemSvg(selObj.id)}</div>
+          <div class="insp-info">
+            <div class="insp-name">${escapeHtml(selIt.name)} <span class="insp-badges">${statBadges.join(' • ')}</span></div>
+            <div class="insp-desc">${escapeHtml(selIt.desc || '')}</div>
+          </div>
+          <div class="insp-acts">
+            ${isArmor ? `<button type="button" class="btn green sm" id="act-equip">${isEquipped ? 'Снять' : 'Надеть'}</button>` : ''}
+            ${selIt.usable ? `<button type="button" class="btn green sm" id="act-use">Использовать</button>` : ''}
+            ${state.activeContainer ? `<button type="button" class="btn sm" id="act-move">${state.selectedRef.area === 'container' ? '← В инвентарь' : 'В ящик →'}</button>` : ''}
+            ${selObj.qty > 1 ? `<button type="button" class="btn sec sm" id="act-split">½ Разделить</button>` : ''}
+            <button type="button" class="btn sec sm" id="act-drop" style="color:#fca5a5;">Выбросить</button>
+          </div>
+        </div>
+      `;
+    }
+
+    // 2. Right Panel: EITHER Loot Container OR Visual Crafting Panel!
+    let rightHtml = '';
+    if (state.activeContainer) {
+      const c = state.activeContainer;
+      const isBurner = c.type === 'piece' && (c.obj.kind === 'furnace' || c.obj.kind === 'campfire');
+      const burnerNote = c.obj.kind === 'furnace'
+        ? 'Положите <b>Дерево</b> в печь и зажгите — печь плавит <b>Металл</b> и <b>Серу</b> прямо в слоты!'
+        : 'Костёр согревает, освещает и восстанавливает HP рядом!';
+      rightHtml = `
+        <div class="rust-panel-head">
+          <span class="rp-title">${escapeHtml(c.title)}</span>
+          <div style="display:flex;gap:5px;">
+            <button type="button" class="btn green sm" id="btn-loot-all">📥 Забрать всё</button>
+            <button type="button" class="btn sec sm" id="btn-to-craft">⚒️ Крафт</button>
+          </div>
+        </div>
+        <div class="cont-hint">Перетащите предметы в свой инвентарь или нажмите <b>ПКМ / Shift+Клик</b> для быстрого переноса</div>
+        ${isBurner ? `
+          <div class="burner-bar">
+            <div style="font-size:11px;color:#fed7aa;">${burnerNote}</div>
+            <button type="button" class="btn ${c.obj.lit ? 'sec' : 'green'} sm" id="btn-toggle-fire">${c.obj.lit ? '🔥 Горит (Потушить)' : '❄️ Потушено (Зажечь)'}</button>
+          </div>
+        ` : ''}
+        <div class="container-grid">
+          ${c.slots.map((s, i) => renderSlotHtml(s, 'container', i)).join('')}
+        </div>
+      `;
+    } else {
+      const tabsHtml = CRAFT_TABS.map((t) => `<button type="button" class="ctab ${state.craftCat === t.id ? 'active' : ''}" data-cat="${t.id}">${t.name}</button>`).join('');
+      const filtered = CRAFT_LIST.filter((id) => {
+        const it = ITEMS[id];
+        if (!it || !it.cost) return false;
+        if (state.craftCat === 'all') return true;
+        if (state.craftCat === 'build') return it.cat === 'build' || it.cat === 'deploy';
+        if (state.craftCat === 'med') return it.cat === 'med' || it.cat === 'ammo';
+        return it.cat === state.craftCat;
+      });
+
+      const listHtml = filtered.map((id) => {
+        const it = ITEMS[id];
+        const can = Object.entries(it.cost).every(([k, v]) => countItem(k) >= v);
+        const costsHtml = Object.entries(it.cost).map(([k, v]) => {
+          const have = countItem(k);
+          const ok = have >= v;
+          return `<span class="cost-chip ${ok ? 'ok' : 'no'}" title="${ITEMS[k]?.name || k}">${getItemSvg(k)}<span>${have}/${v}</span></span>`;
+        }).join('');
+        return `
+          <div class="craft-row ${can ? 'can' : 'cant'}">
+            <div class="craft-art">${getItemSvg(id)}</div>
+            <div class="craft-mid">
+              <div class="craft-nm">${escapeHtml(it.name)}${it.craftQty > 1 ? ` <span class="qty-pill">×${it.craftQty}</span>` : ''}</div>
+              <div class="craft-costs">${costsHtml}</div>
+            </div>
+            <button type="button" class="btn ${can ? '' : 'sec'} sm craft-go" data-craft="${id}" ${can ? '' : 'disabled'}>Крафт</button>
+          </div>
+        `;
+      }).join('');
+
+      rightHtml = `
+        <div class="rust-panel-head">
+          <span class="rp-title">⚒️ КРАФТ ПРЕДМЕТОВ</span>
+        </div>
+        <div class="craft-tabs">${tabsHtml}</div>
+        <div class="craft-list">${listHtml}</div>
+      `;
+    }
+
+    // 3. Render 3-Column Rust Tab Layout!
+    modalBox.className = 'modal rust-inv-modal';
+    modalBox.innerHTML = `
+      <div class="rust-top-bar">
+        <div class="logo" style="font-size:20px;">🎒 ИНВЕНТАРЬ ВЫЖИВШЕГО • ${escapeHtml(save.name)}</div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button type="button" class="btn sec sm" id="btn-cam-toggle">📷 Вид: ${state.thirdPerson ? '3-е лицо (V)' : '1-е лицо (V)'}</button>
+          <button type="button" class="btn sm" id="close-inv">✕ Закрыть (Tab)</button>
+        </div>
+      </div>
+
+      <div class="rust-3col">
+        <!-- LEFT COLUMN: 3D CHARACTER + ARMOR SLOTS + PROTECTION STATS -->
+        <div class="rust-col char-col">
+          <div class="rust-panel-head"><span class="rp-title">🧍 ПЕРСОНАЖ И БРОНЯ</span><span style="font-size:10px;color:#94a3b8;">тяните для поворота</span></div>
+          <div class="char-stage" id="char-preview-host"></div>
+          <div class="prot-grid">
+            <div class="prot-pill"><span>🛡️ Пули</span><b>${prot.bullet}%</b></div>
+            <div class="prot-pill"><span>⚔️ Ближн.</span><b>${prot.melee}%</b></div>
+            <div class="prot-pill"><span>☢️ Рад.</span><b style="color:${prot.rad >= 40 ? '#4ade80' : '#fbbf24'};">${prot.rad}%</b></div>
+          </div>
+          <div class="armor-slots-grid">
+            ${ARMOR_SLOT_DEFS.map((d) => renderSlotHtml(
+              state.armorSlots[d.key], 'armor', d.key, 'armor-slot',
+              `<div class="slot-ph">${getArmorSlotPlaceholderSvg(d.key)}<span>${d.label}</span></div>`
+            )).join('')}
+          </div>
+        </div>
+
+        <!-- CENTER COLUMN: INSPECTOR + 24-SLOT MAIN INVENTORY + 6-SLOT HOTBAR -->
+        <div class="rust-col inv-col">
+          ${inspectorHtml}
+          <div class="rust-panel-head" style="margin-top:8px;"><span class="rp-title">📦 РЮКЗАК (24 СЛОТА)</span></div>
+          <div class="inv-grid-24">
+            ${state.inv.map((s, i) => renderSlotHtml(s, 'inv', i)).join('')}
+          </div>
+          <div class="rust-panel-head" style="margin-top:10px;"><span class="rp-title">⚡ ПОЯС БЫСТРОГО ДОСТУПА (1–6)</span></div>
+          <div class="inv-grid-6">
+            ${state.hotbar.map((s, i) => renderSlotHtml(s, 'hotbar', i, state.curSlot === i ? 'active-hb' : '', `<span class="hb-ph-num">${i + 1}</span>`)).join('')}
+          </div>
+        </div>
+
+        <!-- RIGHT COLUMN: CRAFTING (WITH PICTURES) OR LOOT CONTAINER -->
+        <div class="rust-col right-col">
+          ${rightHtml}
+        </div>
+      </div>
+    `;
+    overlay.classList.remove('hidden');
+
+    // Mount live 3D Character Preview Canvas!
+    const host = document.getElementById('char-preview-host');
+    if (host) host.appendChild(charPreview3D.domElement);
+
+    // Wire Close & Camera Toggle
+    document.getElementById('close-inv').onclick = () => closeModal();
+    document.getElementById('btn-cam-toggle').onclick = () => {
+      toggleThirdPerson();
+      renderInventoryUI();
+    };
+
+    // Wire Inspector Action Buttons
+    const actEq = document.getElementById('act-equip');
+    if (actEq) actEq.onclick = () => quickTransfer(state.selectedRef);
+    const actUse = document.getElementById('act-use');
+    if (actUse) actUse.onclick = () => useConsumableSlot(state.selectedRef);
+    const actMv = document.getElementById('act-move');
+    if (actMv) actMv.onclick = () => quickTransfer(state.selectedRef);
+    const actSp = document.getElementById('act-split');
+    if (actSp) actSp.onclick = () => splitSlotHalf(state.selectedRef);
+    const actDr = document.getElementById('act-drop');
+    if (actDr) actDr.onclick = () => dropSlotItem(state.selectedRef);
+
+    // Wire Container Buttons
+    const lootAllBtn = document.getElementById('btn-loot-all');
+    if (lootAllBtn) lootAllBtn.onclick = () => lootAllFromContainer();
+    const toCraftBtn = document.getElementById('btn-to-craft');
+    if (toCraftBtn) toCraftBtn.onclick = () => { closeActiveContainerCleanup(); state.activeContainer = null; renderInventoryUI(); };
+    const fireBtn = document.getElementById('btn-toggle-fire');
+    if (fireBtn && state.activeContainer?.type === 'piece') {
+      fireBtn.onclick = () => {
+        const p = state.activeContainer.obj;
+        p.lit = !p.lit;
+        if (p.mesh.userData.fireLight) p.mesh.userData.fireLight.visible = p.lit;
+        if (p.mesh.userData.fireMesh) p.mesh.userData.fireMesh.visible = p.lit;
+        pub(`build/${p.id}`, cleanPieceForNet(p), true);
+        sfx.equip();
+        renderInventoryUI();
+      };
+    }
+
+    // Wire Craft Category Tabs & Craft Buttons
+    modalBox.querySelectorAll('[data-cat]').forEach((b) => {
+      b.onclick = () => { state.craftCat = b.dataset.cat; renderInventoryUI(); };
+    });
+    modalBox.querySelectorAll('[data-craft]').forEach((b) => {
+      b.onclick = () => tryCraft(b.dataset.craft);
+    });
+
+    // Wire EVERY Inventory / Hotbar / Armor / Container Slot for Click, Shift+Click, Right-Click & Drag-and-Drop!
+    modalBox.querySelectorAll('.inv-slot').forEach((el) => {
+      const area = el.dataset.area;
+      const idx = area === 'armor' ? el.dataset.idx : Number(el.dataset.idx);
+      const ref = { area, idx };
+
+      el.addEventListener('click', (ev) => {
+        const hasItem = Boolean(getSlotAt(ref));
+        if (ev.shiftKey && hasItem) {
+          quickTransfer(ref);
+          return;
+        }
+        // Mobile-friendly tap-to-move: if a slot was already selected and user taps another empty/compatible slot, move it!
+        if (state.selectedRef && (state.selectedRef.area !== ref.area || String(state.selectedRef.idx) !== String(ref.idx))) {
+          const prevItem = getSlotAt(state.selectedRef);
+          if (prevItem && (!hasItem || ref.area === 'armor' || (ref.area === 'container' && state.selectedRef.area !== 'container'))) {
+            if (moveSlotData(state.selectedRef, ref)) {
+              state.selectedRef = ref;
+              renderInventoryUI();
+              return;
+            }
+          }
+        }
+        state.selectedRef = hasItem ? ref : null;
+        renderInventoryUI();
+      });
+
+      el.addEventListener('dblclick', () => {
+        const s = getSlotAt(ref);
+        if (!s) return;
+        const it = ITEMS[s.id];
+        if (it?.usable && ref.area !== 'container') useConsumableSlot(ref);
+        else quickTransfer(ref);
+      });
+
+      el.addEventListener('contextmenu', (ev) => {
+        ev.preventDefault();
+        const s = getSlotAt(ref);
+        if (!s) return;
+        const it = ITEMS[s.id];
+        if (state.activeContainer) quickTransfer(ref);
+        else if (it?.usable) useConsumableSlot(ref);
+        else if (it?.cat === 'armor') quickTransfer(ref);
+        else if (s.qty > 1) splitSlotHalf(ref);
+        else quickTransfer(ref);
+      });
+
+      el.addEventListener('dragstart', (ev) => {
+        if (!getSlotAt(ref)) { ev.preventDefault(); return; }
+        dragSourceRef = ref;
+        el.classList.add('dragging');
+        ev.dataTransfer.effectAllowed = 'move';
+        ev.dataTransfer.setData('text/plain', JSON.stringify(ref));
+      });
+      el.addEventListener('dragend', () => { el.classList.remove('dragging'); dragSourceRef = null; });
+      el.addEventListener('dragover', (ev) => { ev.preventDefault(); el.classList.add('drag-over'); });
+      el.addEventListener('dragleave', () => { el.classList.remove('drag-over'); });
+      el.addEventListener('drop', (ev) => {
+        ev.preventDefault();
+        el.classList.remove('drag-over');
+        if (dragSourceRef) {
+          moveSlotData(dragSourceRef, ref);
+          dragSourceRef = null;
+        }
+      });
+    });
+  }
+
+  function closeActiveContainerCleanup() {
+    const c = state.activeContainer;
+    if (!c) return;
+    if (c.type === 'node') {
+      const hasAny = c.slots.some(Boolean);
+      if (!hasAny) {
+        c.obj.alive = false;
+        c.obj.respawnT = 110;
+        if (c.obj.mesh) c.obj.mesh.visible = false;
+      }
+    }
+    syncActiveContainerIfNeeded();
+  }
+
+  function toggleThirdPerson() {
+    state.thirdPerson = !state.thirdPerson;
+    localCharGroup.visible = state.thirdPerson && state.phase === 'playing';
+    vmRoot.visible = !state.thirdPerson;
+    if (state.thirdPerson) state.aiming = false;
+    addToast(state.thirdPerson ? '📷 Вид от 3-го лица (видно персонажа и броню!)' : '📷 Вид от 1-го лица', '');
+  }
+
+  // ==================== REMOTE 3D PLAYERS (WITH VISIBLE 3D ARMOR — ZERO BOTS!) ====================
+  function makePlayerNameSprite(text, isMate) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 54;
+    const g = c.getContext('2d');
+    g.fillStyle = isMate ? 'rgba(6, 40, 18, 0.84)' : 'rgba(14, 16, 20, 0.78)';
+    g.fillRect(6, 6, 244, 42);
+    g.strokeStyle = isMate ? '#4ade80' : '#f97316'; g.lineWidth = 3; g.strokeRect(6, 6, 244, 42);
+    g.fillStyle = isMate ? '#86efac' : '#f8fafc';
+    g.font = '850 22px Inter, Segoe UI, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(text.slice(0, 16), 128, 28);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: !isMate }));
+    sp.scale.set(2.3, 0.48, 1); sp.position.y = 2.24;
+    return sp;
+  }
+
+  function attachRemoteArmor(rp) {
+    if (!rp.mesh) return;
+    if (rp.armorGroup) rp.mesh.remove(rp.armorGroup);
+    const fakeSlots = {};
+    Object.entries(rp.armor || {}).forEach(([k, id]) => { if (id) fakeSlots[k] = { id }; });
+    rp.armorGroup = buildArmorAttachments(fakeSlots, texLib);
+    rp.armorGroup.rotation.y = Math.PI;
+    rp.mesh.add(rp.armorGroup);
+  }
+
+  function createRemoteMesh(rp) {
+    const root = new THREE.Group();
+    const isMate = Boolean(state.teamId && rp.teamId && state.teamId === rp.teamId);
+    const tagPrefix = rp.teamTag ? `[${rp.teamTag}] ` : '';
+    const label = makePlayerNameSprite(tagPrefix + rp.name, isMate);
+    root.add(label);
+
+    if (loadedModels[rp.skin]) {
+      const gltf = loadedModels[rp.skin];
+      const model = SkeletonUtils.clone(gltf.scene);
+      model.rotation.y = Math.PI;
+      model.scale.setScalar(0.95);
+      model.traverse((ch) => { if (ch.isMesh) { ch.castShadow = true; ch.receiveShadow = true; ch.frustumCulled = false; } });
+      const mixer = new THREE.AnimationMixer(model);
+      const clips = gltf.animations || [];
+      const findC = (ns) => {
+        for (const n of ns) { const f = clips.find((c) => c.name.toLowerCase().includes(n)); if (f) return f; }
+        return clips[0] || null;
+      };
+      const idleC = findC(['idle_lower', 'idle']);
+      const runC  = findC(['a_runn', 'run', 'walk']);
+      const actions = {
+        idle: idleC ? mixer.clipAction(idleC) : null,
+        run:  runC  ? mixer.clipAction(runC)  : null
+      };
+      if (actions.idle) actions.idle.play();
+      root.add(model);
+      rp.hasRealModel = true;
+      rp.mixer = mixer; rp.actions = actions; rp.curAnim = 'idle';
+    } else {
+      ensureModel(rp.skin);
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.95, 6, 10), new THREE.MeshStandardMaterial({ color: isMate ? 0x16a34a : 0x7c4a26, roughness: 0.8 }));
+      body.position.y = 0.92; body.castShadow = true;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), new THREE.MeshStandardMaterial({ color: 0xe0b18c, roughness: 0.7 }));
+      head.position.y = 1.68; head.castShadow = true;
+      root.add(body, head);
+      rp.hasRealModel = false;
+    }
+    rp.label = label; rp.labelIsMate = isMate; rp.mesh = root;
+    attachRemoteArmor(rp);
+    playersGroup.add(root);
+  }
+
+  function upgradeRemoteMesh(rp) {
+    if (rp.mesh) playersGroup.remove(rp.mesh);
+    createRemoteMesh(rp);
+    if (rp.mesh) rp.mesh.position.set(rp.x, rp.y, rp.z);
+  }
+
+  function removeRemotePlayer(id) {
+    const rp = remotePlayers[id];
+    if (!rp) return;
+    if (rp.mesh) playersGroup.remove(rp.mesh);
+    delete remotePlayers[id];
+  }
+
+  function refreshAllPlayerLabels() {
+    Object.values(remotePlayers).forEach((rp) => {
+      const isMate = Boolean(state.teamId && rp.teamId && state.teamId === rp.teamId);
+      if (rp.mesh && rp.label) {
+        rp.mesh.remove(rp.label);
+        const tagPrefix = rp.teamTag ? `[${rp.teamTag}] ` : '';
+        rp.label = makePlayerNameSprite(tagPrefix + rp.name, isMate);
+        rp.mesh.add(rp.label);
+        rp.labelIsMate = isMate;
+      }
+    });
+  }
+
+  // ==================== SINGLE GLOBAL ONLINE SERVER (MQTT, MAX 15 PLAYERS, 0 BOTS) ====================
+  let mqttClient = null, brokerIdx = 0, netConnected = false, presenceInt = null, posSyncAcc = 0;
+
+  function getOnlineCount() {
+    const now = Date.now();
+    let cnt = 0;
+    Object.entries(serverPresence).forEach(([id, p]) => {
+      if (now - p.lastSeen > 12500) {
+        delete serverPresence[id];
+        if (id !== myId) removeRemotePlayer(id);
+      } else cnt++;
+    });
+    return cnt;
+  }
+
+  function pub(sub, obj, retain = false) {
+    if (!mqttClient || !mqttClient.connected) return;
+    mqttClient.publish(`${SERVER_TOPIC}/${sub}`, obj === '' ? '' : JSON.stringify(obj), { retain });
+  }
+
+  function connectGlobalServer() {
+    if (!window.mqtt) return;
+    if (mqttClient) { try { mqttClient.end(true); } catch (e) {} }
+    const url = MQTT_BROKERS[brokerIdx % MQTT_BROKERS.length];
+    mqttClient = window.mqtt.connect(url, {
+      clientId: 'rust3d_' + myId,
+      connectTimeout: 7000,
+      reconnectPeriod: 4000,
+      clean: true,
+      will: { topic: `${SERVER_TOPIC}/presence/${myId}`, payload: '', qos: 0, retain: true }
+    });
+
+    mqttClient.on('connect', () => {
+      netConnected = true;
+      ['presence/+','pos','shoot','hit','build/+','door','team/+','invite','bag/+','chat'].forEach((s) => mqttClient.subscribe(`${SERVER_TOPIC}/${s}`));
+      if (state.phase === 'menu') updateLobbyServerStatus();
+    });
+    mqttClient.on('error', () => { brokerIdx++; });
+
+    mqttClient.on('message', (topic, payload) => {
+      const raw = payload.toString('utf8');
+      const rel = topic.slice(SERVER_TOPIC.length + 1);
+      const parts = rel.split('/');
+      const ch = parts[0], subId = parts[1];
+
+      if (ch === 'presence') {
+        if (!raw) {
+          delete serverPresence[subId];
+          if (subId !== myId) removeRemotePlayer(subId);
+        } else {
+          try {
+            const msg = JSON.parse(raw);
+            if (msg && msg.id && Date.now() - (msg.ts || 0) < 15000) {
+              serverPresence[msg.id] = { id: msg.id, name: msg.name, teamId: msg.teamId || null, teamTag: msg.teamTag || '', lastSeen: Date.now() };
+            }
+          } catch (e) {}
+        }
+        if (state.phase === 'menu') updateLobbyServerStatus();
+        return;
+      }
+      if (ch === 'build') {
+        if (!raw) { removeWorldPiece(subId); return; }
+        try { upsertWorldPiece(JSON.parse(raw)); } catch (e) {}
+        return;
+      }
+      if (ch === 'team') {
+        if (!raw) { delete teams[subId]; return; }
+        try {
+          const t = JSON.parse(raw);
+          if (t && t.id) {
+            teams[t.id] = t;
+            if (state.teamId === t.id && (!t.members || !t.members[myId])) {
+              state.teamId = null; addToast('Вы были исключены из команды', 'red');
+            }
+            refreshAllPlayerLabels();
+          }
+        } catch (e) {}
+        return;
+      }
+      if (ch === 'bag') {
+        if (!raw) {
+          if (lootBags[subId]) { nodesGroup.remove(lootBags[subId].mesh); delete lootBags[subId]; }
+          return;
+        }
+        try {
+          const b = JSON.parse(raw);
+          if (b) {
+            if (!Array.isArray(b.slots)) {
+              // Convert legacy res bag into real slots!
+              b.slots = new Array(12).fill(null);
+              let bi = 0;
+              Object.entries(b.res || {}).forEach(([k, v]) => { if (v > 0 && ITEMS[k] && bi < 12) b.slots[bi++] = { id: k, qty: v }; });
+              if (b.ammo > 0 && bi < 12) b.slots[bi++] = { id: 'ammo', qty: b.ammo };
+            }
+            if (!lootBags[subId]) {
+              const m = new THREE.Mesh(
+                new THREE.BoxGeometry(0.76, 0.44, 0.58),
+                new THREE.MeshStandardMaterial({ map: getTex('crate_wood'), color: 0x8b5a2b, roughness: 0.85 })
+              );
+              m.position.set(b.x, b.y + 0.22, b.z); m.castShadow = true;
+              nodesGroup.add(m);
+              lootBags[subId] = Object.assign({}, b, { mesh: m });
+            } else {
+              lootBags[subId].slots = b.slots;
+            }
+          }
+        } catch (e) {}
+        return;
+      }
+
+      if (!raw) return;
+      let msg;
+      try { msg = JSON.parse(raw); } catch (e) { return; }
+
+      if (ch === 'pos' && msg.id && msg.id !== myId) {
+        let rp = remotePlayers[msg.id];
+        if (!rp) {
+          rp = {
+            id: msg.id, name: msg.name || 'Выживший', skin: msg.skin || 't_phoenix',
+            teamId: msg.teamId || null, teamTag: msg.teamTag || '',
+            x: msg.x, y: msg.y, z: msg.z, tx: msg.x, ty: msg.y, tz: msg.z,
+            yaw: msg.yaw || 0, tyaw: msg.yaw || 0, hp: msg.hp ?? 100, alive: msg.alive !== false,
+            weapon: msg.w || 'rock', armor: msg.ar || {}, armorKey: JSON.stringify(msg.ar || {}),
+            moving: false, lastSeen: Date.now()
+          };
+          remotePlayers[msg.id] = rp;
+          createRemoteMesh(rp);
+        }
+        const tagChanged = rp.teamId !== (msg.teamId || null) || rp.teamTag !== (msg.teamTag || '');
+        const newArKey = JSON.stringify(msg.ar || {});
+        rp.name = msg.name || rp.name;
+        rp.teamId = msg.teamId || null; rp.teamTag = msg.teamTag || '';
+        rp.tx = msg.x; rp.ty = msg.y; rp.tz = msg.z; rp.tyaw = msg.yaw || 0;
+        rp.hp = msg.hp ?? 100; rp.alive = msg.alive !== false;
+        rp.moving = Boolean(msg.mv); rp.lastSeen = Date.now();
+        if (newArKey !== rp.armorKey) {
+          rp.armor = msg.ar || {}; rp.armorKey = newArKey;
+          attachRemoteArmor(rp);
+        }
+        if (rp.mesh) rp.mesh.visible = rp.alive;
+        if (tagChanged) refreshAllPlayerLabels();
+        serverPresence[msg.id] = { id: msg.id, name: rp.name, teamId: rp.teamId, teamTag: rp.teamTag, lastSeen: Date.now() };
+      } else if (ch === 'shoot' && msg.from !== myId) {
+        spawnTracer(msg.ox, msg.oy, msg.oz, msg.ex, msg.ey, msg.ez);
+        sfx.shoot(msg.sfx, Math.hypot(msg.ox - state.pos.x, msg.oz - state.pos.z));
+      } else if (ch === 'hit' && msg.victim === myId && state.phase === 'playing') {
+        takeLocalDamage(msg.dmg, msg.killerName || 'Игрок', msg.melee ? 'melee' : 'bullet');
+      } else if (ch === 'door' && msg.id && worldPieces[msg.id]) {
+        const p = worldPieces[msg.id];
+        p.open = Boolean(msg.open);
+        if (p.doorPivot) p.doorPivot.rotation.y = p.open ? -Math.PI * 0.48 : 0;
+        p.colliders = computePieceColliders(p);
+      } else if (ch === 'invite' && msg.to === myId) {
+        state.pendingInvite = msg;
+        const b = document.getElementById('team-invite-banner');
+        document.getElementById('inv-text').textContent = `👥 ${msg.fromName} приглашает в команду [${msg.tag}] ${msg.teamName}!`;
+        b.classList.remove('hidden');
+        sfx.loot();
+      } else if (ch === 'chat' && msg.text) {
+        if (msg.teamId && msg.teamId !== state.teamId) return;
+        pushChat(msg.author || 'Игрок', msg.text, Boolean(msg.teamId));
+      }
+    });
+  }
+
+  function startPresenceHeartbeat() {
+    clearInterval(presenceInt);
+    const send = () => {
+      const myTeam = state.teamId ? teams[state.teamId] : null;
+      const payload = { id: myId, name: save.name, teamId: state.teamId, teamTag: myTeam ? myTeam.tag : '', ts: Date.now() };
+      serverPresence[myId] = Object.assign({ lastSeen: Date.now() }, payload);
+      pub(`presence/${myId}`, payload, true);
+    };
+    send();
+    presenceInt = setInterval(send, 2800);
+  }
+  window.addEventListener('beforeunload', () => { if (mqttClient && mqttClient.connected) pub(`presence/${myId}`, '', true); });
+
+  // ==================== INTERACTIVE ISLAND MAP (M / G) ====================
+  function drawIslandMapCanvas() {
+    const cvs = document.getElementById('island-map-canvas');
+    if (!cvs) return;
+    const g = cvs.getContext('2d');
+    const S = cvs.width;
+    const toX = (x) => (x / ISLAND_SIZE + 0.5) * S;
+    const toY = (z) => (z / ISLAND_SIZE + 0.5) * S;
+
+    if (!drawIslandMapCanvas.baseCvs) {
+      const bc = document.createElement('canvas'); bc.width = S; bc.height = S;
+      const bg = bc.getContext('2d');
+      const img = bg.createImageData(S, S);
+      for (let py = 0; py < S; py++) {
+        for (let px = 0; px < S; px++) {
+          const wx = (px / S - 0.5) * ISLAND_SIZE, wz = (py / S - 0.5) * ISLAND_SIZE;
+          const h = getTerrainHeight(wx, wz), d = Math.hypot(wx, wz);
+          const onRoad = (Math.abs(d - 102) < 4.5 || ((Math.abs(wx) < 3.6 || Math.abs(wz) < 3.6) && d < 104)) && h > 1.2;
+          let r, gr, b;
+          if (h <= 0.05) { r = 14; gr = 74; b = 104; }
+          else if (h < 1.35) { r = 212; gr = 188; b = 132; }
+          else if (onRoad) { r = 148; gr = 122; b = 88; }
+          else if (h > 9.2) { r = 126; gr = 124; b = 116; }
+          else if (h > 6.0) { r = 64; gr = 102; b = 46; }
+          else { r = 82; gr = 126; b = 56; }
+          const idx = (py * S + px) * 4;
+          img.data[idx] = r; img.data[idx + 1] = gr; img.data[idx + 2] = b; img.data[idx + 3] = 255;
+        }
+      }
+      bg.putImageData(img, 0, 0);
+      bg.strokeStyle = 'rgba(255,255,255,0.16)'; bg.lineWidth = 1;
+      bg.fillStyle = 'rgba(255,255,255,0.48)'; bg.font = 'bold 11px Consolas, monospace';
+      const letters = 'ABCDEFGHIJ';
+      for (let i = 0; i < 10; i++) {
+        const p = (i / 10) * S;
+        bg.beginPath(); bg.moveTo(p, 0); bg.lineTo(p, S); bg.moveTo(0, p); bg.lineTo(S, p); bg.stroke();
+        bg.fillText(letters[i], p + 5, 13); bg.fillText(String(i + 1), 4, p + 15);
+      }
+      drawIslandMapCanvas.baseCvs = bc;
+    }
+    g.drawImage(drawIslandMapCanvas.baseCvs, 0, 0);
+
+    MONUMENTS.forEach((m) => {
+      const mx = toX(m.x), my = toY(m.z);
+      g.fillStyle = 'rgba(249, 115, 22, 0.25)';
+      g.beginPath(); g.arc(mx, my, (m.r / ISLAND_SIZE) * S, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#fb923c'; g.lineWidth = 1.8; g.stroke();
+      g.font = 'bold 13px Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = '#0f172a'; g.fillText(`${m.ico} ${m.name}`, mx + 1, my + 1);
+      g.fillStyle = '#fef3c7'; g.fillText(`${m.ico} ${m.name}`, mx, my);
+    });
+
+    Object.values(worldPieces).forEach((p) => {
+      if ((p.kind === 'bag' || p.kind === 'tc') && canAccessPiece(p)) {
+        const px = toX(p.x), py = toY(p.z);
+        g.fillStyle = p.kind === 'bag' ? '#38bdf8' : '#a855f7';
+        g.beginPath(); g.arc(px, py, 6, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.stroke();
+        g.font = 'bold 10px sans-serif'; g.fillStyle = '#e0f2fe';
+        g.fillText(p.kind === 'bag' ? '🛏️ Спальник' : '🗄️ База', px, py - 11);
+      }
+    });
+
+    if (state.teamId) {
+      Object.values(remotePlayers).forEach((rp) => {
+        if (!rp.alive || rp.teamId !== state.teamId) return;
+        const px = toX(rp.x), py = toY(rp.z);
+        g.fillStyle = '#22c55e'; g.beginPath(); g.arc(px, py, 6.5, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke();
+        g.font = 'bold 11px sans-serif'; g.fillStyle = '#bbf7d0'; g.textAlign = 'center';
+        g.fillText(rp.name, px, py - 12);
+      });
+    }
+
+    const lx = toX(state.pos.x), ly = toY(state.pos.z);
+    g.save(); g.translate(lx, ly); g.rotate(-state.yaw);
+    g.fillStyle = '#facc15'; g.strokeStyle = '#0f172a'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(0, -10); g.lineTo(7, 8); g.lineTo(0, 4); g.lineTo(-7, 8); g.closePath();
+    g.fill(); g.stroke(); g.restore();
+  }
+
+  function openMapModal() {
+    state.modalOpen = true; state.mapOpen = true; state.invOpen = false;
+    if (document.pointerLockElement) document.exitPointerLock();
+    const cnt = getOnlineCount();
+    const roster = Object.values(serverPresence).map((p) => {
+      const isMe = p.id === myId;
+      const isMate = Boolean(state.teamId && p.teamId === state.teamId);
+      return `<div class="player-row"><span style="color:${isMe ? '#fde047' : (isMate ? '#4ade80' : '#f1f5f9')};font-weight:800;">${p.teamTag ? `[${escapeHtml(p.teamTag)}] ` : ''}${escapeHtml(p.name)}${isMe ? ' (Вы)' : ''}</span><span style="font-size:10px;color:#4ade80;">●</span></div>`;
+    }).join('') || '<div style="color:#9ca3af;">Только вы на сервере</div>';
+
+    showModal(`
+      <div class="m-head">
+        <div class="logo" style="font-size:22px;">🗺️ КАРТА ОСТРОВА (M)</div>
+        <button type="button" class="btn sec sm" id="close-map">✕ Закрыть (M)</button>
+      </div>
+      <div class="map-layout">
+        <canvas id="island-map-canvas" width="560" height="560"></canvas>
+        <div class="map-side">
+          <div style="font-weight:900;color:#4ade80;margin-bottom:6px;">🟢 СЕРВЕР RU #1 (${cnt} / ${MAX_PLAYERS})</div>
+          <div style="font-size:11px;color:#9ca3af;margin-bottom:8px;">0 ботов • Только реальные игроки</div>
+          <div style="max-height:220px;overflow-y:auto;margin-bottom:10px;">${roster}</div>
+          <div style="font-weight:850;color:#fde68a;margin-bottom:4px;">Легенда карты:</div>
+          <div style="font-size:11px;color:#cbd5e1;line-height:1.6;">
+            ▲ Жёлтая стрелка — Вы<br/>
+            ● Зелёная точка — Тиммейты<br/>
+            ● Голубая/Фиолет. — Спальник / База<br/>
+            🟠 Оранжевые круги — 6 РТшек с лутом
+          </div>
+        </div>
+      </div>
+    `);
+    drawIslandMapCanvas();
+    document.getElementById('close-map').onclick = () => closeModal();
+  }
+
+  // ==================== TEAMS / CLANS SYSTEM (P) ====================
+  function openTeamModal() {
+    state.modalOpen = true; state.invOpen = false; state.mapOpen = false;
+    if (document.pointerLockElement) document.exitPointerLock();
+    const myTeam = state.teamId ? teams[state.teamId] : null;
+    getOnlineCount();
+    const others = Object.values(serverPresence).filter((p) => p.id !== myId);
+
+    let bodyHtml = '';
+    if (!myTeam) {
+      bodyHtml = `
+        <div class="grid-2" style="margin-bottom:14px;">
+          <div style="background:rgba(10,13,18,0.85);border:1px solid var(--border);border-radius:11px;padding:12px;">
+            <div style="font-weight:900;color:#4ade80;margin-bottom:8px;">➕ Создать свою команду</div>
+            <input type="text" id="t-name" class="inp" maxlength="16" placeholder="Название команды..." style="margin-bottom:7px;" />
+            <input type="text" id="t-tag" class="inp" maxlength="4" placeholder="Тег (3-4 буквы, напр. WOLF)" style="margin-bottom:9px;text-transform:uppercase;" />
+            <button type="button" class="btn green" style="width:100%;" id="btn-create-team">Создать команду</button>
+          </div>
+          <div style="background:rgba(10,13,18,0.85);border:1px solid var(--border);border-radius:11px;padding:12px;">
+            <div style="font-weight:900;color:#38bdf8;margin-bottom:8px;">🔑 Войти по 4-значному коду</div>
+            <input type="text" id="t-code" class="inp" maxlength="6" placeholder="Введите код команды..." style="margin-bottom:9px;" />
+            <button type="button" class="btn" style="width:100%;" id="btn-join-team">Войти в команду</button>
+          </div>
+        </div>
+      `;
+    } else {
+      const isLeader = myTeam.leaderId === myId;
+      const memRows = Object.entries(myTeam.members || {}).map(([mid, mname]) => `
+        <div class="player-row">
+          <span style="color:#86efac;font-weight:850;">${mid === myTeam.leaderId ? '👑 ' : '🟢 '}${escapeHtml(mname)} ${mid === myId ? '(Вы)' : ''}</span>
+          ${isLeader && mid !== myId ? `<button type="button" class="btn sec sm" data-kick="${mid}">Кик</button>` : ''}
+        </div>
+      `).join('');
+      const invRows = others.filter((o) => !(myTeam.members && myTeam.members[o.id])).map((o) => `
+        <div class="player-row">
+          <span>${escapeHtml(o.name)}</span>
+          <button type="button" class="btn green sm" data-inv="${o.id}">✉ Пригласить</button>
+        </div>
+      `).join('') || `<div style="font-size:12px;color:#9ca3af;padding:6px 0;">Нет других свободных игроков. Передайте другу код: <b>${myTeam.code}</b></div>`;
+
+      bodyHtml = `
+        <div class="srv-card" style="margin-top:0;">
+          <div>
+            <div style="font-size:18px;font-weight:950;color:#4ade80;">[${escapeHtml(myTeam.tag)}] ${escapeHtml(myTeam.name)}</div>
+            <div style="font-size:12px;color:#cbd5e1;">Код приглашения: <b style="color:#fde047;font-size:15px;letter-spacing:2px;">${myTeam.code}</b> • Общие двери, шкафы, сундуки и зелёные метки на карте!</div>
+          </div>
+          <button type="button" class="btn sec sm" id="btn-leave-team" style="color:#fca5a5;">Выйти</button>
+        </div>
+        <div class="grid-2">
+          <div class="map-side"><div style="font-weight:900;color:#4ade80;margin-bottom:6px;">Состав команды</div>${memRows}</div>
+          <div class="map-side"><div style="font-weight:900;color:#38bdf8;margin-bottom:6px;">Пригласить игроков онлайн</div>${invRows}</div>
+        </div>
+      `;
+    }
+
+    showModal(`
+      <div class="m-head">
+        <div class="logo" style="font-size:22px;">👥 КОМАНДЫ / КЛАНЫ (P)</div>
+        <button type="button" class="btn sec sm" id="close-team">✕ Закрыть</button>
+      </div>
+      ${bodyHtml}
+    `);
+
+    document.getElementById('close-team').onclick = () => closeModal();
+    const crBtn = document.getElementById('btn-create-team');
+    if (crBtn) crBtn.onclick = () => {
+      const nm = (document.getElementById('t-name').value.trim() || 'Отряд ' + save.name).slice(0, 16);
+      const tg = (document.getElementById('t-tag').value.trim().toUpperCase() || 'RUST').slice(0, 4);
+      const tid = 'tm_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 4);
+      const code = String(1000 + Math.floor(Math.random() * 9000));
+      const teamObj = { id: tid, name: nm, tag: tg, code, leaderId: myId, members: { [myId]: save.name } };
+      teams[tid] = teamObj; state.teamId = tid;
+      pub(`team/${tid}`, teamObj, true);
+      addToast(`👥 Команда [${tg}] ${nm} создана! Код: ${code}`, 'green');
+      refreshAllPlayerLabels(); openTeamModal();
+    };
+    const jnBtn = document.getElementById('btn-join-team');
+    if (jnBtn) jnBtn.onclick = () => {
+      const code = document.getElementById('t-code').value.trim();
+      const found = Object.values(teams).find((t) => t.code === code);
+      if (!found) { addToast('Команда с таким кодом не найдена!', 'red'); return; }
+      joinTeamById(found.id); openTeamModal();
+    };
+    const lvBtn = document.getElementById('btn-leave-team');
+    if (lvBtn && myTeam) lvBtn.onclick = () => {
+      delete myTeam.members[myId]; state.teamId = null;
+      if (Object.keys(myTeam.members).length === 0) { delete teams[myTeam.id]; pub(`team/${myTeam.id}`, '', true); }
+      else { if (myTeam.leaderId === myId) myTeam.leaderId = Object.keys(myTeam.members)[0]; pub(`team/${myTeam.id}`, myTeam, true); }
+      refreshAllPlayerLabels(); openTeamModal();
+    };
+    modalBox.querySelectorAll('[data-kick]').forEach((b) => {
+      b.onclick = () => { if (!myTeam) return; delete myTeam.members[b.dataset.kick]; pub(`team/${myTeam.id}`, myTeam, true); openTeamModal(); };
+    });
+    modalBox.querySelectorAll('[data-inv]').forEach((b) => {
+      b.onclick = () => { if (!myTeam) return; pub('invite', { to: b.dataset.inv, teamId: myTeam.id, teamName: myTeam.name, tag: myTeam.tag, fromName: save.name }); addToast('✉ Приглашение отправлено!', 'green'); };
+    });
+  }
+
+  function joinTeamById(tid) {
+    const t = teams[tid]; if (!t) return;
+    t.members = t.members || {}; t.members[myId] = save.name;
+    state.teamId = tid; pub(`team/${tid}`, t, true);
+    addToast(`👥 Вы вступили в команду [${t.tag}] ${t.name}!`, 'green');
+    refreshAllPlayerLabels();
+  }
+  document.getElementById('inv-accept').onclick = () => {
+    document.getElementById('team-invite-banner').classList.add('hidden');
+    if (state.pendingInvite) joinTeamById(state.pendingInvite.teamId);
+    state.pendingInvite = null;
+  };
+  document.getElementById('inv-decline').onclick = () => {
+    document.getElementById('team-invite-banner').classList.add('hidden');
+    state.pendingInvite = null;
+  };
+
+  // ==================== COMBAT, HARVEST, BUILDING & CONTAINER INTERACTION ====================
+  function spawnTracer(x1, y1, z1, x2, y2, z2) {
+    const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x1, y1, z1), new THREE.Vector3(x2, y2, z2)]);
+    const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.85 }));
+    fxGroup.add(l); activeFx.push({ mesh: l, t: 0, dur: 0.08 });
+  }
+  function spawnHitSpark(x, y, z, color = 0xfbbf24) {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.14, 6, 6), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9 }));
+    m.position.set(x, y, z); fxGroup.add(m); activeFx.push({ mesh: m, t: 0, dur: 0.18 });
+  }
+
+  function getAimedPiece(maxDist = 5.5) {
+    const o = camera.position;
+    const d = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+    let best = null, bestD = maxDist;
+    Object.values(worldPieces).forEach((p) => {
+      const cx = p.x, cy = p.y + (p.kind === 'foundation' ? 0.1 : 1.3), cz = p.z;
+      const vx = cx - o.x, vy = cy - o.y, vz = cz - o.z;
+      const proj = vx * d.x + vy * d.y + vz * d.z;
+      if (proj < 0.4 || proj > bestD) return;
+      const perp = Math.hypot(vx - d.x * proj, vy - d.y * proj, vz - d.z * proj);
+      if (perp < 1.85) { bestD = proj; best = p; }
+    });
+    return best;
+  }
+
+  function performPrimaryAction() {
+    if (state.phase !== 'playing' || state.modalOpen || state.chatOpen || state.fireCd > 0) return;
+    const slotObj = getCurSlotObj();
+    const item = getCurItem();
+    if (!item) return;
+
+    // 0. Usable food / med in hotbar!
+    if (item.usable) {
+      useConsumableSlot({ area: 'hotbar', idx: state.curSlot });
+      state.fireCd = 0.55;
+      return;
+    }
+
+    // 0.5. Armor item in hotbar -> quick equip!
+    if (item.cat === 'armor') {
+      quickTransfer({ area: 'hotbar', idx: state.curSlot });
+      state.fireCd = 0.35;
+      return;
+    }
+
+    // 1. BUILDING PLAN / DEPLOYABLE
+    if (item.id === 'plan' || item.cat === 'deploy') {
+      if (!ghostSnap) return;
+      if (ghostSnap.blocked) { addToast('❌ Нельзя строить прямо внутри РТшки!', 'red'); return; }
+      if (item.id === 'plan') {
+        const bp = BUILD_PIECES[state.buildIdx % BUILD_PIECES.length];
+        if (countItem('wood') < bp.costWood) { addToast(`Нужно ${bp.costWood} Дерева!`, 'red', 'wood'); return; }
+        consumeItem('wood', bp.costWood);
+        const pid = 'b_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
+        const data = {
+          id: pid, kind: bp.id, x: +ghostSnap.x.toFixed(2), y: +ghostSnap.y.toFixed(2), z: +ghostSnap.z.toFixed(2),
+          rot: ghostSnap.rot, tier: 0, hp: BUILD_TIERS[0].hp, maxHp: BUILD_TIERS[0].hp,
+          ownerId: myId, teamId: state.teamId || null, open: false
+        };
+        upsertWorldPiece(data); pub(`build/${pid}`, data, true);
+        sfx.buildPlace(); state.fireCd = 0.25; updateHUD();
+      } else {
+        const pid = 'd_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
+        const data = {
+          id: pid, kind: item.placeKind, x: +ghostSnap.x.toFixed(2), y: +ghostSnap.y.toFixed(2), z: +ghostSnap.z.toFixed(2),
+          rot: ghostSnap.rot, tier: 1, hp: 300, maxHp: 300,
+          ownerId: myId, teamId: state.teamId || null, open: false
+        };
+        if (item.placeKind === 'box') data.slots = new Array(18).fill(null);
+        if (item.placeKind === 'furnace' || item.placeKind === 'campfire') { data.slots = new Array(6).fill(null); data.lit = true; }
+        upsertWorldPiece(data); pub(`build/${pid}`, data, true);
+        slotObj.qty--;
+        if (slotObj.qty <= 0) state.hotbar[state.curSlot] = null;
+        rebuildViewmodel(); sfx.buildPlace();
+        addToast(`Установлено: ${item.name}!`, 'green', item.id);
+        state.fireCd = 0.35; updateHUD();
+      }
+      return;
+    }
+
+    // 2. HAMMER UPGRADE & REPAIR
+    if (item.id === 'hammer') {
+      state.swingT = 1.0; state.fireCd = 0.4;
+      const target = getAimedPiece(5.5);
+      if (!target || ['tc','bag','campfire','furnace','box'].includes(target.kind)) {
+        addToast('Наведите киянку на стену/фундамент для улучшения', ''); return;
+      }
+      const curT = BUILD_TIERS[target.tier || 0];
+      if (target.hp < target.maxHp) {
+        target.hp = target.maxHp;
+        pub(`build/${target.id}`, cleanPieceForNet(target), true);
+        sfx.upgrade(); addToast('Отремонтировано!', 'green', 'hammer'); return;
+      }
+      if (!curT.upCost) { addToast('Уже максимальный уровень (Металл)!', ''); return; }
+      for (const [k, v] of Object.entries(curT.upCost)) {
+        if (countItem(k) < v) { addToast(`Для улучшения нужно ${v} ${ITEMS[k]?.name || k}`, 'red', k); return; }
+      }
+      for (const [k, v] of Object.entries(curT.upCost)) consumeItem(k, v);
+      const nt = BUILD_TIERS[(target.tier || 0) + 1];
+      target.tier = (target.tier || 0) + 1;
+      target.hp = nt.hp; target.maxHp = nt.hp;
+      const clean = cleanPieceForNet(target);
+      upsertWorldPiece(clean); pub(`build/${target.id}`, clean, true);
+      sfx.upgrade(); addToast(`Улучшено до: ${nt.name} (${nt.hp} HP)!`, 'green', 'hammer');
+      updateHUD();
+      return;
+    }
+
+    // 3. WEAPONS, BOW, TOOLS & C4 RAIDING
+    if (item.mag && item.id !== 'bow') {
+      if (countItem('ammo') <= 0) { addToast('Нет патронов! Скрафтите в Tab или найдите в ящиках РТ', 'red', 'ammo'); state.fireCd = 0.35; return; }
+      consumeItem('ammo', 1);
+    }
+    state.fireCd = item.rate || 0.5;
+    state.swingT = 1.0;
+
+    const o = camera.position;
+    const pellets = item.pellets || 1;
+    const baseDir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+    const spread = (item.spread || 0) * (state.aiming ? 0.35 : 1.0);
+
+    if (item.id === 'bow') sfx.bow();
+    else if (item.id === 'c4raid') sfx.play('explode', 0.9);
+    else if (item.sfx) sfx.shoot(item.sfx, 0);
+
+    let hitSomething = false;
+    for (let pi = 0; pi < pellets; pi++) {
+      const d = baseDir.clone();
+      if (spread > 0) {
+        d.x += (Math.random() - 0.5) * spread * 2;
+        d.y += (Math.random() - 0.5) * spread * 2;
+        d.z += (Math.random() - 0.5) * spread * 2;
+        d.normalize();
+      }
+      const range = item.range || 3.5;
+
+      // Check Real Remote Players
+      let hitP = null, hitDist = range, isHead = false;
+      Object.values(remotePlayers).forEach((rp) => {
+        if (!rp.alive) return;
+        const vx = rp.x - o.x, vy = (rp.y + 1.1) - o.y, vz = rp.z - o.z;
+        const proj = vx * d.x + vy * d.y + vz * d.z;
+        if (proj < 0.3 || proj > hitDist) return;
+        const px = o.x + d.x * proj, py = o.y + d.y * proj, pz = o.z + d.z * proj;
+        if (Math.hypot(px - rp.x, pz - rp.z) < 0.52 && py >= rp.y && py <= rp.y + 1.98) {
+          hitDist = proj; hitP = rp; isHead = py >= rp.y + 1.48;
+        }
+      });
+
+      if (hitP) {
+        hitSomething = true;
+        const isMate = Boolean(state.teamId && hitP.teamId === state.teamId);
+        if (isMate) addToast('⚠️ Это ваш тиммейт!', '');
+        else {
+          const dmg = Math.round((item.dmg || 20) * (isHead ? 1.8 : 1.0));
+          pub('hit', { victim: hitP.id, dmg, killerName: save.name, melee: Boolean(item.melee) });
+          sfx.play(isHead ? 'headshot' : 'hit', 0.85);
+          showHitmarker(isHead);
+          spawnHitSpark(o.x + d.x * hitDist, o.y + d.y * hitDist, o.z + d.z * hitDist, 0xdc2626);
+        }
+      }
+
+      // Check Resource Nodes (Trees, Ores, Barrels)
+      if (!hitP && pi === 0) {
+        let bestNode = null, bestND = Math.min(range, item.melee ? (state.thirdPerson ? 7.2 : 4.4) : 45);
+        for (const nd of resourceNodes) {
+          if (!nd.alive || nd.kind === 'hemp' || nd.kind === 'crate' || nd.kind === 'mil_crate') continue;
+          const cy = nd.y + (nd.kind === 'tree' ? 1.6 : 0.7);
+          const vx = nd.x - o.x, vy = cy - o.y, vz = nd.z - o.z;
+          const proj = vx * d.x + vy * d.y + vz * d.z;
+          if (proj < 0.2 || proj > bestND) continue;
+          const perp = Math.hypot(vx - d.x * proj, vy - d.y * proj, vz - d.z * proj);
+          if (perp < nd.r + 0.65) { bestND = proj; bestNode = nd; }
+        }
+        if (bestNode) {
+          hitSomething = true; hitDist = bestND;
+          harvestNode(bestNode, item);
+          spawnHitSpark(o.x + d.x * bestND, o.y + d.y * bestND, o.z + d.z * bestND, bestNode.kind === 'tree' ? 0xb48248 : 0xfacc15);
+        }
+      }
+
+      // Check Raiding Buildings
+      if (!hitP && !hitSomething && pi === 0) {
+        const bp = getAimedPiece(item.id === 'c4raid' ? 6.5 : (item.melee ? 4.5 : 40));
+        if (bp && (item.id === 'c4raid' || !canAccessPiece(bp))) {
+          const rdmg = item.raidDmg || Math.max(6, Math.round((item.dmg || 15) * 0.45));
+          bp.hp -= rdmg; hitSomething = true;
+          spawnHitSpark(bp.x, bp.y + 1.2, bp.z, item.id === 'c4raid' ? 0xf97316 : 0xfbbf24);
+          if (bp.hp <= 0) {
+            removeWorldPiece(bp.id); pub(`build/${bp.id}`, '', true);
+            sfx.play('explode', 0.8); addToast('💥 Постройка разрушена!', 'green');
+          } else {
+            pub(`build/${bp.id}`, cleanPieceForNet(bp), true);
+            addToast(`Урон по постройке: ${bp.hp}/${bp.maxHp} HP`, '');
+          }
+        }
+      }
+
+      if (!item.melee) {
+        const ex = o.x + d.x * hitDist, ey = o.y + d.y * hitDist, ez = o.z + d.z * hitDist;
+        spawnTracer(o.x + d.x * 0.7, o.y - 0.12, o.z + d.z * 0.7, ex, ey, ez);
+        if (pi === 0) pub('shoot', { from: myId, sfx: item.sfx || '', ox: +o.x.toFixed(1), oy: +o.y.toFixed(1), oz: +o.z.toFixed(1), ex: +ex.toFixed(1), ey: +ey.toFixed(1), ez: +ez.toFixed(1) });
+      }
+    }
+
+    if (item.consumable && hitSomething) {
+      slotObj.qty--;
+      if (slotObj.qty <= 0) state.hotbar[state.curSlot] = null;
+      rebuildViewmodel();
+    }
+    updateHUD();
+  }
+
+  function harvestNode(nd, item) {
+    if (nd.kind === 'tree') {
+      const gain = item.gatherW || 16;
+      addItem('wood', gain); nd.hp -= 25; sfx.chopWood();
+      addToast(`+${gain} Дерево`, '', 'wood');
+    } else if (nd.kind === 'stone_ore') {
+      const gain = item.gatherS || 14;
+      addItem('stone', gain); nd.hp -= 25; sfx.mineRock();
+      addToast(`+${gain} Камень`, '', 'stone');
+    } else if (nd.kind === 'metal_ore') {
+      const gain = Math.round((item.gatherS || 14) * 0.85);
+      addItem('metal', gain); addItem('stone', Math.round(gain * 0.4)); nd.hp -= 25; sfx.mineRock();
+      addToast(`+${gain} Металл`, '', 'metal');
+    } else if (nd.kind === 'sulfur_ore') {
+      const gain = Math.round((item.gatherS || 14) * 0.8);
+      addItem('sulfur', gain); nd.hp -= 25; sfx.mineRock();
+      addToast(`+${gain} Сера`, '', 'sulfur');
+    } else if (nd.kind === 'barrel') {
+      nd.hp -= (item.dmg || 20); sfx.smashBarrel();
+      if (nd.hp <= 0) {
+        const sc = 12 + Math.floor(Math.random() * 18);
+        const mt = 15 + Math.floor(Math.random() * 25);
+        const cl = 8 + Math.floor(Math.random() * 14);
+        addItem('scrap', sc); addItem('metal', mt); addItem('cloth', cl); addItem('ammo', 6);
+        addToast(`Бочка: +${sc} Скрап, +${mt} Металл, +${cl} Ткань`, 'green', 'scrap');
+      }
+    }
+    if (nd.hp <= 0) {
+      nd.alive = false; nd.respawnT = 95;
+      if (nd.mesh) nd.mesh.visible = false;
+    }
+  }
+
+  function getNearestInteractable() {
+    let best = null, bestD = 3.8;
+    for (const nd of resourceNodes) {
+      if (!nd.alive) continue;
+      if (nd.kind !== 'hemp' && nd.kind !== 'crate' && nd.kind !== 'mil_crate') continue;
+      const d = Math.hypot(nd.x - state.pos.x, nd.z - state.pos.z);
+      if (d < bestD && Math.abs(nd.y - state.pos.y) < 3.0) { bestD = d; best = { type: 'node', obj: nd }; }
+    }
+    Object.values(lootBags).forEach((b) => {
+      const d = Math.hypot(b.x - state.pos.x, b.z - state.pos.z);
+      if (d < bestD) { bestD = d; best = { type: 'bag', obj: b }; }
+    });
+    Object.values(worldPieces).forEach((p) => {
+      if (p.kind !== 'doorway' && p.kind !== 'furnace' && p.kind !== 'campfire' && p.kind !== 'box') return;
+      const d = Math.hypot(p.x - state.pos.x, p.z - state.pos.z);
+      if (d < 3.9 && Math.abs(p.y - state.pos.y) < 2.8) { bestD = d; best = { type: 'piece', obj: p }; }
+    });
+    return best;
+  }
+
+  // INTERACT [E] — OPENS CRATES, BOXES, FURNACES, CAMPFIRES & LOOT BAGS AS REAL INSPECTABLE CONTAINERS!
+  function interactNearest() {
+    const it = getNearestInteractable();
+    if (!it) return;
+    if (it.type === 'node') {
+      const nd = it.obj;
+      if (nd.kind === 'hemp') {
+        nd.alive = false; nd.respawnT = 100;
+        if (nd.mesh) nd.mesh.visible = false;
+        sfx.loot();
+        addItem('cloth', 20);
+        state.hunger = Math.min(100, state.hunger + 10);
+        addToast('Собрано: +20 Ткань', 'green', 'cloth');
+        updateHUD();
+      } else if (nd.kind === 'crate' || nd.kind === 'mil_crate') {
+        // OPEN CRATE CONTAINER UI — NO INSTANT AUTO-LOOT!
+        if (!Array.isArray(nd.slots)) nd.slots = rollCrateLoot(nd.kind === 'mil_crate');
+        sfx.door();
+        openInventoryModal({ type: 'node', obj: nd, title: nd.title || '📦 Ящик с лутом', slots: nd.slots });
+      }
+    } else if (it.type === 'bag') {
+      const b = it.obj;
+      sfx.door();
+      openInventoryModal({ type: 'bag', obj: b, title: `🎒 Мешок игрока ${b.ownerName}`, slots: b.slots });
+    } else if (it.type === 'piece') {
+      const p = it.obj;
+      if (p.kind === 'doorway') {
+        if (!canAccessPiece(p)) { addToast('🔒 Дверь заперта кодовым замком (только владелец/команда)!', 'red'); return; }
+        p.open = !p.open;
+        if (p.doorPivot) p.doorPivot.rotation.y = p.open ? -Math.PI * 0.48 : 0;
+        p.colliders = computePieceColliders(p);
+        pub('door', { id: p.id, open: p.open });
+        pub(`build/${p.id}`, cleanPieceForNet(p), true);
+        sfx.door();
+      } else if (p.kind === 'box') {
+        if (!Array.isArray(p.slots)) p.slots = new Array(18).fill(null);
+        sfx.door();
+        openInventoryModal({ type: 'piece', obj: p, title: '📦 Деревянный сундук (18 слотов)', slots: p.slots });
+      } else if (p.kind === 'furnace') {
+        if (!Array.isArray(p.slots)) p.slots = new Array(6).fill(null);
+        sfx.door();
+        openInventoryModal({ type: 'piece', obj: p, title: '🔥 Каменная печь (Плавка)', slots: p.slots });
+      } else if (p.kind === 'campfire') {
+        if (!Array.isArray(p.slots)) p.slots = new Array(6).fill(null);
+        sfx.door();
+        openInventoryModal({ type: 'piece', obj: p, title: '🏕️ Костёр', slots: p.slots });
+      }
+    }
+  }
+
+  // ==================== DAMAGE, DEATH, REAL ITEM LOOT BAG & SLEEPING BAG RESPAWN ====================
+  function takeLocalDamage(dmg, sourceName, dmgType = 'bullet') {
+    if (state.phase !== 'playing') return;
+    const prot = getArmorStats();
+    const red = dmgType === 'rad' ? (prot.rad / 100) : (dmgType === 'melee' ? prot.melee / 100 : prot.bullet / 100);
+    const finalDmg = Math.max(1, dmg * (1 - red * 0.85));
+    state.hp = Math.max(0, state.hp - finalDmg);
+    const fl = document.getElementById('damage-flash');
+    fl.style.opacity = '1'; setTimeout(() => { fl.style.opacity = '0'; }, 220);
+    sfx.play('hit', 0.7);
+    if (state.hp <= 0) {
+      state.phase = 'dead'; state.modalOpen = true; state.invOpen = false;
+      if (document.pointerLockElement) document.exitPointerLock();
+      sfx.play('death', 0.85);
+      // Drop real items into a 12-slot PvP Loot Bag!
+      const dropSlots = new Array(12).fill(null);
+      let di = 0;
+      for (let i = 0; i < state.inv.length && di < 12; i++) {
+        const s = state.inv[i];
+        if (!s) continue;
+        if (s.qty > 1) {
+          const half = Math.ceil(s.qty / 2);
+          dropSlots[di++] = { id: s.id, qty: half };
+          s.qty -= half;
+          if (s.qty <= 0) state.inv[i] = null;
+        } else {
+          dropSlots[di++] = s;
+          state.inv[i] = null;
+        }
+      }
+      const bid = 'bag_' + Date.now().toString(36);
+      pub(`bag/${bid}`, { id: bid, ownerName: save.name, x: +state.pos.x.toFixed(1), y: +state.pos.y.toFixed(1), z: +state.pos.z.toFixed(1), slots: dropSlots }, true);
+      showDeathModal(sourceName);
+    }
+    updateHUD();
+  }
+
+  function spawnAtIsland(bagPiece = null) {
+    if (bagPiece) {
+      state.pos.set(bagPiece.x, bagPiece.y + 0.5, bagPiece.z);
+    } else {
+      const ang = Math.random() * Math.PI * 2;
+      const r = 148;
+      const sx = Math.cos(ang) * r, sz = Math.sin(ang) * r;
+      state.pos.set(sx, Math.max(1.2, getTerrainHeight(sx, sz) + 0.4), sz);
+      state.yaw = Math.atan2(sx, sz);
+    }
+    state.vel.set(0, 0, 0);
+    state.hp = 100; state.hunger = 100; state.water = 100; state.rad = 0;
+    state.phase = 'playing'; state.modalOpen = false; state.invOpen = false; state.mapOpen = false;
+    overlay.classList.add('hidden');
+    hud.classList.remove('hidden');
+    rebuildLocalCharacter();
+    rebuildViewmodel();
+    updateHUD();
+    requestPointer();
+  }
+
+  function showDeathModal(killerName) {
+    const myBag = Object.values(worldPieces).find((p) => p.kind === 'bag' && canAccessPiece(p));
+    showModal(`
+      <div class="logo" style="font-size:26px;">💀 ВЫ ПОГИБЛИ</div>
+      <div style="color:#fca5a5;margin:8px 0 14px;font-weight:750;">Причина смерти: ${escapeHtml(killerName)} • Часть предметов осталась в рюкзаке на месте смерти.</div>
+      ${myBag ? `<button type="button" class="btn green" style="width:100%;margin-bottom:8px;" id="resp-bag">🛏️ Возродиться на Спальнике</button>` : ''}
+      <button type="button" class="btn" style="width:100%;" id="resp-beach">🏖️ Возродиться на пляже</button>
+    `, true);
+    const rb = document.getElementById('resp-bag');
+    if (rb && myBag) rb.onclick = () => spawnAtIsland(myBag);
+    document.getElementById('resp-beach').onclick = () => spawnAtIsland(null);
+  }
+
+  // ==================== PHYSICS & COLLISIONS ====================
+  function getGroundAt(x, z, curY) {
+    let gY = getTerrainHeight(x, z);
+    Object.values(worldPieces).forEach((p) => {
+      (p.colliders || []).forEach((c) => {
+        if (x < c.minX - 0.25 || x > c.maxX + 0.25 || z < c.minZ - 0.25 || z > c.maxZ + 0.25) return;
+        if (c.walkTop && curY >= c.maxY - 0.65) gY = Math.max(gY, c.maxY);
+        else if (c.isStairs) {
+          const lx = x - p.x, lz = z - p.z;
+          const ry = (c.rot || 0) * (Math.PI / 2);
+          const localZ = -lx * Math.sin(ry) + lz * Math.cos(ry);
+          const frac = Math.max(0, Math.min(1, (GRID_STEP / 2 - localZ) / GRID_STEP));
+          const sy = p.y + frac * 2.95;
+          if (curY >= sy - 0.9) gY = Math.max(gY, sy);
+        }
+      });
+    });
+    return gY;
+  }
+
+  function resolveWorldCollisions(pos, radius = 0.44) {
+    const testBox = (b) => {
+      if (b.walkTop || b.isStairs) return;
+      if (pos.y >= b.maxY - 0.15 || pos.y + 1.75 <= b.minY) return;
+      const cx = Math.max(b.minX, Math.min(pos.x, b.maxX));
+      const cz = Math.max(b.minZ, Math.min(pos.z, b.maxZ));
+      const dx = pos.x - cx, dz = pos.z - cz;
+      const dSq = dx * dx + dz * dz;
+      if (dSq < radius * radius) {
+        const d = Math.sqrt(dSq);
+        if (d > 0.0001) { pos.x += (dx / d) * (radius - d); pos.z += (dz / d) * (radius - d); }
+        else pos.x += radius;
+      }
+    };
+    worldColliders.forEach(testBox);
+    Object.values(worldPieces).forEach((p) => (p.colliders || []).forEach(testBox));
+    const maxR = 186, dd = Math.hypot(pos.x, pos.z);
+    if (dd > maxR) { pos.x = (pos.x / dd) * maxR; pos.z = (pos.z / dd) * maxR; }
+  }
+
+  // ==================== UI HELPERS, SERVER MENU & PAUSE ====================
+  const hud = document.getElementById('hud');
+  const overlay = document.getElementById('overlay');
+  const modalBox = document.getElementById('modal-box');
+  const chatLog = document.getElementById('chat-log');
+  const chatInput = document.getElementById('chat-input');
+  const hitmarker = document.getElementById('hitmarker');
+
+  function escapeHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  function showHitmarker(head) {
+    hitmarker.classList.toggle('head', head);
+    hitmarker.classList.add('show');
+    setTimeout(() => hitmarker.classList.remove('show'), 140);
+  }
+  function pushChat(author, text, isTeam = false) {
+    const el = document.createElement('div');
+    el.className = 'chat-msg' + (isTeam ? ' team' : '');
+    el.innerHTML = `<b style="color:${isTeam ? '#4ade80' : '#f97316'}">${isTeam ? '[КОМАНДА] ' : ''}${escapeHtml(author)}:</b> ${escapeHtml(text)}`;
+    chatLog.appendChild(el);
+    while (chatLog.children.length > 7) chatLog.firstChild.remove();
+  }
+  function showModal(html, narrow = false) {
+    modalBox.className = 'modal' + (narrow ? ' narrow' : '');
+    modalBox.innerHTML = html;
+    overlay.classList.remove('hidden');
+  }
+  function closeModal() {
+    if (state.activeContainer) { closeActiveContainerCleanup(); state.activeContainer = null; }
+    state.modalOpen = false; state.invOpen = false; state.mapOpen = false; state.selectedRef = null;
+    overlay.classList.add('hidden');
+    requestPointer();
+  }
+
+  function updateLobbyServerStatus() {
+    const card = document.getElementById('srv-status-card');
+    const pill = document.getElementById('srv-status-txt');
+    const joinBtn = document.getElementById('btn-join-srv');
+    if (!card || !pill || !joinBtn) return;
+    const cnt = getOnlineCount();
+    const full = cnt >= MAX_PLAYERS && !serverPresence[myId];
+    card.classList.toggle('full', full);
+    pill.innerHTML = netConnected
+      ? (full ? `🔴 Сервер переполнен (${cnt} / ${MAX_PLAYERS})` : `🟢 Онлайн: ${cnt} / ${MAX_PLAYERS} реальных игроков (0 ботов)`)
+      : '⏳ Подключение к единому серверу…';
+    joinBtn.disabled = full;
+    joinBtn.textContent = full ? `🔴 СЕРВЕР ПОЛОН (${cnt} / ${MAX_PLAYERS})` : '▶ ВОЙТИ НА СЕРВЕР RU #1';
+  }
+
+  function showMainMenu() {
+    state.phase = 'menu'; state.modalOpen = true; state.invOpen = false; state.mapOpen = false;
+    hud.classList.add('hidden');
+    if (document.pointerLockElement) document.exitPointerLock();
+    document.body.classList.toggle('touch-ui', isTouchOn());
+
+    showModal(`
+      <div class="m-head">
+        <div>
+          <div class="logo">RUST ISLAND 3D</div>
+          <div style="font-size:12px;color:#cbd5e1;font-weight:750;">HD-текстуры • Полный инвентарь (Tab) • Броня и 3D-персонаж • Контейнеры [E] • 6 РТшек</div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn sec sm" id="m-gfx">⚡ Графика: ${activeGfx.name}</button>
+          <button type="button" class="btn sec sm" id="m-touch">${isTouchOn() ? '📱 Тач: ВКЛ' : '💻 ПК-упр.'}</button>
+          <a class="btn sec sm" href="../../index.html" style="text-decoration:none;">← На сайт</a>
+        </div>
+      </div>
+
+      <div class="srv-card" id="srv-status-card">
+        <div>
+          <div style="font-size:16px;font-weight:950;color:#fff;">🌍 ЕДИНЫЙ СЕРВЕР: RU #1 • SOLYRKA RUST ISLAND</div>
+          <div id="srv-status-txt" style="font-size:12.5px;color:#4ade80;font-weight:800;margin-top:3px;">⏳ Подключение к серверу…</div>
+        </div>
+        <div style="font-size:11.5px;color:#fde68a;font-weight:850;background:rgba(249,115,22,0.16);border:1px solid rgba(249,115,22,0.45);padding:5px 10px;border-radius:99px;">
+          Макс. 15 игроков • 0 ботов
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:12px;">
+        <div>
+          <div style="font-size:11px;font-weight:850;color:#9ca3af;text-transform:uppercase;margin-bottom:5px;">Ваш никнейм:</div>
+          <input type="text" id="m-nick" class="inp" maxlength="14" value="${escapeHtml(save.name)}" />
+        </div>
+        <div>
+          <div style="font-size:11px;font-weight:850;color:#9ca3af;text-transform:uppercase;margin-bottom:5px;">3D-модель выжившего:</div>
+          <div class="grid-4">
+            ${SURVIVOR_SKINS.map((s) => `<button type="button" class="skin-btn ${save.skin === s.id ? 'active' : ''}" data-skin="${s.id}">${s.name}</button>`).join('')}
+          </div>
+        </div>
+      </div>
+
+      <button type="button" class="btn" style="width:100%;font-size:16px;padding:13px;" id="btn-join-srv">▶ ВОЙТИ НА СЕРВЕР RU #1</button>
+      <div style="font-size:11.5px;color:#9ca3af;margin-top:12px;line-height:1.6;">
+        <b>Новое:</b> На <b>Tab</b> открывается полный инвентарь с 3D-персонажем, 6 слотами брони, 24 слотами рюкзака и крафтом с картинками. Подходите к ящикам на РТшках, сундукам и печам и жмите <b>E</b>, чтобы открыть их содержимое и перетаскивать лут! Кнопка <b>V</b> переключает вид от 1-го / 3-го лица.
+      </div>
+    `);
+
+    updateLobbyServerStatus();
+    document.getElementById('m-gfx').onclick = () => {
+      const order = ['high', 'medium', 'low'];
+      save.gfx = order[(order.indexOf(activeGfx.id) + 1) % order.length];
+      activeGfx = GFX_PRESETS[save.gfx]; persistSave();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, activeGfx.dpr));
+      camera.far = activeGfx.far; camera.updateProjectionMatrix();
+      showMainMenu();
+    };
+    document.getElementById('m-touch').onclick = () => {
+      save.touch = isTouchOn() ? 'off' : 'on'; persistSave();
+      document.body.classList.toggle('touch-ui', isTouchOn());
+      showMainMenu();
+    };
+    modalBox.querySelectorAll('[data-skin]').forEach((b) => {
+      b.onclick = () => {
+        save.skin = b.dataset.skin; persistSave();
+        modalBox.querySelectorAll('[data-skin]').forEach((x) => x.classList.toggle('active', x === b));
+      };
+    });
+    document.getElementById('btn-join-srv').onclick = () => {
+      const nm = document.getElementById('m-nick').value.trim();
+      if (nm) { save.name = nm.slice(0, 14); persistSave(); }
+      const cnt = getOnlineCount();
+      if (cnt >= MAX_PLAYERS && !serverPresence[myId]) { updateLobbyServerStatus(); return; }
+      sfx.init();
+      startPresenceHeartbeat();
+      spawnAtIsland(null);
+      pushChat('Сервер', `Добро пожаловать на RU #1 (${getOnlineCount()}/${MAX_PLAYERS} игроков, 0 ботов)!`, false);
+    };
+  }
+
+  function showPauseModal() {
+    state.modalOpen = true; state.invOpen = false; state.mapOpen = false;
+    if (document.pointerLockElement) document.exitPointerLock();
+    showModal(`
+      <div class="logo" style="font-size:24px;margin-bottom:8px;">ПАУЗА • RU #1</div>
+      <button type="button" class="btn green" style="width:100%;" id="p-res">▶ Вернуться на остров</button>
+      <button type="button" class="btn" style="width:100%;margin-top:8px;" id="p-inv">🎒 Инвентарь, броня и крафт (Tab)</button>
+      <button type="button" class="btn sec" style="width:100%;margin-top:8px;" id="p-map">🗺️ Открыть карту (M)</button>
+      <button type="button" class="btn sec" style="width:100%;margin-top:8px;" id="p-team">👥 Команда / Клан (P)</button>
+      <button type="button" class="btn sec" style="width:100%;margin-top:8px;" id="p-cam">📷 Камера: ${state.thirdPerson ? '3-е лицо' : '1-е лицо'} (V)</button>
+      <button type="button" class="btn sec" style="width:100%;margin-top:8px;" id="p-touch">${isTouchOn() ? '📱 Тач-управление: ВКЛ' : '💻 ПК-управление'}</button>
+      <button type="button" class="btn sec" style="width:100%;margin-top:8px;" id="p-snd">${sfx.on ? '🔊 Звук: ВКЛ' : '🔇 Звук: ВЫКЛ'}</button>
+      <button type="button" class="btn sec" style="width:100%;margin-top:8px;color:#fca5a5;" id="p-exit">🏠 Выйти с сервера</button>
+    `, true);
+    document.getElementById('p-res').onclick = () => closeModal();
+    document.getElementById('p-inv').onclick = () => openInventoryModal(null);
+    document.getElementById('p-map').onclick = () => openMapModal();
+    document.getElementById('p-team').onclick = () => openTeamModal();
+    document.getElementById('p-cam').onclick = () => { toggleThirdPerson(); showPauseModal(); };
+    document.getElementById('p-touch').onclick = () => {
+      save.touch = isTouchOn() ? 'off' : 'on'; persistSave();
+      document.body.classList.toggle('touch-ui', isTouchOn()); showPauseModal();
+    };
+    document.getElementById('p-snd').onclick = () => { sfx.on = !sfx.on; showPauseModal(); };
+    document.getElementById('p-exit').onclick = () => {
+      clearInterval(presenceInt); pub(`presence/${myId}`, '', true); delete serverPresence[myId]; showMainMenu();
+    };
+  }
+
+  // Populate top-left resource strip icons with crisp SVG!
+  ['wood','stone','metal','sulfur','cloth','scrap'].forEach((rk) => {
+    const ico = document.getElementById('ri-' + rk);
+    if (ico) ico.innerHTML = getItemSvg(rk);
+  });
+
+  let lastHbHtml = '';
+  function updateHUD() {
+    document.getElementById('r-wood').textContent = countItem('wood');
+    document.getElementById('r-stone').textContent = countItem('stone');
+    document.getElementById('r-metal').textContent = countItem('metal');
+    document.getElementById('r-sulfur').textContent = countItem('sulfur');
+    document.getElementById('r-cloth').textContent = countItem('cloth');
+    document.getElementById('r-scrap').textContent = countItem('scrap');
+
+    const prot = getArmorStats();
+    document.getElementById('v-hp').style.width = `${Math.max(0, state.hp)}%`;
+    document.getElementById('v-hp-t').textContent = Math.round(state.hp);
+    document.getElementById('v-ar').style.width = `${Math.min(100, prot.bullet)}%`;
+    document.getElementById('v-ar-t').textContent = `${prot.bullet}%`;
+    document.getElementById('v-hg').style.width = `${Math.max(0, state.hunger)}%`;
+    document.getElementById('v-hg-t').textContent = Math.round(state.hunger);
+    document.getElementById('v-wt').style.width = `${Math.max(0, state.water)}%`;
+    document.getElementById('v-wt-t').textContent = Math.round(state.water);
+
+    const totalAmmo = countItem('ammo');
+    const hbHtml = state.hotbar.map((slotObj, i) => {
+      const it = slotObj ? ITEMS[slotObj.id] : null;
+      const badge = it && it.mag && it.id !== 'bow'
+        ? `<span class="hb-ammo">${totalAmmo}</span>`
+        : (slotObj && slotObj.qty > 1 ? `<span class="hb-ammo">×${slotObj.qty}</span>` : '');
+      return `
+        <button type="button" class="hb-slot ${state.curSlot === i ? 'active' : ''}" data-hb="${i}">
+          <span class="hb-num">${i + 1}</span>
+          <span class="hb-art">${it ? getItemSvg(it.id) : ''}</span>
+          <span class="hb-name">${it ? escapeHtml(it.name) : ''}</span>
+          ${badge}
+        </button>
+      `;
+    }).join('');
+    if (lastHbHtml !== hbHtml) {
+      lastHbHtml = hbHtml;
+      const hb = document.getElementById('hotbar');
+      hb.innerHTML = hbHtml;
+      hb.querySelectorAll('[data-hb]').forEach((b) => {
+        b.addEventListener('pointerdown', (ev) => {
+          ev.stopPropagation(); sfx.init();
+          state.curSlot = Number(b.dataset.hb);
+          state.aiming = false;
+          rebuildViewmodel(); updateHUD();
+        });
+      });
+    }
+  }
+
+  // ==================== PC + MOBILE MULTI-TOUCH INPUT ====================
+  const keys = {};
+  let mouseDown = false;
+  const touchIn = { mx: 0, my: 0, firing: false, joyId: null, jx: 0, jy: 0, lookId: null, lx: 0, ly: 0, fireId: null, fx: 0, fy: 0 };
+
+  function requestPointer() {
+    if (isTouchOn()) return;
+    if (state.phase === 'playing' && !state.modalOpen && !state.chatOpen) renderer.domElement.requestPointerLock?.();
+  }
+  document.addEventListener('pointerlockchange', () => {
+    state.pointerLocked = document.pointerLockElement === renderer.domElement;
+    if (isTouchOn()) return;
+    if (!state.pointerLocked && state.phase === 'playing' && !state.modalOpen && !state.chatOpen) showPauseModal();
+  });
+
+  renderer.domElement.addEventListener('mousedown', (e) => {
+    if (state.phase !== 'playing' || state.modalOpen || state.chatOpen) return;
+    sfx.init();
+    if (!state.pointerLocked && !isTouchOn()) { requestPointer(); return; }
+    if (e.button === 0) { mouseDown = true; performPrimaryAction(); }
+    else if (e.button === 2) {
+      const it = getCurItem();
+      if (it && it.id === 'plan') {
+        state.buildIdx = (state.buildIdx + 1) % BUILD_PIECES.length; sfx.buildPlace();
+      } else if (it && !it.melee && it.cat === 'weapon' && !state.thirdPerson) {
+        state.aiming = !state.aiming;
+      }
+    }
+  });
+  window.addEventListener('mouseup', (e) => { if (e.button === 0) mouseDown = false; });
+  window.addEventListener('contextmenu', (e) => e.preventDefault());
+  window.addEventListener('wheel', (e) => {
+    if (state.phase !== 'playing' || state.modalOpen) return;
+    const it = getCurItem();
+    if (it && it.id === 'plan') {
+      state.buildIdx = (state.buildIdx + (e.deltaY > 0 ? 1 : BUILD_PIECES.length - 1)) % BUILD_PIECES.length;
+    } else {
+      state.curSlot = (state.curSlot + (e.deltaY > 0 ? 1 : 5)) % 6;
+      state.aiming = false; rebuildViewmodel(); updateHUD();
+    }
+  });
+
+  document.addEventListener('mousemove', (e) => {
+    if (!state.pointerLocked) return;
+    const sens = state.aiming ? 0.0011 : 0.0022;
+    state.yaw -= e.movementX * sens;
+    state.pitch = Math.max(-1.42, Math.min(1.42, state.pitch - e.movementY * sens));
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (state.chatOpen) {
+      if (e.code === 'Escape') { state.chatOpen = false; chatInput.classList.add('hidden'); chatInput.blur(); requestPointer(); }
+      else if (e.code === 'Enter') {
+        const raw = chatInput.value.trim();
+        if (raw) {
+          const isT = raw.startsWith('/t ') && state.teamId;
+          const txt = isT ? raw.slice(3).trim() : raw;
+          if (txt) {
+            const tag = state.teamId && teams[state.teamId] ? `[${teams[state.teamId].tag}] ` : '';
+            pub('chat', { author: tag + save.name, text: txt, teamId: isT ? state.teamId : null });
+          }
+        }
+        chatInput.value = ''; state.chatOpen = false; chatInput.classList.add('hidden'); chatInput.blur(); requestPointer();
+      }
+      return;
+    }
+    keys[e.code] = true;
+    if (state.phase !== 'playing') return;
+
+    if (e.code === 'Tab' || e.code === 'KeyI' || e.code === 'KeyC') {
+      e.preventDefault();
+      if (state.invOpen) closeModal(); else openInventoryModal(null);
+    } else if (e.code === 'KeyM' || e.code === 'KeyG') {
+      e.preventDefault();
+      if (state.mapOpen) closeModal(); else openMapModal();
+    } else if (e.code === 'KeyP') {
+      e.preventDefault();
+      if (state.modalOpen && !state.invOpen && !state.mapOpen) closeModal(); else openTeamModal();
+    } else if (e.code === 'KeyV' && !state.modalOpen) {
+      toggleThirdPerson();
+    } else if (e.code === 'Enter' && !state.modalOpen) {
+      e.preventDefault(); state.chatOpen = true;
+      if (document.pointerLockElement) document.exitPointerLock();
+      chatInput.classList.remove('hidden'); chatInput.focus();
+    } else if (e.code === 'Escape' && state.modalOpen) {
+      closeModal();
+    } else if (!state.modalOpen) {
+      if (e.code >= 'Digit1' && e.code <= 'Digit6') {
+        state.curSlot = Number(e.code.slice(5)) - 1;
+        state.aiming = false; rebuildViewmodel(); updateHUD();
+      } else if (e.code === 'KeyE') interactNearest();
+      else if (e.code === 'KeyQ') { state.buildRot = (state.buildRot + 1) % 4; }
+      else if (e.code === 'KeyR') {
+        const it = getCurItem();
+        if (it && it.id === 'plan') state.buildIdx = (state.buildIdx + 1) % BUILD_PIECES.length;
+      }
+    }
+  });
+  window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+  document.getElementById('btn-hud-map').onclick   = () => { if (state.mapOpen) closeModal(); else openMapModal(); };
+  document.getElementById('btn-hud-craft').onclick = () => { if (state.invOpen) closeModal(); else openInventoryModal(null); };
+  document.getElementById('btn-hud-team').onclick  = () => { if (state.modalOpen) closeModal(); else openTeamModal(); };
+  document.getElementById('btn-hud-cam').onclick   = () => toggleThirdPerson();
+  document.getElementById('btn-hud-pause').onclick = () => showPauseModal();
+
+  // Mobile Multi-Touch Wiring
+  const mJoy = document.getElementById('mob-joy'), mJBase = document.getElementById('mob-joy-base'), mJThumb = document.getElementById('mob-joy-thumb');
+  const mLook = document.getElementById('mob-look'), mbFire = document.getElementById('mb-fire');
+  if (mJoy) {
+    mJoy.addEventListener('touchstart', (e) => {
+      e.preventDefault(); sfx.init(); if (touchIn.joyId !== null) return;
+      const t = e.changedTouches[0]; touchIn.joyId = t.identifier;
+      const r = mJoy.getBoundingClientRect();
+      const lx = Math.max(60, Math.min(r.width - 60, t.clientX - r.left));
+      const ly = Math.max(60, Math.min(r.height - 60, t.clientY - r.top));
+      touchIn.jx = r.left + lx; touchIn.jy = r.top + ly;
+      mJBase.style.left = `${lx - 59}px`; mJBase.style.top = `${ly - 59}px`; mJBase.style.bottom = 'auto';
+    }, { passive: false });
+    mJoy.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      for (const t of e.changedTouches) {
+        if (t.identifier !== touchIn.joyId) continue;
+        let dx = t.clientX - touchIn.jx, dy = t.clientY - touchIn.jy;
+        const d = Math.hypot(dx, dy); if (d > 50) { dx = dx / d * 50; dy = dy / d * 50; }
+        mJThumb.style.transform = `translate(${dx}px,${dy}px)`;
+        touchIn.mx = dx / 50; touchIn.my = -dy / 50;
+      }
+    }, { passive: false });
+    const ej = (e) => { for (const t of e.changedTouches) if (t.identifier === touchIn.joyId) { touchIn.joyId = null; touchIn.mx = touchIn.my = 0; mJThumb.style.transform = ''; } };
+    mJoy.addEventListener('touchend', ej); mJoy.addEventListener('touchcancel', ej);
+  }
+  if (mLook) {
+    mLook.addEventListener('touchstart', (e) => { e.preventDefault(); sfx.init(); if (touchIn.lookId !== null) return; const t = e.changedTouches[0]; touchIn.lookId = t.identifier; touchIn.lx = t.clientX; touchIn.ly = t.clientY; }, { passive: false });
+    mLook.addEventListener('touchmove', (e) => { e.preventDefault(); for (const t of e.changedTouches) { if (t.identifier !== touchIn.lookId) continue; state.yaw -= (t.clientX - touchIn.lx) * 0.005; state.pitch = Math.max(-1.42, Math.min(1.42, state.pitch - (t.clientY - touchIn.ly) * 0.0045)); touchIn.lx = t.clientX; touchIn.ly = t.clientY; } }, { passive: false });
+    const el = (e) => { for (const t of e.changedTouches) if (t.identifier === touchIn.lookId) touchIn.lookId = null; };
+    mLook.addEventListener('touchend', el); mLook.addEventListener('touchcancel', el);
+  }
+  if (mbFire) {
+    mbFire.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); sfx.init(); const t = e.changedTouches[0]; touchIn.fireId = t.identifier; touchIn.fx = t.clientX; touchIn.fy = t.clientY; touchIn.firing = true; performPrimaryAction(); }, { passive: false });
+    mbFire.addEventListener('touchmove', (e) => { e.preventDefault(); e.stopPropagation(); for (const t of e.changedTouches) { if (t.identifier !== touchIn.fireId) continue; state.yaw -= (t.clientX - touchIn.fx) * 0.0045; state.pitch = Math.max(-1.42, Math.min(1.42, state.pitch - (t.clientY - touchIn.fy) * 0.004)); touchIn.fx = t.clientX; touchIn.fy = t.clientY; } }, { passive: false });
+    const ef = (e) => { for (const t of e.changedTouches) if (t.identifier === touchIn.fireId) { touchIn.fireId = null; touchIn.firing = false; } };
+    mbFire.addEventListener('touchend', ef); mbFire.addEventListener('touchcancel', ef);
+  }
+  document.getElementById('mb-use').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); interactNearest(); });
+  document.getElementById('mb-jump').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (state.onGround) { state.vel.y = 6.6; state.onGround = false; } });
+  document.getElementById('mb-alt').addEventListener('pointerdown', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    const it = getCurItem();
+    if (it && it.id === 'plan') state.buildIdx = (state.buildIdx + 1) % BUILD_PIECES.length;
+    else state.aiming = !state.aiming;
+  });
+  document.getElementById('mb-reload').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); state.buildRot = (state.buildRot + 1) % 4; });
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  // ==================== MAIN GAME LOOP ====================
+  let lastTs = performance.now();
+  let hudTickAcc = 0;
+
+  function tick(now) {
+    const dt = Math.min(0.05, (now - lastTs) / 1000);
+    lastTs = now;
+
+    // 1. Synchronized Global Day/Night Cycle + Player-Following Crisp Shadows!
+    const dayPhase = ((Date.now() / 1000) % 720) / 720;
+    const sunAng = dayPhase * Math.PI * 2;
+    const sunEl = Math.sin(sunAng);
+    const sx = Math.cos(sunAng) * 95, sy = Math.max(22, sunEl * 115), sz = 48;
+    const anchorX = Math.round(state.pos.x / 2) * 2;
+    const anchorZ = Math.round(state.pos.z / 2) * 2;
+    sunLight.target.position.set(anchorX, 0, anchorZ);
+    sunLight.position.set(anchorX + sx, sy, anchorZ + sz);
+    sunDisc.position.set(anchorX + Math.cos(sunAng) * 220, sunEl * 200, anchorZ + 95);
+    sunDisc.visible = sunEl > -0.15;
+
+    const dayFactor = Math.max(0, Math.min(1, (sunEl + 0.18) / 0.55));
+    const sunsetFactor = Math.max(0, 1 - Math.abs(sunEl - 0.08) / 0.24);
+    sunLight.intensity = 0.28 + dayFactor * 1.62;
+    sunLight.color.setRGB(1.0, 0.74 + dayFactor * 0.24 - sunsetFactor * 0.14, 0.56 + dayFactor * 0.36 - sunsetFactor * 0.22);
+    hemiLight.intensity = 0.30 + dayFactor * 0.56;
+    const skyCol = new THREE.Color(0x0b1224).lerp(new THREE.Color(0x6da9e2), dayFactor).lerp(new THREE.Color(0xd97a48), sunsetFactor * 0.5);
+    scene.background.copy(skyCol);
+    scene.fog.color.copy(skyCol);
+
+    // Animate ocean wave normals & lighthouse beam
+    if (oceanMesh) {
+      oceanMesh.position.y = WATER_Y + Math.sin(now * 0.0014) * 0.10;
+      if (waterNorm) { waterNorm.offset.x = (now * 0.00004) % 1; waterNorm.offset.y = (now * 0.000028) % 1; }
+    }
+    if (lighthouseBeam) lighthouseBeam.rotation.y += dt * 0.85;
+
+    // Resource & Loot Crate Respawn timers (refills crate loot when respawning!)
+    for (const nd of resourceNodes) {
+      if (!nd.alive) {
+        nd.respawnT -= dt;
+        if (nd.respawnT <= 0) {
+          nd.alive = true; nd.hp = nd.maxHp;
+          if (nd.kind === 'crate' || nd.kind === 'mil_crate') nd.slots = rollCrateLoot(nd.kind === 'mil_crate');
+          if (nd.mesh) nd.mesh.visible = true;
+        }
+      }
+    }
+
+    // Active Furnace Smelting Tick (every 3s: burns 10 Wood -> produces +14 Metal & +8 Sulfur right inside furnace slots!)
+    state.smeltAcc += dt;
+    if (state.smeltAcc >= 3.0) {
+      state.smeltAcc = 0;
+      Object.values(worldPieces).forEach((p) => {
+        if (p.kind !== 'furnace' || !p.lit || !Array.isArray(p.slots) || p.ownerId !== myId) return;
+        const woodSlot = p.slots.find((s) => s && s.id === 'wood' && s.qty >= 10);
+        if (!woodSlot) return;
+        woodSlot.qty -= 10;
+        if (woodSlot.qty <= 0) p.slots[p.slots.indexOf(woodSlot)] = null;
+        addItemToList(p.slots, 'metal', 14);
+        addItemToList(p.slots, 'sulfur', 8);
+        pub(`build/${p.id}`, cleanPieceForNet(p), true);
+        if (state.invOpen && state.activeContainer?.type === 'piece' && state.activeContainer.obj.id === p.id) renderInventoryUI();
+      });
+    }
+
+    if (state.phase === 'playing') {
+      state.fireCd = Math.max(0, state.fireCd - dt);
+      const item = getCurItem();
+      if ((mouseDown && state.pointerLocked || touchIn.firing) && item && item.auto) performPrimaryAction();
+
+      let fwd = 0, str = 0;
+      if (!state.modalOpen && !state.chatOpen) {
+        if (keys['KeyW']) fwd += 1; if (keys['KeyS']) fwd -= 1;
+        if (keys['KeyD']) str += 1; if (keys['KeyA']) str -= 1;
+        if (Math.hypot(touchIn.mx, touchIn.my) > 0.08) { fwd += touchIn.my; str += touchIn.mx; }
+      }
+      const sprinting = Boolean(keys['ShiftLeft'] && fwd > 0 && state.hunger > 8);
+      const spd = sprinting ? 8.6 : 5.8;
+      const sin = Math.sin(state.yaw), cos = Math.cos(state.yaw);
+      let vx = -sin * fwd + cos * str, vz = -cos * fwd - sin * str;
+      const vl = Math.hypot(vx, vz);
+      if (vl > 0.01) { vx = (vx / vl) * spd; vz = (vz / vl) * spd; }
+
+      if (keys['Space'] && state.onGround && !state.modalOpen && !state.chatOpen) {
+        state.vel.y = 6.6; state.onGround = false;
+      }
+      state.vel.y -= 17.5 * dt;
+      state.pos.x += vx * dt; state.pos.z += vz * dt; state.pos.y += state.vel.y * dt;
+
+      const gY = getGroundAt(state.pos.x, state.pos.z, state.pos.y);
+      const minFloor = Math.max(gY, WATER_Y - 0.55);
+      if (state.pos.y <= minFloor) { state.pos.y = minFloor; state.vel.y = 0; state.onGround = true; }
+      resolveWorldCollisions(state.pos, 0.44);
+
+      if (vl > 0.6 && state.onGround) {
+        state.stepAcc += dt;
+        if (state.stepAcc >= (sprinting ? 0.30 : 0.42)) { state.stepAcc = 0; sfx.step(); }
+      }
+
+      // Sync Local 3D Character position/animation for 3rd-person view!
+      localCharGroup.position.copy(state.pos);
+      localCharGroup.rotation.y = state.yaw;
+      if (localCharMixer && localCharActions) {
+        const want = vl > 0.5 ? 'run' : 'idle';
+        if (want !== localCharAnim && localCharActions[want] && localCharActions[localCharAnim]) {
+          localCharActions[localCharAnim].fadeOut(0.16);
+          localCharActions[want].reset().fadeIn(0.16).play();
+          localCharAnim = want;
+        }
+        localCharMixer.update(dt);
+      }
+
+      // Camera 1st-Person OR Over-the-Shoulder 3rd-Person (V)
+      const targetFov = state.aiming && !state.thirdPerson ? (item && item.scoped ? 28 : 54) : 75;
+      if (Math.abs(camera.fov - targetFov) > 0.15) {
+        camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 12);
+        camera.updateProjectionMatrix();
+      }
+      if (state.thirdPerson) {
+        const dist = 3.5;
+        const cx = state.pos.x + Math.sin(state.yaw) * Math.cos(state.pitch) * dist + Math.cos(state.yaw) * 0.48;
+        const cz = state.pos.z + Math.cos(state.yaw) * Math.cos(state.pitch) * dist - Math.sin(state.yaw) * 0.48;
+        const desiredY = state.pos.y + 1.85 - Math.sin(state.pitch) * dist * 0.75;
+        const minCamY = getTerrainHeight(cx, cz) + 0.5;
+        camera.position.set(cx, Math.max(minCamY, desiredY), cz);
+        camera.rotation.set(state.pitch, state.yaw, 0, 'YXZ');
+      } else {
+        camera.position.set(state.pos.x, state.pos.y + 1.62, state.pos.z);
+        camera.rotation.set(state.pitch, state.yaw, 0, 'YXZ');
+      }
+
+      // Viewmodel swing, bob & Torch warm light
+      state.swingT = Math.max(0, state.swingT - dt * 4.5);
+      const swingArc = Math.sin(state.swingT * Math.PI);
+      vmRoot.position.set(0, -Math.abs(Math.sin(now * 0.008)) * (vl > 0.5 ? 0.014 : 0), swingArc * 0.08);
+      vmRoot.rotation.set(-swingArc * 0.55, 0, swingArc * 0.25);
+      const hasTorch = item && item.light;
+      torchLight.intensity = hasTorch ? (1.85 + Math.sin(now * 0.025) * 0.28) : 0;
+      if (vmObj && vmObj.userData.flame) vmObj.userData.flame.scale.setScalar(0.9 + Math.sin(now * 0.03) * 0.18);
+
+      // Survival vitals + Campfire Comfort + Armor-Scaled Radtown Radiation!
+      state.hunger = Math.max(0, state.hunger - dt * (sprinting ? 0.20 : 0.08));
+      state.water  = Math.max(0, state.water - dt * 0.10);
+      if (state.hunger <= 0 || state.water <= 0) state.hp = Math.max(0, state.hp - dt * 1.4);
+
+      const nearFire = Object.values(worldPieces).some((p) => p.kind === 'campfire' && p.lit && Math.hypot(p.x - state.pos.x, p.z - state.pos.z) < 6.0);
+      if (nearFire && state.hp < 100 && state.hunger > 15) state.hp = Math.min(100, state.hp + dt * 3.8);
+
+      let radRate = 0;
+      for (const m of MONUMENTS) {
+        if (Math.hypot(state.pos.x - m.x, state.pos.z - m.z) < m.r * 0.72) radRate = Math.max(radRate, m.rad);
+      }
+      const prot = getArmorStats();
+      const effectiveRad = radRate * (1 - prot.rad / 100);
+      if (effectiveRad > 0.12) {
+        state.rad = Math.min(100, state.rad + dt * effectiveRad * 4.2);
+        state.geigerAcc += dt;
+        if (state.geigerAcc > 0.22) { state.geigerAcc = 0; sfx.geiger(); }
+        if (state.rad > 35) takeLocalDamage(dt * 2.2, 'Радиация РТ', 'rad');
+      } else {
+        state.rad = Math.max(0, state.rad - dt * 6.0);
+      }
+      document.getElementById('rad-vignette').style.opacity = (state.rad / 100).toFixed(2);
+
+      // Build Ghost & Interact Prompt
+      updateBuildGhost();
+      const inter = getNearestInteractable();
+      const ipEl = document.getElementById('interact-prompt');
+      if (inter && !state.modalOpen) {
+        if (inter.type === 'node') {
+          const k = inter.obj.kind;
+          ipEl.textContent = k === 'hemp' ? '[E] Собрать коноплю (+20 Ткань)' : (k === 'mil_crate' ? '[E] Открыть ВОЕННЫЙ ящик (посмотреть лут)' : '[E] Открыть ящик (посмотреть лут)');
+        } else if (inter.type === 'bag') {
+          ipEl.textContent = `[E] Открыть рюкзак игрока ${inter.obj.ownerName}`;
+        } else if (inter.obj.kind === 'doorway') {
+          ipEl.textContent = canAccessPiece(inter.obj) ? `[E] ${inter.obj.open ? 'Закрыть' : 'Открыть'} дверь` : '🔒 Дверь заперта (чужая команда)';
+        } else if (inter.obj.kind === 'box') {
+          ipEl.textContent = '[E] Открыть деревянный сундук';
+        } else if (inter.obj.kind === 'furnace') {
+          ipEl.textContent = '[E] Открыть печь (положить дрова / забрать металл)';
+        } else if (inter.obj.kind === 'campfire') {
+          ipEl.textContent = '[E] Открыть костёр';
+        }
+        ipEl.classList.remove('hidden');
+      } else ipEl.classList.add('hidden');
+
+      // Throttled HUD update
+      hudTickAcc += dt;
+      if (hudTickAcc >= 0.12) {
+        hudTickAcc = 0;
+        const deg = ((Math.round((-state.yaw * 180 / Math.PI) % 360) + 360) % 360);
+        const dirs = ['N','NE','E','SE','S','SW','W','NW'];
+        document.getElementById('compass-dir').textContent = `${dirs[Math.round(deg / 45) % 8]} ${deg}°`;
+        const gx = Math.max(0, Math.min(9, Math.floor((state.pos.x / ISLAND_SIZE + 0.5) * 10)));
+        const gz = Math.max(0, Math.min(9, Math.floor((state.pos.z / ISLAND_SIZE + 0.5) * 10)));
+        document.getElementById('grid-pill').textContent = `${'ABCDEFGHIJ'[gx]}${gz + 1}`;
+        const hrs = Math.floor(((dayPhase + 0.25) % 1) * 24);
+        const mins = Math.floor(((((dayPhase + 0.25) % 1) * 24) % 1) * 60);
+        document.getElementById('time-pill').textContent = `${sunEl > 0 ? '☀️' : '🌙'} ${String(hrs).padStart(2,'0')}:${String(mins).padStart(2,'0')}`;
+        document.getElementById('srv-online-pill').textContent = `🟢 ${getOnlineCount()}/${MAX_PLAYERS}`;
+        updateHUD();
+        if (state.mapOpen) drawIslandMapCanvas();
+      }
+
+      // Broadcast Live Position + Visible Armor to Server (12Hz)
+      posSyncAcc += dt;
+      if (posSyncAcc >= 0.085) {
+        posSyncAcc = 0;
+        const myTeam = state.teamId ? teams[state.teamId] : null;
+        pub('pos', {
+          id: myId, name: save.name, skin: save.skin,
+          teamId: state.teamId, teamTag: myTeam ? myTeam.tag : '',
+          x: +state.pos.x.toFixed(2), y: +state.pos.y.toFixed(2), z: +state.pos.z.toFixed(2),
+          yaw: +state.yaw.toFixed(2), hp: Math.round(state.hp), alive: true,
+          w: item ? item.id : 'rock', ar: getArmorNetSummary(), mv: vl > 0.5
+        });
+      }
+    } else {
+      const a = now * 0.00014;
+      camera.position.set(Math.cos(a) * 86, 32, Math.sin(a) * 86);
+      camera.lookAt(0, 8, -6);
+    }
+
+    // Smoothly animate Remote Players
+    Object.values(remotePlayers).forEach((rp) => {
+      const k = 1 - Math.exp(-dt * 12);
+      rp.x += (rp.tx - rp.x) * k; rp.y += (rp.ty - rp.y) * k; rp.z += (rp.tz - rp.z) * k;
+      const dy = Math.atan2(Math.sin(rp.tyaw - rp.yaw), Math.cos(rp.tyaw - rp.yaw));
+      rp.yaw += dy * k;
+      if (rp.mesh) {
+        rp.mesh.position.set(rp.x, rp.y, rp.z);
+        rp.mesh.rotation.y = rp.yaw;
+        if (rp.mixer && rp.actions) {
+          const want = rp.moving ? 'run' : 'idle';
+          if (want !== rp.curAnim && rp.actions[want] && rp.actions[rp.curAnim]) {
+            rp.actions[rp.curAnim].fadeOut(0.18);
+            rp.actions[want].reset().fadeIn(0.18).play();
+            rp.curAnim = want;
+          }
+          rp.mixer.update(dt);
+        }
+      }
+    });
+
+    for (let i = activeFx.length - 1; i >= 0; i--) {
+      const f = activeFx[i]; f.t += dt;
+      if (f.t >= f.dur) { fxGroup.remove(f.mesh); activeFx.splice(i, 1); }
+      else if (f.mesh.material) f.mesh.material.opacity = 1 - f.t / f.dur;
+    }
+
+    // Render Live 3D Character Preview when Tab Inventory is open!
+    if (state.invOpen) charPreview3D.render(dt);
+
+    renderer.render(scene, camera);
+    requestAnimationFrame(tick);
+  }
+
+  connectGlobalServer();
+  showMainMenu();
+  requestAnimationFrame(tick);
+})();
