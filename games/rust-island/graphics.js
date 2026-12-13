@@ -2,10 +2,70 @@
 // 6 Detailed Glass-Windowed Interior Radtowns, Visible 3D Armor & Rust Survivalist 3D Preview
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { MONUMENTS, OUTPOST_ZONE } from './items.js?v=6';
+import { MONUMENTS, OUTPOST_ZONE } from './items.js?v=7';
 
-export const ISLAND_SIZE = 1200; // -600 .. +600m (9x larger area than before!)
+export const ISLAND_SIZE = 2000; // -1000 .. +1000m (Giant 4.0 km² Rust Island!)
+export const RING_ROAD_R = 560;
 export const WATER_Y = 0.0;
+
+// ==================== PROCEDURAL SCULPTED CRAGGY GRANITE ROCK GEOMETRY ====================
+export function createSculptedRockGeo(seed = 1, radius = 1.0, detail = 3) {
+  const rand = mulberry32(seed);
+  const geo = new THREE.IcosahedronGeometry(radius, detail);
+  const pos = geo.attributes.position;
+  // Generate 4 random cleavage planes (real rocks fracture along flat mineral planes!)
+  const planes = [];
+  for (let p = 0; p < 4; p++) {
+    const a = rand() * Math.PI * 2, b = (rand() - 0.35) * Math.PI;
+    planes.push({
+      nx: Math.cos(a) * Math.cos(b),
+      ny: Math.sin(b),
+      nz: Math.sin(a) * Math.cos(b),
+      d: radius * (0.64 + rand() * 0.24)
+    });
+  }
+  const p1 = rand() * 6.28, p2 = rand() * 6.28, p3 = rand() * 6.28;
+  const cols = new Float32Array(pos.count * 3);
+  const c = new THREE.Color();
+
+  for (let i = 0; i < pos.count; i++) {
+    let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const len = Math.hypot(x, y, z) || 1;
+    const dx = x / len, dy = y / len, dz = z / len;
+
+    // Ridged multi-octave 3D stone cragginess
+    const n1 = Math.sin(dx * 3.1 + p1) * Math.cos(dy * 2.8 + p2) * Math.sin(dz * 3.3 + p3);
+    const n2 = Math.abs(Math.sin(dx * 6.7 - dz * 5.9 + p2) * Math.cos(dy * 6.1 + p1));
+    const n3 = Math.sin(dx * 12.5 + dy * 11.2 - dz * 13.1 + p3) * 0.055;
+    let rScale = 0.90 + n1 * 0.22 + (1 - n2) * 0.14 + n3;
+    x = dx * radius * rScale;
+    y = dy * radius * rScale;
+    z = dz * radius * rScale;
+
+    // Apply natural cleavage facets
+    for (let p = 0; p < planes.length; p++) {
+      const pl = planes[p];
+      const proj = x * pl.nx + y * pl.ny + z * pl.nz;
+      if (proj > pl.d) {
+        const push = (proj - pl.d) * 0.62;
+        x -= pl.nx * push; y -= pl.ny * push; z -= pl.nz * push;
+      }
+    }
+
+    // Flatten bottom naturally so rock sits firmly grounded in soil
+    if (y < -radius * 0.28) y = -radius * 0.28 + (y + radius * 0.28) * 0.25;
+    pos.setXYZ(i, x, y, z);
+
+    // Subtle natural vertex AO (darker soil base, brighter weathered ridges)
+    const hNorm = Math.max(0, Math.min(1, (y + radius * 0.35) / (radius * 1.35)));
+    const shade = 0.62 + hNorm * 0.38 - n2 * 0.10;
+    c.setRGB(shade, shade * 0.99, shade * 0.97);
+    cols[i * 3] = c.r; cols[i * 3 + 1] = c.g; cols[i * 3 + 2] = c.b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
 
 export function mulberry32(seed) {
   let a = seed >>> 0;
@@ -18,45 +78,45 @@ export function mulberry32(seed) {
 }
 
 export function getBiomeAt(x, z) {
-  const n = Math.sin(x * 0.008) * 38;
-  if (z + n < -245) return 'snow';
-  if (z + n > 210)  return 'desert';
+  const n = Math.sin(x * 0.005) * 58;
+  if (z + n < -410) return 'snow';
+  if (z + n > 350)  return 'desert';
   return 'forest';
 }
 
 export function getTerrainHeight(x, z) {
   const dist = Math.hypot(x, z);
   const angle = Math.atan2(z, x);
-  // Vast organic coastline ~485..535m radius
-  const coastR = 508 + Math.sin(angle * 3 + 0.6) * 28 + Math.cos(angle * 5 - 0.4) * 18 + Math.sin(angle * 7 + 1.2) * 9;
-  if (dist > coastR + 42) return -6.5;
+  // Vast organic coastline ~810..905m radius on 2000x2000m island!
+  const coastR = 855 + Math.sin(angle * 3 + 0.6) * 44 + Math.cos(angle * 5 - 0.4) * 28 + Math.sin(angle * 7 + 1.2) * 14;
+  if (dist > coastR + 65) return -6.5;
 
-  const coastFactor = Math.max(0, Math.min(1, (coastR - dist) / 56));
+  const coastFactor = Math.max(0, Math.min(1, (coastR - dist) / 88));
   const smoothCoast = coastFactor * coastFactor * (3 - 2 * coastFactor);
 
-  let h = -5.5 + smoothCoast * 8.2;
-  const n1 = Math.sin(x * 0.0095 + 0.5) * Math.cos(z * 0.009 - 0.3) * 11.5;
-  const n2 = Math.sin(x * 0.024 - z * 0.021) * 3.8;
-  const n3 = Math.sin(x * 0.06 + z * 0.055) * 0.85;
-  const centerMountain = Math.max(0, 1 - dist / 410) * 9.5;
-  const northPeaks = Math.max(0, (-z - 220) / 260) * (7.5 + Math.sin(x * 0.02) * 3.5);
+  let h = -5.5 + smoothCoast * 8.4;
+  const n1 = Math.sin(x * 0.0062 + 0.5) * Math.cos(z * 0.0058 - 0.3) * 14.0;
+  const n2 = Math.sin(x * 0.017 - z * 0.015) * 4.6;
+  const n3 = Math.sin(x * 0.048 + z * 0.044) * 1.05;
+  const centerMountain = Math.max(0, 1 - dist / 680) * 12.0;
+  const northPeaks = Math.max(0, (-z - 360) / 420) * (10.5 + Math.sin(x * 0.014) * 4.5);
   h += (n1 + n2 + n3 + centerMountain + northPeaks) * smoothCoast;
 
   // Smooth flat pads under each of the 6 Radtowns + Outpost Safe Zone!
   for (const mon of MONUMENTS) {
     const dm = Math.hypot(x - mon.x, z - mon.z);
-    if (dm < mon.r + 22) {
-      const targetH = mon.id === 'lighthouse' ? 4.2 : (mon.id === 'dome' ? 12.0 : 5.8);
-      const blend = Math.max(0, Math.min(1, (mon.r + 22 - dm) / 22));
+    if (dm < mon.r + 26) {
+      const targetH = mon.id === 'lighthouse' ? 4.4 : (mon.id === 'dome' ? 13.5 : 6.2);
+      const blend = Math.max(0, Math.min(1, (mon.r + 26 - dm) / 26));
       const s = blend * blend * (3 - 2 * blend);
       h = h * (1 - s) + targetH * s;
     }
   }
   const dOut = Math.hypot(x - OUTPOST_ZONE.x, z - OUTPOST_ZONE.z);
-  if (dOut < OUTPOST_ZONE.r + 18) {
-    const blend = Math.max(0, Math.min(1, (OUTPOST_ZONE.r + 18 - dOut) / 18));
+  if (dOut < OUTPOST_ZONE.r + 22) {
+    const blend = Math.max(0, Math.min(1, (OUTPOST_ZONE.r + 22 - dOut) / 22));
     const s = blend * blend * (3 - 2 * blend);
-    h = h * (1 - s) + 6.2 * s;
+    h = h * (1 - s) + 6.4 * s;
   }
   return h;
 }
@@ -380,6 +440,35 @@ export function createTextureLibrary(renderer) {
         }
       }
       fineNoise(1800, 2, 0.14);
+    } else if (kind === 'granite') {
+      // Natural fractured granite boulder texture with mineral grains, strata & cracks!
+      g.fillStyle = '#7e8284'; g.fillRect(0, 0, S, S);
+      // Layered rock strata & weathered patches
+      for (let i = 0; i < 240; i++) {
+        const v = 90 + (rand() * 88 | 0);
+        const w = 16 + rand() * 58, hh = 10 + rand() * 34;
+        g.fillStyle = `rgba(${v + (rand() * 8 | 0)},${v + (rand() * 5 | 0)},${v},0.34)`;
+        g.beginPath();
+        const x = rand() * S, y = rand() * S;
+        g.moveTo(x, y); g.lineTo(x + w, y + (rand() - 0.5) * 14);
+        g.lineTo(x + w * 0.85, y + hh); g.lineTo(x - w * 0.15, y + hh * 0.9);
+        g.closePath(); g.fill();
+      }
+      // Sharp dark fracture cracks across granite face
+      for (let i = 0; i < 65; i++) {
+        let cx = rand() * S, cy = rand() * S;
+        g.strokeStyle = rand() > 0.35 ? 'rgba(26,28,30,0.68)' : 'rgba(225,228,230,0.38)';
+        g.lineWidth = 1.0 + rand() * 2.2;
+        g.beginPath(); g.moveTo(cx, cy);
+        for (let s = 0; s < 5; s++) { cx += (rand() - 0.5) * 46; cy += (rand() - 0.5) * 46; g.lineTo(cx, cy); }
+        g.stroke();
+      }
+      // Fine quartz / mica / feldspar mineral speckles
+      for (let i = 0; i < 4200; i++) {
+        const p = rand();
+        g.fillStyle = p < 0.33 ? 'rgba(24,26,28,0.48)' : (p < 0.66 ? 'rgba(228,232,235,0.42)' : 'rgba(130,122,110,0.38)');
+        g.fillRect(rand() * S, rand() * S, 1.5 + rand() * 2.5, 1.5 + rand() * 2.5);
+      }
     } else if (kind === 'water_norm') {
       g.fillStyle = '#808080'; g.fillRect(0, 0, S, S);
       for (let y = 0; y < S; y += 8) {
@@ -398,7 +487,7 @@ export function createTextureLibrary(renderer) {
     }
 
     const t = configureTex(new THREE.CanvasTexture(c), true);
-    normCache[kind] = makeNormal(c, kind === 'terrain' ? 2.4 : 3.4);
+    normCache[kind] = makeNormal(c, kind === 'granite' ? 4.4 : (kind === 'terrain' ? 2.4 : 3.4));
     texCache[kind] = t;
     return t;
   }
@@ -477,8 +566,8 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     return sp;
   }
 
-  // 1. Giant 200x200 Sculpted 3-Biome Island Terrain (Snow North / Forest Center / Desert South + Roads!)
-  const segs = 196;
+  // 1. Giant 220x220 Sculpted 3-Biome Island Terrain (2000x2000m: Snow North / Forest Center / Desert South + Roads!)
+  const segs = 220;
   const tGeo = new THREE.PlaneGeometry(ISLAND_SIZE, ISLAND_SIZE, segs, segs);
   tGeo.rotateX(-Math.PI / 2);
   const pos = tGeo.attributes.position;
@@ -498,16 +587,16 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     pos.setY(i, vy);
     const d = Math.hypot(vx, vz);
     const biome = getBiomeAt(vx, vz);
-    const onRingRoad = Math.abs(d - 340) < 6.5 && vy > 1.5;
-    const onCrossRoad = (Math.abs(vx) < 5.5 || Math.abs(vz) < 5.5) && d < 345 && vy > 1.5;
-    const microVar = (Math.sin(vx * 0.08) * Math.cos(vz * 0.09)) * 0.05;
+    const onRingRoad = Math.abs(d - RING_ROAD_R) < 8.5 && vy > 1.5;
+    const onCrossRoad = (Math.abs(vx) < 7.0 || Math.abs(vz) < 7.0) && d < RING_ROAD_R + 8 && vy > 1.5;
+    const microVar = (Math.sin(vx * 0.06) * Math.cos(vz * 0.07)) * 0.05;
 
     if (vy < 1.8) tmpC.copy(cSand);
     else if (onRingRoad || onCrossRoad) tmpC.copy(cRoad);
-    else if (vy > 19.5) tmpC.copy(biome === 'snow' ? cSnow : cRock);
-    else if (biome === 'snow') tmpC.copy(cSnow).lerp(cRock, Math.max(0, Math.min(0.4, (vy - 12) / 14)));
+    else if (vy > 22.5) tmpC.copy(biome === 'snow' ? cSnow : cRock);
+    else if (biome === 'snow') tmpC.copy(cSnow).lerp(cRock, Math.max(0, Math.min(0.4, (vy - 14) / 16)));
     else if (biome === 'desert') tmpC.copy(cDesert).lerp(cSand, 0.25);
-    else if (vy > 11.0) tmpC.copy(cLush);
+    else if (vy > 13.0) tmpC.copy(cLush);
     else tmpC.copy(cGrass).lerp(cSand, Math.max(0, 1 - (vy - 1.8) / 2.6));
 
     tmpC.offsetHSL(0, 0, microVar);
@@ -516,8 +605,8 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
   tGeo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
   tGeo.computeVertexNormals();
 
-  const tTex = getTex('terrain').clone(); tTex.needsUpdate = true; tTex.repeat.set(210, 210); tTex.anisotropy = texLib.maxAniso;
-  const tNorm = getNorm('terrain').clone(); tNorm.needsUpdate = true; tNorm.repeat.set(210, 210); tNorm.anisotropy = texLib.maxAniso;
+  const tTex = getTex('terrain').clone(); tTex.needsUpdate = true; tTex.repeat.set(340, 340); tTex.anisotropy = texLib.maxAniso;
+  const tNorm = getNorm('terrain').clone(); tNorm.needsUpdate = true; tNorm.repeat.set(340, 340); tNorm.anisotropy = texLib.maxAniso;
   const terrain = new THREE.Mesh(
     tGeo,
     new THREE.MeshStandardMaterial({
@@ -529,9 +618,9 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
   worldGroup.add(terrain);
 
   // 2. Vast Animated Shimmering Ocean!
-  const waterNorm = getTex('water_norm').clone(); waterNorm.needsUpdate = true; waterNorm.repeat.set(160, 160);
+  const waterNorm = getTex('water_norm').clone(); waterNorm.needsUpdate = true; waterNorm.repeat.set(240, 240);
   const oceanMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(2600, 2600, 32, 32),
+    new THREE.PlaneGeometry(4400, 4400, 32, 32),
     new THREE.MeshStandardMaterial({
       color: 0x0b5d7a, normalMap: waterNorm, normalScale: new THREE.Vector2(0.85, 0.85),
       roughness: 0.12, metalness: 0.65, envMapIntensity: 1.4, transparent: true, opacity: 0.92
@@ -658,31 +747,41 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     });
   };
 
-  const spawnBarrel = (x, z, red = false, forcedY = null) => {
+  const monPos = (id) => MONUMENTS.find((m) => m.id === id) || { x: 0, z: 0 };
+
+  const spawnBarrel = (x, z, isOil = false, forcedY = null) => {
     const y = forcedY !== null ? forcedY : getTerrainHeight(x, z);
     if (y < 0.8) return;
     const g = new THREE.Group();
     const bMat = new THREE.MeshStandardMaterial({
       map: getTex('metal'), normalMap: getNorm('metal'),
-      color: red ? 0xc82323 : 0x2258c4, roughness: 0.42, metalness: 0.58
+      color: isOil ? 0xdc2626 : 0x2258c4, roughness: 0.40, metalness: 0.58
     });
     const body = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 1.28, 14), bMat);
     body.position.y = 0.64; body.castShadow = true; body.receiveShadow = true;
-    const rib1 = new THREE.Mesh(new THREE.TorusGeometry(0.455, 0.03, 6, 16), drkMat);
+    const rib1 = new THREE.Mesh(new THREE.TorusGeometry(0.455, 0.032, 6, 16), drkMat);
     rib1.rotation.x = Math.PI / 2; rib1.position.y = 0.42;
     const rib2 = rib1.clone(); rib2.position.y = 0.88;
     g.add(body, rib1, rib2);
+    if (isOil) {
+      // Distinctive yellow hazard band + black fuel cap for Low-Grade Fuel Oil Barrels!
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.462, 0.462, 0.24, 14), new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.45, metalness: 0.2 }));
+      band.position.y = 0.65;
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.12, 8), drkMat);
+      cap.position.set(0.22, 1.32, 0);
+      g.add(band, cap);
+    }
     g.position.set(x, y, z);
     nodesGroup.add(g);
     resourceNodes.push({
-      id: 'bar_' + resourceNodes.length, kind: 'barrel',
+      id: (isOil ? 'oil_' : 'bar_') + resourceNodes.length, kind: isOil ? 'oil_barrel' : 'barrel',
       x, y, z, r: 0.65, hp: 40, maxHp: 40, alive: true, respawnT: 0, mesh: g
     });
   };
 
-  // ==================== MONUMENT 1: 🌐 СФЕРА (THE DOME — 0, -45) + GLASS CONTROL BUNKER ====================
+  // ==================== MONUMENT 1: 🌐 СФЕРА (THE DOME) + GLASS CONTROL BUNKER ====================
   {
-    const mx = 0, mz = -45, by = getTerrainHeight(mx, mz);
+    const { x: mx, z: mz } = monPos('dome'); const by = getTerrainHeight(mx, mz);
     addBox(mx, by - 0.5, mz, 48, 0.6, 48, concMat, false);
     const domeShell = new THREE.Mesh(
       new THREE.SphereGeometry(16.0, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.55),
@@ -736,9 +835,9 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     scientistSpawnPoints.push({ x: mx + 14, z: mz - 14, homeX: mx, homeZ: mz, mon: 'Сфера' });
   }
 
-  // ==================== MONUMENT 2: ⛽ ЗАПРАВКА OXUM (-265, -215) — GLASS STOREFRONT + GARAGE + INTERIOR ====================
+  // ==================== MONUMENT 2: ⛽ ЗАПРАВКА OXUM — GLASS STOREFRONT + GARAGE + FUEL BARRELS ====================
   {
-    const mx = -265, mz = -215, by = getTerrainHeight(mx, mz);
+    const { x: mx, z: mz } = monPos('gas'); const by = getTerrainHeight(mx, mz);
     addBox(mx, by - 0.35, mz, 38, 0.45, 32, asphMat, false);
     // Fuel Canopy + 4 detailed fuel pumps
     addBox(mx - 7, by + 4.8, mz + 6, 16, 0.8, 10, redMat, false);
@@ -789,9 +888,9 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     scientistSpawnPoints.push({ x: mx - 11, z: mz - 6, homeX: mx, homeZ: mz, mon: 'Заправка' });
   }
 
-  // ==================== MONUMENT 3: 🛒 СУПЕРМАРКЕТ (275, -200) — GLASS WINDOWS, AISLES, OFFICE & BACKROOM ====================
+  // ==================== MONUMENT 3: 🛒 СУПЕРМАРКЕТ — GLASS WINDOWS, AISLES, OFFICE & BACKROOM ====================
   {
-    const mx = 275, mz = -200, by = getTerrainHeight(mx, mz);
+    const { x: mx, z: mz } = monPos('market'); const by = getTerrainHeight(mx, mz);
     addBox(mx, by - 0.35, mz, 38, 0.45, 32, asphMat, false);
     // Main Supermarket Hall with Checkered Tile Floor + Full Glass Storefront!
     addBox(mx, by + 0.1, mz, 22, 0.2, 18, tileMat, false);
@@ -833,9 +932,9 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     scientistSpawnPoints.push({ x: mx + 12, z: mz + 11, homeX: mx, homeZ: mz, mon: 'Супермаркет' });
   }
 
-  // ==================== MONUMENT 4: 📡 СПУТНИКИ (-285, 235) — 2 DISHES + 2 GLASS RESEARCH TRAILERS ====================
+  // ==================== MONUMENT 4: 📡 СПУТНИКИ — 2 DISHES + 2 GLASS RESEARCH TRAILERS ====================
   {
-    const mx = -285, mz = 235, by = getTerrainHeight(mx, mz);
+    const { x: mx, z: mz } = monPos('satellite'); const by = getTerrainHeight(mx, mz);
     addBox(mx, by - 0.35, mz, 46, 0.45, 42, concMat, false);
     [[-12, -8, 0.45], [12, 8, -0.5]].forEach(([ox, oz, tilt]) => {
       const base = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 3.6, 6.2, 12), concMat);
@@ -883,9 +982,9 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     scientistSpawnPoints.push({ x: mx - 14, z: mz + 4, homeX: mx, homeZ: mz, mon: 'Спутники' });
   }
 
-  // ==================== MONUMENT 5: ✈️ АЭРОДРОМ (280, 245) — HANGAR + GLASS CONTROL TOWER ====================
+  // ==================== MONUMENT 5: ✈️ АЭРОДРОМ — HANGAR + GLASS CONTROL TOWER ====================
   {
-    const mx = 280, mz = 245, by = getTerrainHeight(mx, mz);
+    const { x: mx, z: mz } = monPos('airfield'); const by = getTerrainHeight(mx, mz);
     // Long Runway + Apron
     addBox(mx, by - 0.35, mz, 58, 0.45, 42, asphMat, false);
     for (let dx = -24; dx <= 24; dx += 8) addBox(mx + dx, by + 0.11, mz + 15, 4.5, 0.04, 0.55, whtMat, false);
@@ -948,10 +1047,10 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     scientistSpawnPoints.push({ x: mx - 18, z: mz - 6, homeX: mx, homeZ: mz, mon: 'Аэродром' });
   }
 
-  // ==================== MONUMENT 6: ⚓ МАЯК (-455, -15) — TOWER + GLASS KEEPER'S COTTAGE + PIER ====================
+  // ==================== MONUMENT 6: ⚓ МАЯК — TOWER + GLASS KEEPER'S COTTAGE + PIER ====================
   let lighthouseBeam = null;
   {
-    const mx = -455, mz = -15, by = getTerrainHeight(mx, mz);
+    const { x: mx, z: mz } = monPos('lighthouse'); const by = getTerrainHeight(mx, mz);
     const twr = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 3.8, 24, 18), whtMat);
     twr.position.set(mx, by + 12, mz); twr.castShadow = true; twr.receiveShadow = true;
     const stripe = new THREE.Mesh(new THREE.CylinderGeometry(2.75, 3.2, 5.5, 18), redMat);
@@ -1076,25 +1175,45 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
   const pineMat2 = new THREE.MeshStandardMaterial({ map: getTex('pine_needles'), normalMap: getNorm('pine_needles'), color: 0xa2dc9a, roughness: 0.85 });
   const snowPineMat = new THREE.MeshStandardMaterial({ map: getTex('pine_needles'), color: 0xdcebf5, roughness: 0.82 });
   const cactusMat = new THREE.MeshStandardMaterial({ color: 0x3f7a38, roughness: 0.86 });
-  const stoneMat = new THREE.MeshStandardMaterial({ map: getTex('stone'), normalMap: getNorm('stone'), color: 0xb2bac2, roughness: 0.84 });
-  const metalOreMat = new THREE.MeshStandardMaterial({ map: getTex('stone'), normalMap: getNorm('stone'), color: 0x9c7258, roughness: 0.52, metalness: 0.48 });
-  const sulfurOreMat = new THREE.MeshStandardMaterial({ map: getTex('stone'), normalMap: getNorm('stone'), color: 0xe6cb46, roughness: 0.65, metalness: 0.15 });
-  const sulfurCrysMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0x422006, roughness: 0.3, metalness: 0.2 });
-  const metalVeinMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.25, metalness: 0.85 });
+
+  // Realistic Sculpted Granite Rock & Ore Materials (vertexColors + 512px fractured granite PBR!)
+  const graniteMat = new THREE.MeshStandardMaterial({
+    map: getTex('granite'), normalMap: getNorm('granite'), normalScale: new THREE.Vector2(1.65, 1.65),
+    vertexColors: true, color: 0xbac0c4, roughness: 0.90, metalness: 0.04
+  });
+  const metalRockMat = new THREE.MeshStandardMaterial({
+    map: getTex('granite'), normalMap: getNorm('granite'), normalScale: new THREE.Vector2(1.6, 1.6),
+    vertexColors: true, color: 0x8a7262, roughness: 0.78, metalness: 0.24
+  });
+  const sulfurRockMat = new THREE.MeshStandardMaterial({
+    map: getTex('granite'), normalMap: getNorm('granite'), normalScale: new THREE.Vector2(1.55, 1.55),
+    vertexColors: true, color: 0x7a7668, roughness: 0.84, metalness: 0.08
+  });
+  const hqmRockMat = new THREE.MeshStandardMaterial({
+    map: getTex('granite'), normalMap: getNorm('granite'), normalScale: new THREE.Vector2(1.65, 1.65),
+    vertexColors: true, color: 0x5c6876, roughness: 0.72, metalness: 0.32
+  });
+  const sulfurVeinMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0x3a2404, roughness: 0.42, metalness: 0.14 });
+  const ironVeinMat   = new THREE.MeshStandardMaterial({ color: 0xd98a4a, roughness: 0.28, metalness: 0.82 });
+  const hqmVeinMat    = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0x0c2d48, roughness: 0.22, metalness: 0.90 });
   const hempMat = new THREE.MeshStandardMaterial({ map: getTex('pine_needles'), color: 0x70cf52, roughness: 0.82 });
 
-  // 460 Harvestable Biome-Adapted Trees (Snow Pines / Forest Pines / Desert Palms & Cacti!)
-  for (let i = 0; i < 460; i++) {
+  // Pre-bake 6 distinct sculpted craggy rock boulder geometries + 4 small talus/vein chunk geometries!
+  const rockMainGeos = [11, 23, 37, 53, 71, 89].map((s) => createSculptedRockGeo(s, 1.28, 3));
+  const rockSideGeos = [101, 131, 163, 197].map((s) => createSculptedRockGeo(s, 0.56, 2));
+  const veinChunkGeo = createSculptedRockGeo(313, 0.28, 1);
+
+  // 720 Harvestable Biome-Adapted Trees across the Giant 2000m Island!
+  for (let i = 0; i < 720; i++) {
     const ang = rand() * Math.PI * 2;
-    const dist = 36 + rand() * 445;
+    const dist = 48 + rand() * 755;
     const tx = Math.cos(ang) * dist, tz = Math.sin(ang) * dist;
     const ty = getTerrainHeight(tx, tz);
-    if (ty < 2.2 || nearMonument(tx, tz, 6) || Math.abs(dist - 340) < 8.5) continue;
+    if (ty < 2.2 || nearMonument(tx, tz, 8) || Math.abs(dist - RING_ROAD_R) < 11) continue;
     const biome = getBiomeAt(tx, tz);
-    const sc = 0.85 + rand() * 0.62;
+    const sc = 0.85 + rand() * 0.65;
     const g = new THREE.Group();
     if (biome === 'desert' && rand() < 0.45) {
-      // Giant Saguaro Cactus (harvestable for wood/fiber!)
       const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.28 * sc, 0.32 * sc, 3.8 * sc, 8), cactusMat);
       stem.position.y = 1.9 * sc; stem.castShadow = true;
       const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * sc, 0.20 * sc, 1.5 * sc, 7), cactusMat);
@@ -1123,45 +1242,75 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     });
   }
 
-  // 230 Ore Boulders (Stone / Metal / Sulfur)
-  for (let i = 0; i < 230; i++) {
+  // 360 Realistic Multi-Boulder Ore Rock Formations (Stone / Iron Ore / Sulfur Ore / Rare HQM Ore!)
+  for (let i = 0; i < 360; i++) {
     const ang = rand() * Math.PI * 2;
-    const dist = 34 + rand() * 448;
+    const dist = 44 + rand() * 760;
     const rx = Math.cos(ang) * dist, rz = Math.sin(ang) * dist;
     const ry = getTerrainHeight(rx, rz);
-    if (ry < 1.5 || nearMonument(rx, rz, 5)) continue;
-    const sub = i % 3 === 0 ? 'stone_ore' : (i % 3 === 1 ? 'metal_ore' : 'sulfur_ore');
-    const mat = sub === 'stone_ore' ? stoneMat : (sub === 'metal_ore' ? metalOreMat : sulfurOreMat);
-    const sc = 0.85 + rand() * 0.55;
+    if (ry < 1.5 || nearMonument(rx, rz, 6) || Math.abs(dist - RING_ROAD_R) < 10) continue;
+    const biome = getBiomeAt(rx, rz);
+    let sub;
+    if (i % 10 === 9 || (biome === 'snow' && i % 5 === 4)) sub = 'hqm_ore';
+    else if (i % 3 === 0) sub = 'stone_ore';
+    else if (i % 3 === 1) sub = 'metal_ore';
+    else sub = 'sulfur_ore';
+
+    const mat = sub === 'stone_ore' ? graniteMat : (sub === 'metal_ore' ? metalRockMat : (sub === 'sulfur_ore' ? sulfurRockMat : hqmRockMat));
+    const sc = 0.88 + rand() * 0.56;
     const g = new THREE.Group();
-    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.22 * sc, 1), mat);
-    rock.scale.set(1.22, 0.78, 1.05); rock.position.y = 0.55 * sc;
-    rock.castShadow = true; rock.receiveShadow = true;
-    g.add(rock);
+
+    // Main sculpted fractured granite boulder embedded firmly into ground
+    const mainGeo = rockMainGeos[i % rockMainGeos.length];
+    const mainRock = new THREE.Mesh(mainGeo, mat);
+    mainRock.scale.set(sc * (1.12 + rand() * 0.25), sc * (0.76 + rand() * 0.24), sc * (1.02 + rand() * 0.22));
+    mainRock.position.y = 0.42 * sc;
+    mainRock.rotation.set((rand() - 0.5) * 0.22, rand() * Math.PI * 2, (rand() - 0.5) * 0.22);
+    mainRock.castShadow = true; mainRock.receiveShadow = true;
+    g.add(mainRock);
+
+    // 2-3 clustered side boulders / fractured rock slabs around base so it looks like a real rock outcrop!
+    const sideCount = 2 + (i % 2);
+    for (let s = 0; s < sideCount; s++) {
+      const sa = (s / sideCount) * Math.PI * 2 + rand() * 1.1;
+      const sr = (0.72 + rand() * 0.42) * sc;
+      const side = new THREE.Mesh(rockSideGeos[(i + s) % rockSideGeos.length], mat);
+      const ss = sc * (0.68 + rand() * 0.46);
+      side.scale.set(ss * 1.2, ss * 0.72, ss);
+      side.position.set(Math.cos(sa) * sr, 0.16 * sc, Math.sin(sa) * sr);
+      side.rotation.set((rand() - 0.5) * 0.4, rand() * Math.PI * 2, (rand() - 0.5) * 0.4);
+      side.castShadow = true; side.receiveShadow = true;
+      g.add(side);
+    }
+
+    // Embedded irregular mineral ore veins protruding from the rock cracks!
     if (sub !== 'stone_ore') {
-      const vMat = sub === 'sulfur_ore' ? sulfurCrysMat : metalVeinMat;
-      for (let v = 0; v < 4; v++) {
-        const va = (v / 4) * Math.PI * 2 + rand() * 0.6;
-        const vein = new THREE.Mesh(new THREE.OctahedronGeometry(0.28 * sc, 0), vMat);
-        vein.position.set(Math.cos(va) * 0.72 * sc, 0.78 * sc + rand() * 0.22, Math.sin(va) * 0.65 * sc);
+      const vMat = sub === 'sulfur_ore' ? sulfurVeinMat : (sub === 'hqm_ore' ? hqmVeinMat : ironVeinMat);
+      for (let v = 0; v < 6; v++) {
+        const va = (v / 6) * Math.PI * 2 + rand() * 0.45;
+        const vr = (0.58 + rand() * 0.36) * sc;
+        const vein = new THREE.Mesh(veinChunkGeo, vMat);
+        const vs = sc * (0.65 + rand() * 0.55);
+        vein.scale.set(vs * 1.3, vs * 0.85, vs * 0.75);
+        vein.position.set(Math.cos(va) * vr, (0.50 + rand() * 0.44) * sc, Math.sin(va) * vr);
+        vein.rotation.set(rand() * 3, rand() * 3, rand() * 3);
         g.add(vein);
       }
     }
-    g.position.set(rx, ry, rz);
-    g.rotation.y = rand() * Math.PI * 2;
+    g.position.set(rx, ry - 0.06, rz);
     nodesGroup.add(g);
     resourceNodes.push({
-      id: 'ore_' + i, kind: sub, x: rx, y: ry, z: rz, r: 1.25 * sc,
+      id: 'ore_' + i, kind: sub, x: rx, y: ry, z: rz, r: 1.45 * sc,
       hp: 100, maxHp: 100, alive: true, respawnT: 0, mesh: g
     });
   }
 
-  // 150 Collectible Hemp Bushes
-  for (let i = 0; i < 150; i++) {
-    const ang = rand() * Math.PI * 2, dist = 34 + rand() * 440;
+  // 220 Collectible Hemp Bushes
+  for (let i = 0; i < 220; i++) {
+    const ang = rand() * Math.PI * 2, dist = 42 + rand() * 745;
     const hx = Math.cos(ang) * dist, hz = Math.sin(ang) * dist;
     const hy = getTerrainHeight(hx, hz);
-    if (hy < 1.8 || nearMonument(hx, hz, 3)) continue;
+    if (hy < 1.8 || nearMonument(hx, hz, 4)) continue;
     const g = new THREE.Group();
     for (let k = 0; k < 4; k++) {
       const lf = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.0, 5), hempMat);
@@ -1176,28 +1325,34 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     });
   }
 
-  // 76 Road Scrap Barrels along the 340m Ring Road!
-  for (let i = 0; i < 76; i++) {
-    const ang = (i / 76) * Math.PI * 2 + 0.08;
-    const dist = 334 + (i % 2 === 0 ? 12 : -12);
+  // 115 Road Barrels along the 560m Ring Road + Cross Roads (with Red Low-Grade Fuel Oil Barrels!)
+  for (let i = 0; i < 96; i++) {
+    const ang = (i / 96) * Math.PI * 2 + 0.05;
+    const dist = RING_ROAD_R + (i % 2 === 0 ? 13 : -13);
     const bx = Math.cos(ang) * dist, bz = Math.sin(ang) * dist;
-    if (!nearMonument(bx, bz, 4)) spawnBarrel(bx, bz, i % 4 === 0);
+    if (!nearMonument(bx, bz, 5)) spawnBarrel(bx, bz, i % 3 === 0);
+  }
+  for (let i = -8; i <= 8; i++) {
+    if (Math.abs(i) < 2) continue;
+    const d = i * 62;
+    if (!nearMonument(d, 11, 6)) spawnBarrel(d, 11, i % 2 === 0);
+    if (!nearMonument(11, d, 6)) spawnBarrel(11, d, i % 2 !== 0);
   }
 
-  // 5. 3,600 Instanced 3D Grass Tufts + 480 Scenic Rocks across the Giant Island!
+  // 5. 5,400 Instanced 3D Grass Tufts + 760 Sculpted Granite Boulders + 85 Giant Cliff Outcrops!
   const grassGeo = new THREE.ConeGeometry(0.20, 0.56, 4);
   grassGeo.translate(0, 0.26, 0);
   const grassMat = new THREE.MeshStandardMaterial({ color: 0x528838, roughness: 0.88, flatShading: true });
-  const grassInst = new THREE.InstancedMesh(grassGeo, grassMat, 3600);
+  const grassInst = new THREE.InstancedMesh(grassGeo, grassMat, 5400);
   const dummy = new THREE.Object3D();
   const gCol = new THREE.Color();
   let gi = 0;
-  for (let tries = 0; tries < 6000 && gi < 3600; tries++) {
-    const ang = rand() * Math.PI * 2, dist = 28 + rand() * 455;
+  for (let tries = 0; tries < 9500 && gi < 5400; tries++) {
+    const ang = rand() * Math.PI * 2, dist = 35 + rand() * 765;
     const gx = Math.cos(ang) * dist, gz = Math.sin(ang) * dist;
     const gy = getTerrainHeight(gx, gz);
     const biome = getBiomeAt(gx, gz);
-    if (gy < 2.2 || gy > 18.0 || biome === 'snow' || nearMonument(gx, gz, 3) || Math.abs(dist - 340) < 7.5) continue;
+    if (gy < 2.2 || gy > 21.0 || biome === 'snow' || nearMonument(gx, gz, 4) || Math.abs(dist - RING_ROAD_R) < 9.5) continue;
     dummy.position.set(gx, gy - 0.04, gz);
     dummy.rotation.set((rand() - 0.5) * 0.25, rand() * Math.PI * 2, (rand() - 0.5) * 0.25);
     const s = 0.8 + rand() * 1.25;
@@ -1212,24 +1367,46 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
   grassInst.count = gi; grassInst.receiveShadow = true;
   worldGroup.add(grassInst);
 
-  const rockInstGeo = new THREE.DodecahedronGeometry(0.55, 0);
-  const rockInst = new THREE.InstancedMesh(rockInstGeo, stoneMat, 480);
+  // Realistic Sculpted Scenic Granite Boulders across the whole island (no ugly dodecahedrons!)
+  const rockInstGeo = createSculptedRockGeo(909, 0.72, 2);
+  const rockInst = new THREE.InstancedMesh(rockInstGeo, graniteMat, 760);
   let ri = 0;
-  for (let tries = 0; tries < 1000 && ri < 480; tries++) {
-    const ang = rand() * Math.PI * 2, dist = 25 + rand() * 475;
+  for (let tries = 0; tries < 1600 && ri < 760; tries++) {
+    const ang = rand() * Math.PI * 2, dist = 32 + rand() * 795;
     const rx = Math.cos(ang) * dist, rz = Math.sin(ang) * dist;
     const ry = getTerrainHeight(rx, rz);
-    if (ry < 0.3 || nearMonument(rx, rz, 3)) continue;
-    dummy.position.set(rx, ry + 0.08, rz);
-    dummy.rotation.set(rand() * 3, rand() * 3, rand() * 3);
-    const s = 0.6 + rand() * 1.9;
-    dummy.scale.set(s * 1.35, s * 0.62, s);
+    if (ry < 0.3 || nearMonument(rx, rz, 5) || Math.abs(dist - RING_ROAD_R) < 10) continue;
+    dummy.position.set(rx, ry + 0.04, rz);
+    dummy.rotation.set((rand() - 0.5) * 0.35, rand() * Math.PI * 2, (rand() - 0.5) * 0.35);
+    const s = 0.7 + rand() * 2.2;
+    dummy.scale.set(s * (1.2 + rand() * 0.4), s * (0.58 + rand() * 0.25), s * (0.95 + rand() * 0.3));
     dummy.updateMatrix();
     rockInst.setMatrixAt(ri, dummy.matrix);
     ri++;
   }
   rockInst.count = ri; rockInst.receiveShadow = true;
   worldGroup.add(rockInst);
+
+  // 85 Giant Monumental Rust Cliff Rock Formations (mountains & coastlines!)
+  const cliffGeo = createSculptedRockGeo(444, 3.8, 3);
+  const cliffInst = new THREE.InstancedMesh(cliffGeo, graniteMat, 85);
+  let ci = 0;
+  for (let tries = 0; tries < 240 && ci < 85; tries++) {
+    const ang = rand() * Math.PI * 2, dist = 75 + rand() * 735;
+    const cx = Math.cos(ang) * dist, cz = Math.sin(ang) * dist;
+    const cy = getTerrainHeight(cx, cz);
+    if (cy < 4.0 || nearMonument(cx, cz, 18) || Math.abs(dist - RING_ROAD_R) < 22) continue;
+    dummy.position.set(cx, cy + 0.8, cz);
+    dummy.rotation.set((rand() - 0.5) * 0.2, rand() * Math.PI * 2, (rand() - 0.5) * 0.2);
+    const s = 0.9 + rand() * 1.5;
+    dummy.scale.set(s * 1.35, s * (0.85 + rand() * 0.55), s * 1.15);
+    dummy.updateMatrix();
+    cliffInst.setMatrixAt(ci, dummy.matrix);
+    worldColliders.push({ minX: cx - 3.6 * s, maxX: cx + 3.6 * s, minY: cy - 1, maxY: cy + 4.5 * s, minZ: cz - 3.2 * s, maxZ: cz + 3.2 * s });
+    ci++;
+  }
+  cliffInst.count = ci; cliffInst.castShadow = true; cliffInst.receiveShadow = true;
+  worldGroup.add(cliffInst);
 
   return { oceanMesh, waterNorm, lighthouseBeam, outpostVendors, scientistSpawnPoints };
 }
@@ -1617,8 +1794,16 @@ export function buildFirstPersonItemMesh(id, armorSlots, texLib) {
   const mt = new THREE.MeshStandardMaterial({ map: texLib.getTex('metal'), roughness: 0.35, metalness: 0.78 });
 
   if (id === 'rock') {
-    const m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.115, 1), st);
-    m.scale.set(1.15, 0.88, 1.0); m.position.set(0.26, -0.18, -0.49); g.add(m);
+    const rMat = new THREE.MeshStandardMaterial({ map: texLib.getTex('granite'), normalMap: texLib.getNorm('granite'), normalScale: new THREE.Vector2(1.5, 1.5), vertexColors: true, roughness: 0.88 });
+    const m = new THREE.Mesh(createSculptedRockGeo(77, 0.118, 2), rMat);
+    m.scale.set(1.18, 0.86, 0.96); m.position.set(0.26, -0.18, -0.49); g.add(m);
+  } else if (id === 'door_wood' || id === 'door_metal' || id === 'door_hqm') {
+    const dMat = id === 'door_hqm'
+      ? new THREE.MeshStandardMaterial({ map: texLib.getTex('hqm_armor'), color: 0x4b5563, roughness: 0.32, metalness: 0.84 })
+      : (id === 'door_metal' ? mt : wd);
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.32, 0.03), dMat);
+    panel.position.set(0.24, -0.16, -0.50); panel.rotation.y = -0.35;
+    g.add(panel);
   } else if (id === 'torch') {
     const h = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, 0.46, 10), wd);
     h.position.set(0.28, -0.14, -0.49); h.rotation.x = 0.28;

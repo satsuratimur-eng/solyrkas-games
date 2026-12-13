@@ -3,15 +3,15 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import {
-  SURVIVOR_SKINS, ARMOR_SLOT_DEFS, ITEMS, CRAFT_TABS, CRAFT_LIST,
+  SURVIVOR_SKINS, ARMOR_SLOT_DEFS, ITEMS, CRAFT_TABS, CRAFT_LIST, DOOR_DEFS,
   BUILD_PIECES, BUILD_TIERS, MONUMENTS, OUTPOST_ZONE, OUTPOST_SHOPS, OUTPOST_SELL_OFFERS,
   rollCrateLoot, rollScientistLoot, getItemSvg, getArmorSlotPlaceholderSvg
-} from './items.js?v=6';
+} from './items.js?v=7';
 import {
-  ISLAND_SIZE, WATER_Y, getTerrainHeight, getBiomeAt,
+  ISLAND_SIZE, RING_ROAD_R, WATER_Y, getTerrainHeight, getBiomeAt,
   createTextureLibrary, createSkyEnvironment, createSkyDome, buildIslandWorld,
   mountArmorOnCharacter, styleScientistModel, buildFirstPersonItemMesh, createCharPreview3D
-} from './graphics.js?v=6';
+} from './graphics.js?v=7';
 
 (function () {
   // ==================== CONSTANTS & SINGLE GLOBAL SERVER (MAX 15 REAL PLAYERS, ZERO BOTS!) ====================
@@ -634,37 +634,64 @@ import {
       const sR = sL.clone(); sR.position.x = 1.1;
       const top = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.72, T), mat);
       top.position.set(0, H - 0.36, -S / 2 + T / 2);
-      doorPivot = new THREE.Group();
-      doorPivot.position.set(-0.6, 0, -S / 2 + T / 2);
-      const doorTexKey = tierIdx >= 4 ? 'hqm_armor' : (tierIdx >= 2 ? 'metal' : 'wood');
-      const doorMat = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({
-        map: getTex(doorTexKey), normalMap: getNorm(doorTexKey),
-        color: tierIdx >= 4 ? 0x3b4858 : (tierIdx >= 2 ? 0x64748b : 0x8a5a32),
-        roughness: tierIdx >= 4 ? 0.28 : 0.48, metalness: tierIdx >= 4 ? 0.85 : (tierIdx >= 2 ? 0.65 : 0.1)
-      });
-      const doorMesh = new THREE.Mesh(new THREE.BoxGeometry(1.18, 2.22, tierIdx >= 4 ? 0.16 : 0.12), doorMat);
-      doorMesh.position.set(0.59, 1.11, 0);
-      if (!isGhost) {
-        doorMesh.castShadow = true; doorMesh.receiveShadow = true;
-        // HQM Armored Door horizontal viewport hatch!
-        if (tierIdx >= 4) {
-          const hatch = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.22, 0.20), new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8, roughness: 0.3 }));
-          hatch.position.set(0.59, 1.56, 0);
-          doorPivot.add(hatch);
-        }
-        if (pieceData && pieceData.codeLock) {
-          const lock = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.26, 0.22), new THREE.MeshStandardMaterial({ color: 0x111827 }));
-          lock.position.set(1.02, 1.15, 0);
-          const hasPin = Boolean(pieceData.pin);
-          const led = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.24), new THREE.MeshBasicMaterial({ color: hasPin ? (canAccessPiece(pieceData) ? 0x22c55e : 0xef4444) : 0xfacc15 }));
-          led.position.set(1.02, 1.23, 0);
-          doorPivot.add(lock, led);
-        }
-      }
-      doorPivot.add(doorMesh);
-      doorPivot.rotation.y = openDoor ? -Math.PI * 0.48 : 0;
       if (!isGhost) [sL, sR, top].forEach((m) => { m.castShadow = true; m.receiveShadow = true; });
-      g.add(sL, sR, top, doorPivot);
+      g.add(sL, sR, top);
+
+      // Door leaf is ONLY rendered if a crafted Wood (1), Iron (2), or HQM (3) door is installed!
+      const dTier = pieceData ? (pieceData.doorTier || 0) : 0;
+      if (dTier > 0) {
+        doorPivot = new THREE.Group();
+        doorPivot.position.set(-0.6, 0, -S / 2 + T / 2);
+        const doorTexKey = dTier >= 3 ? 'hqm_armor' : (dTier === 2 ? 'metal' : 'wood');
+        const doorMat = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({
+          map: getTex(doorTexKey), normalMap: getNorm(doorTexKey), normalScale: new THREE.Vector2(1.25, 1.25),
+          color: dTier >= 3 ? 0x3b4858 : (dTier === 2 ? 0x7b8a9c : 0x8d5c34),
+          roughness: dTier >= 3 ? 0.28 : (dTier === 2 ? 0.36 : 0.82),
+          metalness: dTier >= 3 ? 0.86 : (dTier === 2 ? 0.74 : 0.06)
+        });
+        const doorMesh = new THREE.Mesh(new THREE.BoxGeometry(1.18, 2.22, dTier >= 3 ? 0.16 : 0.11), doorMat);
+        doorMesh.position.set(0.59, 1.11, 0);
+        doorPivot.add(doorMesh);
+        if (!isGhost) {
+          doorMesh.castShadow = true; doorMesh.receiveShadow = true;
+          const trimMat = new THREE.MeshStandardMaterial({ color: dTier === 1 ? 0x4a2c12 : 0x1e293b, metalness: dTier === 1 ? 0.15 : 0.8, roughness: 0.4 });
+          if (dTier === 1) {
+            // Wooden Door cross-bars & iron hinges + handle
+            const bar1 = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.14, 0.14), trimMat); bar1.position.set(0.59, 1.72, 0);
+            const bar2 = bar1.clone(); bar2.position.y = 0.50;
+            const handle = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8, roughness: 0.3 }));
+            handle.position.set(1.02, 1.05, 0.08);
+            const handle2 = handle.clone(); handle2.position.z = -0.08;
+            doorPivot.add(bar1, bar2, handle, handle2);
+          } else if (dTier === 2) {
+            // Sheet Metal Door steel ribs & handle
+            [0.55, 1.12, 1.68].forEach((ry) => {
+              const rib = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.08, 0.14), trimMat);
+              rib.position.set(0.59, ry, 0); doorPivot.add(rib);
+            });
+            const handle = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 0.18), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.25 }));
+            handle.position.set(1.00, 1.08, 0); doorPivot.add(handle);
+          } else if (dTier >= 3) {
+            // HQM Armored Bunker Door with horizontal armored viewport hatch & bolts!
+            const hatch = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.22, 0.21), new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.85, roughness: 0.25 }));
+            hatch.position.set(0.59, 1.56, 0);
+            const slit = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.06, 0.22), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+            slit.position.set(0.59, 1.56, 0);
+            const bar = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.14, 0.19), trimMat); bar.position.set(0.59, 0.95, 0);
+            doorPivot.add(hatch, slit, bar);
+          }
+          if (pieceData && pieceData.codeLock) {
+            const lock = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.26, 0.22), new THREE.MeshStandardMaterial({ color: 0x111827 }));
+            lock.position.set(1.02, 1.15, 0);
+            const hasPin = Boolean(pieceData.pin);
+            const led = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.24), new THREE.MeshBasicMaterial({ color: hasPin ? (canAccessPiece(pieceData) ? 0x22c55e : 0xef4444) : 0xfacc15 }));
+            led.position.set(1.02, 1.23, 0);
+            doorPivot.add(lock, led);
+          }
+        }
+        doorPivot.rotation.y = openDoor ? -Math.PI * 0.48 : 0;
+        g.add(doorPivot);
+      }
     } else if (kind === 'window') {
       const sL = new THREE.Mesh(new THREE.BoxGeometry(0.95, H, T), mat); sL.position.set(-1.12, H / 2, -S / 2 + T / 2);
       const sR = sL.clone(); sR.position.x = 1.12;
@@ -755,7 +782,7 @@ import {
       cols.push({ minX: p.x - S / 2, maxX: p.x + S / 2, minY: p.y - 1.5, maxY: p.y + 0.22, minZ: p.z - S / 2, maxZ: p.z + S / 2, walkTop: true });
     } else if (p.kind === 'floor' || p.kind === 'tri_floor') {
       cols.push({ minX: p.x - S / 2, maxX: p.x + S / 2, minY: p.y + H - 0.12, maxY: p.y + H + 0.16, minZ: p.z - S / 2, maxZ: p.z + S / 2, walkTop: true });
-    } else if (p.kind === 'wall' || p.kind === 'window' || (p.kind === 'doorway' && !p.open)) {
+    } else if (p.kind === 'wall' || p.kind === 'window' || (p.kind === 'doorway' && p.doorTier > 0 && !p.open)) {
       const sin = Math.sin(ry), cos = Math.cos(ry);
       const off = -S / 2 + T / 2;
       const wx = p.x + off * sin, wz = p.z + off * cos;
@@ -781,7 +808,11 @@ import {
     const rec = Object.assign({}, data, { mesh, doorPivot: mesh.userData.doorPivot });
     if (rec.kind === 'box' && !Array.isArray(rec.slots)) rec.slots = new Array(18).fill(null);
     if (rec.kind === 'tc' && !Array.isArray(rec.slots)) rec.slots = new Array(12).fill(null);
-    if ((rec.kind === 'furnace' || rec.kind === 'campfire') && !Array.isArray(rec.slots)) rec.slots = new Array(6).fill(null);
+    if (rec.kind === 'furnace') {
+      if (!Array.isArray(rec.slots)) rec.slots = new Array(9).fill(null);
+      else while (rec.slots.length < 9) rec.slots.push(null);
+    }
+    if (rec.kind === 'campfire' && !Array.isArray(rec.slots)) rec.slots = new Array(6).fill(null);
     if (rec.kind === 'furnace' || rec.kind === 'campfire') {
       if (rec.lit === undefined) rec.lit = true;
       if (mesh.userData.fireLight) mesh.userData.fireLight.visible = Boolean(rec.lit);
@@ -818,6 +849,7 @@ import {
     if (p.slots) out.slots = p.slots;
     if (p.lit !== undefined) out.lit = p.lit;
     if (p.codeLock) { out.codeLock = true; out.pin = p.pin || null; out.auth = p.auth || []; }
+    if (p.doorTier !== undefined) { out.doorTier = p.doorTier; out.doorHp = p.doorHp || 0; out.doorMaxHp = p.doorMaxHp || 0; }
     return out;
   }
 
@@ -887,8 +919,27 @@ import {
     ghostSnap = null;
     const item = getCurItem();
     const buildBar = document.getElementById('build-bar');
-    if (!item || (item.id !== 'plan' && item.cat !== 'deploy') || state.phase !== 'playing') {
+    if (!item || (item.id !== 'plan' && item.cat !== 'deploy' && item.cat !== 'door') || state.phase !== 'playing') {
       buildBar.classList.add('hidden');
+      return;
+    }
+    // Separate Craftable Door Ghost snapped cleanly into an aimed Doorway!
+    if (item.cat === 'door') {
+      const tgt = getAimedPiece(5.5);
+      const validFrame = tgt && tgt.kind === 'doorway' && (!tgt.doorTier || (canAccessPiece(tgt) && item.doorTier > tgt.doorTier));
+      if (tgt && tgt.kind === 'doorway') {
+        const dm = new THREE.Mesh(new THREE.BoxGeometry(1.18, 2.22, 0.14), validFrame ? ghostMatOk : ghostMatNo);
+        const ry = (tgt.rot || 0) * (Math.PI / 2);
+        const off = -GRID_STEP / 2 + 0.13;
+        dm.position.set(tgt.x + off * Math.sin(ry), tgt.y + 1.11, tgt.z + off * Math.cos(ry));
+        dm.rotation.y = ry;
+        ghostGroup.add(dm);
+      }
+      buildBar.textContent = validFrame
+        ? `🚪 ЛКМ — установить ${item.name} (${item.doorHp} HP) в Дверной проём!`
+        : `🚪 ${item.name} (${item.doorHp} HP) — наведите на пустой Дверной проём и нажмите ЛКМ`;
+      buildBar.classList.remove('hidden');
+      ghostSnap = validFrame ? { isDoorInstall: true, target: tgt } : null;
       return;
     }
     const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
@@ -1442,8 +1493,8 @@ import {
       const isBurner = c.type === 'piece' && (c.obj.kind === 'furnace' || c.obj.kind === 'campfire');
       const isTc = c.type === 'piece' && c.obj.kind === 'tc';
       const burnerNote = c.obj.kind === 'furnace'
-        ? 'Положите <b>Дерево</b> в печь и зажгите — печь плавит <b>Металл</b>, <b>Серу</b> и <b>МВК</b> прямо в слоты!'
-        : 'Костёр согревает, освещает и восстанавливает HP рядом!';
+        ? 'Положите <b>🪵 Дерево</b> + сырую руду (<b>Железную / Серную / МВК-руду</b>) и зажгите — печь плавит руду в <b>Металл / Серу / МВК</b> и производит <b>⬛ Уголь</b>!'
+        : 'Костёр согревает, лечит рядом и пережигает <b>🪵 Дерево</b> в <b>⬛ Уголь</b> (для Пороха)!';
       let tcHtml = '';
       if (isTc) {
         const rep = getTcUpkeepReport(c.obj);
@@ -1486,7 +1537,7 @@ import {
         const it = ITEMS[id];
         if (!it || !it.cost) return false;
         if (state.craftCat === 'all') return true;
-        if (state.craftCat === 'build') return it.cat === 'build' || it.cat === 'deploy';
+        if (state.craftCat === 'build') return it.cat === 'build' || it.cat === 'deploy' || it.cat === 'door';
         if (state.craftCat === 'med') return it.cat === 'med' || it.cat === 'ammo';
         return it.cat === state.craftCat;
       });
@@ -2109,7 +2160,7 @@ import {
           const wx = (px / S - 0.5) * ISLAND_SIZE, wz = (py / S - 0.5) * ISLAND_SIZE;
           const h = getTerrainHeight(wx, wz), d = Math.hypot(wx, wz);
           const biome = getBiomeAt(wx, wz);
-          const onRoad = (Math.abs(d - 340) < 7.5 || ((Math.abs(wx) < 6.5 || Math.abs(wz) < 6.5) && d < 345)) && h > 1.5;
+          const onRoad = (Math.abs(d - RING_ROAD_R) < 10 || ((Math.abs(wx) < 8 || Math.abs(wz) < 8) && d < RING_ROAD_R + 10)) && h > 1.5;
           let r, gr, b;
           if (h <= 0.05) { r = 14; gr = 74; b = 104; }
           else if (h < 1.8) { r = 216; gr = 194; b = 138; }
@@ -2381,7 +2432,28 @@ import {
       return;
     }
 
-    // 1. BUILDING PLAN / DEPLOYABLE
+    // 1. BUILDING PLAN / DEPLOYABLE / SEPARATE CRAFTABLE DOORS
+    if (item.cat === 'door') {
+      const tgt = getAimedPiece(5.5);
+      if (!tgt || tgt.kind !== 'doorway') {
+        addToast('Наведите дверь на Дверной проём (постройте его через План постройки)!', '', item.id); return;
+      }
+      if (tgt.doorTier > 0 && !canAccessPiece(tgt)) { addToast('В чужом проёме уже стоит дверь!', 'red'); return; }
+      if (tgt.doorTier >= item.doorTier) { addToast('В проёме уже стоит такая же или более прочная дверь!', ''); return; }
+      tgt.doorTier = item.doorTier;
+      tgt.doorHp = item.doorHp;
+      tgt.doorMaxHp = item.doorHp;
+      tgt.open = false;
+      const clean = cleanPieceForNet(tgt);
+      upsertWorldPiece(clean);
+      pub(`build/${tgt.id}`, clean, true);
+      slotObj.qty--;
+      if (slotObj.qty <= 0) state.hotbar[state.curSlot] = null;
+      rebuildViewmodel(); sfx.buildPlace();
+      addToast(`🚪 Установлена ${item.name} (${item.doorHp} HP)!`, 'green', item.id);
+      state.fireCd = 0.35; updateHUD();
+      return;
+    }
     if (item.id === 'plan' || item.cat === 'deploy') {
       if (!ghostSnap) return;
       if (ghostSnap.blocked) { addToast('❌ Нельзя строить прямо внутри РТшки!', 'red'); return; }
@@ -2395,6 +2467,7 @@ import {
           rot: ghostSnap.rot, tier: 0, hp: BUILD_TIERS[0].hp, maxHp: BUILD_TIERS[0].hp,
           ownerId: myId, teamId: state.teamId || null, open: false
         };
+        if (bp.id === 'doorway') { data.doorTier = 0; data.doorHp = 0; data.doorMaxHp = 0; }
         upsertWorldPiece(data); pub(`build/${pid}`, data, true);
         sfx.buildPlace(); state.fireCd = 0.25; updateHUD();
       } else {
@@ -2406,7 +2479,8 @@ import {
         };
         if (item.placeKind === 'box') data.slots = new Array(18).fill(null);
         if (item.placeKind === 'tc') data.slots = new Array(12).fill(null);
-        if (item.placeKind === 'furnace' || item.placeKind === 'campfire') { data.slots = new Array(6).fill(null); data.lit = true; }
+        if (item.placeKind === 'furnace') { data.slots = new Array(9).fill(null); data.lit = true; }
+        if (item.placeKind === 'campfire') { data.slots = new Array(6).fill(null); data.lit = true; }
         upsertWorldPiece(data); pub(`build/${pid}`, data, true);
         slotObj.qty--;
         if (slotObj.qty <= 0) state.hotbar[state.curSlot] = null;
@@ -2422,6 +2496,9 @@ import {
       const target = getAimedPiece(5.5);
       if (!target || (target.kind !== 'doorway' && target.kind !== 'box' && target.kind !== 'tc')) {
         addToast('Наведите Кодовый замок на Дверь, Сундук или Шкаф (TC)!', '', 'codelock'); return;
+      }
+      if (target.kind === 'doorway' && !(target.doorTier > 0)) {
+        addToast('Сначала скрафтите и поставьте дверь (Деревянную/Железную/МВК) в проём!', 'red', 'door_wood'); return;
       }
       if (!canAccessPiece(target)) { addToast('Нельзя поставить замок на чужую постройку!', 'red'); return; }
       slotObj.qty--;
@@ -2542,19 +2619,33 @@ import {
         }
       }
 
-      // Check Raiding Buildings
+      // Check Raiding Buildings & Doors
       if (!hitP && !hitSomething && pi === 0) {
         const bp = getAimedPiece(item.id === 'c4raid' ? 6.5 : (item.melee ? 4.5 : 40));
         if (bp && (item.id === 'c4raid' || !canAccessPiece(bp))) {
           const rdmg = item.raidDmg || Math.max(6, Math.round((item.dmg || 15) * 0.45));
-          bp.hp -= rdmg; hitSomething = true;
+          hitSomething = true;
           spawnHitSpark(bp.x, bp.y + 1.2, bp.z, item.id === 'c4raid' ? 0xf97316 : 0xfbbf24);
-          if (bp.hp <= 0) {
-            removeWorldPiece(bp.id); pub(`build/${bp.id}`, '', true);
-            sfx.play('explode', 0.8); addToast('💥 Постройка разрушена!', 'green');
+          if (bp.kind === 'doorway' && bp.doorTier > 0) {
+            bp.doorHp = (bp.doorHp || DOOR_DEFS[bp.doorTier]?.hp || 200) - rdmg;
+            if (bp.doorHp <= 0) {
+              bp.doorTier = 0; bp.doorHp = 0; bp.doorMaxHp = 0; bp.open = false; bp.codeLock = false; bp.pin = null;
+              const clean = cleanPieceForNet(bp);
+              upsertWorldPiece(clean); pub(`build/${bp.id}`, clean, true);
+              sfx.play('explode', 0.8); addToast('💥 Дверь выбита! Проём открыт!', 'green');
+            } else {
+              pub(`build/${bp.id}`, cleanPieceForNet(bp), true);
+              addToast(`Урон по двери (${DOOR_DEFS[bp.doorTier]?.name || 'Дверь'}): ${bp.doorHp}/${bp.doorMaxHp} HP`, '');
+            }
           } else {
-            pub(`build/${bp.id}`, cleanPieceForNet(bp), true);
-            addToast(`Урон по постройке: ${bp.hp}/${bp.maxHp} HP`, '');
+            bp.hp -= rdmg;
+            if (bp.hp <= 0) {
+              removeWorldPiece(bp.id); pub(`build/${bp.id}`, '', true);
+              sfx.play('explode', 0.8); addToast('💥 Постройка разрушена!', 'green');
+            } else {
+              pub(`build/${bp.id}`, cleanPieceForNet(bp), true);
+              addToast(`Урон по постройке: ${bp.hp}/${bp.maxHp} HP`, '');
+            }
           }
         }
       }
@@ -2584,16 +2675,30 @@ import {
       addItem('stone', gain); nd.hp -= 25; sfx.mineRock();
       addToast(`+${gain} Камень`, '', 'stone');
     } else if (nd.kind === 'metal_ore') {
-      const gain = Math.round((item.gatherS || 14) * 0.85);
+      const gain = Math.round((item.gatherS || 14) * 0.9);
       const hqmGain = Math.random() < 0.45 ? (1 + Math.floor(Math.random() * 3)) : 0;
-      addItem('metal', gain); addItem('stone', Math.round(gain * 0.4));
-      if (hqmGain > 0) addItem('hqm', hqmGain);
+      addItem('metal_ore', gain); addItem('stone', Math.round(gain * 0.35));
+      if (hqmGain > 0) addItem('hqm_ore', hqmGain);
       nd.hp -= 25; sfx.mineRock();
-      addToast(`+${gain} Металл${hqmGain > 0 ? ` +${hqmGain} МВК` : ''}`, '', hqmGain > 0 ? 'hqm' : 'metal');
+      addToast(`+${gain} Железная руда${hqmGain > 0 ? ` +${hqmGain} МВК-руда` : ''} (в Печь!)`, '', hqmGain > 0 ? 'hqm_ore' : 'metal_ore');
     } else if (nd.kind === 'sulfur_ore') {
-      const gain = Math.round((item.gatherS || 14) * 0.8);
-      addItem('sulfur', gain); nd.hp -= 25; sfx.mineRock();
-      addToast(`+${gain} Сера`, '', 'sulfur');
+      const gain = Math.round((item.gatherS || 14) * 0.85);
+      addItem('sulfur_ore', gain); nd.hp -= 25; sfx.mineRock();
+      addToast(`+${gain} Серная руда (в Печь!)`, '', 'sulfur_ore');
+    } else if (nd.kind === 'hqm_ore') {
+      const hqmGain = Math.max(2, Math.round((item.gatherS || 14) * 0.25));
+      const mGain = Math.round((item.gatherS || 14) * 0.45);
+      addItem('hqm_ore', hqmGain); addItem('metal_ore', mGain);
+      nd.hp -= 25; sfx.mineRock();
+      addToast(`+${hqmGain} МВК-руда +${mGain} Железная руда (в Печь!)`, 'green', 'hqm_ore');
+    } else if (nd.kind === 'oil_barrel') {
+      nd.hp -= (item.dmg || 20); sfx.smashBarrel();
+      if (nd.hp <= 0) {
+        const fuel = 20 + Math.floor(Math.random() * 16);
+        const sc = 8 + Math.floor(Math.random() * 10);
+        addItem('lowgrade', fuel); addItem('scrap', sc);
+        addToast(`🛢️ Топливная бочка: +${fuel} Топливо (ТНК), +${sc} Скрап!`, 'green', 'lowgrade');
+      }
     } else if (nd.kind === 'barrel') {
       nd.hp -= (item.dmg || 20); sfx.smashBarrel();
       if (nd.hp <= 0) {
@@ -2602,10 +2707,12 @@ import {
         const cl = 8 + Math.floor(Math.random() * 14);
         const gr = Math.random() < 0.65 ? (1 + Math.floor(Math.random() * 2)) : 0;
         const sp = Math.random() < 0.42 ? 1 : 0;
+        const lg = Math.random() < 0.35 ? (5 + Math.floor(Math.random() * 8)) : 0;
         addItem('scrap', sc); addItem('metal', mt); addItem('cloth', cl); addItem('ammo', 6);
         if (gr > 0) addItem('gears', gr);
         if (sp > 0) addItem('spring', sp);
-        addToast(`Бочка: +${sc} Скрап${gr ? `, +${gr} Шестерни` : ''}${sp ? `, +${sp} Пружина` : ''}`, 'green', gr ? 'gears' : 'scrap');
+        if (lg > 0) addItem('lowgrade', lg);
+        addToast(`Бочка: +${sc} Скрап${gr ? `, +${gr} Шестерни` : ''}${sp ? `, +${sp} Пружина` : ''}${lg ? `, +${lg} ТНК` : ''}`, 'green', gr ? 'gears' : 'scrap');
       }
     }
     if (nd.hp <= 0) {
@@ -2673,6 +2780,9 @@ import {
         sfx.loot();
         openTechTreeModal(p.kind === 'wb3' ? 3 : (p.kind === 'wb2' ? 2 : 1));
       } else if (p.kind === 'doorway') {
+        if (!(p.doorTier > 0)) {
+          addToast('🚪 Пустой проём — скрафтите Деревянную / Железную / МВК дверь в Tab и поставьте (ЛКМ)!', '', 'door_wood'); return;
+        }
         if (!canAccessPiece(p)) {
           if (p.codeLock && p.pin) { openCodeLockModal(p, 'enter'); return; }
           addToast('🔒 Дверь заперта (только владелец/команда)!', 'red'); return;
@@ -2697,9 +2807,10 @@ import {
         sfx.door();
         openInventoryModal({ type: 'piece', obj: p, title: '🗄️ Шкаф (TC) — Защита от гниения', slots: p.slots });
       } else if (p.kind === 'furnace') {
-        if (!Array.isArray(p.slots)) p.slots = new Array(6).fill(null);
+        if (!Array.isArray(p.slots)) p.slots = new Array(9).fill(null);
+        else while (p.slots.length < 9) p.slots.push(null);
         sfx.door();
-        openInventoryModal({ type: 'piece', obj: p, title: '🔥 Каменная печь (Плавка)', slots: p.slots });
+        openInventoryModal({ type: 'piece', obj: p, title: '🔥 Каменная печь (Переплавка руды + Уголь)', slots: p.slots });
       } else if (p.kind === 'campfire') {
         if (!Array.isArray(p.slots)) p.slots = new Array(6).fill(null);
         sfx.door();
@@ -2751,7 +2862,7 @@ import {
       state.pos.set(bagPiece.x, bagPiece.y + 0.5, bagPiece.z);
     } else {
       const ang = Math.random() * Math.PI * 2;
-      const r = 468;
+      const r = 785;
       const sx = Math.cos(ang) * r, sz = Math.sin(ang) * r;
       state.pos.set(sx, Math.max(1.2, getTerrainHeight(sx, sz) + 0.4), sz);
       state.yaw = Math.atan2(sx, sz);
@@ -2819,7 +2930,7 @@ import {
     };
     worldColliders.forEach(testBox);
     Object.values(worldPieces).forEach((p) => (p.colliders || []).forEach(testBox));
-    const maxR = 548, dd = Math.hypot(pos.x, pos.z);
+    const maxR = 925, dd = Math.hypot(pos.x, pos.z);
     if (dd > maxR) { pos.x = (pos.x / dd) * maxR; pos.z = (pos.z / dd) * maxR; }
   }
 
@@ -2878,18 +2989,21 @@ import {
   const radialState = { open: false, target: null, btn: -1, dx: 0, dy: 0, selIdx: -1, opts: [], holdTimer: null };
 
   function repairBuildingPiece(target) {
-    if (!target || target.hp >= target.maxHp) { addToast('Постройка уже полностью целая!', ''); return; }
+    const needFrame = target && target.hp < target.maxHp;
+    const needDoor = target && target.kind === 'doorway' && target.doorTier > 0 && target.doorHp < target.doorMaxHp;
+    if (!target || (!needFrame && !needDoor)) { addToast('Постройка уже полностью целая!', ''); return; }
     const t = BUILD_TIERS[target.tier || 0] || BUILD_TIERS[0];
-    const repairCost = Math.max(5, Math.round((target.maxHp - target.hp) * 0.12));
+    const repairCost = Math.max(5, Math.round(((target.maxHp - target.hp) + (needDoor ? (target.doorMaxHp - target.doorHp) * 0.5 : 0)) * 0.12));
     if (countItem(t.resKey) < repairCost) {
       addToast(`Для ремонта нужно ${repairCost} ${ITEMS[t.resKey]?.name || t.resKey}`, 'red', t.resKey);
       return;
     }
     consumeItem(t.resKey, repairCost);
     target.hp = target.maxHp;
+    if (needDoor) target.doorHp = target.doorMaxHp;
     pub(`build/${target.id}`, cleanPieceForNet(target), true);
     sfx.upgrade();
-    addToast(`🔧 Отремонтировано (${target.maxHp} HP)!`, 'green', 'hammer');
+    addToast(`🔧 Отремонтировано (${target.maxHp} HP${needDoor ? ' + Дверь' : ''})!`, 'green', 'hammer');
     updateHUD();
   }
 
@@ -3079,7 +3193,7 @@ import {
     showModal(`
       <div class="m-head">
         <div>
-          <div class="logo">RUST ISLAND 3D <span style="font-size:13px;vertical-align:middle;padding:2px 7px;border-radius:6px;background:rgba(74,222,128,0.18);border:1px solid #4ade80;color:#86efac;-webkit-text-fill-color:#86efac;">v5.0 RUST</span></div>
+          <div class="logo">RUST ISLAND 3D <span style="font-size:13px;vertical-align:middle;padding:2px 7px;border-radius:6px;background:rgba(74,222,128,0.18);border:1px solid #4ade80;color:#86efac;-webkit-text-fill-color:#86efac;">v6.0 RUST</span></div>
           <div style="font-size:12px;color:#cbd5e1;font-weight:750;">Боты-Учёные • МВК-базы и двери • Кодовые замки • Треугольники • Шестерни/Пружины • Редкое воен. оружие</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -3180,7 +3294,7 @@ import {
   }
 
   // Populate top-left resource strip icons with crisp SVG!
-  ['wood','stone','metal','sulfur','cloth','scrap','hqm','gears','spring'].forEach((rk) => {
+  ['wood','stone','metal','sulfur','cloth','scrap','hqm','gears','spring','lowgrade','gunpowder'].forEach((rk) => {
     const ico = document.getElementById('ri-' + rk);
     if (ico) ico.innerHTML = getItemSvg(rk);
   });
@@ -3196,6 +3310,8 @@ import {
     document.getElementById('r-hqm').textContent = countItem('hqm');
     document.getElementById('r-gears').textContent = countItem('gears');
     document.getElementById('r-spring').textContent = countItem('spring');
+    document.getElementById('r-lowgrade').textContent = countItem('lowgrade');
+    document.getElementById('r-gunpowder').textContent = countItem('gunpowder');
 
     const prot = getArmorStats();
     document.getElementById('v-hp').style.width = `${Math.max(0, state.hp)}%`;
@@ -3374,7 +3490,7 @@ import {
           state.buildIdx = (state.buildIdx + 1) % BUILD_PIECES.length;
         } else {
           const ni = getNearestInteractable();
-          if (ni && ni.type === 'piece' && ni.obj.codeLock && ni.obj.owner === myId) {
+          if (ni && ni.type === 'piece' && ni.obj.codeLock && ni.obj.ownerId === myId) {
             openCodeLockModal(ni.obj, 'set');
           }
         }
@@ -3497,19 +3613,24 @@ import {
       }
     }
 
-    // Active Furnace Smelting Tick (every 3s: burns 10 Wood -> produces +14 Metal & +8 Sulfur right inside furnace slots!)
+    // Authentic Rust Furnace & Campfire Smelting Tick (every 2.5s: burns Wood -> produces Charcoal + smelts raw Ores -> Metal / Sulfur / HQM!)
     state.smeltAcc += dt;
-    if (state.smeltAcc >= 3.0) {
+    if (state.smeltAcc >= 2.5) {
       state.smeltAcc = 0;
       Object.values(worldPieces).forEach((p) => {
-        if (p.kind !== 'furnace' || !p.lit || !Array.isArray(p.slots) || p.ownerId !== myId) return;
-        const woodSlot = p.slots.find((s) => s && s.id === 'wood' && s.qty >= 10);
-        if (!woodSlot) return;
-        woodSlot.qty -= 10;
-        if (woodSlot.qty <= 0) p.slots[p.slots.indexOf(woodSlot)] = null;
-        addItemToList(p.slots, 'metal', 14);
-        addItemToList(p.slots, 'sulfur', 8);
-        addItemToList(p.slots, 'hqm', 3);
+        if ((p.kind !== 'furnace' && p.kind !== 'campfire') || !p.lit || !Array.isArray(p.slots) || p.ownerId !== myId) return;
+        const woodCount = countSlotItem(p.slots, 'wood');
+        if (woodCount < 10) return;
+        consumeSlotItem(p.slots, 'wood', 10);
+        addItemToList(p.slots, 'charcoal', 8); // Wood ALWAYS turns into Charcoal for Gunpowder!
+        if (p.kind === 'furnace') {
+          const mOre = countSlotItem(p.slots, 'metal_ore');
+          if (mOre > 0) { const take = Math.min(12, mOre); consumeSlotItem(p.slots, 'metal_ore', take); addItemToList(p.slots, 'metal', take); }
+          const sOre = countSlotItem(p.slots, 'sulfur_ore');
+          if (sOre > 0) { const take = Math.min(12, sOre); consumeSlotItem(p.slots, 'sulfur_ore', take); addItemToList(p.slots, 'sulfur', take); }
+          const hOre = countSlotItem(p.slots, 'hqm_ore');
+          if (hOre > 0) { const take = Math.min(4, hOre); consumeSlotItem(p.slots, 'hqm_ore', take); addItemToList(p.slots, 'hqm', take); }
+        }
         pub(`build/${p.id}`, cleanPieceForNet(p), true);
         if (state.invOpen && state.activeContainer?.type === 'piece' && state.activeContainer.obj.id === p.id) renderInventoryUI();
       });
@@ -3670,15 +3791,22 @@ import {
           const lv = inter.obj.kind === 'wb3' ? 3 : (inter.obj.kind === 'wb2' ? 2 : 1);
           ipEl.textContent = `[E] Верстак Ур. ${lv} — Изучать чертежи за Скрап`;
         } else if (inter.obj.kind === 'doorway') {
-          ipEl.textContent = canAccessPiece(inter.obj) ? `[E] ${inter.obj.open ? 'Закрыть' : 'Открыть'} дверь` : '🔒 Дверь заперта (чужая команда)';
+          if (!(inter.obj.doorTier > 0)) {
+            ipEl.textContent = '🚪 Пустой проём — скрафтите и поставьте Деревянную / Железную / МВК дверь (ЛКМ)';
+          } else {
+            const dName = DOOR_DEFS[inter.obj.doorTier]?.name || 'Дверь';
+            ipEl.textContent = canAccessPiece(inter.obj)
+              ? `[E] ${inter.obj.open ? 'Закрыть' : 'Открыть'} (${dName})${inter.obj.codeLock && inter.obj.ownerId === myId ? ' • [R] сменить PIN' : ''}`
+              : (inter.obj.codeLock ? `🔐 [E] Ввести PIN-код (${dName})` : `🔒 ${dName} заперта`);
+          }
         } else if (inter.obj.kind === 'box') {
           ipEl.textContent = '[E] Открыть деревянный сундук';
         } else if (inter.obj.kind === 'tc') {
           ipEl.textContent = canAccessPiece(inter.obj) ? '[E] Открыть Шкаф (TC) — положить ресурсы от гниения' : '🔒 Чужой Шкаф (TC)';
         } else if (inter.obj.kind === 'furnace') {
-          ipEl.textContent = '[E] Открыть печь (положить дрова / забрать металл)';
+          ipEl.textContent = '[E] Открыть печь (положить дрова и сырую руду → Металл/Сера/МВК/Уголь)';
         } else if (inter.obj.kind === 'campfire') {
-          ipEl.textContent = '[E] Открыть костёр';
+          ipEl.textContent = '[E] Открыть костёр (пережигает дерево в Уголь)';
         }
         ipEl.classList.remove('hidden');
       } else ipEl.classList.add('hidden');
@@ -3692,9 +3820,13 @@ import {
           const protTc = isPieceProtectedByTc(tgt);
           const bpName = BUILD_PIECES.find((b) => b.id === tgt.kind)?.name || tgt.kind;
           const pct = Math.max(0, Math.min(100, (tgt.hp / tgt.maxHp) * 100));
+          const doorInfo = (tgt.kind === 'doorway' && tgt.doorTier > 0)
+            ? `<div style="font-size:11px;color:#7dd3fc;font-weight:800;">🚪 ${DOOR_DEFS[tgt.doorTier]?.name || 'Дверь'}: ${Math.ceil(tgt.doorHp || 0)}/${tgt.doorMaxHp || 0} HP</div>`
+            : (tgt.kind === 'doorway' ? `<div style="font-size:11px;color:#fbbf24;">🚪 Дверь не установлена (скрафтите отдельно)</div>` : '');
           hiEl.innerHTML = `
             <div style="font-weight:900;color:#fde68a;">🔨 ${bpName} • ${t.name} (${Math.ceil(tgt.hp)}/${tgt.maxHp} HP)</div>
             <div class="hi-hp"><div style="width:${pct}%;"></div></div>
+            ${doorInfo}
             <div style="font-size:11px;font-weight:850;color:${protTc ? '#4ade80' : '#f87171'};">
               ${protTc ? '🟢 Защита Шкафа TC (не гниёт)' : '🔴 ГНИЕНИЕ! Поставьте Шкаф (TC) и положите ресурсы'}
             </div>

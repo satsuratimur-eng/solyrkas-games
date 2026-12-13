@@ -16,17 +16,23 @@ export const ARMOR_SLOT_DEFS = [
 ];
 
 export const ITEMS = {
-  // ==================== RESOURCES & AMMO ====================
-  wood:   { id: 'wood',   name: 'Дерево',      cat: 'res',  stack: 1000, desc: 'Основной ресурс для строительства, крафта и топки печи.' },
-  stone:  { id: 'stone',  name: 'Камень',      cat: 'res',  stack: 1000, desc: 'Для каменных стен, печей и инструментов.' },
-  metal:  { id: 'metal',  name: 'Металл',      cat: 'res',  stack: 1000, desc: 'Фрагменты металла для оружия, брони и металлических дверей.' },
-  sulfur: { id: 'sulfur', name: 'Сера',        cat: 'res',  stack: 1000, desc: 'Нужна для крафта патронов и взрывчатки C4.' },
-  cloth:  { id: 'cloth',  name: 'Ткань',       cat: 'res',  stack: 500,  desc: 'Добывается из конопли. Для бинтов, спальников и одежды.' },
-  scrap:  { id: 'scrap',  name: 'Скрап',       cat: 'res',  stack: 1000, desc: 'Металлолом из бочек, РТшек и учёных для изучения чертежей и покупок.' },
-  hqm:    { id: 'hqm',    name: 'МВК',         cat: 'res',  stack: 500,  desc: 'Металл высокого качества: для МВК-стен/дверей (2200 HP), верстаков 2-3 ур. и топ-снаряжения.' },
-  gears:  { id: 'gears',  name: 'Шестерни',    cat: 'res',  stack: 50,   desc: 'Редкий компонент из ящиков РТ, бочек и учёных. Нужен для верстаков, C4, замков и брони.' },
-  spring: { id: 'spring', name: 'Пружины',     cat: 'res',  stack: 50,   desc: 'Оружейные пружины из ящиков РТ и учёных. Обязательны для крафта огнестрела и топ-брони!' },
-  ammo:   { id: 'ammo',   name: 'Патроны',     cat: 'ammo', stack: 250,  wbTier: 1, bpCost: 50, craftQty: 30, cost: { metal: 55, sulfur: 35 }, desc: 'Универсальные боеприпасы (Верстак Ур.1, крафт даёт ×30 шт.).' },
+  // ==================== RESOURCES, RAW ORES, FUEL, CHARCOAL, GUNPOWDER & AMMO ====================
+  wood:       { id: 'wood',       name: 'Дерево',        cat: 'res',  stack: 1000, desc: 'Основной ресурс для строительства, крафта и топки печи (при сгорании даёт Уголь!).' },
+  stone:      { id: 'stone',      name: 'Камень',        cat: 'res',  stack: 1000, desc: 'Для каменных стен, печей и инструментов.' },
+  metal_ore:  { id: 'metal_ore',  name: 'Железная руда', cat: 'res',  stack: 1000, desc: 'Сырая руда с железных камней! Переплавьте в Печи с деревом → Металл.' },
+  sulfur_ore: { id: 'sulfur_ore', name: 'Серная руда',   cat: 'res',  stack: 1000, desc: 'Сырая руда с серных камней! Переплавьте в Печи с деревом → Сера.' },
+  hqm_ore:    { id: 'hqm_ore',    name: 'МВК-руда',      cat: 'res',  stack: 500,  desc: 'Редкая руда с железных/МВК камней! Переплавьте в Печи → МВК.' },
+  metal:      { id: 'metal',      name: 'Металл',        cat: 'res',  stack: 1000, desc: 'Переплавленные фрагменты металла (из Печи) для оружия, брони, патронов и железных дверей.' },
+  sulfur:     { id: 'sulfur',     name: 'Сера',          cat: 'res',  stack: 1000, desc: 'Переплавленная сера (из Печи). Нужна с Углём для крафта Пороха!' },
+  charcoal:   { id: 'charcoal',   name: 'Уголь',         cat: 'res',  stack: 1000, desc: 'Образуется при сгорании Дерева в Печи или Костре. Нужен с Серой для крафта Пороха!' },
+  lowgrade:   { id: 'lowgrade',   name: 'Топливо (ТНК)', cat: 'res',  stack: 500,  desc: 'Топливо низкого качества из красных топливных бочек на дорогах и РТ. Нужно для крафта Печи!' },
+  cloth:      { id: 'cloth',      name: 'Ткань',         cat: 'res',  stack: 500,  desc: 'Добывается из конопли. Для бинтов, спальников и одежды.' },
+  scrap:      { id: 'scrap',      name: 'Скрап',         cat: 'res',  stack: 1000, desc: 'Металлолом из бочек, РТшек и учёных для изучения чертежей и покупок.' },
+  hqm:        { id: 'hqm',        name: 'МВК',           cat: 'res',  stack: 500,  desc: 'Переплавленный металл высокого качества (из Печи): для МВК-стен/дверей (2200 HP), верстаков 2-3 ур. и топ-снаряжения.' },
+  gears:      { id: 'gears',      name: 'Шестерни',      cat: 'res',  stack: 50,   desc: 'Редкий компонент из ящиков РТ, бочек и учёных. Нужен для верстаков, C4, замков, МВК-дверей и брони.' },
+  spring:     { id: 'spring',     name: 'Пружины',       cat: 'res',  stack: 50,   desc: 'Оружейные пружины из ящиков РТ и учёных. Обязательны для крафта огнестрела и топ-брони!' },
+  gunpowder:  { id: 'gunpowder',  name: 'Порох',         cat: 'ammo', stack: 1000, wbTier: 0, bpCost: 0, craftQty: 10, cost: { charcoal: 15, sulfur: 10 }, desc: 'Крафтится из Угля (из печи/костра) + переплавленной Серы! Нужен для всех патронов и C4.' },
+  ammo:       { id: 'ammo',       name: 'Патроны',       cat: 'ammo', stack: 250,  wbTier: 1, bpCost: 50, craftQty: 30, cost: { metal: 40, gunpowder: 30 }, desc: 'Боеприпасы (Верстак Ур.1: Металл + Порох, крафт даёт ×30 шт.).' },
 
   // ==================== TOOLS & BUILDING ====================
   rock:    { id: 'rock',    name: 'Камень-орудие', cat: 'tool',  stack: 1, dmg: 14, rate: 0.62, range: 3.5, gatherW: 16, gatherS: 14, melee: true, desc: 'Стартовый камень для добычи дерева и руды.' },
@@ -35,13 +41,16 @@ export const ITEMS = {
   pickaxe: { id: 'pickaxe', name: 'Кирка',         cat: 'tool',  stack: 1, dmg: 24, rate: 0.56, range: 3.7, gatherW: 18, gatherS: 52, melee: true, cost: { wood: 180, stone: 110 }, desc: '×3 добыча камня, металлической и серной руды.' },
   plan:    { id: 'plan',    name: 'План постройки',cat: 'build', stack: 1, cost: { wood: 40 }, desc: 'Строительство базы по сетке 3.2м (ПКМ/R — деталь, Q — поворот).' },
   hammer:   { id: 'hammer',   name: 'Киянка',        cat: 'build', stack: 1, cost: { wood: 80 }, desc: 'Зажмите ПКМ/ЛКМ на стене — колесо выбора материала (Дерево/Камень/Металл/МВК), ремонт и снос!' },
-  codelock: { id: 'codelock', name: 'Кодовый замок', cat: 'build', stack: 5, wbTier: 0, bpCost: 0, cost: { metal: 100, gears: 1 }, desc: 'Нажмите ЛКМ на дверь/сундук/шкаф, чтобы установить 4-значный PIN-код!' },
+  codelock:   { id: 'codelock',   name: 'Кодовый замок',    cat: 'build', stack: 5, wbTier: 0, bpCost: 0,   cost: { metal: 100, gears: 1 }, desc: 'Нажмите ЛКМ на установленную дверь/сундук/шкаф, чтобы задать 4-значный PIN-код!' },
+  door_wood:  { id: 'door_wood',  name: 'Деревянная дверь', cat: 'door',  stack: 2, wbTier: 0, bpCost: 0,   doorTier: 1, doorHp: 200,  cost: { wood: 300 }, desc: 'Отдельная дверь (200 HP). Наведите на пустой Дверной проём и нажмите ЛКМ для установки!' },
+  door_metal: { id: 'door_metal', name: 'Железная дверь',   cat: 'door',  stack: 2, wbTier: 1, bpCost: 0,   doorTier: 2, doorHp: 600,  cost: { metal: 150 }, desc: 'Листовая железная дверь (600 HP, Верстак Ур.1). Ставится в Дверной проём (ЛКМ)!' },
+  door_hqm:   { id: 'door_hqm',   name: 'МВК дверь',        cat: 'door',  stack: 2, wbTier: 3, bpCost: 250, doorTier: 3, doorHp: 2200, cost: { hqm: 20, gears: 5 }, desc: 'Бронированная бункерная МВК-дверь со смотровым люком (2200 HP, Верстак Ур.3)!' },
 
   // ==================== BASE DEPLOYABLES ====================
-  tc:       { id: 'tc',       name: 'Шкаф (TC)',    cat: 'deploy', stack: 1, placeKind: 'tc',       cost: { wood: 280 }, desc: 'Защищает базу в радиусе 26м от гниения! Положите внутрь [E] дерево/камень/металл.' },
+  tc:       { id: 'tc',       name: 'Шкаф (TC)',    cat: 'deploy', stack: 1, placeKind: 'tc',       cost: { wood: 280 }, desc: 'Защищает базу в радиусе 26м от гниения! Положите внутрь [E] дерево/камень/металл/МВК.' },
   bag:      { id: 'bag',      name: 'Спальник',     cat: 'deploy', stack: 2, placeKind: 'bag',      cost: { cloth: 60 }, desc: 'Точка возрождения после смерти (голубая метка на карте).' },
-  campfire: { id: 'campfire', name: 'Костёр',       cat: 'deploy', stack: 2, placeKind: 'campfire', cost: { wood: 100 }, desc: 'Свет ночью, лечение рядом и слоты для готовки (открывается на E).' },
-  furnace:  { id: 'furnace',  name: 'Печь',         cat: 'deploy', stack: 2, placeKind: 'furnace',  cost: { stone: 200, wood: 100 }, desc: 'Плавка ресурсов в металл и серу — открывается инвентарь печи (E).' },
+  campfire: { id: 'campfire', name: 'Костёр',       cat: 'deploy', stack: 2, placeKind: 'campfire', cost: { wood: 100 }, desc: 'Свет ночью, лечение рядом и пережигание Дерева в Уголь (открывается на E).' },
+  furnace:  { id: 'furnace',  name: 'Печь',         cat: 'deploy', stack: 2, placeKind: 'furnace',  cost: { stone: 200, wood: 100, lowgrade: 50 }, desc: 'Нужны Камень + Дерево + 50 Топлива (из красных бочек)! Плавит руду железа/серы/МВК и даёт Уголь.' },
   crate:    { id: 'crate',    name: 'Сундук (18 сл.)', cat: 'deploy', stack: 2, placeKind: 'box',   cost: { wood: 150 }, desc: 'Вместительный деревянный ящик на 18 слотов для хранения лута!' },
   wb1:      { id: 'wb1',      name: 'Верстак Ур. 1',   cat: 'deploy', stack: 1, placeKind: 'wb1',   wbTier: 0, bpCost: 0, cost: { wood: 300, stone: 100, scrap: 50 }, desc: 'Открывает изучение и крафт предметов 1-го уровня (E — дерево изучения).' },
   wb2:      { id: 'wb2',      name: 'Верстак Ур. 2',   cat: 'deploy', stack: 1, placeKind: 'wb2',   wbTier: 1, bpCost: 0, cost: { metal: 250, hqm: 20, gears: 4, scrap: 200 }, desc: 'Открывает изучение и крафт 2-го уровня (нужны МВК и Шестерни!).' },
@@ -54,7 +63,7 @@ export const ITEMS = {
   smg:      { id: 'smg',      name: 'Custom SMG',    cat: 'weapon', stack: 1, wbTier: 2, bpCost: 150, dmg: 25, rate: 0.092, range: 98, mag: 24, auto: true,  spread: 0.030, glb: 'v_mp9', wglb: 'w_mp9', sfx: 'mp9', cost: { metal: 260, hqm: 16, gears: 2, spring: 2, scrap: 95 }, desc: 'Скорострельный ПП (Верстак Ур.2 + МВК + Пружины).' },
   ak47:     { id: 'ak47',     name: 'Автомат АК-47', cat: 'weapon', stack: 1, wbTier: 3, bpCost: 300, dmg: 39, rate: 0.112, range: 145, mag: 30, auto: true, spread: 0.019, glb: 'v_ak47', wglb: 'w_ak47', sfx: 'ak47', cost: { metal: 400, wood: 140, hqm: 45, gears: 2, spring: 4, scrap: 140 }, desc: 'Легендарный штурмовой автомат Rust (Верстак Ур.3 + 45 МВК + 4 Пружины)!' },
   bolt:     { id: 'bolt',     name: 'Болтовка',      cat: 'weapon', stack: 1, wbTier: 3, bpCost: 350, dmg: 90, rate: 1.22, range: 220, mag: 4,  auto: false, spread: 0.004, scoped: true, glb: 'v_awp', wglb: 'w_awp', sfx: 'awp', cost: { metal: 450, hqm: 35, spring: 3, scrap: 180 }, desc: 'Снайперская винтовка Bolt Action с оптикой (Верстак Ур.3 + 35 МВК).' },
-  c4raid:   { id: 'c4raid',   name: 'Заряд C4',      cat: 'weapon', stack: 5, wbTier: 3, bpCost: 450, dmg: 260, rate: 1.0, range: 6.5, raidDmg: 480, melee: true, consumable: true, cost: { sulfur: 180, hqm: 15, gears: 3, cloth: 30 }, desc: 'Рейд-взрывчатка: сносит стены и МВК-двери (нужны Сера, МВК и Шестерни)!' },
+  c4raid:   { id: 'c4raid',   name: 'Заряд C4',      cat: 'weapon', stack: 5, wbTier: 3, bpCost: 450, dmg: 260, rate: 1.0, range: 6.5, raidDmg: 480, melee: true, consumable: true, cost: { gunpowder: 120, hqm: 15, gears: 3, cloth: 30 }, desc: 'Рейд-взрывчатка: сносит стены и МВК-двери (нужны Порох, МВК и Шестерни)!' },
 
   // RARE UNCRAFTABLE MILITARY-GRADE WEAPONS (DROP ONLY IN MILITARY CRATES & SCIENTISTS!)
   m4:            { id: 'm4',            name: 'LR-300 (Военная)',  cat: 'weapon', stack: 1, uncraftable: true, dmg: 37, rate: 0.092, range: 155, mag: 30,  auto: true,  spread: 0.011, glb: 'v_m4a1', wglb: 'w_m4a1', sfx: 'm4a1s', desc: '🎖️ РЕДКОЕ ВОЕННОЕ ОРУЖИЕ (НЕ КРАФТИТСЯ)! Выбивается только в военных ящиках РТ и с учёных.' },
@@ -98,22 +107,30 @@ export const CRAFT_TABS = [
 ];
 
 export const CRAFT_LIST = [
-  'hatchet', 'pickaxe', 'torch', 'plan', 'hammer', 'codelock',
+  'hatchet', 'pickaxe', 'torch', 'plan', 'hammer',
+  'door_wood', 'door_metal', 'door_hqm', 'codelock',
   'tc', 'bag', 'campfire', 'furnace', 'crate', 'wb1', 'wb2', 'wb3',
+  'gunpowder', 'ammo',
   'bow', 'revolver', 'shotgun', 'smg', 'ak47', 'bolt', 'c4raid',
   'burlap_headwrap', 'wood_helmet', 'coffee_helmet', 'metal_facemask',
   'burlap_shirt', 'wood_chest', 'roadsign_jacket', 'metal_chest',
   'burlap_pants', 'roadsign_kilt', 'boots', 'tact_gloves', 'hazmat',
-  'ammo', 'bandage', 'syringe', 'food_can', 'water_bottle'
+  'bandage', 'syringe', 'food_can', 'water_bottle'
 ];
+
+export const DOOR_DEFS = {
+  1: { id: 'door_wood',  name: 'Деревянная дверь', hp: 200,  tex: 'wood',      resKey: 'wood'  },
+  2: { id: 'door_metal', name: 'Железная дверь',   hp: 600,  tex: 'metal',     resKey: 'metal' },
+  3: { id: 'door_hqm',   name: 'МВК дверь',        hp: 2200, tex: 'hqm_armor', resKey: 'hqm'   }
+};
 
 export const OUTPOST_ZONE = {
   id: 'outpost',
   name: 'Мирный город (Outpost)',
   ico: '🛡️',
-  x: 15,
-  z: 215,
-  r: 44
+  x: 25,
+  z: 355,
+  r: 46
 };
 
 export const OUTPOST_SHOPS = {
@@ -151,8 +168,11 @@ export const OUTPOST_SHOPS = {
       { id: 'hqm',          qty: 20,  price: 90 },
       { id: 'gears',        qty: 3,   price: 75 },
       { id: 'spring',       qty: 2,   price: 80 },
+      { id: 'lowgrade',     qty: 50,  price: 40 },
+      { id: 'gunpowder',    qty: 60,  price: 55 },
       { id: 'sulfur',       qty: 200, price: 65 },
       { id: 'cloth',        qty: 120, price: 30 },
+      { id: 'door_metal',   qty: 1,   price: 45 },
       { id: 'codelock',     qty: 1,   price: 45 },
       { id: 'hatchet',      qty: 1,   price: 35 },
       { id: 'pickaxe',      qty: 1,   price: 35 },
@@ -176,7 +196,7 @@ export const BUILD_PIECES = [
   { id: 'foundation',     name: 'Фундамент (4-уг.)',  costWood: 50 },
   { id: 'tri_foundation', name: 'Треуг. фундамент',   costWood: 35 },
   { id: 'wall',           name: 'Стена',              costWood: 40 },
-  { id: 'doorway',        name: 'Дверь (проём)',      costWood: 55 },
+  { id: 'doorway',        name: 'Дверной проём',      costWood: 45 },
   { id: 'window',         name: 'Окно',               costWood: 40 },
   { id: 'floor',          name: 'Потолок / Пол',      costWood: 40 },
   { id: 'tri_floor',      name: 'Треуг. потолок',     costWood: 30 },
@@ -192,12 +212,12 @@ export const BUILD_TIERS = [
 ];
 
 export const MONUMENTS = [
-  { id: 'dome',       name: 'Сфера (Dome)',  ico: '🌐', x:    0, z:  -45, r: 30, rad: 1.0,  desc: 'Купол с внутренними мостиками, комнатой управления и топ-лутом' },
-  { id: 'gas',        name: 'Заправка Oxum', ico: '⛽', x: -265, z: -215, r: 26, rad: 0.35, desc: 'Заправка с остеклённым магазином, гаражом и переработчиком' },
-  { id: 'market',     name: 'Супермаркет',   ico: '🛒', x:  275, z: -200, r: 26, rad: 0.35, desc: 'Магазин со стеклянными витринами, кассами, полками и складом' },
-  { id: 'satellite',  name: 'Спутники',      ico: '📡', x: -285, z:  235, r: 30, rad: 0.7,  desc: 'Гигантские тарелки и исследовательские вагончики со стёклами' },
-  { id: 'airfield',   name: 'Аэродром',      ico: '✈️', x:  280, z:  245, r: 36, rad: 0.85, desc: 'Ангар с интерьером и диспетчерская вышка с панорамным стеклом' },
-  { id: 'lighthouse', name: 'Маяк',          ico: '⚓', x: -455, z:  -15, r: 22, rad: 0.2,  desc: 'Береговой маяк, пирс и дом смотрителя с интерьером' }
+  { id: 'dome',       name: 'Сфера (Dome)',  ico: '🌐', x:    0, z:  -80, r: 32, rad: 1.0,  desc: 'Купол с внутренними мостиками, комнатой управления и топ-лутом' },
+  { id: 'gas',        name: 'Заправка Oxum', ico: '⛽', x: -440, z: -360, r: 28, rad: 0.35, desc: 'Заправка с остеклённым магазином, гаражом и топливными бочками' },
+  { id: 'market',     name: 'Супермаркет',   ico: '🛒', x:  460, z: -330, r: 28, rad: 0.35, desc: 'Магазин со стеклянными витринами, кассами, полками и складом' },
+  { id: 'satellite',  name: 'Спутники',      ico: '📡', x: -480, z:  390, r: 32, rad: 0.7,  desc: 'Гигантские тарелки и исследовательские вагончики со стёклами' },
+  { id: 'airfield',   name: 'Аэродром',      ico: '✈️', x:  470, z:  405, r: 38, rad: 0.85, desc: 'Ангар с интерьером и диспетчерская вышка с панорамным стеклом' },
+  { id: 'lighthouse', name: 'Маяк',          ico: '⚓', x: -760, z:  -25, r: 24, rad: 0.2,  desc: 'Береговой маяк, пирс и дом смотрителя с интерьером' }
 ];
 
 export function rollCrateLoot(isMilitary = false) {
@@ -305,6 +325,75 @@ const ITEM_SHAPES = {
       </g>
       <rect x="38" y="14" width="14" height="10" rx="2" transform="rotate(24 45 19)" fill="#b45309" stroke="#1c1917" stroke-width="2"/>
       <rect x="34" y="42" width="18" height="7" rx="2" transform="rotate(-18 43 45)" fill="#a8a29e" stroke="#1c1917" stroke-width="2"/>
+    </g>`,
+  metal_ore: `
+    <g>
+      <polygon points="10,47 16,22 36,13 54,25 56,47 38,54 16,52" fill="#57534e" stroke="#1c1917" stroke-width="2.5" stroke-linejoin="round"/>
+      <polygon points="18,28 30,20 34,32 22,36" fill="#d97706"/>
+      <polygon points="36,24 49,28 45,42 35,38" fill="#cbd5e1"/>
+      <polygon points="22,42 34,38 38,49 20,49" fill="#b45309"/>
+      <circle cx="42" cy="31" r="2.2" fill="#fff"/>
+    </g>`,
+  sulfur_ore: `
+    <g>
+      <polygon points="10,47 16,22 36,13 54,25 56,47 38,54 16,52" fill="#44403c" stroke="#1c1917" stroke-width="2.5" stroke-linejoin="round"/>
+      <polygon points="17,28 31,17 36,30 22,36" fill="#facc15"/>
+      <polygon points="37,25 50,31 46,45 34,40" fill="#eab308"/>
+      <polygon points="20,41 32,37 35,49 18,48" fill="#fef08a"/>
+    </g>`,
+  hqm_ore: `
+    <g>
+      <polygon points="10,47 16,22 36,13 54,25 56,47 38,54 16,52" fill="#334155" stroke="#0f172a" stroke-width="2.5" stroke-linejoin="round"/>
+      <polygon points="18,27 32,17 36,30 21,35" fill="#38bdf8"/>
+      <polygon points="37,26 50,30 46,45 34,40" fill="#7dd3fc"/>
+      <polygon points="21,40 34,38 37,49 20,48" fill="#0284c7"/>
+      <circle cx="29" cy="24" r="2.3" fill="#fff"/>
+    </g>`,
+  charcoal: `
+    <g>
+      <polygon points="10,44 18,24 34,18 46,28 40,48 18,52" fill="#1e293b" stroke="#020617" stroke-width="2.6" stroke-linejoin="round"/>
+      <polygon points="28,36 42,22 54,32 52,48 36,54" fill="#334155" stroke="#020617" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M18 32 L30 26 M38 34 L48 38" stroke="#64748b" stroke-width="2" stroke-linecap="round"/>
+    </g>`,
+  lowgrade: `
+    <g>
+      <rect x="16" y="18" width="32" height="36" rx="5" fill="#dc2626" stroke="#450a0a" stroke-width="2.6"/>
+      <path d="M22 18 V12 H36 V18" fill="none" stroke="#991b1b" stroke-width="4" stroke-linejoin="round"/>
+      <rect x="38" y="10" width="9" height="8" rx="1.5" fill="#facc15" stroke="#422006" stroke-width="2"/>
+      <path d="M32 26 C37 32 39 39 32 45 C25 39 27 32 32 26 Z" fill="#fef08a" stroke="#9a3412" stroke-width="1.8"/>
+    </g>`,
+  gunpowder: `
+    <g>
+      <path d="M10 48 Q22 22 32 22 Q42 22 54 48 Q32 55 10 48 Z" fill="#475569" stroke="#0f172a" stroke-width="2.5"/>
+      <path d="M18 44 Q28 27 34 28 Q42 30 46 44 Z" fill="#64748b"/>
+      <circle cx="24" cy="40" r="2" fill="#cbd5e1"/><circle cx="34" cy="35" r="2.2" fill="#0f172a"/><circle cx="40" cy="42" r="2" fill="#facc15"/><circle cx="29" cy="45" r="1.8" fill="#0f172a"/>
+      <path d="M44 20 L52 12 M47 12 L52 19" stroke="#f97316" stroke-width="2.4" stroke-linecap="round"/>
+    </g>`,
+  door_wood: `
+    <g>
+      <rect x="16" y="8" width="32" height="48" rx="2.5" fill="#8b5a2b" stroke="#3b210c" stroke-width="2.6"/>
+      <path d="M26 8 V56 M38 8 V56 M16 20 H48 M16 44 H48" stroke="#4a2c12" stroke-width="2.2"/>
+      <line x1="18" y1="22" x2="46" y2="42" stroke="#5c3614" stroke-width="3.2"/>
+      <rect x="16" y="16" width="10" height="4" fill="#334155"/><rect x="16" y="42" width="10" height="4" fill="#334155"/>
+      <circle cx="41" cy="32" r="3" fill="#cbd5e1" stroke="#0f172a" stroke-width="1.6"/>
+    </g>`,
+  door_metal: `
+    <g>
+      <rect x="16" y="8" width="32" height="48" rx="2.5" fill="#64748b" stroke="#0f172a" stroke-width="2.6"/>
+      <rect x="20" y="13" width="24" height="16" rx="1.5" fill="#94a3b8" stroke="#334155" stroke-width="1.8"/>
+      <rect x="20" y="34" width="24" height="17" rx="1.5" fill="#475569" stroke="#1e293b" stroke-width="1.8"/>
+      <path d="M22 18 H42 M22 24 H42 M22 40 H42 M22 46 H42" stroke="#334155" stroke-width="1.6"/>
+      <rect x="39" y="29" width="6" height="4" rx="1" fill="#e2e8f0" stroke="#0f172a" stroke-width="1.4"/>
+    </g>`,
+  door_hqm: `
+    <g>
+      <rect x="14" y="7" width="36" height="50" rx="3" fill="#334155" stroke="#0f172a" stroke-width="2.8"/>
+      <rect x="18" y="11" width="28" height="42" rx="2" fill="#475569" stroke="#1e293b" stroke-width="2"/>
+      <rect x="22" y="18" width="20" height="8" rx="1.5" fill="#0f172a" stroke="#38bdf8" stroke-width="1.8"/>
+      <line x1="25" y1="22" x2="39" y2="22" stroke="#7dd3fc" stroke-width="2"/>
+      <circle cx="21" cy="14" r="1.5" fill="#cbd5e1"/><circle cx="43" cy="14" r="1.5" fill="#cbd5e1"/>
+      <circle cx="21" cy="49" r="1.5" fill="#cbd5e1"/><circle cx="43" cy="49" r="1.5" fill="#cbd5e1"/>
+      <rect x="37" y="32" width="7" height="8" rx="1.5" fill="#38bdf8" stroke="#0f172a" stroke-width="1.6"/>
     </g>`,
   hqm: `
     <g>
