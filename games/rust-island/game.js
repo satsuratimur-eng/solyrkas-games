@@ -6,16 +6,16 @@ import {
   SURVIVOR_SKINS, ARMOR_SLOT_DEFS, CAR_ENGINE_SLOTS, ITEMS, CRAFT_TABS, CRAFT_LIST, DOOR_DEFS, WINDOW_DEFS,
   BUILD_PIECES, BUILD_TIERS, MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE, OUTPOST_SHOPS, OUTPOST_SELL_OFFERS,
   rollCrateLoot, rollOilRigCrateLoot, rollAirdropLoot, rollHeliCrateLoot, rollScientistLoot, getRecycleYield, getItemSvg, getArmorSlotPlaceholderSvg
-} from './items.js?v=22';
+} from './items.js?v=24';
 import {
   ISLAND_SIZE, RING_ROAD_R, WATER_Y, getTerrainHeight, getBiomeAt,
   createTextureLibrary, createSkyEnvironment, createSkyDome, buildIslandWorld,
   createSunHaloSprite, createMoonSprite, createNightStars, createAmbientParticles, createCargoPlaneMesh, createAirdropSupplyMesh,
   createDetailedC4Mesh, createDynamiteBundleMesh, createFlyingRocketMesh,
   createBoarModel, createBearModel, createTreeXMarkerMesh, createOreSparkMarkerMesh,
-  createPatrolHeliMesh, createHeliCrashCrateMesh,
+  createPatrolHeliMesh, createHeliCrashCrateMesh, createDetailedHeliWreckMesh,
   mountArmorOnCharacter, styleHazmatRig, styleScientistModel, buildFirstPersonHands, buildFirstPersonItemMesh, createCharPreview3D
-} from './graphics.js?v=23';
+} from './graphics.js?v=24';
 
 (function () {
   // ==================== CONSTANTS & SINGLE GLOBAL SERVER (MAX 15 REAL PLAYERS, ZERO BOTS!) ====================
@@ -29,7 +29,7 @@ import {
   const GRID_STEP = 3.2;
   const TC_RADIUS = 26;
   const STRUCTURAL_KINDS = new Set(['foundation', 'tri_foundation', 'wall', 'doorway', 'window', 'floor', 'tri_floor', 'stairs']);
-  const ELECTRIC_KINDS = new Set(['windmill', 'battery', 'splitter', 'elec_switch', 'ceiling_light', 'auto_turret']);
+  const ELECTRIC_KINDS = new Set(['windmill', 'solar_panel', 'battery', 'splitter', 'elec_switch', 'ceiling_light', 'auto_turret']);
 
   const IS_TOUCH_HW = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
   const IS_MOBILE_HW = IS_TOUCH_HW && Math.min(window.screen.width || window.innerWidth, window.screen.height || window.innerHeight) < 960;
@@ -247,6 +247,10 @@ import {
       this.tone(96, 54, 0.08, 'square', 0.16);
       this.noise(0.10, 'bandpass', 1850, 720, 2.0, 0.26, 0.01);
       this.tone(720, 480, 0.05, 'triangle', 0.12, 0.02);
+    }
+    emptyClick() {
+      this.tone(920, 480, 0.032, 'square', 0.12);
+      this.noise(0.025, 'highpass', 2400, 1200, 1.5, 0.14);
     }
     sweetSpotWood(combo = 1) {
       const f = 320 + Math.min(8, combo) * 42;
@@ -765,6 +769,12 @@ import {
     godMode: false,
     shakeT: 0,
     ammoChoice: { ammo_pistol: 'ammo_pistol', ammo_buckshot: 'ammo_buckshot', ammo_rifle: 'ammo_rifle', ammo_rocket: 'ammo_rocket' },
+    reloading: false,
+    reloadT: 0,
+    reloadDur: 0,
+    reloadSlot: -1,
+    reloadTargetAmmo: null,
+    reloadBoltPlayed: false,
     fireCd: 0,
     stepAcc: 0,
     geigerAcc: 0,
@@ -1334,6 +1344,36 @@ import {
       if (!isGhost) { base.castShadow = true; base.receiveShadow = true; pole.castShadow = true; nac.castShadow = true; }
       g.add(base, pole, nac, tail, rotor, portOut);
       g.userData.rotor = rotor;
+    } else if (kind === 'solar_panel') {
+      // ☀️ AUTHENTIC RUST LARGE SOLAR PANEL (Tilted photovoltaic blue grid + steel tripod + junction box + sun LED!)
+      const frameM = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.42, metalness: 0.72 });
+      const cellM = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.16, metalness: 0.68, envMapIntensity: 1.7 });
+      const gridM = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ color: 0x93c5fd, roughness: 0.3, metalness: 0.5 });
+      const base = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.12, 1.05), frameM); base.position.y = 0.06;
+      const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 1.05, 8), frameM); legL.position.set(-0.56, 0.56, -0.18); legL.rotation.x = 0.18;
+      const legR = legL.clone(); legR.position.x = 0.56;
+      const legF = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.62, 8), frameM); legF.position.set(0, 0.34, 0.34); legF.rotation.x = -0.22;
+      const panelGrp = new THREE.Group();
+      panelGrp.position.set(0, 0.96, 0.02);
+      panelGrp.rotation.x = 0.46;
+      const rim = new THREE.Mesh(new THREE.BoxGeometry(2.12, 0.08, 1.32), frameM);
+      const pv = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.09, 1.18), cellM); pv.position.y = 0.01;
+      panelGrp.add(rim, pv);
+      for (let gx = -0.66; gx <= 0.67; gx += 0.33) {
+        const line = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.098, 1.16), gridM); line.position.set(gx, 0.012, 0); panelGrp.add(line);
+      }
+      for (let gz = -0.30; gz <= 0.31; gz += 0.30) {
+        const line = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.098, 0.018), gridM); line.position.set(0, 0.012, gz); panelGrp.add(line);
+      }
+      const jBox = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.24, 0.16), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 }));
+      jBox.position.set(0, 0.68, -0.36);
+      const portOut = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 8), new THREE.MeshBasicMaterial({ color: 0x4ade80 }));
+      portOut.position.set(0, 0.68, -0.46);
+      const solLedMat = new THREE.MeshBasicMaterial({ color: 0x4ade80 });
+      const led = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.06, 0.04), solLedMat); led.position.set(0.08, 0.72, -0.45);
+      if (!isGhost) { base.castShadow = true; rim.castShadow = true; rim.receiveShadow = true; }
+      g.add(base, legL, legR, legF, panelGrp, jBox, portOut, led);
+      g.userData.solLedMat = solLedMat;
     } else if (kind === 'battery') {
       // 🔋 RUST LARGE RECHARGEABLE BATTERY (Yellow-black industrial pack + charge LED + IN/OUT terminals!)
       const yelM = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ map: getTex('metal'), color: 0xeab308, roughness: 0.42, metalness: 0.40 });
@@ -1445,7 +1485,7 @@ import {
       cols.push({ minX: wx - hx, maxX: wx + hx, minY: p.y, maxY: p.y + H, minZ: wz - hz, maxZ: wz + hz });
     } else if (p.kind === 'stairs') {
       cols.push({ minX: p.x - S / 2, maxX: p.x + S / 2, minY: p.y, maxY: p.y + H, minZ: p.z - S / 2, maxZ: p.z + S / 2, isStairs: true, rot: p.rot || 0 });
-    } else if (p.kind === 'tc' || p.kind === 'furnace' || p.kind === 'box' || p.kind === 'wb1' || p.kind === 'wb2' || p.kind === 'wb3' || p.kind === 'eng_wb' || p.kind === 'battery' || p.kind === 'windmill' || p.kind === 'auto_turret') {
+    } else if (p.kind === 'tc' || p.kind === 'furnace' || p.kind === 'box' || p.kind === 'wb1' || p.kind === 'wb2' || p.kind === 'wb3' || p.kind === 'eng_wb' || p.kind === 'battery' || p.kind === 'windmill' || p.kind === 'solar_panel' || p.kind === 'auto_turret') {
       const rx = (p.kind === 'wb1' || p.kind === 'wb2' || p.kind === 'wb3' || p.kind === 'eng_wb') ? 1.05 : 0.65;
       cols.push({ minX: p.x - rx, maxX: p.x + rx, minY: p.y, maxY: p.y + 1.4, minZ: p.z - 0.65, maxZ: p.z + 0.65 });
     }
@@ -1515,6 +1555,7 @@ import {
   function getElecPortPos(p, isOutput = true) {
     if (!p) return new THREE.Vector3();
     if (p.kind === 'windmill') return new THREE.Vector3(p.x, p.y + 1.15, p.z);
+    if (p.kind === 'solar_panel') return new THREE.Vector3(p.x, p.y + 0.72, p.z);
     if (p.kind === 'battery')  return new THREE.Vector3(p.x + (isOutput ? 0.34 : -0.34), p.y + 1.12, p.z);
     if (p.kind === 'splitter') return new THREE.Vector3(p.x, p.y + (isOutput ? 0.90 : 1.40), p.z);
     if (p.kind === 'elec_switch') return new THREE.Vector3(p.x, p.y + (isOutput ? 0.96 : 1.42), p.z);
@@ -1525,7 +1566,7 @@ import {
 
   function getMaxOutputs(kind) {
     if (kind === 'splitter') return 3;
-    if (kind === 'windmill' || kind === 'battery' || kind === 'elec_switch' || kind === 'ceiling_light') return 1;
+    if (kind === 'windmill' || kind === 'solar_panel' || kind === 'battery' || kind === 'elec_switch' || kind === 'ceiling_light') return 1;
     return 0;
   }
   function canAcceptInput(kind) {
@@ -1545,8 +1586,63 @@ import {
     for (const v of variants) { if (countItem(v) > 0) { state.ammoChoice[base] = v; return v; } }
     return chosen;
   }
+  function ensureSlotAmmo(slotObj) {
+    if (!slotObj) return 0;
+    const it = ITEMS[slotObj.id];
+    if (!it || !it.mag || it.id === 'bow') return 0;
+    if (slotObj.ammo === undefined) {
+      slotObj.ammo = it.mag;
+      slotObj.ammoId = it.ammoType || null;
+    }
+    return slotObj.ammo;
+  }
+  function cancelReload() {
+    if (!state.reloading) return;
+    state.reloading = false;
+    state.reloadT = 0;
+    state.reloadDur = 0;
+    state.reloadSlot = -1;
+    state.reloadTargetAmmo = null;
+    state.reloadBoltPlayed = false;
+    updateHUD();
+  }
+  function startReload(forceAmmoId = null) {
+    if (state.reloading || state.phase !== 'playing' || state.modalOpen) return false;
+    const slotObj = state.hotbar[state.curSlot];
+    const it = slotObj ? ITEMS[slotObj.id] : null;
+    if (!it || !it.mag || it.id === 'bow') return false;
+    ensureSlotAmmo(slotObj);
+    const targetAmmo = forceAmmoId || getActiveAmmoId(it) || it.ammoType;
+    const changingType = Boolean(slotObj.ammoId && targetAmmo && slotObj.ammoId !== targetAmmo && slotObj.ammo > 0);
+    if (!changingType && slotObj.ammo >= it.mag) {
+      addToast(`🔫 Магазин уже полный (${slotObj.ammo}/${it.mag})`, '');
+      return false;
+    }
+    const reserve = countItem(targetAmmo);
+    if (reserve <= 0) {
+      sfx.emptyClick();
+      addToast(`Нет патронов в запасе (${ITEMS[targetAmmo]?.name || targetAmmo})! Скрафтите в Tab или смените тип [T]`, 'red', targetAmmo);
+      return false;
+    }
+    if (changingType) {
+      addItem(slotObj.ammoId, slotObj.ammo, false);
+      slotObj.ammo = 0;
+      slotObj.ammoId = targetAmmo;
+    }
+    state.reloading = true;
+    state.reloadDur = it.reloadT || 2.4;
+    state.reloadT = state.reloadDur;
+    state.reloadSlot = state.curSlot;
+    state.reloadTargetAmmo = targetAmmo;
+    state.reloadBoltPlayed = false;
+    state.aiming = false;
+    sfx.play('clipin', 0.65);
+    updateHUD();
+    return true;
+  }
   function cycleWeaponAmmoType() {
-    const it = getCurItem();
+    const slotObj = state.hotbar[state.curSlot];
+    const it = slotObj ? ITEMS[slotObj.id] : null;
     if (!it || !it.ammoType) return false;
     const base = it.ammoType;
     const variants = getAmmoVariants(base);
@@ -1559,8 +1655,9 @@ import {
     const cur = getActiveAmmoId(it);
     const next = owned[(owned.indexOf(cur) + 1) % owned.length];
     state.ammoChoice[base] = next;
-    sfx.play('clipin', 0.65);
-    addToast(`🔄 Заряжены патроны: ${ITEMS[next].name} (${countItem(next)} шт.)!`, 'green', next);
+    cancelReload();
+    addToast(`🔄 Выбран тип патронов: ${ITEMS[next].name} — перезарядка...`, 'green', next);
+    startReload(next);
     updateHUD();
     return true;
   }
@@ -1786,7 +1883,7 @@ import {
   }
 
   let elecTickAcc = 0;
-  function simulateElectricity(dt, now) {
+  function simulateElectricity(dt, now, sunEl = 0.6) {
     // Smoothly spin all Windmill 3D rotors every frame!
     const windGust = 0.85 + Math.sin(now * 0.00055) * 0.20 + Math.cos(now * 0.0013) * 0.08;
     Object.values(worldPieces).forEach((p) => {
@@ -1816,6 +1913,9 @@ import {
       p.powerOut = 0;
       if (p.kind === 'windmill') {
         p.powerOut = Math.round((54 + Math.min(48, Math.max(0, p.y) * 2.4)) * windGust);
+      } else if (p.kind === 'solar_panel') {
+        // Authentic Rust Solar Panel: generates up to 20 rW during daytime, 0 rW at night!
+        p.powerOut = sunEl > 0.02 ? Math.min(20, Math.round(7 + Math.min(1, sunEl * 1.45) * 13)) : 0;
       }
     });
 
@@ -1828,7 +1928,7 @@ import {
         const outs = outMap[src.id] || [];
         if (!outs.length) continue;
         let emit = 0;
-        if (src.kind === 'windmill') emit = src.powerOut;
+        if (src.kind === 'windmill' || src.kind === 'solar_panel') emit = src.powerOut;
         else if (src.kind === 'battery') emit = src.powerOut;
         else if (src.kind === 'splitter') emit = src.powerIn;
         else if (src.kind === 'elec_switch') emit = (src.on !== false && src.powerIn >= 1) ? (src.powerIn - 1) : 0;
@@ -1852,9 +1952,9 @@ import {
       }
     };
 
-    // Pass 1: Propagate live Windmill energy into Batteries & directly connected devices
-    const windmills = pieces.filter((p) => p.kind === 'windmill');
-    propagateFrom(windmills);
+    // Pass 1: Propagate live Windmill & Solar Panel energy into Batteries & directly connected devices
+    const generators = pieces.filter((p) => p.kind === 'windmill' || p.kind === 'solar_panel');
+    propagateFrom(generators);
 
     // Pass 2: Charge Batteries (80% efficiency like original Rust!) & emit stored power up to 100 rW!
     const batteries = pieces.filter((p) => p.kind === 'battery');
@@ -1896,6 +1996,8 @@ import {
       } else if (p.kind === 'battery') {
         const pct = Math.round(((p.charge || 0) / 4000) * 100);
         if (ud.batLedMat) ud.batLedMat.color.setHex(pct > 25 ? 0x4ade80 : (pct > 5 ? 0xf59e0b : 0xef4444));
+      } else if (p.kind === 'solar_panel') {
+        if (ud.solLedMat) ud.solLedMat.color.setHex(p.powerOut > 0 ? 0x4ade80 : 0x475569);
       }
     });
     wires.forEach((w) => {
@@ -3092,12 +3194,13 @@ import {
       const hasAny = c.slots.some(Boolean);
       if (!hasAny) {
         if (c.obj.kind === 'locked_crate') {
-          c.obj.state = 'locked'; c.obj.timer = 300; c.obj.slots = null;
-          if (c.obj.screenMat) c.obj.screenMat.color.setHex(0xef4444);
-          if (c.obj.topLedMat) c.obj.topLedMat.color.setHex(0xef4444);
+          c.obj.state = 'cooldown'; c.obj.timer = 900; c.obj.slots = null; // 15-minute Oil Rig Locked Crate respawn!
+          if (c.obj.screenMat) c.obj.screenMat.color.setHex(0x64748b);
+          if (c.obj.topLedMat) c.obj.topLedMat.color.setHex(0x64748b);
+          addToast('🛢️ Ящик Нефтянки залутан! Следующий респавн Нефтянки через 15 мин.', '');
         } else {
           c.obj.alive = false;
-          c.obj.respawnT = 110;
+          c.obj.respawnT = c.obj.zoneType === 'oilrig' ? 600 : 120; // 10-min Oil Rig crate respawn!
           if (c.obj.mesh) c.obj.mesh.visible = false;
         }
       }
@@ -3210,7 +3313,7 @@ import {
     sfx.play(isHead ? 'headshot' : 'hit', 0.85);
     showHitmarker(isHead);
     if (sci.hp <= 0) {
-      sci.alive = false; sci.respawnT = 140;
+      sci.alive = false; sci.respawnT = sci.mon === 'Нефтянка' ? 660 : 160; // Oil Rig scientists respawn every 11 min!
       if (sci.mesh) sci.mesh.visible = false;
       sfx.play('death', 0.8);
       // Drop inspectable 8-slot Blue Scientist Loot Bag!
@@ -4586,13 +4689,23 @@ import {
       return;
     }
     if (item.isRocket) {
-      const ammoId = getActiveAmmoId(item) || 'ammo_rocket';
-      if (countItem(ammoId) <= 0) {
-        addToast(`Нет ракет (${ITEMS[ammoId]?.name || 'Боевая ракета'})! Скрафтите в Tab или нажмите [R]`, 'red', ammoId);
-        state.fireCd = 0.4; return;
+      if (state.reloading) return;
+      ensureSlotAmmo(slotObj);
+      if (slotObj.ammo <= 0) {
+        sfx.emptyClick();
+        state.fireCd = 0.35;
+        const rAid = getActiveAmmoId(item) || 'ammo_rocket';
+        if (countItem(rAid) > 0) {
+          addToast('🔄 Ракетница пуста — заряжаем ракету...', '', rAid);
+          startReload(rAid);
+        } else {
+          addToast(`Нет ракет (${ITEMS[rAid]?.name || 'Боевая ракета'})! Скрафтите в Tab или смените тип [T]`, 'red', rAid);
+        }
+        return;
       }
+      const ammoId = slotObj.ammoId || getActiveAmmoId(item) || 'ammo_rocket';
       const rIt = ITEMS[ammoId] || ITEMS.ammo_rocket;
-      consumeItem(ammoId, 1);
+      slotObj.ammo = Math.max(0, slotObj.ammo - 1);
       state.fireCd = item.rate || 1.6;
       state.recoilT = 1.0;
       const o = camera.position;
@@ -4614,17 +4727,26 @@ import {
       return;
     }
 
-    // 3. WEAPONS, BOW, TOOLS & C4 RAIDING (12 AMMO VARIANTS: STANDARD / HV / INCENDIARY / EXPLOSIVE!)
+    // 3. WEAPONS, BOW, TOOLS & C4 RAIDING (PER-WEAPON MAGAZINES + REAL RELOAD + 12 AMMO VARIANTS!)
+    if (state.reloading) return;
     let activeAmmo = null;
     if (item.mag && item.id !== 'bow') {
-      const ammoId = getActiveAmmoId(item) || 'ammo_pistol';
-      if (countItem(ammoId) <= 0) {
-        addToast(`Нет патронов (${ITEMS[ammoId]?.name || ammoId})! Скрафтите в Tab или нажмите [R] для смены типа`, 'red', ammoId);
+      ensureSlotAmmo(slotObj);
+      if (slotObj.ammo <= 0) {
+        sfx.emptyClick();
         state.fireCd = 0.35;
+        const aid = getActiveAmmoId(item) || item.ammoType || 'ammo_pistol';
+        if (countItem(aid) > 0) {
+          addToast('🔄 Магазин пуст — перезарядка [R]!', '', aid);
+          startReload(aid);
+        } else {
+          addToast(`Магазин пуст! Нет патронов (${ITEMS[aid]?.name || aid}) — скрафтите в Tab или смените тип [T]`, 'red', aid);
+        }
         return;
       }
+      const ammoId = slotObj.ammoId || getActiveAmmoId(item) || item.ammoType || 'ammo_pistol';
       activeAmmo = ITEMS[ammoId] || null;
-      consumeItem(ammoId, 1);
+      slotObj.ammo = Math.max(0, slotObj.ammo - 1);
     }
     state.fireCd = item.rate || 0.5;
     if (item.melee) state.swingT = 1.0;
@@ -4755,6 +4877,45 @@ import {
             spawnHitSpark(hx, hy, hz, isExpAmmo ? 0xf97316 : 0xdc2626, isExpAmmo ? 0.5 : 0.20);
           } else if (hitAn.state === 'corpse' && pi === 0) {
             harvestAnimalCarcass(hitAn, item);
+          }
+        }
+      }
+
+      // Check Harvestable Crashed Patrol Helicopter Wreck (JACKHAMMER -> MASSIVE HQM + METAL + CHARCOAL!)
+      if (!hitP && !hitSomething && item.melee && pi === 0 && heliWreck && heliWreck.alive) {
+        const vx = heliWreck.x - o.x, vy = (heliWreck.y + 1.15) - o.y, vz = heliWreck.z - o.z;
+        const proj = vx * d.x + vy * d.y + vz * d.z;
+        const distW = Math.hypot(o.x - heliWreck.x, o.z - heliWreck.z);
+        if ((proj > -1.0 && proj < 6.4 && Math.hypot(vx - d.x * Math.max(0, proj), vy - d.y * Math.max(0, proj), vz - d.z * Math.max(0, proj)) < 4.3) || distW < 4.5) {
+          hitSomething = true;
+          hitDist = Math.max(1.2, Math.min(5.2, proj > 0 ? proj : 2.6));
+          const hx = o.x + d.x * hitDist, hy = o.y + d.y * hitDist, hz = o.z + d.z * hitDist;
+          if (item.isJackhammer) {
+            const hqmGain = 8 + Math.floor(Math.random() * 5);
+            const metGain = 38 + Math.floor(Math.random() * 22);
+            const coalGain = 8 + Math.floor(Math.random() * 7);
+            addItem('hqm', hqmGain); addItem('metal', metGain); addItem('charcoal', coalGain);
+            heliWreck.hp -= 55;
+            sfx.jackhammer(); sfx.sweetSpotOre(4);
+            showHitmarker(true);
+            spawnHitSpark(hx, hy, hz, 0x38bdf8, 0.38);
+            addToast(`⛏️ БУР ПО ВЕРТОЛЁТУ! +${hqmGain} МВК • +${metGain} Металл • +${coalGain} Уголь`, 'green', 'hqm');
+          } else {
+            const hqmGain = item.id === 'pickaxe' ? (2 + Math.floor(Math.random() * 2)) : 1;
+            const metGain = 14 + Math.floor(Math.random() * 12);
+            addItem('hqm', hqmGain); addItem('metal', metGain);
+            heliWreck.hp -= 24;
+            sfx.mineRock();
+            spawnHitSpark(hx, hy, hz, 0xfacc15, 0.24);
+            addToast(`🚁 Обломки вертолёта: +${hqmGain} МВК • +${metGain} Металл (бейте Буром — выпадет в 5× больше МВК!)`, '', 'hqm');
+          }
+          if (heliWreck.hp <= 0) {
+            heliWreck.alive = false;
+            if (heliWreck.mesh) { airdropGroup.remove(heliWreck.mesh); heliWreck.mesh = null; }
+            heliWreckMesh = null;
+            addItem('hqm', 25); addItem('metal', 85); addItem('tech_trash', 2);
+            sfx.play('explode', 0.65);
+            addToast('💥 Обломки вертолёта полностью разобраны! Бонус: +25 МВК, +85 Металл и +2 Старые микросхемы!', 'green', 'tech_trash');
           }
         }
       }
@@ -5135,7 +5296,10 @@ import {
     if (it.type === 'node') {
       const nd = it.obj;
       if (nd.kind === 'locked_crate') {
-        if (nd.state === 'locked') {
+        if (nd.state === 'cooldown') {
+          const m = Math.floor(nd.timer / 60), s = Math.floor(nd.timer % 60);
+          addToast(`⏳ Нефтянка на перезарядке! Новый ящик появится через ${m}:${String(s).padStart(2, '0')}`, '');
+        } else if (nd.state === 'locked') {
           nd.state = 'hacking';
           nd.timer = 300; // 5 MINUTES = 300 SECONDS!
           if (nd.screenMat) nd.screenMat.color.setHex(0xf59e0b);
@@ -5307,6 +5471,7 @@ import {
     fl.style.opacity = '1'; setTimeout(() => { fl.style.opacity = '0'; }, 220);
     sfx.play('hit', 0.7);
     if (state.hp <= 0) {
+      cancelReload();
       state.phase = 'dead'; state.modalOpen = true; state.invOpen = false; state.aiming = false;
       state.activeCar = null; state.activeBoat = null;
       if (document.pointerLockElement) document.exitPointerLock();
@@ -5753,6 +5918,7 @@ import {
         <button type="button" class="btn green sm" id="adm-airdrop">✈️ Вызвать Аирдроп</button>
         <button type="button" class="btn sec sm" id="adm-tp-airdrop">🪂 ТП к Аирдропу</button>
         <button type="button" class="btn green sm" id="adm-heli">🚁 Вызвать Вертолёт</button>
+        <button type="button" class="btn sec sm" id="adm-crash-heli">💥 Уронить Вертолёт рядом</button>
         <button type="button" class="btn sec sm" id="adm-tp-heli">🔥 ТП к Вертолёту/Крушению</button>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;align-items:center;">
@@ -5819,6 +5985,13 @@ import {
       spawnPatrolHelicopter(state.pos.x + 115, state.pos.z - 85);
       if (state.phase === 'playing') closeModal();
     };
+    document.getElementById('adm-crash-heli').onclick = () => {
+      patrolHeli.x = state.pos.x + Math.sin(state.yaw) * -18;
+      patrolHeli.z = state.pos.z + Math.cos(state.yaw) * -18;
+      patrolHeli.y = getTerrainHeight(patrolHeli.x, patrolHeli.z) + 4;
+      crashPatrolHeli();
+      if (state.phase === 'playing') closeModal();
+    };
     document.getElementById('adm-tp-heli').onclick = () => {
       const hc = heliCrates.find((c) => c.alive);
       if (hc) tpTo(hc.x + 4, getTerrainHeight(hc.x + 4, hc.z) + 1.0, hc.z, 'Место крушения вертолёта');
@@ -5847,8 +6020,8 @@ import {
     showModal(`
       <div class="m-head">
         <div>
-          <div class="logo">RUST ISLAND 3D <span style="font-size:12.5px;vertical-align:middle;padding:2px 8px;border-radius:6px;background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;-webkit-text-fill-color:#fde68a;">v18.0 • 🚧 В РАЗРАБОТКЕ</span></div>
-          <div style="font-size:12px;color:#cbd5e1;font-weight:750;">🚀 Ракетница и Динамит • 💣 Новый C4 и Разрушаемость • 🚪 Гаражная дверь • 👥 Тима на карте + защита турелей • 🏗️ Умная стройка</div>
+          <div class="logo">RUST ISLAND 3D <span style="font-size:12.5px;vertical-align:middle;padding:2px 8px;border-radius:6px;background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;-webkit-text-fill-color:#fde68a;">v19.0 • 🚧 В РАЗРАБОТКЕ</span></div>
+          <div style="font-size:12px;color:#cbd5e1;font-weight:750;">🔫 Магазины и Перезарядка [R] • 💾 Микросхемы + ☀️ Солнечные панели • 🚁 Детальные обломки вертолёта (Бур → МВК!) • 🚗 Машины и Асфальт</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button type="button" class="btn sec sm" id="m-admin">🔐 Админ</button>
@@ -5949,7 +6122,7 @@ import {
   }
 
   // Populate top-left resource strip icons with crisp SVG!
-  ['wood','stone','metal','sulfur','cloth','scrap','hqm','gears','spring','lowgrade','gunpowder'].forEach((rk) => {
+  ['wood','stone','metal','sulfur','cloth','scrap','hqm','gears','spring','tech_trash','lowgrade','gunpowder'].forEach((rk) => {
     const ico = document.getElementById('ri-' + rk);
     if (ico) ico.innerHTML = getItemSvg(rk);
   });
@@ -5965,6 +6138,7 @@ import {
     document.getElementById('r-hqm').textContent = countItem('hqm');
     document.getElementById('r-gears').textContent = countItem('gears');
     document.getElementById('r-spring').textContent = countItem('spring');
+    const rTech = document.getElementById('r-tech_trash'); if (rTech) rTech.textContent = countItem('tech_trash');
     document.getElementById('r-lowgrade').textContent = countItem('lowgrade');
     document.getElementById('r-gunpowder').textContent = countItem('gunpowder');
 
@@ -5978,14 +6152,45 @@ import {
     document.getElementById('v-wt').style.width = `${Math.max(0, state.water)}%`;
     document.getElementById('v-wt-t').textContent = Math.round(state.water);
 
+    // Update Weapon Magazine & Reload HUD Panel!
+    const ammoHud = document.getElementById('ammo-hud');
+    const curSlotObj = state.hotbar[state.curSlot];
+    const curIt = curSlotObj ? ITEMS[curSlotObj.id] : null;
+    if (ammoHud) {
+      if (curIt && curIt.mag && curIt.id !== 'bow') {
+        ensureSlotAmmo(curSlotObj);
+        const aid = curSlotObj.ammoId || getActiveAmmoId(curIt) || curIt.ammoType;
+        const resAid = getActiveAmmoId(curIt) || aid;
+        const resCnt = countItem(resAid);
+        const mod = ITEMS[aid]?.ammoMod;
+        const mIco = mod === 'exp' ? '💥 ' : (mod === 'inc' ? '🔥 ' : (mod === 'hv' ? '⚡ ' : ''));
+        const lowCol = curSlotObj.ammo === 0 ? '#f87171' : (curSlotObj.ammo <= Math.ceil(curIt.mag * 0.25) ? '#fbbf24' : '#f8fafc');
+        const relPct = state.reloading && state.reloadDur > 0 ? Math.min(100, Math.round((1 - state.reloadT / state.reloadDur) * 100)) : 0;
+        ammoHud.innerHTML = `
+          <div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;">
+            <span style="font-size:22px;font-weight:950;font-family:Consolas,monospace;color:${lowCol};">${curSlotObj.ammo}<span style="font-size:13px;color:#94a3b8;"> / ${curIt.mag}</span></span>
+            <span style="font-size:12px;font-weight:850;color:#7dd3fc;font-family:Consolas,monospace;">Запас: ${resCnt}</span>
+          </div>
+          <div style="font-size:10.5px;color:#cbd5e1;font-weight:750;margin-top:1px;">${mIco}${escapeHtml(ITEMS[aid]?.name || '')}</div>
+          ${state.reloading
+            ? `<div style="margin-top:4px;height:6px;background:rgba(255,255,255,0.12);border-radius:4px;overflow:hidden;"><div style="height:100%;width:${relPct}%;background:linear-gradient(90deg,#f59e0b,#4ade80);"></div></div><div style="font-size:10px;color:#fde047;font-weight:900;margin-top:2px;">🔄 Перезарядка… ${state.reloadT.toFixed(1)}с</div>`
+            : `<div style="font-size:9.5px;color:#94a3b8;margin-top:2px;"><b>[R]</b> Перезарядка • <b>[T]</b> Тип патронов</div>`}
+        `;
+        ammoHud.classList.remove('hidden');
+      } else {
+        ammoHud.classList.add('hidden');
+      }
+    }
+
     const hbHtml = state.hotbar.map((slotObj, i) => {
       const it = slotObj ? ITEMS[slotObj.id] : null;
       let badge = '';
       if (it && it.mag && it.id !== 'bow') {
-        const aid = getActiveAmmoId(it);
+        ensureSlotAmmo(slotObj);
+        const aid = slotObj.ammoId || getActiveAmmoId(it);
         const mod = ITEMS[aid]?.ammoMod;
         const mIco = mod === 'exp' ? '💥' : (mod === 'inc' ? '🔥' : (mod === 'hv' ? '⚡' : ''));
-        badge = `<span class="hb-ammo">${mIco}${countItem(aid)}</span>`;
+        badge = `<span class="hb-ammo">${mIco}${slotObj.ammo}/${it.mag}</span>`;
       } else if (slotObj && slotObj.qty > 1) {
         badge = `<span class="hb-ammo">×${slotObj.qty}</span>`;
       }
@@ -6005,7 +6210,9 @@ import {
       hb.querySelectorAll('[data-hb]').forEach((b) => {
         b.addEventListener('pointerdown', (ev) => {
           ev.stopPropagation(); sfx.init();
-          state.curSlot = Number(b.dataset.hb);
+          const nextIdx = Number(b.dataset.hb);
+          if (nextIdx !== state.curSlot) cancelReload();
+          state.curSlot = nextIdx;
           state.aiming = false;
           rebuildViewmodel(); updateHUD();
         });
@@ -6100,6 +6307,7 @@ import {
     if (it && it.id === 'plan') {
       state.buildIdx = (state.buildIdx + (e.deltaY > 0 ? 1 : BUILD_PIECES.length - 1)) % BUILD_PIECES.length;
     } else {
+      cancelReload();
       state.curSlot = (state.curSlot + (e.deltaY > 0 ? 1 : 5)) % 6;
       state.aiming = false; rebuildViewmodel(); updateHUD();
     }
@@ -6155,11 +6363,16 @@ import {
       closeModal();
     } else if (!state.modalOpen) {
       if (e.code >= 'Digit1' && e.code <= 'Digit6') {
-        state.curSlot = Number(e.code.slice(5)) - 1;
+        const nextIdx = Number(e.code.slice(5)) - 1;
+        if (nextIdx !== state.curSlot) cancelReload();
+        state.curSlot = nextIdx;
         state.aiming = false; rebuildViewmodel(); updateHUD();
       } else if (e.code === 'KeyE') interactNearest();
       else if (e.code === 'KeyQ') { state.buildRot = (state.buildRot + 1) % 4; }
-      else if (e.code === 'KeyF' && state.activeCar) {
+      else if (e.code === 'KeyT') {
+        const it = getCurItem();
+        if (it && it.ammoType) cycleWeaponAmmoType();
+      } else if (e.code === 'KeyF' && state.activeCar) {
         sfx.carHorn();
         state.activeCar.headlightsOn = !state.activeCar.headlightsOn;
         addToast(state.activeCar.headlightsOn ? '💡 Фары включены • 📯 Бип!' : '💡 Фары выключены • 📯 Бип!', '');
@@ -6179,8 +6392,8 @@ import {
         const it = getCurItem();
         if (it && it.id === 'plan') {
           state.buildIdx = (state.buildIdx + 1) % BUILD_PIECES.length;
-        } else if (it && it.ammoType) {
-          cycleWeaponAmmoType();
+        } else if (it && it.mag && it.id !== 'bow') {
+          startReload();
         } else if (ni && ni.type === 'piece' && ni.obj.codeLock && ni.obj.ownerId === myId) {
           openCodeLockModal(ni.obj, 'set');
         }
@@ -6248,7 +6461,7 @@ import {
   document.getElementById('mb-reload').addEventListener('pointerdown', (e) => {
     e.preventDefault(); e.stopPropagation();
     const it = getCurItem();
-    if (it && it.ammoType) cycleWeaponAmmoType();
+    if (it && it.mag && it.id !== 'bow') startReload();
     else state.buildRot = (state.buildRot + 1) % 4;
   });
 
@@ -6269,7 +6482,7 @@ import {
     dropX: 0, dropZ: 0, t: 0, duration: 38, dropped: false
   };
   const airdropCrates = [];
-  let nextAirdropCountdown = 45; // First Airdrop arrives 45s after entering so players can see the plane & race for Kevlar!
+  let nextAirdropCountdown = 480; // Rarer Airdrop: first arrives after 8 min, then every 18 min!
 
   function pickAirdropLandingPoint(preferX = null, preferZ = null) {
     if (preferX !== null && preferZ !== null) {
@@ -6316,7 +6529,7 @@ import {
     if (state.phase === 'playing') {
       nextAirdropCountdown -= dt;
       if (nextAirdropCountdown <= 0 && !airdropPlane.active) {
-        nextAirdropCountdown = 330; // Next airdrop every 5.5 minutes
+        nextAirdropCountdown = 1080; // Next airdrop every 18 minutes (rarer!)
         spawnAirdropEvent();
       }
     }
@@ -6387,7 +6600,8 @@ import {
   airdropGroup.add(heliMesh);
   const heliCrates = [];
   let heliWreckMesh = null;
-  let nextHeliCountdown = 95;
+  let heliWreck = null;
+  let nextHeliCountdown = 660; // Rarer Patrol Helicopter: first after 11 min, then every 22 min!
   const patrolHeli = {
     active: false,
     state: 'idle',
@@ -6406,6 +6620,7 @@ import {
 
   function spawnPatrolHelicopter(nearX = null, nearZ = null) {
     if (heliWreckMesh) { airdropGroup.remove(heliWreckMesh); heliWreckMesh = null; }
+    heliWreck = null;
     while (heliCrates.length) {
       const old = heliCrates.pop();
       if (old.mesh) airdropGroup.remove(old.mesh);
@@ -6455,27 +6670,19 @@ import {
     patrolHeli.active = false;
     patrolHeli.state = 'idle';
     heliMesh.visible = false;
-    nextHeliCountdown = 460;
+    nextHeliCountdown = 1320; // Next Patrol Helicopter every 22 minutes (rarer!)
 
     detonateExplosion(cx, cy + 1.0, cz, 0, 10.5, true, 'Крушение вертолёта');
 
-    const wreck = new THREE.Group();
-    const charM = new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.92, metalness: 0.35 });
-    const hull = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.9, 6.2), charM);
-    hull.position.y = 0.85; hull.rotation.set(0.18, 0.4, 0.35); hull.castShadow = true;
-    const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.62, 6.4, 8), charM);
-    tail.rotation.set(Math.PI / 2 - 0.15, 0.8, 0.25); tail.position.set(-2.4, 0.65, -4.6);
-    const smokeCol = new THREE.Mesh(
-      new THREE.CylinderGeometry(2.6, 0.9, 52, 10),
-      new THREE.MeshBasicMaterial({ color: 0x111827, transparent: true, opacity: 0.46, depthWrite: false })
-    );
-    smokeCol.position.y = 26;
-    wreck.add(hull, tail, smokeCol);
+    if (heliWreckMesh) { airdropGroup.remove(heliWreckMesh); heliWreckMesh = null; }
+    const wreck = createDetailedHeliWreckMesh(texLib);
     wreck.position.set(cx, cy, cz);
+    wreck.rotation.y = Math.random() * Math.PI * 2;
     airdropGroup.add(wreck);
     heliWreckMesh = wreck;
+    heliWreck = { x: cx, y: cy, z: cz, hp: 1000, maxHp: 1000, alive: true, mesh: wreck };
 
-    const offsets = [[4.2, 2.5], [-4.4, 2.8], [3.6, -4.2], [-3.8, -3.8]];
+    const offsets = [[5.6, 3.2], [-5.8, 3.4], [4.8, -5.2], [-4.9, -4.8]];
     offsets.forEach(([ox, oz], idx) => {
       const kx = cx + ox, kz = cz + oz;
       const ky = getTerrainHeight(kx, kz);
@@ -6496,14 +6703,21 @@ import {
     const gx = Math.max(0, Math.min(11, Math.floor((cx / ISLAND_SIZE + 0.5) * 12)));
     const gz = Math.max(0, Math.min(11, Math.floor((cz / ISLAND_SIZE + 0.5) * 12)));
     const gridCell = `${'ABCDEFGHIJKL'[gx]}${gz + 1}`;
-    addToast(`💥🚁 ВЕРТОЛЁТ РУХНУЛ В КВАДРАТЕ ${gridCell}! 4 элитных ящика остынут через 35с!`, 'green', 'c4raid');
-    pushChat('ВЕРТОЛЁТ', `🔥🚁 Вертолёт рухнул в квадрате ${gridCell}! Огонь на 4 ящиках потухнет через 35 сек!`, false);
+    addToast(`💥🚁 ВЕРТОЛЁТ РУХНУЛ В КВАДРАТЕ ${gridCell}! 4 элитных ящика + бейте обломки Буром ради МВК!`, 'green', 'hqm');
+    pushChat('ВЕРТОЛЁТ', `🔥🚁 Вертолёт рухнул в квадрате ${gridCell}! 4 ящика остынут через 35с, а обломки можно разобрать Буром на МВК!`, false);
   }
 
   function updatePatrolHeli(dt, now) {
     if (state.phase === 'playing' && !patrolHeli.active) {
       nextHeliCountdown -= dt;
       if (nextHeliCountdown <= 0) spawnPatrolHelicopter();
+    }
+
+    if (heliWreck && heliWreck.alive && heliWreck.mesh) {
+      const ud = heliWreck.mesh.userData;
+      if (ud.fireGrp) ud.fireGrp.scale.set(1, 0.82 + Math.sin(now * 0.018) * 0.24, 1);
+      if (ud.smoke) ud.smoke.rotation.y += dt * 0.35;
+      if (ud.crashLight) ud.crashLight.intensity = 2.2 + Math.sin(now * 0.025) * 0.85;
     }
 
     for (let i = 0; i < heliCrates.length; i++) {
@@ -6566,7 +6780,7 @@ import {
       heliMesh.position.set(patrolHeli.x, patrolHeli.y, patrolHeli.z);
       if (Math.abs(patrolHeli.x) > 1550) {
         patrolHeli.active = false; patrolHeli.state = 'idle'; heliMesh.visible = false;
-        nextHeliCountdown = 460;
+        nextHeliCountdown = 1320;
         pushChat('ВЕРТОЛЁТ', '🚁 Патрульный вертолёт покинул остров.', false);
       }
       return;
@@ -6990,22 +7204,56 @@ import {
       camera.position.set(state.pos.x + sxOff, state.pos.y + 1.62 + syOff, state.pos.z);
       camera.rotation.set(state.pitch + syOff * 0.15, state.yaw + sxOff * 0.15, 0, 'YXZ');
 
-      // Smooth Separated Viewmodel: Crisp Damped Gun Recoil + ADS Lerp (ZERO Jitter / ZERO Wild Swing!)
+      // Active Weapon Magazine Reload Tick!
+      if (state.reloading) {
+        const rSlot = state.hotbar[state.curSlot];
+        const rIt = rSlot ? ITEMS[rSlot.id] : null;
+        if (state.curSlot !== state.reloadSlot || !rIt || !rIt.mag || state.activeBoat || state.activeCar) {
+          cancelReload();
+        } else {
+          state.reloadT -= dt;
+          if (!state.reloadBoltPlayed && state.reloadT <= state.reloadDur * 0.30) {
+            state.reloadBoltPlayed = true;
+            sfx.play('boltpull', 0.72);
+          }
+          if (state.reloadT <= 0) {
+            ensureSlotAmmo(rSlot);
+            const aid = state.reloadTargetAmmo || getActiveAmmoId(rIt) || rIt.ammoType;
+            const need = Math.max(0, rIt.mag - rSlot.ammo);
+            const avail = countItem(aid);
+            const load = Math.min(need, avail);
+            if (load > 0) {
+              consumeItem(aid, load);
+              rSlot.ammo += load;
+              rSlot.ammoId = aid;
+            }
+            state.reloading = false;
+            state.reloadT = 0;
+            state.reloadSlot = -1;
+            sfx.play('clipin', 0.85);
+            updateHUD();
+          }
+        }
+      }
+
+      // Smooth Separated Viewmodel: Crisp Damped Gun Recoil + ADS Lerp + Realistic Reload Animation!
       state.swingT = Math.max(0, state.swingT - dt * 4.5);
       state.recoilT = Math.max(0, state.recoilT - dt * 8.5);
       const bobY = (vl > 0.5 && !state.activeBoat && !state.aiming) ? -Math.abs(Math.sin(now * 0.009)) * 0.010 : 0;
       const bobX = (vl > 0.5 && !state.activeBoat && !state.aiming) ? Math.cos(now * 0.0045) * 0.006 : 0;
+      const relPhase = (state.reloading && state.reloadDur > 0) ? Math.max(0, Math.min(1, 1 - state.reloadT / state.reloadDur)) : 0;
+      const relDip = state.reloading ? Math.sin(relPhase * Math.PI) : 0;
       if (item && item.glb && vmGunPivot) {
         const rec = state.recoilT * state.recoilT;
         const tx = state.aiming ? 0.0 : 0.20;
-        const ty = state.aiming ? -0.14 : -0.20;
-        const tz = state.aiming ? -0.44 : -0.52;
+        const ty = (state.aiming ? -0.14 : -0.20) - relDip * 0.14;
+        const tz = (state.aiming ? -0.44 : -0.52) + relDip * 0.05;
         const lp = Math.min(1, dt * 16);
         vmGunPivot.position.x += (tx - vmGunPivot.position.x) * lp;
         vmGunPivot.position.y += (ty - vmGunPivot.position.y) * lp;
         vmGunPivot.position.z += (tz + rec * 0.045 - vmGunPivot.position.z) * lp;
         vmRoot.position.set(bobX, bobY, 0);
-        vmRoot.rotation.set(rec * 0.065, 0, 0);
+        vmRoot.rotation.set(rec * 0.065 - relDip * 0.38, relDip * 0.22, relDip * 0.42);
       } else if (item && (item.isChainsaw || item.isJackhammer)) {
         const active = (mouseDown && state.pointerLocked) || touchIn.firing || state.swingT > 0.1;
         const vib = active ? 0.012 : 0.002;
@@ -7069,7 +7317,8 @@ import {
         } else if (inter.type === 'node') {
           const k = inter.obj.kind;
           if (k === 'locked_crate') {
-            if (inter.obj.state === 'locked') ipEl.textContent = '[E] 🔐 Запустить взлом ЯЩИКА НЕФТЯНКИ (5:00 мин — редкие военные ганы!)';
+            if (inter.obj.state === 'cooldown') ipEl.textContent = `⏳ Нефтянка перезаряжается: новый ящик через ${Math.floor(inter.obj.timer / 60)}:${String(Math.floor(inter.obj.timer % 60)).padStart(2, '0')}`;
+            else if (inter.obj.state === 'locked') ipEl.textContent = '[E] 🔐 Запустить взлом ЯЩИКА НЕФТЯНКИ (5:00 мин — редкие военные ганы!)';
             else if (inter.obj.state === 'hacking') ipEl.textContent = `⏳ Идёт взлом ящика Нефтянки: ${Math.floor(inter.obj.timer / 60)}:${String(Math.floor(inter.obj.timer % 60)).padStart(2, '0')}`;
             else ipEl.textContent = '[E] 🔓 Открыть ЯЩИК НЕФТЯНКИ (военные ганы!)';
           } else if (k === 'keycard_pickup') ipEl.textContent = `[E] Подобрать 💳 ${ITEMS[inter.obj.cardId]?.name || 'Карта доступа'}`;
@@ -7131,6 +7380,9 @@ import {
           const pct = Math.max(1, Math.round((aimedCarcass.carcassHp / aimedCarcass.carcassMaxHp) * 100));
           ipEl.textContent = `🥩 [ЛКМ камнем или топором] Разделать: Туша (${aimedCarcass.name}) • осталось ${pct}% → Кожа + Сырое мясо`;
           ipEl.classList.remove('hidden');
+        } else if (!state.modalOpen && heliWreck && heliWreck.alive && Math.hypot(state.pos.x - heliWreck.x, state.pos.z - heliWreck.z) < 6.4) {
+          ipEl.textContent = `🚁 Обломки вертолёта (${Math.max(0, Math.round(heliWreck.hp))}/${heliWreck.maxHp} HP) — бейте Буром [ЛКМ] ради МВК!`;
+          ipEl.classList.remove('hidden');
         } else ipEl.classList.add('hidden');
       }
 
@@ -7155,6 +7407,7 @@ import {
           const nm = ITEMS[tgtE.kind]?.name || tgtE.kind;
           let stats = `⚡ Вход: <b>${tgtE.powerIn || 0} rW</b>`;
           if (tgtE.kind === 'windmill') stats = `🌬️ Выработка: <b style="color:#4ade80;">${tgtE.powerOut || 0} rW</b>`;
+          else if (tgtE.kind === 'solar_panel') stats = `☀️ Солнечная энергия: <b style="color:${(tgtE.powerOut || 0) > 0 ? '#4ade80' : '#94a3b8'};">${tgtE.powerOut || 0}/20 rW</b> ${(tgtE.powerOut || 0) > 0 ? '(день)' : '(ночь — подключите к Батарее!)'}`;
           else if (tgtE.kind === 'battery') stats = `🔋 Заряд: <b style="color:#fde047;">${Math.round(((tgtE.charge || 0) / 4000) * 100)}%</b> • Вход: +${tgtE.powerIn || 0} rW • Выход: ${tgtE.powerOut || 0}/100 rW`;
           else if (tgtE.kind === 'elec_switch') stats = `🔘 Состояние: ${tgtE.on !== false ? '<b style="color:#4ade80;">ВКЛ</b>' : '<b style="color:#f87171;">ВЫКЛ</b>'} • Вход: ${tgtE.powerIn || 0} rW`;
           else if (tgtE.kind === 'ceiling_light') stats = `💡 ${tgtE.lit ? '<b style="color:#fde047;">ГОРИТ (2 rW)</b>' : '<b style="color:#94a3b8;">НЕТ ТОКА</b>'} • Вход: ${tgtE.powerIn || 0} rW`;
@@ -7392,7 +7645,16 @@ import {
     for (const nd of resourceNodes) {
       if (nd.kind === 'keycard_pickup' && nd.alive && nd.mesh) nd.mesh.rotation.y += dt * 1.4;
     }
-    if (oilRigLockedCrate && oilRigLockedCrate.state === 'hacking') {
+    if (oilRigLockedCrate && oilRigLockedCrate.state === 'cooldown') {
+      oilRigLockedCrate.timer -= dt;
+      if (oilRigLockedCrate.timer <= 0) {
+        oilRigLockedCrate.state = 'locked';
+        oilRigLockedCrate.timer = 300;
+        if (oilRigLockedCrate.screenMat) oilRigLockedCrate.screenMat.color.setHex(0xef4444);
+        if (oilRigLockedCrate.topLedMat) oilRigLockedCrate.topLedMat.color.setHex(0xef4444);
+        pushChat('НЕФТЯНКА', '🛢️ На Нефтяной вышке обновился заблокированный ящик с военным лутом!', false);
+      }
+    } else if (oilRigLockedCrate && oilRigLockedCrate.state === 'hacking') {
       oilRigLockedCrate.timer -= dt;
       if (oilRigLockedCrate.topLedMat) {
         oilRigLockedCrate.topLedMat.color.setHex(Math.floor(now / 350) % 2 === 0 ? 0xf59e0b : 0x78350f);
@@ -7410,7 +7672,7 @@ import {
     }
     if (cloudsGroup) cloudsGroup.rotation.y += dt * 0.0025;
     if (oilRigBeacon) oilRigBeacon.visible = Math.floor(now / 600) % 2 === 0;
-    simulateElectricity(dt, now);
+    simulateElectricity(dt, now, sunEl);
     updateAutoTurrets(dt);
     updateAnimals(dt);
     updateDestructionAndExplosives(dt, now);

@@ -224,6 +224,12 @@
       position: absolute; right: 14px; bottom: 14px; width: 204px;
       display: flex; flex-direction: column; gap: 5px;
     }
+    #ammo-hud {
+      position: absolute; right: 14px; bottom: 126px; width: 204px;
+      background: rgba(14, 16, 20, 0.90); border: 1.5px solid rgba(249, 115, 22, 0.52);
+      border-radius: 10px; padding: 8px 10px; backdrop-filter: blur(5px);
+      box-shadow: 0 6px 20px rgba(0,0,0,0.45);
+    }
     .v-row {
       background: rgba(14, 16, 20, 0.88); border: 1px solid var(--border);
       border-radius: 7px; padding: 3px 7px; display: flex; align-items: center; gap: 6px;
@@ -524,6 +530,7 @@
       <div class="res-pill" title="МВК"><span class="res-ico" id="ri-hqm"></span><span id="r-hqm">0</span></div>
       <div class="res-pill" title="Шестерни"><span class="res-ico" id="ri-gears"></span><span id="r-gears">0</span></div>
       <div class="res-pill" title="Пружины"><span class="res-ico" id="ri-spring"></span><span id="r-spring">0</span></div>
+      <div class="res-pill" title="Старые микросхемы — для Аккумуляторов, Солнечных панелей и Автотурелей"><span class="res-ico" id="ri-tech_trash"></span><span id="r-tech_trash">0</span></div>
       <div class="res-pill" title="Топливо (ТНК) — из красных топливных бочек"><span class="res-ico" id="ri-lowgrade"></span><span id="r-lowgrade">0</span></div>
       <div class="res-pill" title="Порох — Уголь + переплавленная Сера"><span class="res-ico" id="ri-gunpowder"></span><span id="r-gunpowder">0</span></div>
     </div>
@@ -569,10 +576,12 @@
     </div>
 
     <div id="hud-hints">
-      <b>Tab</b> Инвентарь/Броня/Крафт • <b>E</b> Ящик/Дверь/Лодка • <b>M</b> Карта • <b>P</b> Команда • <b>F8</b> Админ • <b>Enter</b> Чат
+      <b>Tab</b> Инвентарь/Крафт • <b>R</b> Перезарядка • <b>T</b> Тип патронов • <b>E</b> Взаим. • <b>M</b> Карта • <b>P</b> Команда • <b>F8</b> Админ
     </div>
 
     <div id="hotbar"></div>
+
+    <div id="ammo-hud" class="hidden"></div>
 
     <div id="vitals-box">
       <div class="v-row"><span class="v-ico">❤️</span><div class="v-track"><div class="v-fill" id="v-hp" style="width:100%;background:#22c55e;"></div></div><span class="v-val" id="v-hp-t">100</span></div>
@@ -613,6 +622,6 @@
       }
     });
   </script>
-  <script type="module" src="./game.js?v=23"></script>
+  <script type="module" src="./game.js?v=24"></script>
 </body>
 </html>

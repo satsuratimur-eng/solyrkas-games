@@ -39,8 +39,9 @@ export const ITEMS = {
   leather:    { id: 'leather',    name: 'Кожа',          cat: 'res',  stack: 500,  desc: 'Добывается при разделке туш кабанов и медведей камнем или топором! Для кожаной брони и торговли.' },
   scrap:      { id: 'scrap',      name: 'Скрап',         cat: 'res',  stack: 1000, desc: 'Металлолом из бочек, РТшек и учёных для изучения чертежей и покупок.' },
   hqm:        { id: 'hqm',        name: 'МВК',           cat: 'res',  stack: 500,  desc: 'Переплавленный металл высокого качества (из Печи): для МВК-стен/дверей (2200 HP), верстаков 2-3 ур. и топ-снаряжения.' },
-  gears:      { id: 'gears',      name: 'Шестерни',      cat: 'res',  stack: 50,   desc: 'Редкий компонент из ящиков РТ, бочек и учёных. Нужен для верстаков, C4, замков, МВК-дверей и брони.' },
-  spring:     { id: 'spring',     name: 'Пружины',       cat: 'res',  stack: 50,   desc: 'Оружейные пружины из ящиков РТ и учёных. Обязательны для крафта огнестрела и топ-брони!' },
+  gears:      { id: 'gears',      name: 'Шестерни',          cat: 'res',  stack: 50,   desc: 'Редкий компонент из ящиков РТ, бочек и учёных. Нужен для верстаков, C4, замков, МВК-дверей и брони.' },
+  spring:     { id: 'spring',     name: 'Пружины',           cat: 'res',  stack: 50,   desc: 'Оружейные пружины из ящиков РТ и учёных. Обязательны для крафта огнестрела и топ-брони!' },
+  tech_trash: { id: 'tech_trash', name: 'Старые микросхемы', cat: 'res',  stack: 20,   desc: '💾 Редкая электроника из военных/элитных ящиков, учёных, аирдропа и вертолёта! Нужна для крафта Аккумуляторов, Солнечных панелей и Автотурелей.' },
   card_green: { id: 'card_green', name: 'Зелёная карта', cat: 'res',  stack: 5,    desc: '🟩 Карта доступа Ур.1! Лежит на столах Заправки, Супермаркета и Маяка. Открывает 🟩 Зелёные комнаты на Спутниках и Аэродроме!' },
   card_blue:  { id: 'card_blue',  name: 'Синяя карта',   cat: 'res',  stack: 5,    desc: '🟦 Карта доступа Ур.2! Находится в Зелёных комнатах Спутников/Аэродрома. Открывает 🟦 Синюю комнату на Аэродроме!' },
   card_red:   { id: 'card_red',   name: 'Красная карта', cat: 'res',  stack: 5,    desc: '🟥 Элитная карта доступа Ур.3! Лежит в Синей комнате Аэродрома. Открывает 🟥 Красное хранилище Сферы с топ-военным оружием!' },
@@ -93,33 +94,34 @@ export const ITEMS = {
   wb1:      { id: 'wb1',      name: 'Верстак Ур. 1',   cat: 'deploy', stack: 1, placeKind: 'wb1',   wbTier: 0, bpCost: 0, cost: { wood: 300, stone: 100, scrap: 50 }, desc: 'Открывает изучение и крафт предметов 1-го уровня (E — дерево изучения).' },
   wb2:      { id: 'wb2',      name: 'Верстак Ур. 2',   cat: 'deploy', stack: 1, placeKind: 'wb2',   wbTier: 1, bpCost: 0, cost: { metal: 250, hqm: 20, gears: 4, scrap: 200 }, desc: 'Открывает изучение и крафт 2-го уровня (нужны МВК и Шестерни!).' },
   wb3:      { id: 'wb3',      name: 'Верстак Ур. 3',   cat: 'deploy', stack: 1, placeKind: 'wb3',   wbTier: 2, bpCost: 0, cost: { metal: 450, hqm: 55, gears: 10, spring: 4, scrap: 450 }, desc: 'Топовый верстак 3-го уровня: АК-47, Болтовка, C4 и Металл-броня (нужны МВК, Шестерни и Пружины)!' },
-  eng_wb:   { id: 'eng_wb',   name: 'Инженерный верстак', cat: 'elec', stack: 1, placeKind: 'eng_wb', wbTier: 0, bpCost: 0, cost: { wood: 250, metal: 150, hqm: 10, scrap: 75 }, desc: '⚡ Специальный верстак электрика! Нажмите [E] для изучения Ветряков, Аккумуляторов, Проводов, Разветвителей и Ламп за Скрап.' },
+  eng_wb:   { id: 'eng_wb',   name: 'Инженерный верстак', cat: 'elec', stack: 1, placeKind: 'eng_wb', wbTier: 0, bpCost: 0, cost: { wood: 250, metal: 150, hqm: 10, scrap: 75 }, desc: '⚡ Специальный верстак электрика! Нажмите [E] для изучения Ветряков, Солнечных панелей, Аккумуляторов, Турелей, Проводов и Ламп за Скрап.' },
 
   // ==================== ELECTRICITY (ALL RESEARCHED & CRAFTED ON ENGINEERING WORKBENCH!) ====================
-  wire_tool:     { id: 'wire_tool',     name: 'Провода (Wire Tool)', cat: 'elec', stack: 1, engBench: true, bpCost: 25,  cost: { metal: 50, hqm: 2 }, desc: '⚡ Инструмент электрика! ЛКМ по ВЫХОДУ (Ветряк/Батарея) → ЛКМ по ВХОДУ (Батарея/Выключатель/Лампа) тянет 3D-провод. ПКМ — срезать провода.' },
+  wire_tool:     { id: 'wire_tool',     name: 'Провода (Wire Tool)', cat: 'elec', stack: 1, engBench: true, bpCost: 25,  cost: { metal: 50, hqm: 2 }, desc: '⚡ Инструмент электрика! ЛКМ по ВЫХОДУ (Ветряк/Солн. панель/Батарея) → ЛКМ по ВХОДУ (Батарея/Выключатель/Лампа/Турель) тянет 3D-провод. ПКМ — срезать провода.' },
   windmill:      { id: 'windmill',      name: 'Ветряк',              cat: 'elec', stack: 2, placeKind: 'windmill',      engBench: true, bpCost: 125, cost: { wood: 500, metal: 250, hqm: 15, gears: 4 }, desc: '⚡ Ветрогенератор (55–115 rW в зависимости от высоты и ветра)! Ставьте выше на базе и тяните провод к Аккумулятору.' },
-  battery:       { id: 'battery',       name: 'Аккумулятор',         cat: 'elec', stack: 2, placeKind: 'battery',       engBench: true, bpCost: 75,  cost: { metal: 200, hqm: 10, gears: 2 }, desc: '🔋 Большой аккумулятор (до 100 rW выход, 4000 rWm ёмкость, КПД 80%). Заряжается от Ветряка и питает базу!' },
+  solar_panel:   { id: 'solar_panel',   name: 'Солнечная панель',    cat: 'elec', stack: 3, placeKind: 'solar_panel',   engBench: true, bpCost: 75,  cost: { metal: 150, hqm: 5, tech_trash: 1 }, desc: '☀️ Солнечная батарея (до 20 rW днём)! Требует Старые микросхемы. Подключайте к Аккумулятору проводом, чтобы питать базу и ночью!' },
+  battery:       { id: 'battery',       name: 'Аккумулятор',         cat: 'elec', stack: 2, placeKind: 'battery',       engBench: true, bpCost: 75,  cost: { metal: 200, hqm: 10, gears: 2, tech_trash: 1 }, desc: '🔋 Большой аккумулятор (до 100 rW выход, 4000 rWm ёмкость, КПД 80%). Требует Старые микросхемы. Заряжается от Ветряка или Солнечной панели!' },
   splitter:      { id: 'splitter',      name: 'Разветвитель',        cat: 'elec', stack: 4, placeKind: 'splitter',      engBench: true, bpCost: 40,  cost: { metal: 80, hqm: 2 }, desc: '🔀 Делит 1 входной провод поровну до 3 выходов для питания нескольких веток базы.' },
   elec_switch:   { id: 'elec_switch',   name: 'Выключатель',         cat: 'elec', stack: 4, placeKind: 'elec_switch',   engBench: true, bpCost: 30,  cost: { metal: 60 }, desc: '🔘 Рубильник цепи: [E] включает/выключает подачу тока к лампам (экономит заряд аккумулятора!).' },
   ceiling_light: { id: 'ceiling_light', name: 'Лампа',               cat: 'elec', stack: 6, placeKind: 'ceiling_light', engBench: true, bpCost: 35,  cost: { metal: 60, lowgrade: 10 }, desc: '💡 Электрическая лампа (2 rW) со сквозным выходом! Ярко освещает базу; лампы можно соединять цепочкой друг за другом.' },
-  auto_turret:   { id: 'auto_turret',   name: 'Автотурель',          cat: 'elec', stack: 2, placeKind: 'auto_turret',   engBench: true, bpCost: 175, cost: { metal: 350, hqm: 20, gears: 4, spring: 2 }, desc: '🤖 Автоматическая турель (требует 10 rW по проводу)! Откройте на [E] и вставьте ЛЮБОЕ огнестрельное оружие + патроны — сама отстреливает чужаков и учёных!' },
+  auto_turret:   { id: 'auto_turret',   name: 'Автотурель',          cat: 'elec', stack: 2, placeKind: 'auto_turret',   engBench: true, bpCost: 175, cost: { metal: 350, hqm: 20, gears: 4, spring: 2, tech_trash: 2 }, desc: '🤖 Автоматическая турель (требует 10 rW по проводу и 2 Старые микросхемы)! Откройте на [E] и вставьте ЛЮБОЕ огнестрельное оружие + патроны!' },
 
-  // ==================== WEAPONS & RAIDING (9 UNIQUE 3D MODELS + 3 AMMO CALIBERS + MILITARY GUNS EXCLUSIVELY ON OIL RIG!) ====================
+  // ==================== WEAPONS & RAIDING (9 UNIQUE 3D MODELS + MAGAZINES/RELOAD + 3 AMMO CALIBERS!) ====================
   bow:      { id: 'bow',      name: 'Охотничий лук', cat: 'weapon', stack: 1, wbTier: 0, bpCost: 0,   dmg: 44, rate: 0.82, range: 90,  mag: 1,  auto: false, spread: 0.012, cost: { wood: 200, cloth: 45 }, desc: 'Тихий и смертоносный лук (не тратит патроны).' },
-  revolver: { id: 'revolver', name: 'Револьвер',     cat: 'weapon', stack: 1, wbTier: 1, bpCost: 75,  dmg: 38, rate: 0.28, range: 95,  mag: 8,  ammoType: 'ammo_pistol',   auto: false, spread: 0.020, glb: 'gun_revolver', vmRotY: Math.PI / 2, vmScale: 0.44, sfx: 'deagle', cost: { metal: 130, cloth: 30, spring: 1, scrap: 25 }, desc: 'Надёжный 8-зарядный револьвер • Калибр: 9мм пистолетные (Верстак Ур.1).' },
-  shotgun:  { id: 'shotgun',  name: 'Дробовик',      cat: 'weapon', stack: 1, wbTier: 1, bpCost: 125, dmg: 19, pellets: 7, rate: 0.80, range: 50, mag: 6, ammoType: 'ammo_buckshot', auto: false, spread: 0.056, glb: 'gun_shotgun', vmRotY: Math.PI, vmScale: 0.86, sfx: 'nova', cost: { metal: 220, hqm: 8, gears: 2, spring: 2, scrap: 60 }, desc: 'Помповый дробовик (7 дробин) • Калибр: Дробь 12 кал. (Верстак Ур.1).' },
-  smg:      { id: 'smg',      name: 'Custom SMG',    cat: 'weapon', stack: 1, wbTier: 2, bpCost: 150, dmg: 25, rate: 0.092, range: 98, mag: 24, ammoType: 'ammo_pistol',   auto: true,  spread: 0.030, glb: 'gun_smg', vmRotY: Math.PI, vmScale: 0.62, sfx: 'mp9', cost: { metal: 260, hqm: 16, gears: 2, spring: 2, scrap: 95 }, desc: 'Скорострельный ПП • Калибр: 9мм пистолетные (Верстак Ур.2).' },
-  ak47:     { id: 'ak47',     name: 'Автомат АК-47', cat: 'weapon', stack: 1, wbTier: 3, bpCost: 350, dmg: 39, rate: 0.112, range: 145, mag: 30, ammoType: 'ammo_rifle',   auto: true,  spread: 0.019, glb: 'gun_ak47', vmRotY: Math.PI, vmScale: 0.84, sfx: 'ak47', cost: { metal: 420, wood: 140, hqm: 50, gears: 3, spring: 4, scrap: 180 }, desc: 'Крайне редкий штурмовой автомат Rust • Калибр: 5.56мм винтовочные (Верстак Ур.3)!' },
-  bolt:            { id: 'bolt',            name: 'Болтовка',        cat: 'weapon', stack: 1, wbTier: 3, bpCost: 350, dmg: 90,  rate: 1.22, range: 220, mag: 4,  ammoType: 'ammo_rifle',  auto: false, spread: 0.004, scoped: true, glb: 'gun_bolt', vmRotY: Math.PI / 2, vmScale: 0.94, sfx: 'awp', cost: { metal: 450, hqm: 35, spring: 3, scrap: 180 }, desc: 'Снайперская винтовка Bolt Action • Калибр: 5.56мм винтовочные (Верстак Ур.3).' },
-  rocket_launcher: { id: 'rocket_launcher', name: 'Ракетница (RPG)', cat: 'weapon', stack: 1, wbTier: 3, bpCost: 400, dmg: 150, rate: 1.60, range: 150, mag: 1,  ammoType: 'ammo_rocket', auto: false, spread: 0.008, isRocket: true, cost: { metal: 500, hqm: 40, gears: 6, spring: 3 }, desc: '🚀 Мощная рейд-ракетница (Верстак Ур.3)! Стреляет Боевыми / HV / Зажигательными ракетами со сплеш-разрушением стен!' },
+  revolver: { id: 'revolver', name: 'Револьвер',     cat: 'weapon', stack: 1, wbTier: 1, bpCost: 75,  dmg: 38, rate: 0.28, range: 95,  mag: 8,  reloadT: 2.1, ammoType: 'ammo_pistol',   auto: false, spread: 0.020, glb: 'gun_revolver', vmRotY: Math.PI / 2, vmScale: 0.44, sfx: 'deagle', cost: { metal: 130, cloth: 30, spring: 1, scrap: 25 }, desc: 'Надёжный 8-зарядный револьвер • Калибр: 9мм • [R] Перезарядка • [T] Тип патронов.' },
+  shotgun:  { id: 'shotgun',  name: 'Дробовик',      cat: 'weapon', stack: 1, wbTier: 1, bpCost: 125, dmg: 19, pellets: 7, rate: 0.80, range: 50, mag: 6, reloadT: 2.6, ammoType: 'ammo_buckshot', auto: false, spread: 0.056, glb: 'gun_shotgun', vmRotY: Math.PI, vmScale: 0.86, sfx: 'nova', cost: { metal: 220, hqm: 8, gears: 2, spring: 2, scrap: 60 }, desc: 'Помповый дробовик (6 патр., 7 дробин) • Калибр: 12к • [R] Перезарядка • [T] Тип.' },
+  smg:      { id: 'smg',      name: 'Custom SMG',    cat: 'weapon', stack: 1, wbTier: 2, bpCost: 150, dmg: 25, rate: 0.092, range: 98, mag: 24, reloadT: 2.2, ammoType: 'ammo_pistol',   auto: true,  spread: 0.030, glb: 'gun_smg', vmRotY: Math.PI, vmScale: 0.62, sfx: 'mp9', cost: { metal: 260, hqm: 16, gears: 2, spring: 2, scrap: 95 }, desc: 'Скорострельный ПП (магазин 24 патр.) • Калибр: 9мм • [R] Перезарядка • [T] Тип.' },
+  ak47:     { id: 'ak47',     name: 'Автомат АК-47', cat: 'weapon', stack: 1, wbTier: 3, bpCost: 350, dmg: 39, rate: 0.112, range: 145, mag: 30, reloadT: 2.5, ammoType: 'ammo_rifle',   auto: true,  spread: 0.019, glb: 'gun_ak47', vmRotY: Math.PI, vmScale: 0.84, sfx: 'ak47', cost: { metal: 420, wood: 140, hqm: 50, gears: 3, spring: 4, scrap: 180 }, desc: 'Штурмовой автомат Rust (магазин 30 патр.) • Калибр: 5.56мм • [R] Перезарядка • [T] Тип!' },
+  bolt:            { id: 'bolt',            name: 'Болтовка',        cat: 'weapon', stack: 1, wbTier: 3, bpCost: 350, dmg: 90,  rate: 1.22, range: 220, mag: 4,  reloadT: 2.8, ammoType: 'ammo_rifle',  auto: false, spread: 0.004, scoped: true, glb: 'gun_bolt', vmRotY: Math.PI / 2, vmScale: 0.94, sfx: 'awp', cost: { metal: 450, hqm: 35, spring: 3, scrap: 180 }, desc: 'Снайперская винтовка Bolt Action (4 патр.) • Калибр: 5.56мм • [R] Перезарядка.' },
+  rocket_launcher: { id: 'rocket_launcher', name: 'Ракетница (RPG)', cat: 'weapon', stack: 1, wbTier: 3, bpCost: 400, dmg: 150, rate: 1.60, range: 150, mag: 1,  reloadT: 3.3, ammoType: 'ammo_rocket', auto: false, spread: 0.008, isRocket: true, cost: { metal: 500, hqm: 40, gears: 6, spring: 3 }, desc: '🚀 Мощная рейд-ракетница (1 ракета в стволе, [R] перезарядка, [T] тип ракеты)!' },
   dynamite:        { id: 'dynamite',        name: 'Связка динамита', cat: 'weapon', stack: 8, wbTier: 1, bpCost: 125, dmg: 135, rate: 0.95, range: 18,  raidDmg: 280, splashR: 4.4, fuseTime: 3.5, throwable: 'dynamite', melee: true, consumable: true, cost: { gunpowder: 75, cloth: 20, metal: 40 }, desc: '🧨 Бросковая связка динамита (Верстак Ур.1)! Прилипает к стене/двери, горит 3.5с и взрывается (280 рейд-урона по области)!' },
   c4raid:          { id: 'c4raid',          name: 'Заряд C4',        cat: 'weapon', stack: 5, wbTier: 3, bpCost: 450, dmg: 320, rate: 1.10, range: 10,  raidDmg: 1150, splashR: 6.5, fuseTime: 4.0, throwable: 'c4raid', melee: true, consumable: true, cost: { gunpowder: 120, hqm: 15, gears: 3, cloth: 30 }, desc: '💣 Мощнейший заряд C4 с таймером 4с! Прилипает к стене/двери и разносит постройки в радиусе 6.5м (1150 рейд-урона)!' },
 
   // RARE UNCRAFTABLE MILITARY-GRADE WEAPONS — DROP EXCLUSIVELY ON THE OFFSHORE OIL RIG!
-  m4:            { id: 'm4',            name: 'LR-300 (Военная)',  cat: 'weapon', stack: 1, uncraftable: true, dmg: 37, rate: 0.092, range: 155, mag: 30,  ammoType: 'ammo_rifle',  auto: true,  spread: 0.011, glb: 'gun_m4',   vmRotY: Math.PI,     vmScale: 0.82, sfx: 'm4a1s', desc: '🎖️ ВОЕННОЕ ОРУЖИЕ (НЕ КРАФТИТСЯ) • Калибр: 5.56мм • Выбивается ТОЛЬКО на Нефтянке!' },
-  mp5_mil:       { id: 'mp5_mil',       name: 'MP5A4 (Военный)',   cat: 'weapon', stack: 1, uncraftable: true, dmg: 29, rate: 0.082, range: 115, mag: 30,  ammoType: 'ammo_pistol', auto: true,  spread: 0.016, glb: 'gun_mp5',  vmRotY: -Math.PI / 2, vmScale: 0.64, sfx: 'mp9',   desc: '🎖️ ВОЕННОЕ ОРУЖИЕ (НЕ КРАФТИТСЯ) • Калибр: 9мм • Выбивается ТОЛЬКО на Нефтянке!' },
-  m249:          { id: 'm249',          name: 'Пулемёт M249',      cat: 'weapon', stack: 1, uncraftable: true, dmg: 45, rate: 0.095, range: 170, mag: 100, ammoType: 'ammo_rifle',  auto: true,  spread: 0.022, glb: 'gun_m249', vmRotY: -Math.PI / 2, vmScale: 0.90, sfx: 'ak47',  desc: '🎖️ ВОЕННЫЙ ПУЛЕМЁТ (НЕ КРАФТИТСЯ) • Калибр: 5.56мм • 100 патр. Выбивается ТОЛЬКО на Нефтянке!' },
-  l96:           { id: 'l96',           name: 'Снайперка L96',     cat: 'weapon', stack: 1, uncraftable: true, dmg: 115, rate: 1.32, range: 270, mag: 5,   ammoType: 'ammo_rifle',  auto: false, spread: 0.002, scoped: true, glb: 'gun_l96', vmRotY: Math.PI, vmScale: 0.96, sfx: 'awp', desc: '🎖️ ВОЕННАЯ СНАЙПЕРКА (НЕ КРАФТИТСЯ) • Калибр: 5.56мм • Выбивается ТОЛЬКО на Нефтянке!' },
+  m4:            { id: 'm4',            name: 'LR-300 (Военная)',  cat: 'weapon', stack: 1, uncraftable: true, dmg: 37, rate: 0.092, range: 155, mag: 30,  reloadT: 2.3, ammoType: 'ammo_rifle',  auto: true,  spread: 0.011, glb: 'gun_m4',   vmRotY: Math.PI,     vmScale: 0.82, sfx: 'm4a1s', desc: '🎖️ ВОЕННОЕ ОРУЖИЕ (магазин 30 патр., 5.56мм) • [R] Перезарядка • Выбивается ТОЛЬКО на Нефтянке!' },
+  mp5_mil:       { id: 'mp5_mil',       name: 'MP5A4 (Военный)',   cat: 'weapon', stack: 1, uncraftable: true, dmg: 29, rate: 0.082, range: 115, mag: 30,  reloadT: 2.1, ammoType: 'ammo_pistol', auto: true,  spread: 0.016, glb: 'gun_mp5',  vmRotY: -Math.PI / 2, vmScale: 0.64, sfx: 'mp9',   desc: '🎖️ ВОЕННОЕ ОРУЖИЕ (магазин 30 патр., 9мм) • [R] Перезарядка • Выбивается ТОЛЬКО на Нефтянке!' },
+  m249:          { id: 'm249',          name: 'Пулемёт M249',      cat: 'weapon', stack: 1, uncraftable: true, dmg: 45, rate: 0.095, range: 170, mag: 100, reloadT: 4.2, ammoType: 'ammo_rifle',  auto: true,  spread: 0.022, glb: 'gun_m249', vmRotY: -Math.PI / 2, vmScale: 0.90, sfx: 'ak47',  desc: '🎖️ ВОЕННЫЙ ПУЛЕМЁТ (лента 100 патр., 5.56мм) • [R] Перезарядка • Выбивается ТОЛЬКО на Нефтянке!' },
+  l96:           { id: 'l96',           name: 'Снайперка L96',     cat: 'weapon', stack: 1, uncraftable: true, dmg: 115, rate: 1.32, range: 270, mag: 5,   reloadT: 2.9, ammoType: 'ammo_rifle',  auto: false, spread: 0.002, scoped: true, glb: 'gun_l96', vmRotY: Math.PI, vmScale: 0.96, sfx: 'awp', desc: '🎖️ ВОЕННАЯ СНАЙПЕРКА (5 патр., 5.56мм) • [R] Перезарядка • Выбивается ТОЛЬКО на Нефтянке!' },
   mil_rifle_kit: { id: 'mil_rifle_kit', name: 'Набор воен. винтовки', cat: 'med', stack: 2, uncraftable: true, usable: 'mil_kit', desc: '🎖️ ВОЕННЫЙ КЕЙС С НЕФТЯНКИ! «Использовать» — выпадет военная пушка (LR-300/MP5/M249/L96) + 60 патронов нужного калибра + 15 МВК!' },
 
   // ==================== WEARABLE ARMOR & CLOTHING (MВК + COMPONENTS FOR HIGH TIER!) ====================
@@ -192,7 +194,7 @@ export const CRAFT_LIST = [
   'win_wood', 'win_metal', 'win_glass', 'win_hqm',
   'codelock',
   'tc', 'bag', 'campfire', 'furnace', 'crate', 'wb1', 'wb2', 'wb3',
-  'eng_wb', 'wire_tool', 'windmill', 'battery', 'splitter', 'elec_switch', 'ceiling_light', 'auto_turret',
+  'eng_wb', 'wire_tool', 'windmill', 'solar_panel', 'battery', 'splitter', 'elec_switch', 'ceiling_light', 'auto_turret',
   'car_carb_1', 'car_crank_1', 'car_piston_1', 'car_spark_1', 'car_valve_1',
   'car_carb_2', 'car_crank_2', 'car_piston_2', 'car_spark_2', 'car_valve_2',
   'car_carb_3', 'car_crank_3', 'car_piston_3', 'car_spark_3', 'car_valve_3',
@@ -227,6 +229,7 @@ export function getRecycleYield(itemId) {
   const special = {
     gears:         { scrap: 10, metal: 15 },
     spring:        { scrap: 12, hqm: 3 },
+    tech_trash:    { scrap: 20, hqm: 2 },
     card_green:    { scrap: 15 },
     card_blue:     { scrap: 35, metal: 15 },
     card_red:      { scrap: 75, hqm: 5 },
@@ -323,6 +326,7 @@ export const OUTPOST_SHOPS = {
       { id: 'hqm',          qty: 20,  price: 90 },
       { id: 'gears',        qty: 3,   price: 75 },
       { id: 'spring',       qty: 2,   price: 80 },
+      { id: 'tech_trash',   qty: 1,   price: 90 },
       { id: 'lowgrade',     qty: 50,  price: 40 },
       { id: 'gunpowder',    qty: 60,  price: 55 },
       { id: 'sulfur',       qty: 200, price: 65 },
@@ -433,6 +437,7 @@ export function rollCrateLoot(isMilitary = false, isElite = false, zoneType = 'r
     if (Math.random() < 0.60) push(pick(['food_can', 'water_bottle', 'bandage', 'cloth']), rInt(1, 2));
     if (isMilitary) {
       if (Math.random() < 0.50) push(Math.random() < 0.60 ? 'ammo_pistol' : 'ammo_buckshot', rInt(6, 14));
+      if (Math.random() < 0.22) push('tech_trash', 1);
       const r = Math.random();
       if (r < 0.035) push('revolver', 1);       // 3.5% minimal chance Revolver
       else if (r < 0.060) push('shotgun', 1);   // 2.5% minimal chance Shotgun (MAX gun on bot-free RT!)
@@ -452,6 +457,7 @@ export function rollCrateLoot(isMilitary = false, isElite = false, zoneType = 'r
     push('scrap', rInt(35, 65));
     push('hqm', rInt(10, 20));
     push(Math.random() < 0.5 ? 'gears' : 'spring', rInt(1, 3));
+    if (Math.random() < 0.78) push('tech_trash', rInt(1, 3));
     if (Math.random() < 0.72) push(pick(['ammo_rifle', 'ammo_pistol', 'ammo_buckshot']), rInt(14, 28));
     const r = Math.random();
     if (r < 0.045) push('ak47', 1);             // 4.5% EXTREMELY RARE AK-47!
@@ -465,6 +471,7 @@ export function rollCrateLoot(isMilitary = false, isElite = false, zoneType = 'r
     push('scrap', rInt(18, 36));
     if (Math.random() < 0.65) push('hqm', rInt(3, 8));
     push(Math.random() < 0.55 ? 'gears' : 'spring', rInt(1, 2));
+    if (Math.random() < 0.45) push('tech_trash', rInt(1, 2));
     if (Math.random() < 0.55) push(pick(['ammo_pistol', 'ammo_buckshot', 'ammo_rifle']), rInt(8, 18));
     const r = Math.random();
     if (zoneType === 'oilrig') {
@@ -515,6 +522,7 @@ export function rollOilRigCrateLoot() {
   push('scrap', rInt(90, 160));
   push('gears', rInt(3, 6));
   push('spring', rInt(3, 5));
+  push('tech_trash', rInt(2, 4));
   if (Math.random() < 0.65) push('c4raid', rInt(1, 2));
   push('syringe', rInt(2, 4));
   return slots;
@@ -542,6 +550,7 @@ export function rollAirdropLoot() {
   push('hqm', rInt(18, 38));
   push('scrap', rInt(70, 130));
   push(Math.random() < 0.5 ? 'gears' : 'spring', rInt(2, 4));
+  push('tech_trash', rInt(2, 4));
   if (Math.random() < 0.55) push('c4raid', 1);
   push('syringe', rInt(2, 3));
   return slots;
@@ -576,6 +585,7 @@ export function rollHeliCrateLoot() {
   push('hqm', rInt(18, 42));
   push('scrap', rInt(60, 120));
   push(Math.random() < 0.5 ? 'gears' : 'spring', rInt(2, 4));
+  push('tech_trash', rInt(2, 5));
   push(pick(['ammo_rifle_exp', 'ammo_pistol_exp', 'ammo_buckshot_exp']), rInt(12, 26));
   push('syringe', rInt(2, 4));
   return slots;
@@ -590,6 +600,7 @@ export function rollScientistLoot() {
   push('scrap', rInt(15, 32));
   if (Math.random() < 0.65) push('hqm', rInt(2, 7));
   if (Math.random() < 0.60) push(Math.random() < 0.5 ? 'gears' : 'spring', 1);
+  if (Math.random() < 0.48) push('tech_trash', rInt(1, 2));
   push(pick(['ammo_pistol', 'ammo_rifle', 'ammo_buckshot']), rInt(10, 22));
   if (Math.random() < 0.65) push('syringe', 1);
   if (Math.random() < 0.22) push(Math.random() < 0.6 ? 'card_blue' : 'card_green', 1);
@@ -796,6 +807,20 @@ const ITEM_SHAPES = {
     <g fill="none" stroke-linecap="round">
       <path d="M18 12 C46 12 46 21 18 21 C46 21 46 30 18 30 C46 30 46 39 18 39 C46 39 46 48 18 48 C46 48 46 54 32 54" stroke="#0f172a" stroke-width="7"/>
       <path d="M18 12 C46 12 46 21 18 21 C46 21 46 30 18 30 C46 30 46 39 18 39 C46 39 46 48 18 48 C46 48 46 54 32 54" stroke="#cbd5e1" stroke-width="3.6"/>
+    </g>`,
+  tech_trash: `
+    <g>
+      <rect x="9" y="13" width="46" height="38" rx="4" fill="#15803d" stroke="#052e16" stroke-width="2.5"/>
+      <path d="M15 21 H25 V29 M15 41 H23 V35 M49 23 H39 V29 M49 41 H40 V35" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round"/>
+      <rect x="23" y="23" width="18" height="18" rx="2" fill="#0f172a" stroke="#64748b" stroke-width="1.8"/>
+      <rect x="27" y="27" width="10" height="10" rx="1" fill="#1e293b"/>
+      <g fill="#facc15">
+        <rect x="14" y="48" width="4" height="5" rx="0.8"/><rect x="21" y="48" width="4" height="5" rx="0.8"/>
+        <rect x="28" y="48" width="4" height="5" rx="0.8"/><rect x="35" y="48" width="4" height="5" rx="0.8"/>
+        <rect x="42" y="48" width="4" height="5" rx="0.8"/>
+        <circle cx="15" cy="21" r="2.2"/><circle cx="49" cy="23" r="2.2"/><circle cx="15" cy="41" r="2.2"/><circle cx="49" cy="41" r="2.2"/>
+      </g>
+      <circle cx="47" cy="18" r="3" fill="#ef4444" stroke="#450a0a" stroke-width="1.2"/>
     </g>`,
   codelock: `
     <g>
@@ -1278,6 +1303,13 @@ const ITEM_SHAPES = {
       <path d="M32 24 L49 34 L45 39 Z" fill="#e2e8f0" stroke="#0f172a" stroke-width="1.8"/>
       <path d="M32 24 L15 34 L19 39 Z" fill="#e2e8f0" stroke="#0f172a" stroke-width="1.8"/>
       <circle cx="32" cy="24" r="4.5" fill="#f59e0b" stroke="#0f172a" stroke-width="2"/>
+    </g>`,
+  solar_panel: `
+    <g>
+      <path d="M24 44 L19 56 M40 44 L45 56 M16 56 H48" stroke="#475569" stroke-width="3.2" stroke-linecap="round"/>
+      <polygon points="10,42 18,16 54,16 46,42" fill="#1d4ed8" stroke="#cbd5e1" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M14 29 H50 M27 16 L21 42 M37 16 L31 42 M46 16 L40 42" stroke="#60a5fa" stroke-width="1.4"/>
+      <circle cx="51" cy="12" r="5" fill="#facc15" stroke="#ca8a04" stroke-width="1.6"/>
     </g>`,
   battery: `
     <g>

@@ -4227,6 +4227,147 @@ export function createHeliCrashCrateMesh(texLib) {
   return g;
 }
 
+// ==================== HIGH-DETAIL CRASHED PATROL HELICOPTER WRECK (HARVESTABLE WITH JACKHAMMER FOR HQM!) ====================
+export function createDetailedHeliWreckMesh(texLib) {
+  const g = new THREE.Group();
+  const hullM = new THREE.MeshStandardMaterial({
+    map: texLib ? texLib.getTex('hqm_armor') : null,
+    color: 0x2a3128, roughness: 0.72, metalness: 0.56
+  });
+  const charM = new THREE.MeshStandardMaterial({ color: 0x161413, roughness: 0.90, metalness: 0.42 });
+  const steelM = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.46, metalness: 0.82 });
+  const hqmCoreM = new THREE.MeshStandardMaterial({ color: 0x60a5fa, emissive: 0x1e3a8a, emissiveIntensity: 0.45, roughness: 0.28, metalness: 0.90 });
+  const emberM = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+  const glassM = new THREE.MeshPhysicalMaterial({ color: 0x0b1724, roughness: 0.22, metalness: 0.65, transparent: true, opacity: 0.62 });
+  const stripeM = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.65, metalness: 0.30 });
+
+  // Scorched Impact Crater Ring on ground
+  const crater = new THREE.Mesh(
+    new THREE.CylinderGeometry(5.6, 6.2, 0.14, 16),
+    new THREE.MeshStandardMaterial({ color: 0x11100f, roughness: 0.98, metalness: 0.04 })
+  );
+  crater.position.y = 0.05; crater.receiveShadow = true;
+  g.add(crater);
+
+  // Main Tilted Military Gunship Fuselage (half-buried & rolled onto side!)
+  const fusGrp = new THREE.Group();
+  fusGrp.position.set(0, 1.05, 0);
+  fusGrp.rotation.set(0.16, 0.35, 0.42);
+
+  const mainBody = new THREE.Mesh(new THREE.BoxGeometry(2.65, 2.05, 6.2), hullM);
+  mainBody.castShadow = true; mainBody.receiveShadow = true;
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(2.15, 1.45, 2.45), hullM);
+  nose.position.set(0, -0.22, 4.05); nose.rotation.x = 0.22; nose.castShadow = true;
+  const noseCone = new THREE.Mesh(new THREE.ConeGeometry(0.92, 1.55, 6), charM);
+  noseCone.rotation.x = Math.PI / 2 + 0.18; noseCone.position.set(0, -0.52, 5.55);
+
+  // Shattered Armored Cockpit Frame & Cracked Glass Panels
+  const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.92, 2.15), glassM);
+  canopy.position.set(0, 0.56, 3.35); canopy.rotation.x = 0.34;
+  const frameL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.98, 2.2), charM);
+  frameL.position.set(-0.98, 0.56, 3.35); frameL.rotation.x = 0.34;
+  const frameR = frameL.clone(); frameR.position.x = 0.98;
+  const cockpitGlow = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.45, 1.2), emberM);
+  cockpitGlow.position.set(0, 0.22, 3.25);
+
+  // Exposed HQM Twin-Turbine Engine Block & Exhaust Intakes (visual hint for Jackhammer HQM!)
+  const engineHousing = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.88, 3.1), charM);
+  engineHousing.position.set(0, 1.32, -0.25); engineHousing.castShadow = true;
+  [-0.58, 0.58].forEach((tx) => {
+    const turb = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.44, 2.5, 10), steelM);
+    turb.rotation.x = Math.PI / 2; turb.position.set(tx, 1.36, -0.15);
+    const core = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 1.3, 8), hqmCoreM);
+    core.rotation.x = Math.PI / 2; core.position.set(tx, 1.38, -0.35);
+    fusGrp.add(turb, core);
+  });
+
+  // Bent Weapon Stub Wings + Scorched Rocket Pods + Broken Minigun Barrels
+  [-2.15, 2.15].forEach((wx, idx) => {
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.24, 1.15), hullM);
+    wing.position.set(wx, 0.12, 0.55); wing.rotation.z = idx === 0 ? 0.32 : -0.58; wing.castShadow = true;
+    const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 1.45, 10), charM);
+    pod.rotation.x = Math.PI / 2; pod.position.set(wx * 1.18, -0.18, 0.72);
+    const gun = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 1.85, 8), steelM);
+    gun.rotation.x = Math.PI / 2 + (idx === 0 ? 0.15 : -0.22); gun.position.set(wx * 0.82, -0.45, 1.45);
+    fusGrp.add(wing, pod, gun);
+  });
+
+  // Twisted Landing Skids & Blasted Cargo Side Door
+  [-1.25, 1.25].forEach((sx) => {
+    const skid = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 5.2, 8), steelM);
+    skid.rotation.x = Math.PI / 2 + 0.12; skid.position.set(sx, -1.25, 0.6);
+    fusGrp.add(skid);
+  });
+  const doorAjar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.45, 1.75), hullM);
+  doorAjar.position.set(1.52, -0.05, 0.15); doorAjar.rotation.set(0.2, 0.45, -0.55);
+
+  // Bent Main Rotor Hub + Snapped Twisted Rotor Blades
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.32, 1.15, 10), steelM);
+  mast.position.set(0, 2.05, 0.25); mast.rotation.z = -0.28;
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.28, 10), charM);
+  hub.position.set(0.15, 2.55, 0.25);
+  fusGrp.add(mainBody, nose, noseCone, canopy, frameL, frameR, cockpitGlow, engineHousing, doorAjar, mast, hub);
+
+  for (let b = 0; b < 4; b++) {
+    const ang = b * (Math.PI / 2) + 0.4;
+    const len = b === 2 ? 2.4 : 4.6;
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.07, len), charM);
+    blade.position.set(0.15 + Math.sin(ang) * (len * 0.5), 2.45 - (b % 2) * 0.45, 0.25 + Math.cos(ang) * (len * 0.5));
+    blade.rotation.set((b % 2 ? 0.28 : -0.36), ang, (b === 1 ? 0.45 : -0.22));
+    blade.castShadow = true;
+    fusGrp.add(blade);
+  }
+  g.add(fusGrp);
+
+  // Sheared-Off Tail Boom Lying Broken Behind the Fuselage!
+  const tailGrp = new THREE.Group();
+  tailGrp.position.set(-2.9, 0.68, -5.2);
+  tailGrp.rotation.set(-0.14, 0.72, 0.52);
+  const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.72, 6.2, 10), hullM);
+  boom.rotation.x = Math.PI / 2; boom.castShadow = true; boom.receiveShadow = true;
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.52, 0.75, 10), stripeM);
+  band.rotation.x = Math.PI / 2; band.position.z = -1.6;
+  const vFin = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.15, 1.35), hullM);
+  vFin.position.set(0, 0.85, -2.75); vFin.rotation.x = -0.22; vFin.castShadow = true;
+  const hStab = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.14, 0.72), hullM);
+  hStab.position.set(0, 0.1, -1.95);
+  const tRotor = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.55, 0.22), charM);
+  tRotor.position.set(0.24, 1.35, -2.85); tRotor.rotation.x = 0.65;
+  tailGrp.add(boom, band, vFin, hStab, tRotor);
+  g.add(tailGrp);
+
+  // Scattered Charred Armor Plates & Glowing HQM Chunks Around Wreck!
+  const debrisCoords = [[3.1, 0.14, 1.9, 0.5], [-3.4, 0.16, 2.4, -0.8], [2.4, 0.15, -3.2, 1.1], [-1.5, 0.14, 4.8, 0.3]];
+  debrisCoords.forEach(([dx, dy, dz, rot], idx) => {
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.14, 0.95), idx % 2 ? charM : steelM);
+    plate.position.set(dx, dy, dz); plate.rotation.set(0.12, rot, 0.18); plate.castShadow = true;
+    g.add(plate);
+  });
+
+  // Animated Crash Flames + Thick Dark Smoke Plume + Warm Glow!
+  const fireGrp = new THREE.Group();
+  const fMat1 = new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.88 });
+  const fMat2 = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.92 });
+  [[0.4, 2.1, 0.2, 0.85, 2.2], [-0.8, 1.6, 2.4, 0.65, 1.7], [1.4, 1.1, -0.9, 0.55, 1.4], [-2.2, 0.8, -3.5, 0.45, 1.2]].forEach(([fx, fy, fz, fr, fh], i) => {
+    const fl = new THREE.Mesh(new THREE.ConeGeometry(fr, fh, 7), i % 2 ? fMat2 : fMat1);
+    fl.position.set(fx, fy, fz);
+    fireGrp.add(fl);
+  });
+  const smokeCol = new THREE.Mesh(
+    new THREE.CylinderGeometry(3.2, 1.0, 58, 10),
+    new THREE.MeshBasicMaterial({ color: 0x111827, transparent: true, opacity: 0.48, depthWrite: false })
+  );
+  smokeCol.position.y = 29;
+  const crashLight = new THREE.PointLight(0xff6b1a, 2.8, 22, 1.6);
+  crashLight.position.set(0, 3.2, 0.8);
+
+  g.add(fireGrp, smokeCol, crashLight);
+  g.userData.fireGrp = fireGrp;
+  g.userData.smoke = smokeCol;
+  g.userData.crashLight = crashLight;
+  return g;
+}
+
 // ==================== DETAILED 3D DRIVABLE RUST MODULAR PICKUP CAR (STEERING WHEELS + HEADLIGHTS + ENGINE HOOD!) ====================
 export function createDrivableCarMesh(paintHex = 0x9a3412, texLib = null) {
   const g = new THREE.Group();
