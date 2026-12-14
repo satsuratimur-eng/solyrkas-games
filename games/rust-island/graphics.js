@@ -2,7 +2,7 @@
 // 6 Detailed Glass-Windowed Interior Radtowns, Visible 3D Armor & Rust Survivalist 3D Preview
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE } from './items.js?v=18';
+import { MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE } from './items.js?v=19';
 
 export const ISLAND_SIZE = 2800; // -1400 .. +1400m (Massive 7.84 km² Rust Island!)
 export const RING_ROAD_R = 780;
@@ -139,7 +139,7 @@ export function createTextureLibrary(renderer) {
   }
 
   function makeNormal(srcCanvas, strength = 3.6) {
-    const w = 512, h = 512;
+    const w = 256, h = 256;
     const tmp = document.createElement('canvas'); tmp.width = w; tmp.height = h;
     const tg = tmp.getContext('2d'); tg.drawImage(srcCanvas, 0, 0, w, h);
     const d = tg.getImageData(0, 0, w, h).data;
@@ -170,7 +170,7 @@ export function createTextureLibrary(renderer) {
 
   function getTex(kind) {
     if (texCache[kind]) return texCache[kind];
-    const S = ['terrain', 'concrete', 'brick', 'wood', 'stone', 'granite', 'metal', 'hqm_armor'].includes(kind) ? 1024 : 512;
+    const S = (kind === 'terrain' || kind === 'concrete' || kind === 'brick') ? 1024 : 512;
     const c = document.createElement('canvas'); c.width = S; c.height = S;
     const g = c.getContext('2d');
     const rand = mulberry32(kind.split('').reduce((a, ch) => a * 31 + ch.charCodeAt(0), 23));

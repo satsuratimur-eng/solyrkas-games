@@ -596,9 +596,23 @@
 
   <!-- MODAL OVERLAY -->
   <div id="overlay" class="overlay">
-    <div class="modal" id="modal-box"></div>
+    <div class="modal" id="modal-box">
+      <div style="text-align:center;padding:22px 10px;">
+        <div class="logo" style="font-size:24px;margin-bottom:8px;">RUST ISLAND 3D</div>
+        <div id="boot-status" style="color:#cbd5e1;font-size:13px;font-weight:700;">⏳ Загрузка острова, текстур и 3D-моделей...</div>
+      </div>
+    </div>
   </div>
 
-  <script type="module" src="./game.js?v=18"></script>
+  <script>
+    window.addEventListener('error', function (ev) {
+      var el = document.getElementById('boot-status');
+      if (el) {
+        el.style.color = '#fca5a5';
+        el.innerHTML = '⚠️ Ошибка загрузки (возможно старый кэш): ' + (ev.message || 'script error') + '<br/><br/><button class="btn green" onclick="location.replace(location.pathname+\'?v=\'+Date.now())">🔄 Обновить без кэша</button>';
+      }
+    });
+  </script>
+  <script type="module" src="./game.js?v=19"></script>
 </body>
 </html>
