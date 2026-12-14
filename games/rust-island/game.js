@@ -15,7 +15,7 @@ import {
   createBoarModel, createBearModel, createTreeXMarkerMesh, createOreSparkMarkerMesh,
   createPatrolHeliMesh, createHeliCrashCrateMesh,
   mountArmorOnCharacter, styleHazmatRig, styleScientistModel, buildFirstPersonHands, buildFirstPersonItemMesh, createCharPreview3D
-} from './graphics.js?v=22';
+} from './graphics.js?v=23';
 
 (function () {
   // ==================== CONSTANTS & SINGLE GLOBAL SERVER (MAX 15 REAL PLAYERS, ZERO BOTS!) ====================
@@ -426,6 +426,93 @@ import {
     return colliderGrid.get(Math.floor(x / COL_CELL) + ',' + Math.floor(z / COL_CELL)) || [];
   }
 
+  // ==================== 3D RAY-AABB LINE-OF-SIGHT OCCLUSION (STOPS SHOOTING THROUGH WALLS, FLOORS & HILLS!) ====================
+  function segmentIntersectsAABB(x0, y0, z0, dx, dy, dz, b) {
+    if (!b || b.minY === undefined || b.maxY === undefined || b.minY > b.maxY) return false;
+    let tmin = 0.025, tmax = 0.975;
+    if (Math.abs(dx) < 1e-6) {
+      if (x0 < b.minX || x0 > b.maxX) return false;
+    } else {
+      const inv = 1 / dx;
+      let t1 = (b.minX - x0) * inv, t2 = (b.maxX - x0) * inv;
+      if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+      if (t1 > tmin) tmin = t1;
+      if (t2 < tmax) tmax = t2;
+      if (tmax < tmin) return false;
+    }
+    if (Math.abs(dy) < 1e-6) {
+      if (y0 < b.minY || y0 > b.maxY) return false;
+    } else {
+      const inv = 1 / dy;
+      let t1 = (b.minY - y0) * inv, t2 = (b.maxY - y0) * inv;
+      if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+      if (t1 > tmin) tmin = t1;
+      if (t2 < tmax) tmax = t2;
+      if (tmax < tmin) return false;
+    }
+    if (Math.abs(dz) < 1e-6) {
+      if (z0 < b.minZ || z0 > b.maxZ) return false;
+    } else {
+      const inv = 1 / dz;
+      let t1 = (b.minZ - z0) * inv, t2 = (b.maxZ - z0) * inv;
+      if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+      if (t1 > tmin) tmin = t1;
+      if (t2 < tmax) tmax = t2;
+      if (tmax < tmin) return false;
+    }
+    return tmax >= tmin;
+  }
+
+  function hasLineOfSight(x0, y0, z0, x1, y1, z1) {
+    const dx = x1 - x0, dy = y1 - y0, dz = z1 - z0;
+    const dist = Math.hypot(dx, dy, dz);
+    if (dist < 0.8) return true;
+
+    const minX = Math.min(x0, x1), maxX = Math.max(x0, x1);
+    const minZ = Math.min(z0, z1), maxZ = Math.max(z0, z1);
+
+    // 1. Check world monument walls, Oil Rig decks/walls, rocks & keycard security doors via spatial hash!
+    const cx0 = Math.floor(minX / COL_CELL), cx1 = Math.floor(maxX / COL_CELL);
+    const cz0 = Math.floor(minZ / COL_CELL), cz1 = Math.floor(maxZ / COL_CELL);
+    for (let ix = cx0; ix <= cx1; ix++) {
+      for (let iz = cz0; iz <= cz1; iz++) {
+        const arr = colliderGrid.get(ix + ',' + iz);
+        if (!arr) continue;
+        for (let i = 0; i < arr.length; i++) {
+          const c = arr[i];
+          if (c.isStairs) continue;
+          if (segmentIntersectsAABB(x0, y0, z0, dx, dy, dz, c)) return false;
+        }
+      }
+    }
+
+    // 2. Check player-built walls, roofs, foundations, closed doors & fortified windows!
+    if (typeof worldPieces !== 'undefined') {
+      const pieces = Object.values(worldPieces);
+      for (let i = 0; i < pieces.length; i++) {
+        const p = pieces[i];
+        if (p.x < minX - 5 || p.x > maxX + 5 || p.z < minZ - 5 || p.z > maxZ + 5) continue;
+        const cols = p.colliders;
+        if (!cols || !cols.length) continue;
+        for (let j = 0; j < cols.length; j++) {
+          const c = cols[j];
+          if (c.isStairs) continue;
+          if (segmentIntersectsAABB(x0, y0, z0, dx, dy, dz, c)) return false;
+        }
+      }
+    }
+
+    // 3. Check terrain hills & ridges along the ray!
+    const horiz = Math.hypot(dx, dz);
+    const steps = Math.min(28, Math.max(4, Math.ceil(horiz / 5.5)));
+    for (let s = 1; s <= steps; s++) {
+      const f = s / (steps + 1);
+      const sx = x0 + dx * f, sy = y0 + dy * f, sz = z0 + dz * f;
+      if (getTerrainHeight(sx, sz) > sy + 0.18) return false;
+    }
+    return true;
+  }
+
   function getNearbyResourceNodes(x, z, r = 55) {
     const cs = nodeCellSize || 200;
     const x0 = Math.floor((x - r) / cs), x1 = Math.floor((x + r) / cs);
@@ -604,6 +691,7 @@ import {
     rust_raider:    './models/rust_raider.glb',
     rust_scavenger: './models/rust_scavenger.glb',
     scientist:      './models/rust_scientist.glb',
+    scientist_npc:  '../strike-force/models/ct_sas.glb',
     // All 9 firearms have their OWN distinct 3D .glb model!
     gun_revolver:   './models/weapons/gun_revolver.glb',
     gun_shotgun:    '../strike-force/models/w_nova.glb',
@@ -641,7 +729,7 @@ import {
         rebuildLocalCharacter();
         charPreview3D.rebuild(save.skin, state.armorSlots, loadedModels);
       }
-      if (key === 'scientist') rebuildAllScientistMeshes();
+      if (key === 'scientist_npc') rebuildAllScientistMeshes();
       Object.values(remotePlayers).forEach((rp) => {
         if (!rp.hasRealModel && rp.skin === key) upgradeRemoteMesh(rp);
       });
@@ -649,6 +737,7 @@ import {
   }
   SURVIVOR_SKINS.forEach((s) => ensureModel(s.id));
   ensureModel('scientist');
+  ensureModel('scientist_npc');
 
   // ==================== UNIFIED SLOT-BASED PLAYER & WORLD STATE ====================
   const myId = 'rust_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
@@ -1583,14 +1672,18 @@ import {
         for (const sc of scientists) {
           if (!sc.alive) continue;
           const d = Math.hypot(sc.x - p.x, sc.z - p.z);
-          if (d < bestD && Math.abs(sc.y - p.y) < 12) { bestD = d; target = { type: 'sci', obj: sc, x: sc.x, y: sc.y + 1.1, z: sc.z }; }
+          if (d < bestD && Math.abs(sc.y - p.y) < 12 && hasLineOfSight(p.x, p.y + 1.15, p.z, sc.x, sc.y + 1.1, sc.z)) {
+            bestD = d; target = { type: 'sci', obj: sc, x: sc.x, y: sc.y + 1.1, z: sc.z };
+          }
         }
         if (!target) {
           Object.values(remotePlayers).forEach((rp) => {
             if (!rp.alive) return;
             if (isTurretFriendly(p, rp.id, rp.teamId)) return; // 100% NEVER shoots teammates!
             const d = Math.hypot(rp.x - p.x, rp.z - p.z);
-            if (d < bestD && Math.abs(rp.y - p.y) < 12) { bestD = d; target = { type: 'player', obj: rp, x: rp.x, y: rp.y + 1.1, z: rp.z }; }
+            if (d < bestD && Math.abs(rp.y - p.y) < 12 && hasLineOfSight(p.x, p.y + 1.15, p.z, rp.x, rp.y + 1.1, rp.z)) {
+              bestD = d; target = { type: 'player', obj: rp, x: rp.x, y: rp.y + 1.1, z: rp.z };
+            }
           });
         }
       }
@@ -3032,22 +3125,57 @@ import {
     label.scale.set(2.1, 0.44, 1); label.position.y = 2.15;
     root.add(label);
 
-    if (loadedModels.scientist) {
-      const gltf = loadedModels.scientist;
+    if (loadedModels.scientist_npc) {
+      const gltf = loadedModels.scientist_npc;
       const model = SkeletonUtils.clone(gltf.scene);
-      styleScientistModel(model, texLib);
+      model.scale.setScalar(0.97);
       model.rotation.y = Math.PI;
+      styleScientistModel(model, texLib);
       root.add(model);
-      sci.hazModel = model;
-      sci.walkPhase = Math.random() * 6.28;
-      sci.mixer = null; sci.actions = null; sci.curAnim = 'idle';
+      sci.hazModel = null;
+
+      // Real ValveBiped Skeletal Animations (Idle / Walk / Run + Upper-Body Rifle Aim!)
+      const mixer = new THREE.AnimationMixer(model);
+      const clips = gltf.animations || [];
+      const findClip = (names) => {
+        for (const n of names) {
+          const ex = clips.find((c) => c.name === n);
+          if (ex) return ex;
+        }
+        for (const n of names) {
+          const sub = clips.find((c) => c.name.toLowerCase().includes(n.toLowerCase()));
+          if (sub) return sub;
+        }
+        return clips[0] || null;
+      };
+      const idleClip = findClip(['Idle_lower', 'Idle_Upper_M4', 'idle']);
+      const walkClip = findClip(['a_WalkN', 'walk']);
+      const runClip  = findClip(['a_RunN', 'run']);
+      const upperSrc = findClip(['Idle_Upper_M4', 'Idle_Upper_AK']);
+      if (upperSrc) {
+        const uTracks = upperSrc.tracks.filter((tr) => /Spine|Neck|Head|Clavicle|UpperArm|Forearm|Hand|Finger/i.test(tr.name));
+        if (uTracks.length > 0) {
+          const uClip = new THREE.AnimationClip(upperSrc.name + '_sci_upper', upperSrc.duration, uTracks);
+          mixer.clipAction(uClip).play();
+        }
+      }
+      const actions = {
+        idle: idleClip ? mixer.clipAction(idleClip) : null,
+        walk: walkClip ? mixer.clipAction(walkClip) : null,
+        run:  runClip  ? mixer.clipAction(runClip)  : null
+      };
+      if (actions.idle) actions.idle.play();
+      sci.mixer = mixer;
+      sci.actions = actions;
+      sci.curAnim = 'idle';
     } else {
       const bm = new THREE.MeshStandardMaterial({ map: getTex('sci_blue'), color: 0x2563eb, roughness: 0.4 });
       const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.30, 0.94, 6, 10), bm); b.position.y = 0.92; b.castShadow = true;
       const h = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), bm); h.position.y = 1.66;
       const v = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.10, 0.12), new THREE.MeshBasicMaterial({ color: 0x22d3ee })); v.position.set(0, 1.66, -0.14);
       root.add(b, h, v);
-      sci.mixer = null; sci.actions = null;
+      sci.hazModel = null;
+      sci.mixer = null; sci.actions = null; sci.curAnim = 'idle';
     }
     root.position.set(sci.x, sci.y, sci.z);
     root.visible = sci.alive;
@@ -5179,27 +5307,28 @@ import {
     fl.style.opacity = '1'; setTimeout(() => { fl.style.opacity = '0'; }, 220);
     sfx.play('hit', 0.7);
     if (state.hp <= 0) {
-      state.phase = 'dead'; state.modalOpen = true; state.invOpen = false;
+      state.phase = 'dead'; state.modalOpen = true; state.invOpen = false; state.aiming = false;
+      state.activeCar = null; state.activeBoat = null;
       if (document.pointerLockElement) document.exitPointerLock();
       sfx.play('death', 0.85);
-      // Drop real items into a 12-slot PvP Loot Bag!
-      const dropSlots = new Array(12).fill(null);
-      let di = 0;
-      for (let i = 0; i < state.inv.length && di < 12; i++) {
-        const s = state.inv[i];
-        if (!s) continue;
-        if (s.qty > 1) {
-          const half = Math.ceil(s.qty / 2);
-          dropSlots[di++] = { id: s.id, qty: half };
-          s.qty -= half;
-          if (s.qty <= 0) state.inv[i] = null;
-        } else {
-          dropSlots[di++] = s;
-          state.inv[i] = null;
-        }
+      // FULL RUST DEATH WIPE: drop 100% of hotbar, main inventory & equipped armor into a 24-slot Loot Bag!
+      const dropped = [];
+      for (let i = 0; i < state.hotbar.length; i++) {
+        if (state.hotbar[i]) { dropped.push({ ...state.hotbar[i] }); state.hotbar[i] = null; }
       }
-      const bid = 'bag_' + Date.now().toString(36);
-      pub(`bag/${bid}`, { id: bid, ownerName: save.name, x: +state.pos.x.toFixed(1), y: +state.pos.y.toFixed(1), z: +state.pos.z.toFixed(1), slots: dropSlots }, true);
+      for (let i = 0; i < state.inv.length; i++) {
+        if (state.inv[i]) { dropped.push({ ...state.inv[i] }); state.inv[i] = null; }
+      }
+      Object.keys(state.armorSlots).forEach((k) => {
+        if (state.armorSlots[k]) { dropped.push({ id: state.armorSlots[k], qty: 1 }); state.armorSlots[k] = null; }
+      });
+      const dropSlots = new Array(Math.max(24, dropped.length)).fill(null);
+      for (let i = 0; i < dropped.length; i++) dropSlots[i] = dropped[i];
+      if (dropped.length > 0) {
+        const bid = 'bag_' + Date.now().toString(36);
+        pub(`bag/${bid}`, { id: bid, ownerName: save.name, x: +state.pos.x.toFixed(1), y: +state.pos.y.toFixed(1), z: +state.pos.z.toFixed(1), slots: dropSlots }, true);
+      }
+      onArmorChanged();
       showDeathModal(sourceName);
     }
     updateHUD();
@@ -5234,7 +5363,7 @@ import {
     const myBag = Object.values(worldPieces).find((p) => p.kind === 'bag' && canAccessPiece(p));
     showModal(`
       <div class="logo" style="font-size:26px;">💀 ВЫ ПОГИБЛИ</div>
-      <div style="color:#fca5a5;margin:8px 0 14px;font-weight:750;">Причина смерти: ${escapeHtml(killerName)} • Часть предметов осталась в рюкзаке на месте смерти.</div>
+      <div style="color:#fca5a5;margin:8px 0 14px;font-weight:750;">Причина смерти: ${escapeHtml(killerName)} • Все ваши вещи, оружие и броня выпали в рюкзак на месте смерти!</div>
       ${myBag ? `<button type="button" class="btn green" style="width:100%;margin-bottom:8px;" id="resp-bag">🛏️ Возродиться на Спальнике</button>` : ''}
       <button type="button" class="btn" style="width:100%;" id="resp-beach">🏖️ Возродиться на пляже</button>
     `, true);
@@ -5718,7 +5847,7 @@ import {
     showModal(`
       <div class="m-head">
         <div>
-          <div class="logo">RUST ISLAND 3D <span style="font-size:12.5px;vertical-align:middle;padding:2px 8px;border-radius:6px;background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;-webkit-text-fill-color:#fde68a;">v17.0 • 🚧 В РАЗРАБОТКЕ</span></div>
+          <div class="logo">RUST ISLAND 3D <span style="font-size:12.5px;vertical-align:middle;padding:2px 8px;border-radius:6px;background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;-webkit-text-fill-color:#fde68a;">v18.0 • 🚧 В РАЗРАБОТКЕ</span></div>
           <div style="font-size:12px;color:#cbd5e1;font-weight:750;">🚀 Ракетница и Динамит • 💣 Новый C4 и Разрушаемость • 🚪 Гаражная дверь • 👥 Тима на карте + защита турелей • 🏗️ Умная стройка</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -6489,7 +6618,8 @@ import {
     heliMesh.rotation.set(0.14, patrolHeli.yaw, -Math.max(-0.35, Math.min(0.35, diff * 0.6)));
 
     if (hostile && distP < 220) {
-      if (patrolHeli.burstCd <= 0) {
+      const heliSeesMe = hasLineOfSight(patrolHeli.x, patrolHeli.y - 1.2, patrolHeli.z, state.pos.x, state.pos.y + 1.35, state.pos.z);
+      if (heliSeesMe && patrolHeli.burstCd <= 0) {
         patrolHeli.burstCd = 1.7 + Math.random() * 0.9;
         sfx.heliMinigun();
         const tx = state.pos.x + (Math.random() - 0.5) * 3.8;
@@ -6502,7 +6632,7 @@ import {
           takeLocalDamage(14, 'Пулемёт вертолёта', 'bullet');
         }
       }
-      if (patrolHeli.rocketCd <= 0 && distP < 185) {
+      if (heliSeesMe && patrolHeli.rocketCd <= 0 && distP < 185) {
         patrolHeli.rocketCd = 8.0 + Math.random() * 3.5;
         sfx.play('explode', 0.55);
         for (let rk = 0; rk < 2; rk++) {
@@ -7152,21 +7282,23 @@ import {
       camera.lookAt(0, 14, -45);
     }
 
-    // UPDATE HOSTILE NPC SCIENTISTS AI (PATROL RADTOWNS + ATTACK PLAYERS!)
+    // UPDATE HOSTILE NPC SCIENTISTS AI (PATROL RADTOWNS + STRICT 3D WALL/TERRAIN LINE-OF-SIGHT!)
+    const _sciPos = new THREE.Vector3();
     for (const sc of scientists) {
       if (!sc.alive) {
         sc.respawnT -= dt;
         if (sc.respawnT <= 0) {
           sc.alive = true; sc.hp = sc.maxHp;
-          sc.x = sc.homeX + (Math.random() - 0.5) * 16;
-          sc.z = sc.homeZ + (Math.random() - 0.5) * 16;
-          sc.y = getTerrainHeight(sc.x, sc.z);
+          sc.x = sc.homeX + (Math.random() - 0.5) * 10;
+          sc.z = sc.homeZ + (Math.random() - 0.5) * 10;
+          sc.y = sc.deckY !== undefined ? sc.deckY : getTerrainHeight(sc.x, sc.z);
           if (sc.mesh) { sc.mesh.position.set(sc.x, sc.y, sc.z); sc.mesh.visible = true; }
         }
         continue;
       }
       const distToMe = state.phase === 'playing' ? Math.hypot(state.pos.x - sc.x, state.pos.z - sc.z) : 999;
-      const canSeeMe = state.phase === 'playing' && distToMe < 38 && !isInSafeZone(state.pos.x, state.pos.z);
+      const inRange = state.phase === 'playing' && distToMe < 38 && Math.abs(state.pos.y - sc.y) < 18 && !isInSafeZone(state.pos.x, state.pos.z);
+      const canSeeMe = inRange && hasLineOfSight(sc.x, sc.y + 1.52, sc.z, state.pos.x, state.pos.y + 1.35, state.pos.z);
       let wantAnim = 'idle';
 
       if (canSeeMe) {
@@ -7209,6 +7341,16 @@ import {
           wantAnim = 'walk';
         }
       }
+      // Keep Oil Rig scientists on their deck & block all scientists from clipping through walls!
+      if (sc.deckY !== undefined) {
+        const hd = Math.hypot(sc.x - sc.homeX, sc.z - sc.homeZ);
+        const maxD = Math.max(10, (sc.patrolR || 8) + 2);
+        if (hd > maxD) { sc.x = sc.homeX + ((sc.x - sc.homeX) / hd) * maxD; sc.z = sc.homeZ + ((sc.z - sc.homeZ) / hd) * maxD; }
+      }
+      sc.y = sc.deckY !== undefined ? sc.deckY : getTerrainHeight(sc.x, sc.z);
+      _sciPos.set(sc.x, sc.y, sc.z);
+      resolveWorldCollisions(_sciPos, 0.48);
+      sc.x = _sciPos.x; sc.z = _sciPos.z;
       sc.y = sc.deckY !== undefined ? sc.deckY : getTerrainHeight(sc.x, sc.z);
       if (sc.mesh) {
         sc.mesh.position.set(sc.x, sc.y, sc.z);

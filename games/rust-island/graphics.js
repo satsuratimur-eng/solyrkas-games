@@ -2956,7 +2956,78 @@ export function styleHazmatRig(modelRoot, isBlueScientist = true) {
 }
 
 export function styleScientistModel(modelRoot, texLib) {
-  styleHazmatRig(modelRoot, true);
+  if (!modelRoot) return;
+  modelRoot.traverse((ch) => {
+    if (!ch.isMesh) return;
+    ch.castShadow = true;
+    ch.receiveShadow = true;
+    ch.frustumCulled = false;
+    const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
+    const upgraded = mats.map((m) => {
+      if (!m) return m;
+      const mn = (m.name || ch.name || '').toLowerCase();
+      if (mn.includes('glass') || mn.includes('visor') || mn.includes('goggle')) {
+        return new THREE.MeshStandardMaterial({
+          color: 0x22d3ee, emissive: 0x06b6d4, emissiveIntensity: 0.95,
+          roughness: 0.08, metalness: 0.90, envMapIntensity: 1.7
+        });
+      }
+      const nm = m.clone();
+      // Authentic Rust Cobalt-Blue Hazmat Scientist tint preserving detailed gas-mask, hood, straps & tactical rig!
+      nm.color = new THREE.Color(0x4b93ff);
+      if (nm.emissive) { nm.emissive = new THREE.Color(0x0a1e42); nm.emissiveIntensity = 0.28; }
+      if (nm.roughness !== undefined) nm.roughness = 0.44;
+      if (nm.metalness !== undefined) nm.metalness = 0.16;
+      if (nm.envMapIntensity !== undefined) nm.envMapIntensity = 1.35;
+      return nm;
+    });
+    ch.material = Array.isArray(ch.material) ? upgraded : upgraded[0];
+  });
+
+  // Mount Dual Scientist Oxygen Tanks + Hazmat Radio Pack on back (model local +Z is forward, so back is -Z)
+  const packWrap = new THREE.Group();
+  packWrap.position.set(0, 1.24, -0.21);
+  const tankM = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.34, metalness: 0.75 });
+  const cyanM = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+  const frameM = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.55, metalness: 0.45 });
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.34, 0.06), frameM);
+  plate.position.set(0, 0.02, 0.03);
+  packWrap.add(plate);
+  [-0.082, 0.082].forEach((tx) => {
+    const tank = new THREE.Mesh(new THREE.CapsuleGeometry(0.064, 0.30, 6, 10), tankM);
+    tank.position.set(tx, 0.02, -0.02); tank.castShadow = true;
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.045, 10), cyanM);
+    band.position.set(tx, 0.10, -0.02);
+    const valve = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.055, 8), frameM);
+    valve.position.set(tx, 0.22, -0.02);
+    packWrap.add(tank, band, valve);
+  });
+  const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.010, 0.42, 6), frameM);
+  ant.position.set(-0.11, 0.36, 0);
+  const antLed = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 6), cyanM);
+  antLed.position.set(-0.11, 0.57, 0);
+  packWrap.add(ant, antLed);
+  modelRoot.add(packWrap);
+
+  // Mount Tactical Scientist MP5 Submachine Gun in forward ready pose (model local +Z forward, right side is -X)
+  const gunWrap = new THREE.Group();
+  gunWrap.position.set(-0.15, 1.28, 0.38);
+  const gM = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.30, metalness: 0.80 });
+  const gripM = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.72, metalness: 0.22 });
+  const rec = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.095, 0.44), gM);
+  rec.castShadow = true;
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.26, 8), gM);
+  bar.rotation.x = Math.PI / 2; bar.position.set(0, 0.012, 0.33);
+  const sup = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.14, 8), gripM);
+  sup.rotation.x = Math.PI / 2; sup.position.set(0, 0.012, 0.46);
+  const mag = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.18, 0.052), gM);
+  mag.position.set(0, -0.10, 0.09); mag.rotation.x = 0.24;
+  const stock = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.082, 0.22), gripM);
+  stock.position.set(0, -0.01, -0.30);
+  const laser = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 6), cyanM);
+  laser.position.set(0.028, 0.02, 0.24);
+  gunWrap.add(rec, bar, sup, mag, stock, laser);
+  modelRoot.add(gunWrap);
 }
 
 // ==================== WORLD-ALIGNED ANATOMICAL 3D CLOTHING & ARMOR (100% VISIBLE & UPRIGHT ON ALL RIGS!) ====================
