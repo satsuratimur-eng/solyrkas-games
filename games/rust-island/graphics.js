@@ -2,7 +2,7 @@
 // 6 Detailed Glass-Windowed Interior Radtowns, Visible 3D Armor & Rust Survivalist 3D Preview
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE } from './items.js?v=12';
+import { MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE } from './items.js?v=13';
 
 export const ISLAND_SIZE = 2800; // -1400 .. +1400m (Massive 7.84 km² Rust Island!)
 export const RING_ROAD_R = 780;
@@ -170,7 +170,7 @@ export function createTextureLibrary(renderer) {
 
   function getTex(kind) {
     if (texCache[kind]) return texCache[kind];
-    const S = 512;
+    const S = (kind === 'terrain' || kind === 'concrete' || kind === 'brick') ? 1024 : 512;
     const c = document.createElement('canvas'); c.width = S; c.height = S;
     const g = c.getContext('2d');
     const rand = mulberry32(kind.split('').reduce((a, ch) => a * 31 + ch.charCodeAt(0), 23));
@@ -183,24 +183,24 @@ export function createTextureLibrary(renderer) {
     };
 
     if (kind === 'terrain') {
-      g.fillStyle = '#d0d0cb'; g.fillRect(0, 0, S, S);
-      for (let i = 0; i < 700; i++) {
-        const v = 186 + (rand() * 48 | 0);
-        g.fillStyle = `rgba(${v},${v},${v - 4},0.34)`;
-        g.fillRect(rand() * S, rand() * S, 6 + rand() * 14, 6 + rand() * 14);
+      g.fillStyle = '#d2d2cc'; g.fillRect(0, 0, S, S);
+      for (let i = 0; i < 1800; i++) {
+        const v = 180 + (rand() * 54 | 0);
+        g.fillStyle = `rgba(${v},${v},${v - 5},0.34)`;
+        g.fillRect(rand() * S, rand() * S, 8 + rand() * 20, 8 + rand() * 20);
       }
-      for (let i = 0; i < 3000; i++) {
+      for (let i = 0; i < 8500; i++) {
         const x = rand() * S, y = rand() * S;
-        g.strokeStyle = rand() > 0.45 ? 'rgba(58,70,48,0.40)' : 'rgba(248,250,240,0.34)';
-        g.lineWidth = 1.2;
-        g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rand() - 0.5) * 6, y - 4 - rand() * 7); g.stroke();
+        g.strokeStyle = rand() > 0.45 ? 'rgba(54,68,44,0.42)' : 'rgba(248,250,240,0.34)';
+        g.lineWidth = 1.4;
+        g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rand() - 0.5) * 8, y - 5 - rand() * 9); g.stroke();
       }
-      for (let i = 0; i < 700; i++) {
-        const v = 135 + (rand() * 88 | 0);
+      for (let i = 0; i < 2200; i++) {
+        const v = 126 + (rand() * 96 | 0);
         g.fillStyle = `rgb(${v},${v - 2},${v - 6})`;
-        g.fillRect(rand() * S, rand() * S, 2 + rand() * 3, 2 + rand() * 3);
+        g.fillRect(rand() * S, rand() * S, 2 + rand() * 4, 2 + rand() * 4);
       }
-      fineNoise(2200, 2, 0.14);
+      fineNoise(5200, 2, 0.14);
     } else if (kind === 'twig') {
       g.fillStyle = '#9c7840'; g.fillRect(0, 0, S, S);
       for (let i = 0; i < 420; i++) {
@@ -1448,88 +1448,221 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     scientistSpawnPoints.push({ x: mx - 2,  z: mz - 2,  homeX: mx, homeZ: mz - 4, mon: 'Электростанция' });
   }
 
-  // ==================== SAFE ZONE: 🛡️ МИРНЫЙ ГОРОД (OUTPOST — 15, 215) ====================
+  // ==================== SAFE ZONE: 🛡️ ПОЛНОЦЕННЫЙ АВАНПОСТ (OUTPOST — 5 ПОЛНОЦЕННЫХ ЗДАНИЙ С ИНТЕРЬЕРАМИ!) ====================
   const outpostVendors = [];
   {
     const ox = OUTPOST_ZONE.x, oz = OUTPOST_ZONE.z, by = getTerrainHeight(ox, oz);
-    // Clean Concrete Plaza
-    addBox(ox, by - 0.35, oz, 54, 0.45, 54, concMat, false);
-    addBox(ox, by + 0.11, oz, 32, 0.08, 32, asphMat, false);
+    // Expansive Fortified Compound Concrete Plaza + Paved Cross-Streets!
+    addBox(ox, by - 0.35, oz, 82, 0.45, 78, concMat, false);
+    addBox(ox, by + 0.11, oz, 12, 0.08, 76, asphMat, false);
+    addBox(ox, by + 0.11, oz, 76, 0.08, 12, asphMat, false);
+    addBox(ox, by + 0.12, oz, 22, 0.08, 22, tileMat, false); // Central Town Square!
 
-    // Perimeter Fortified Concrete & Steel Walls (wide North & South entrances!)
-    [[-16, -26, 20, 3.6, 0.6], [16, -26, 20, 3.6, 0.6], [-16, 26, 20, 3.6, 0.6], [16, 26, 20, 3.6, 0.6],
-     [-26, 0, 0.6, 3.6, 52], [26, 0, 0.6, 3.6, 52]].forEach(([dx, dz, w, h, d]) => {
+    // Perimeter Fortified Concrete & Steel Compound Walls (wide North & South Checkpoint Gates!)
+    [[-24, -38, 32, 4.2, 0.8], [24, -38, 32, 4.2, 0.8], [-24, 38, 32, 4.2, 0.8], [24, 38, 32, 4.2, 0.8],
+     [-40, 0, 0.8, 4.2, 76], [40, 0, 0.8, 4.2, 76]].forEach(([dx, dz, w, h, d]) => {
       addBox(ox + dx, by + 0.1, oz + dz, w, h, d, concMat, true);
-      addBox(ox + dx, by + h + 0.1, oz + dz, w, 0.55, d, rustMat, false);
+      addBox(ox + dx, by + h + 0.1, oz + dz, w, 0.65, d, rustMat, false);
     });
 
-    // Glowing Green SAFE ZONE Archways (North & South Gates!)
-    [-26, 26].forEach((dz) => {
-      addBox(ox - 6.2, by + 0.1, oz + dz, 0.8, 5.4, 0.8, grnMat, true);
-      addBox(ox + 6.2, by + 0.1, oz + dz, 0.8, 5.4, 0.8, grnMat, true);
-      addBox(ox, by + 5.2, oz + dz, 13.4, 0.9, 0.9, grnMat, false);
-      addBox(ox, by + 5.1, oz + dz + (dz < 0 ? -0.46 : 0.46), 10.0, 0.25, 0.08, ledGrn, false);
+    // North & South Checkpoint Archways + Glass Guard Booths + Road Barriers!
+    [-38, 38].forEach((dz) => {
+      addBox(ox - 7.8, by + 0.1, oz + dz, 0.9, 6.2, 0.9, grnMat, true);
+      addBox(ox + 7.8, by + 0.1, oz + dz, 0.9, 6.2, 0.9, grnMat, true);
+      addBox(ox, by + 5.8, oz + dz, 16.8, 1.1, 1.1, grnMat, false);
+      addBox(ox, by + 5.7, oz + dz + (dz < 0 ? -0.58 : 0.58), 12.5, 0.28, 0.08, ledGrn, false);
+      // Checkpoint Guard Booth beside the gate!
+      const gx = ox + 10.6, gz = oz + dz + (dz < 0 ? 2.4 : -2.4);
+      addBox(gx, by + 0.1, gz, 3.8, 1.1, 3.6, concMat, true);
+      addGlassWindow(gx - 1.85, by + 1.2, gz, 3.2, 1.8, true);
+      addGlassWindow(gx, by + 1.2, gz + (dz < 0 ? -1.75 : 1.75), 3.4, 1.8, false);
+      addBox(gx, by + 3.1, gz, 4.2, 0.35, 4.0, rustMat, false);
+      addRoadBarrier(ox - 10.8, by + 0.1, oz + dz + (dz < 0 ? 3.5 : -3.5), false);
     });
 
-    // 4 Corner Guard Towers + Warm Street Lamps!
-    [[-23, -23], [23, -23], [-23, 23], [23, 23]].forEach(([dx, dz]) => {
-      addBox(ox + dx, by + 0.1, oz + dz, 4.0, 7.2, 4.0, metMat, true);
-      addBox(ox + dx, by + 7.3, oz + dz, 4.8, 0.4, 4.8, drkMat, false);
-      addGlassWindow(ox + dx, by + 7.7, oz + dz + 2.2, 4.2, 2.0, false);
-      addGlassWindow(ox + dx, by + 7.7, oz + dz - 2.2, 4.2, 2.0, false);
-      addBox(ox + dx, by + 9.7, oz + dz, 5.0, 0.35, 5.0, rustMat, false);
-    });
-    [[-12, -12], [12, -12], [-12, 12], [12, 12]].forEach(([dx, dz]) => {
-      addBox(ox + dx, by + 0.1, oz + dz, 0.25, 5.2, 0.25, drkMat, true);
-      addCeilingLamp(ox + dx, by + 5.3, oz + dz, 0xdcfce7);
+    // 4 Corner Guard Watchtowers with Panoramic Glass Cabins & Rooftop Security Turrets!
+    [[-36, -34], [36, -34], [-36, 34], [36, 34]].forEach(([dx, dz]) => {
+      addBox(ox + dx, by + 0.1, oz + dz, 4.8, 8.2, 4.8, metMat, true);
+      addBox(ox + dx, by + 8.3, oz + dz, 5.6, 0.45, 5.6, drkMat, false);
+      addGlassWindow(ox + dx, by + 8.75, oz + dz + 2.6, 5.0, 2.2, false);
+      addGlassWindow(ox + dx, by + 8.75, oz + dz - 2.6, 5.0, 2.2, false);
+      addGlassWindow(ox + dx + 2.6, by + 8.75, oz + dz, 5.0, 2.2, true);
+      addGlassWindow(ox + dx - 2.6, by + 8.75, oz + dz, 5.0, 2.2, true);
+      addBox(ox + dx, by + 10.95, oz + dz, 6.0, 0.4, 6.0, rustMat, false);
+      // Safe Zone Security Sentry on Watchtower Roof
+      addBox(ox + dx, by + 11.35, oz + dz, 0.9, 1.1, 0.9, drkMat, false);
+      addBox(ox + dx, by + 12.1, oz + dz, 0.5, 0.4, 1.5, redMat, false);
     });
 
-    // Covered Market Pavilion housing 3 Glowing Vending Machines!
-    addBox(ox, by + 4.4, oz - 10, 22, 0.4, 8, rustMat, false);
-    [[-10, -13], [10, -13], [-10, -7], [10, -7]].forEach(([dx, dz]) => addBox(ox + dx, by + 0.1, oz + dz, 0.4, 4.3, 0.4, metMat, true));
-    addCeilingLamp(ox - 5, by + 4.25, oz - 10, 0xfff3d1);
-    addCeilingLamp(ox + 5, by + 4.25, oz - 10, 0xfff3d1);
+    // Warm Outpost Street Lamps along the Plaza & Roads!
+    [[-13, -13], [13, -13], [-13, 13], [13, 13], [-24, 0], [24, 0], [0, -24], [0, 24]].forEach(([dx, dz]) => {
+      addBox(ox + dx, by + 0.1, oz + dz, 0.28, 5.6, 0.28, drkMat, true);
+      addCeilingLamp(ox + dx, by + 5.7, oz + dz, 0xfef3c7);
+    });
 
     const spawnVendor = (vx, vz, shopKey, label, bodyCol, screenMat) => {
-      const m = new THREE.MeshStandardMaterial({ color: bodyCol, roughness: 0.38, metalness: 0.62 });
-      addBox(vx, by + 0.1, vz, 1.8, 2.6, 1.2, m, true);
-      addBox(vx, by + 1.3, vz + 0.62, 1.35, 1.0, 0.08, screenMat, false);
-      addBox(vx, by + 0.45, vz + 0.62, 1.35, 0.45, 0.08, drkMat, false);
-      const sp = makeSignSprite(label, 'rgba(8,28,16,0.92)', '#86efac');
-      sp.scale.set(4.0, 0.72, 1);
-      sp.position.set(vx, by + 3.45, vz);
+      const m = new THREE.MeshStandardMaterial({ color: bodyCol, roughness: 0.36, metalness: 0.64 });
+      addBox(vx, by + 0.25, vz, 1.85, 2.55, 1.15, m, true);
+      addBox(vx, by + 1.45, vz + 0.60, 1.38, 1.0, 0.08, screenMat, false);
+      addBox(vx, by + 0.60, vz + 0.60, 1.38, 0.45, 0.08, drkMat, false);
+      const sp = makeSignSprite(label, 'rgba(8,28,16,0.94)', '#86efac');
+      sp.scale.set(4.2, 0.72, 1);
+      sp.position.set(vx, by + 3.55, vz);
       worldGroup.add(sp);
-      outpostVendors.push({ kind: 'shop', shopKey, label, x: vx, y: by + 0.1, z: vz });
+      outpostVendors.push({ kind: 'shop', shopKey, label, x: vx, y: by + 0.25, z: vz });
     };
-    spawnVendor(ox - 6.5, oz - 11.5, 'weapons',   '🔫 ОРУЖИЕ ЗА СКРАП [E]',   0xb91c1c, ledYel);
-    spawnVendor(ox,       oz - 11.5, 'armor',     '🛡️ БРОНЯ И КОСТЮМЫ [E]',  0x1d4ed8, ledCyan);
-    spawnVendor(ox + 6.5, oz - 11.5, 'resources', '🧱 РЕСУРСЫ И ОБМЕН [E]',  0x15803d, ledGrn);
 
-    // Public Workbench Level 1 + Public Recycler inside Safe Zone!
-    const wbx = ox - 12, wbz = oz + 8;
-    addBox(wbx, by + 0.1, wbz, 2.2, 1.05, 1.1, woodMat, true);
-    addBox(wbx, by + 1.15, wbz, 2.3, 0.12, 1.2, metMat, false);
-    addBox(wbx - 0.6, by + 1.27, wbz, 0.45, 0.35, 0.4, drkMat, false);
-    const wbSp = makeSignSprite('🛠️ ВЕРСТАК УР. 1 (ОБЩИЙ) [E]', 'rgba(12,24,38,0.92)', '#7dd3fc');
-    wbSp.scale.set(4.2, 0.72, 1); wbSp.position.set(wbx, by + 2.4, wbz);
-    worldGroup.add(wbSp);
-    outpostVendors.push({ kind: 'workbench', tier: 1, label: '🛠️ Общий Верстак Ур. 1 (Outpost)', x: wbx, y: by + 0.1, z: wbz });
+    // ===== BUILDING 1 (NW): 🔫 ОРУЖЕЙНЫЙ АРСЕНАЛ (FULL WALKABLE BRICK & GLASS GUN STORE!) =====
+    {
+      const bx = ox - 22, bz = oz - 21;
+      addBox(bx, by + 0.1, bz, 15, 0.22, 12, tileMat, false);
+      addBox(bx, by + 0.1, bz - 5.8, 15, 4.8, 0.48, brickMat, true);     // back wall
+      addBox(bx - 7.3, by + 0.1, bz, 0.48, 4.8, 12, brickMat, true);     // left wall
+      addBox(bx + 7.3, by + 0.1, bz, 0.48, 4.8, 12, brickMat, true);     // right wall
+      // Front panoramic glass storefront facing courtyard with wide open entrance!
+      addBox(bx - 4.7, by + 0.1, bz + 5.8, 5.6, 1.1, 0.48, brickMat, true);
+      addGlassWindow(bx - 4.7, by + 1.2, bz + 5.8, 5.2, 2.9, false);
+      addBox(bx + 4.7, by + 0.1, bz + 5.8, 5.6, 1.1, 0.48, brickMat, true);
+      addGlassWindow(bx + 4.7, by + 1.2, bz + 5.8, 5.2, 2.9, false);
+      addBox(bx, by + 4.1, bz + 5.8, 15.2, 0.85, 0.55, redMat, false);   // red fascia sign
+      addBox(bx, by + 4.9, bz, 15.8, 0.48, 12.8, rustMat, false);        // roof
+      // Interior Armory props: display counters, ammo shelves, server & Weapons Terminal!
+      addStoreShelf(bx - 5.4, by + 0.32, bz - 0.8, 5.4, true);
+      addStoreShelf(bx + 5.4, by + 0.32, bz - 0.8, 5.4, true);
+      addDeskMonitor(bx - 3.6, by + 0.32, bz - 4.2, false);
+      addServerRack(bx + 4.6, by + 0.32, bz - 4.4);
+      addCeilingLamp(bx - 3.2, by + 4.7, bz, 0xfef3c7);
+      addCeilingLamp(bx + 3.2, by + 4.7, bz, 0xfef3c7);
+      spawnVendor(bx, bz - 4.2, 'weapons', '🔫 ОРУЖЕЙНЫЙ АРСЕНАЛ [E]', 0xb91c1c, ledYel);
+      const bSign = makeSignSprite('🔫 ОРУЖЕЙНЫЙ АРСЕНАЛ', 'rgba(42,10,10,0.92)', '#fca5a5');
+      bSign.scale.set(5.6, 0.9, 1); bSign.position.set(bx, by + 6.3, bz + 5.8); worldGroup.add(bSign);
+    }
 
-    // Public Engineering Workbench in Outpost (for researching Electricity blueprints!)
-    const ex = ox - 12, ez = oz + 14;
-    const engMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.42, metalness: 0.55 });
-    addBox(ex, by + 0.1, ez, 2.2, 1.05, 1.1, drkMat, true);
-    addBox(ex, by + 1.15, ez, 2.3, 0.14, 1.2, engMat, false);
-    addBox(ex - 0.5, by + 1.29, ez - 0.15, 0.55, 0.42, 0.36, drkMat, false);
-    addBox(ex - 0.5, by + 1.38, ez + 0.04, 0.42, 0.24, 0.04, ledGrn, false);
-    const engSp = makeSignSprite('⚡ ИНЖЕНЕРНЫЙ ВЕРСТАК (ЭЛЕКТРИКА) [E]', 'rgba(8,26,42,0.94)', '#38bdf8');
-    engSp.scale.set(4.8, 0.72, 1); engSp.position.set(ex, by + 2.45, ez);
-    worldGroup.add(engSp);
-    outpostVendors.push({ kind: 'eng_workbench', label: '⚡ Инженерный верстак (Outpost)', x: ex, y: by + 0.1, z: ez });
+    // ===== BUILDING 2 (NE): 🛡️ АТЕЛЬЕ БРОНИ И СНАРЯЖЕНИЯ (CONCRETE & GLASS ARMOR OUTFITTER!) =====
+    {
+      const bx = ox + 22, bz = oz - 21;
+      addBox(bx, by + 0.1, bz, 15, 0.22, 12, tileMat, false);
+      addBox(bx, by + 0.1, bz - 5.8, 15, 4.8, 0.48, concMat, true);
+      addBox(bx - 7.3, by + 0.1, bz, 0.48, 4.8, 12, concMat, true);
+      addBox(bx + 7.3, by + 0.1, bz, 0.48, 4.8, 12, concMat, true);
+      addBox(bx - 4.7, by + 0.1, bz + 5.8, 5.6, 1.1, 0.48, concMat, true);
+      addGlassWindow(bx - 4.7, by + 1.2, bz + 5.8, 5.2, 2.9, false);
+      addBox(bx + 4.7, by + 0.1, bz + 5.8, 5.6, 1.1, 0.48, concMat, true);
+      addGlassWindow(bx + 4.7, by + 1.2, bz + 5.8, 5.2, 2.9, false);
+      const bluFascia = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.42, metalness: 0.35 });
+      addBox(bx, by + 4.1, bz + 5.8, 15.2, 0.85, 0.55, bluFascia, false);
+      addBox(bx, by + 4.9, bz, 15.8, 0.48, 12.8, metMat, false);
+      addStoreShelf(bx - 5.2, by + 0.32, bz - 0.6, 5.2, true);
+      addStoreShelf(bx + 5.2, by + 0.32, bz - 0.6, 5.2, true);
+      addDeskMonitor(bx + 3.4, by + 0.32, bz - 4.2, false);
+      addServerRack(bx - 4.8, by + 0.32, bz - 4.4);
+      addCeilingLamp(bx - 3.2, by + 4.7, bz, 0xbae6fd);
+      addCeilingLamp(bx + 3.2, by + 4.7, bz, 0xbae6fd);
+      spawnVendor(bx, bz - 4.2, 'armor', '🛡️ МАГАЗИН БРОНИ [E]', 0x1d4ed8, ledCyan);
+      const bSign = makeSignSprite('🛡️ АТЕЛЬЕ БРОНИ И КОСТЮМОВ', 'rgba(10,24,48,0.92)', '#7dd3fc');
+      bSign.scale.set(6.0, 0.9, 1); bSign.position.set(bx, by + 6.3, bz + 5.8); worldGroup.add(bSign);
+    }
 
-    addRecycler(ox + 12, by + 0.1, oz + 8);
-    const spMain = makeSignSprite('🛡️ МИРНЫЙ ГОРОД (OUTPOST • БЕЗ PvP)', 'rgba(6,38,20,0.92)', '#4ade80');
-    spMain.position.set(ox, by + 12.5, oz); worldGroup.add(spMain);
+    // ===== BUILDING 3 (SE): 🏪 ТОРГОВЫЙ ДОМ И СКЛАД РЕСУРСОВ (GENERAL STORE & EXCHANGE HALL!) =====
+    {
+      const bx = ox + 22, bz = oz + 18;
+      addBox(bx, by + 0.1, bz, 16, 0.22, 13, tileMat, false);
+      addBox(bx, by + 0.1, bz + 6.3, 16, 4.8, 0.48, brickMat, true);     // south back wall
+      addBox(bx - 7.8, by + 0.1, bz, 0.48, 4.8, 13, brickMat, true);
+      addBox(bx + 7.8, by + 0.1, bz, 0.48, 4.8, 13, brickMat, true);
+      // North front facing town square with glass windows & wide entry!
+      addBox(bx - 5.0, by + 0.1, bz - 6.3, 6.0, 1.1, 0.48, brickMat, true);
+      addGlassWindow(bx - 5.0, by + 1.2, bz - 6.3, 5.6, 2.9, false);
+      addBox(bx + 5.0, by + 0.1, bz - 6.3, 6.0, 1.1, 0.48, brickMat, true);
+      addGlassWindow(bx + 5.0, by + 1.2, bz - 6.3, 5.6, 2.9, false);
+      addBox(bx, by + 4.1, bz - 6.3, 16.2, 0.85, 0.55, grnMat, false);
+      addBox(bx, by + 4.9, bz, 16.8, 0.48, 13.8, rustMat, false);
+      addStoreShelf(bx - 5.2, by + 0.32, bz + 0.4, 5.8, true);
+      addStoreShelf(bx + 5.2, by + 0.32, bz + 0.4, 5.8, true);
+      addDeskMonitor(bx - 3.6, by + 0.32, bz + 4.5, false);
+      addDeskMonitor(bx + 3.6, by + 0.32, bz + 4.5, false);
+      addCeilingLamp(bx - 3.5, by + 4.7, bz, 0xdcfce7);
+      addCeilingLamp(bx + 3.5, by + 4.7, bz, 0xdcfce7);
+      spawnVendor(bx, bz + 4.5, 'resources', '🧱 СКЛАД РЕСУРСОВ И ОБМЕН [E]', 0x15803d, ledGrn);
+      const bSign = makeSignSprite('🏪 ТОРГОВЫЙ ДОМ И ОБМЕННИК', 'rgba(8,36,20,0.92)', '#86efac');
+      bSign.scale.set(6.2, 0.9, 1); bSign.position.set(bx, by + 6.3, bz - 6.3); worldGroup.add(bSign);
+    }
+
+    // ===== BUILDING 4 (SW): 🛠️ ИНЖЕНЕРНЫЙ ЦЕХ И ПЕРЕРАБОТКА (WORKSHOP HANGAR: WB1 + ENG WB + RECYCLER!) =====
+    {
+      const bx = ox - 22, bz = oz + 18;
+      addBox(bx, by + 0.1, bz, 16, 0.22, 13, concMat, false);
+      addBox(bx, by + 0.1, bz + 6.3, 16, 5.4, 0.48, metMat, true);       // south wall
+      addBox(bx - 7.8, by + 0.1, bz, 0.48, 5.4, 13, metMat, true);       // west wall
+      addBox(bx + 7.8, by + 0.1, bz, 0.48, 1.2, 13, concMat, true);      // east glass side wall
+      addGlassWindow(bx + 7.8, by + 1.3, bz, 11.4, 3.2, true);
+      // North wide open industrial garage bay facing town square!
+      addBox(bx - 5.4, by + 0.1, bz - 6.3, 5.0, 5.4, 0.48, metMat, true);
+      addBox(bx + 5.4, by + 0.1, bz - 6.3, 5.0, 5.4, 0.48, metMat, true);
+      addBox(bx, by + 4.2, bz - 6.3, 6.2, 1.2, 0.52, rustMat, false);
+      addBox(bx, by + 5.5, bz, 16.8, 0.5, 13.8, rustMat, false);
+      // Yellow overhead steel beam + ceiling lights + racks!
+      addBox(bx, by + 4.8, bz, 15.0, 0.35, 0.45, new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.45 }), false);
+      addServerRack(bx - 6.4, by + 0.32, bz - 3.6);
+      addCeilingLamp(bx - 3.6, by + 5.2, bz, 0xbae6fd);
+      addCeilingLamp(bx + 3.6, by + 5.2, bz, 0xfef3c7);
+
+      // Public Workbench Level 1 inside Workshop!
+      const wbx = bx - 4.4, wbz = bz + 3.8;
+      addBox(wbx, by + 0.32, wbz, 2.2, 1.05, 1.1, woodMat, true);
+      addBox(wbx, by + 1.37, wbz, 2.3, 0.12, 1.2, metMat, false);
+      addBox(wbx - 0.6, by + 1.49, wbz, 0.45, 0.35, 0.4, drkMat, false);
+      const wbSp = makeSignSprite('🛠️ ВЕРСТАК УР. 1 (ОБЩИЙ) [E]', 'rgba(12,24,38,0.92)', '#7dd3fc');
+      wbSp.scale.set(4.2, 0.72, 1); wbSp.position.set(wbx, by + 2.6, wbz);
+      worldGroup.add(wbSp);
+      outpostVendors.push({ kind: 'workbench', tier: 1, label: '🛠️ Общий Верстак Ур. 1 (Outpost)', x: wbx, y: by + 0.32, z: wbz });
+
+      // Public Engineering Workbench inside Workshop!
+      const ex = bx + 0.4, ez = bz + 3.8;
+      const engMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.40, metalness: 0.58 });
+      addBox(ex, by + 0.32, ez, 2.2, 1.05, 1.1, drkMat, true);
+      addBox(ex, by + 1.37, ez, 2.3, 0.14, 1.2, engMat, false);
+      addBox(ex - 0.5, by + 1.51, ez - 0.15, 0.55, 0.42, 0.36, drkMat, false);
+      addBox(ex - 0.5, by + 1.60, ez + 0.04, 0.42, 0.24, 0.04, ledGrn, false);
+      const engSp = makeSignSprite('⚡ ИНЖЕНЕРНЫЙ ВЕРСТАК (ЭЛЕКТРИКА) [E]', 'rgba(8,26,42,0.94)', '#38bdf8');
+      engSp.scale.set(4.8, 0.72, 1); engSp.position.set(ex, by + 2.65, ez);
+      worldGroup.add(engSp);
+      outpostVendors.push({ kind: 'eng_workbench', label: '⚡ Инженерный верстак (Outpost)', x: ex, y: by + 0.32, z: ez });
+
+      // Public Interactive Recycler inside Workshop!
+      addRecycler(bx + 4.8, by + 0.32, bz + 3.8);
+
+      const bSign = makeSignSprite('🛠️ ИНЖЕНЕРНЫЙ ЦЕХ И ПЕРЕРАБОТКА', 'rgba(10,24,38,0.92)', '#fde047');
+      bSign.scale.set(6.4, 0.9, 1); bSign.position.set(bx, by + 6.9, bz - 6.3); worldGroup.add(bSign);
+    }
+
+    // ===== BUILDING 5 (CENTER PLAZA): 🔥 ЦЕНТРАЛЬНАЯ БЕСЕДКА ВЫЖИВШИХ С КОСТРОМ И СКАМЕЙКАМИ =====
+    {
+      addBox(ox, by + 4.3, oz, 9.6, 0.35, 9.6, woodMat, false);
+      [[-4.2, -4.2], [4.2, -4.2], [-4.2, 4.2], [4.2, 4.2]].forEach(([px, pz]) => {
+        addBox(ox + px, by + 0.2, oz + pz, 0.38, 4.1, 0.38, woodMat, true);
+      });
+      // Cozy Safe-Zone Campfire in center of plaza!
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.22, 8, 16), concMat);
+      ring.rotation.x = Math.PI / 2; ring.position.set(ox, by + 0.32, oz);
+      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.35, 8), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
+      flame.position.set(ox, by + 0.95, oz);
+      const fireLight = new THREE.PointLight(0xff842b, 2.6, 24);
+      fireLight.position.set(ox, by + 1.5, oz);
+      worldGroup.add(ring, flame, fireLight);
+      // Wooden benches around the fire!
+      addBox(ox, by + 0.2, oz - 2.6, 2.8, 0.55, 0.65, woodMat, true);
+      addBox(ox, by + 0.2, oz + 2.6, 2.8, 0.55, 0.65, woodMat, true);
+      addBox(ox - 2.6, by + 0.2, oz, 0.65, 0.55, 2.8, woodMat, true);
+      addBox(ox + 2.6, by + 0.2, oz, 0.65, 0.55, 2.8, woodMat, true);
+    }
+
+    // Decorative Shipping Containers & Flagpole
+    addContainer(ox - 32, by + 0.1, oz - 3, 0x166534, true);
+    addContainer(ox + 32, by + 0.1, oz - 3, 0x1e40af, true);
+    const spMain = makeSignSprite('🛡️ МИРНЫЙ ГОРОД (OUTPOST • 5 ЗДАНИЙ • БЕЗ PvP)', 'rgba(6,38,20,0.94)', '#4ade80');
+    spMain.scale.set(9.4, 1.35, 1);
+    spMain.position.set(ox, by + 14.5, oz); worldGroup.add(spMain);
   }
 
   // ==================== 4. HUGE WORLD BIOME FLORA, ORES, HEMP, BARRELS & GRASS ====================
@@ -2136,8 +2269,50 @@ export function createSunHaloSprite() {
   g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-  sp.scale.set(95, 95, 1);
+  sp.scale.set(110, 110, 1);
   return sp;
+}
+
+export function createMoonSprite() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(128, 128, 14, 128, 128, 124);
+  gr.addColorStop(0.0, 'rgba(240,248,255,1.0)');
+  gr.addColorStop(0.24, 'rgba(210,232,255,0.92)');
+  gr.addColorStop(0.46, 'rgba(130,180,255,0.28)');
+  gr.addColorStop(1.0, 'rgba(90,140,230,0.0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+  // Subtle lunar maria craters
+  g.fillStyle = 'rgba(148,163,184,0.28)';
+  g.beginPath(); g.arc(116, 118, 14, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.arc(140, 134, 10, 0, Math.PI * 2); g.fill();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  sp.scale.set(82, 82, 1);
+  return sp;
+}
+
+export function createNightStars(count = 950) {
+  const geo = new THREE.BufferGeometry();
+  const pos = new Float32Array(count * 3);
+  const cols = new Float32Array(count * 3);
+  const rand = mulberry32(991177);
+  for (let i = 0; i < count; i++) {
+    const u = rand() * Math.PI * 2;
+    const v = Math.acos(0.08 + rand() * 0.92); // upper hemisphere
+    const r = 1150;
+    pos[i * 3]     = r * Math.sin(v) * Math.cos(u);
+    pos[i * 3 + 1] = r * Math.cos(v);
+    pos[i * 3 + 2] = r * Math.sin(v) * Math.sin(u);
+    const tint = 0.78 + rand() * 0.22;
+    cols[i * 3]     = tint;
+    cols[i * 3 + 1] = tint * (0.94 + rand() * 0.06);
+    cols[i * 3 + 2] = Math.min(1, tint * (0.98 + rand() * 0.12));
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  const mat = new THREE.PointsMaterial({ size: 5.5, vertexColors: true, transparent: true, opacity: 0.0, fog: false, depthWrite: false });
+  return new THREE.Points(geo, mat);
 }
 
 export function createAmbientParticles(count = 240) {

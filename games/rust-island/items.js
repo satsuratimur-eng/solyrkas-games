@@ -34,10 +34,22 @@ export const ITEMS = {
   card_green: { id: 'card_green', name: 'Зелёная карта', cat: 'res',  stack: 5,    desc: '🟩 Карта доступа Ур.1! Лежит на столах Заправки, Супермаркета и Маяка. Открывает 🟩 Зелёные комнаты на Спутниках и Аэродроме!' },
   card_blue:  { id: 'card_blue',  name: 'Синяя карта',   cat: 'res',  stack: 5,    desc: '🟦 Карта доступа Ур.2! Находится в Зелёных комнатах Спутников/Аэродрома. Открывает 🟦 Синюю комнату на Аэродроме!' },
   card_red:   { id: 'card_red',   name: 'Красная карта', cat: 'res',  stack: 5,    desc: '🟥 Элитная карта доступа Ур.3! Лежит в Синей комнате Аэродрома. Открывает 🟥 Красное хранилище Сферы с топ-военным оружием!' },
-  gunpowder:     { id: 'gunpowder',     name: 'Порох',              cat: 'ammo', stack: 1000, wbTier: 0, bpCost: 0,   craftQty: 10, cost: { charcoal: 15, sulfur: 10 }, desc: 'Крафтится из Угля (из печи/костра) + переплавленной Серы! Нужен для всех калибров патронов и C4.' },
-  ammo_pistol:   { id: 'ammo_pistol',   name: 'Патроны 9мм',        cat: 'ammo', stack: 250,  wbTier: 1, bpCost: 40,  craftQty: 24, cost: { metal: 30, gunpowder: 20 }, desc: '🔫 Пистолетные патроны 9мм (Верстак Ур.1, ×24 шт.). Для Револьвера, Custom SMG и MP5A4.' },
-  ammo_buckshot: { id: 'ammo_buckshot', name: 'Дробь 12 кал.',      cat: 'ammo', stack: 128,  wbTier: 1, bpCost: 50,  craftQty: 14, cost: { metal: 35, gunpowder: 25 }, desc: '💥 Картечь 12 калибра (Верстак Ур.1, ×14 шт.). Для Помпового дробовика.' },
-  ammo_rifle:    { id: 'ammo_rifle',    name: 'Патроны 5.56мм',     cat: 'ammo', stack: 250,  wbTier: 2, bpCost: 100, craftQty: 24, cost: { metal: 45, gunpowder: 35 }, desc: '🎯 Винтовочные патроны 5.56мм (Верстак Ур.2, ×24 шт.). Для АК-47, Болтовки, LR-300, M249 и L96.' },
+  gunpowder:         { id: 'gunpowder',         name: 'Порох',                   cat: 'ammo', stack: 1000, wbTier: 0, bpCost: 0,   craftQty: 10, cost: { charcoal: 15, sulfur: 10 }, desc: 'Крафтится из Угля (из печи/костра) + переплавленной Серы! Нужен для всех калибров патронов и C4.' },
+  // 9MM PISTOL AMMO + SPECIAL VARIANTS (HV / INCENDIARY / EXPLOSIVE)
+  ammo_pistol:       { id: 'ammo_pistol',       name: 'Патроны 9мм',             cat: 'ammo', stack: 250,  wbTier: 1, bpCost: 40,  craftQty: 24, ammoBase: 'ammo_pistol',   ammoMod: 'std', dmgMult: 1.0,  rangeMult: 1.0,  spreadMult: 1.0,  cost: { metal: 30, gunpowder: 20 }, desc: '🔫 Пистолетные патроны 9мм (Верстак Ур.1, ×24). Для Револьвера, Custom SMG и MP5A4. [R] — смена типа патронов.' },
+  ammo_pistol_hv:    { id: 'ammo_pistol_hv',    name: '9мм Скоростные (HV)',     cat: 'ammo', stack: 250,  wbTier: 2, bpCost: 90,  craftQty: 20, ammoBase: 'ammo_pistol',   ammoMod: 'hv',  dmgMult: 1.10, rangeMult: 1.45, spreadMult: 0.62, cost: { metal: 35, gunpowder: 35 }, desc: '⚡ Скоростные 9мм (HV): +45% дальности, выше точность и пробивной урон! [R] — переключить тип патронов.' },
+  ammo_pistol_inc:   { id: 'ammo_pistol_inc',   name: '9мм Зажигательные',       cat: 'ammo', stack: 250,  wbTier: 2, bpCost: 110, craftQty: 18, ammoBase: 'ammo_pistol',   ammoMod: 'inc', dmgMult: 1.20, rangeMult: 0.95, spreadMult: 1.05, burn: true, raidDmg: 10, cost: { metal: 30, gunpowder: 30, sulfur: 15, lowgrade: 8 }, desc: '🔥 Зажигательные 9мм: +20% урона, поджигают врагов и сжигают деревянные двери/стены!' },
+  ammo_pistol_exp:   { id: 'ammo_pistol_exp',   name: '9мм Разрывные',           cat: 'ammo', stack: 250,  wbTier: 2, bpCost: 165, craftQty: 14, ammoBase: 'ammo_pistol',   ammoMod: 'exp', dmgMult: 1.32, rangeMult: 0.92, spreadMult: 1.08, explosive: true, raidDmg: 16, cost: { metal: 35, gunpowder: 45, sulfur: 25 }, desc: '💥 Разрывные 9мм: взрываются при попадании, наносят сплеш-урон и пробивают двери/окна при рейде!' },
+  // 12 GAUGE BUCKSHOT + SPECIAL VARIANTS (HV SLUG / INCENDIARY / EXPLOSIVE)
+  ammo_buckshot:     { id: 'ammo_buckshot',     name: 'Дробь 12 кал.',           cat: 'ammo', stack: 128,  wbTier: 1, bpCost: 50,  craftQty: 14, ammoBase: 'ammo_buckshot', ammoMod: 'std', dmgMult: 1.0,  rangeMult: 1.0,  spreadMult: 1.0,  cost: { metal: 35, gunpowder: 25 }, desc: '💥 Картечь 12 калибра (Верстак Ур.1, ×14). Для Помпового дробовика. [R] — смена типа патронов.' },
+  ammo_buckshot_hv:  { id: 'ammo_buckshot_hv',  name: '12к Скоростные (HV)',     cat: 'ammo', stack: 128,  wbTier: 2, bpCost: 100, craftQty: 12, ammoBase: 'ammo_buckshot', ammoMod: 'hv',  dmgMult: 1.18, rangeMult: 1.85, spreadMult: 0.42, cost: { metal: 40, gunpowder: 40 }, desc: '⚡ Скоростная дробь/пуля 12к (HV): +85% дальности и супер-кучность!' },
+  ammo_buckshot_inc: { id: 'ammo_buckshot_inc', name: '12к Зажигательные',       cat: 'ammo', stack: 128,  wbTier: 2, bpCost: 125, craftQty: 10, ammoBase: 'ammo_buckshot', ammoMod: 'inc', dmgMult: 1.22, rangeMult: 0.95, spreadMult: 1.06, burn: true, raidDmg: 18, cost: { metal: 35, gunpowder: 35, sulfur: 20, lowgrade: 12 }, desc: '🔥 Зажигательная дробь 12к: огненный залп, поджигает цели и быстро выжигает дерево!' },
+  ammo_buckshot_exp: { id: 'ammo_buckshot_exp', name: '12к Разрывные',           cat: 'ammo', stack: 128,  wbTier: 3, bpCost: 225, craftQty: 8,  ammoBase: 'ammo_buckshot', ammoMod: 'exp', dmgMult: 1.36, rangeMult: 0.92, spreadMult: 1.08, explosive: true, raidDmg: 26, cost: { metal: 40, gunpowder: 55, sulfur: 35 }, desc: '💥 Разрывная дробь 12к: мощный взрыв при попадании и серьёзный рейд-урон по дверям и стенам!' },
+  // 5.56MM RIFLE AMMO + SPECIAL VARIANTS (HV / INCENDIARY / EXPLOSIVE)
+  ammo_rifle:        { id: 'ammo_rifle',        name: 'Патроны 5.56мм',          cat: 'ammo', stack: 250,  wbTier: 2, bpCost: 100, craftQty: 24, ammoBase: 'ammo_rifle',    ammoMod: 'std', dmgMult: 1.0,  rangeMult: 1.0,  spreadMult: 1.0,  cost: { metal: 45, gunpowder: 35 }, desc: '🎯 Винтовочные патроны 5.56мм (Верстак Ур.2, ×24). Для АК-47, Болтовки, LR-300, M249, L96. [R] — смена типа.' },
+  ammo_rifle_hv:     { id: 'ammo_rifle_hv',     name: '5.56мм Скоростные (HV)',  cat: 'ammo', stack: 250,  wbTier: 2, bpCost: 140, craftQty: 20, ammoBase: 'ammo_rifle',    ammoMod: 'hv',  dmgMult: 1.14, rangeMult: 1.48, spreadMult: 0.55, cost: { metal: 50, gunpowder: 55 }, desc: '⚡ Скоростные 5.56мм (HV): снайперская точность, +48% дальности и +14% урона!' },
+  ammo_rifle_inc:    { id: 'ammo_rifle_inc',    name: '5.56мм Зажигательные',    cat: 'ammo', stack: 250,  wbTier: 2, bpCost: 160, craftQty: 18, ammoBase: 'ammo_rifle',    ammoMod: 'inc', dmgMult: 1.24, rangeMult: 0.96, spreadMult: 1.04, burn: true, raidDmg: 16, cost: { metal: 45, gunpowder: 45, sulfur: 20, lowgrade: 12 }, desc: '🔥 Зажигательные 5.56мм: +24% урона, вспышка пламени и дополнительный урон по дереву!' },
+  ammo_rifle_exp:    { id: 'ammo_rifle_exp',    name: '5.56мм Разрывные',        cat: 'ammo', stack: 250,  wbTier: 3, bpCost: 300, craftQty: 12, ammoBase: 'ammo_rifle',    ammoMod: 'exp', dmgMult: 1.38, rangeMult: 0.94, spreadMult: 1.06, explosive: true, raidDmg: 32, cost: { metal: 50, gunpowder: 65, sulfur: 45 }, desc: '💥 Разрывные 5.56мм (легенда рейдов Rust!): взрываются при попадании, сносят двери, окна и стены!' },
 
   // ==================== TOOLS & BUILDING ====================
   rock:    { id: 'rock',    name: 'Камень-орудие', cat: 'tool',  stack: 1, dmg: 14, rate: 0.62, range: 3.5, gatherW: 16, gatherS: 14, melee: true, desc: 'Стартовый камень для добычи дерева и руды.' },
@@ -73,6 +85,7 @@ export const ITEMS = {
   splitter:      { id: 'splitter',      name: 'Разветвитель',        cat: 'elec', stack: 4, placeKind: 'splitter',      engBench: true, bpCost: 40,  cost: { metal: 80, hqm: 2 }, desc: '🔀 Делит 1 входной провод поровну до 3 выходов для питания нескольких веток базы.' },
   elec_switch:   { id: 'elec_switch',   name: 'Выключатель',         cat: 'elec', stack: 4, placeKind: 'elec_switch',   engBench: true, bpCost: 30,  cost: { metal: 60 }, desc: '🔘 Рубильник цепи: [E] включает/выключает подачу тока к лампам (экономит заряд аккумулятора!).' },
   ceiling_light: { id: 'ceiling_light', name: 'Лампа',               cat: 'elec', stack: 6, placeKind: 'ceiling_light', engBench: true, bpCost: 35,  cost: { metal: 60, lowgrade: 10 }, desc: '💡 Электрическая лампа (2 rW) со сквозным выходом! Ярко освещает базу; лампы можно соединять цепочкой друг за другом.' },
+  auto_turret:   { id: 'auto_turret',   name: 'Автотурель',          cat: 'elec', stack: 2, placeKind: 'auto_turret',   engBench: true, bpCost: 175, cost: { metal: 350, hqm: 20, gears: 4, spring: 2 }, desc: '🤖 Автоматическая турель (требует 10 rW по проводу)! Откройте на [E] и вставьте ЛЮБОЕ огнестрельное оружие + патроны — сама отстреливает чужаков и учёных!' },
 
   // ==================== WEAPONS & RAIDING (9 UNIQUE 3D MODELS + 3 AMMO CALIBERS + MILITARY GUNS EXCLUSIVELY ON OIL RIG!) ====================
   bow:      { id: 'bow',      name: 'Охотничий лук', cat: 'weapon', stack: 1, wbTier: 0, bpCost: 0,   dmg: 44, rate: 0.82, range: 90,  mag: 1,  auto: false, spread: 0.012, cost: { wood: 200, cloth: 45 }, desc: 'Тихий и смертоносный лук (не тратит патроны).' },
@@ -138,8 +151,11 @@ export const CRAFT_LIST = [
   'win_wood', 'win_metal', 'win_glass', 'win_hqm',
   'codelock',
   'tc', 'bag', 'campfire', 'furnace', 'crate', 'wb1', 'wb2', 'wb3',
-  'eng_wb', 'wire_tool', 'windmill', 'battery', 'splitter', 'elec_switch', 'ceiling_light',
-  'gunpowder', 'ammo_pistol', 'ammo_buckshot', 'ammo_rifle',
+  'eng_wb', 'wire_tool', 'windmill', 'battery', 'splitter', 'elec_switch', 'ceiling_light', 'auto_turret',
+  'gunpowder',
+  'ammo_pistol', 'ammo_pistol_hv', 'ammo_pistol_inc', 'ammo_pistol_exp',
+  'ammo_buckshot', 'ammo_buckshot_hv', 'ammo_buckshot_inc', 'ammo_buckshot_exp',
+  'ammo_rifle', 'ammo_rifle_hv', 'ammo_rifle_inc', 'ammo_rifle_exp',
   'bow', 'revolver', 'shotgun', 'smg', 'ak47', 'bolt', 'c4raid',
   'burlap_headwrap', 'wood_helmet', 'coffee_helmet', 'metal_facemask',
   'burlap_shirt', 'wood_chest', 'roadsign_jacket', 'metal_chest',
@@ -180,9 +196,18 @@ export function getRecycleYield(itemId) {
     kevlar_gloves: { hqm: 8,  cloth: 20, scrap: 22 },
     food_can:      { metal: 8 },
     water_bottle:  { cloth: 6 },
-    ammo_pistol:   { metal: 1, gunpowder: 1 },
-    ammo_buckshot: { metal: 2, gunpowder: 1 },
-    ammo_rifle:    { metal: 2, gunpowder: 1 }
+    ammo_pistol:       { metal: 1, gunpowder: 1 },
+    ammo_pistol_hv:    { metal: 1, gunpowder: 1 },
+    ammo_pistol_inc:   { metal: 1, gunpowder: 1, sulfur: 1 },
+    ammo_pistol_exp:   { metal: 1, gunpowder: 2, sulfur: 1 },
+    ammo_buckshot:     { metal: 2, gunpowder: 1 },
+    ammo_buckshot_hv:  { metal: 2, gunpowder: 2 },
+    ammo_buckshot_inc: { metal: 2, gunpowder: 2, sulfur: 1 },
+    ammo_buckshot_exp: { metal: 2, gunpowder: 3, sulfur: 2 },
+    ammo_rifle:        { metal: 2, gunpowder: 1 },
+    ammo_rifle_hv:     { metal: 2, gunpowder: 2 },
+    ammo_rifle_inc:    { metal: 2, gunpowder: 2, sulfur: 1 },
+    ammo_rifle_exp:    { metal: 2, gunpowder: 3, sulfur: 2 }
   };
   if (special[itemId]) return special[itemId];
   const it = ITEMS[itemId];
@@ -202,21 +227,27 @@ export const OUTPOST_ZONE = {
   ico: '🛡️',
   x: 40,
   z: 495,
-  r: 50
+  r: 58
 };
 
 export const OUTPOST_SHOPS = {
   weapons: {
-    title: '🔫 Оружейный автомат (Outpost)',
+    title: '🔫 Оружейный арсенал (Outpost)',
     items: [
-      { id: 'bow',           qty: 1,  price: 25 },
-      { id: 'revolver',      qty: 1,  price: 95 },
-      { id: 'shotgun',       qty: 1,  price: 185 },
-      { id: 'smg',           qty: 1,  price: 280 },
-      { id: 'ammo_pistol',   qty: 24, price: 30 },
-      { id: 'ammo_buckshot', qty: 14, price: 35 },
-      { id: 'ammo_rifle',    qty: 24, price: 55 },
-      { id: 'syringe',       qty: 2,  price: 45 }
+      { id: 'bow',               qty: 1,  price: 25 },
+      { id: 'revolver',          qty: 1,  price: 95 },
+      { id: 'shotgun',           qty: 1,  price: 185 },
+      { id: 'smg',               qty: 1,  price: 280 },
+      { id: 'ammo_pistol',       qty: 24, price: 30 },
+      { id: 'ammo_pistol_hv',    qty: 20, price: 50 },
+      { id: 'ammo_pistol_inc',   qty: 18, price: 65 },
+      { id: 'ammo_buckshot',     qty: 14, price: 35 },
+      { id: 'ammo_buckshot_hv',  qty: 12, price: 55 },
+      { id: 'ammo_buckshot_inc', qty: 10, price: 70 },
+      { id: 'ammo_rifle',        qty: 24, price: 55 },
+      { id: 'ammo_rifle_hv',     qty: 20, price: 85 },
+      { id: 'ammo_rifle_inc',    qty: 18, price: 95 },
+      { id: 'syringe',           qty: 2,  price: 45 }
     ]
   },
   armor: {
@@ -408,8 +439,8 @@ export function rollOilRigCrateLoot() {
   if (Math.random() < 0.45) push(pick(kevlarPool), 1);
   // Bonus 30% chance for a second military weapon!
   if (Math.random() < 0.30) push(pick(['m4', 'mp5_mil', 'm249', 'l96']), 1);
-  push('ammo_rifle', rInt(40, 80));
-  push('ammo_pistol', rInt(24, 48));
+  push(pick(['ammo_rifle', 'ammo_rifle_hv', 'ammo_rifle_inc', 'ammo_rifle_exp']), rInt(36, 72));
+  push(pick(['ammo_pistol', 'ammo_pistol_hv', 'ammo_pistol_inc', 'ammo_pistol_exp']), rInt(20, 44));
   push('hqm', rInt(25, 50));
   push('scrap', rInt(90, 160));
   push('gears', rInt(3, 6));
@@ -436,8 +467,8 @@ export function rollAirdropLoot() {
   if (wr < 0.32) push('mil_rifle_kit', 1);
   else if (wr < 0.78) push(pick(['m4', 'mp5_mil', 'm249', 'l96']), 1);
   else push(pick(['ak47', 'bolt', 'c4raid']), 1);
-  push('ammo_rifle', rInt(30, 64));
-  push('ammo_pistol', rInt(20, 40));
+  push(pick(['ammo_rifle', 'ammo_rifle_hv', 'ammo_rifle_inc', 'ammo_rifle_exp']), rInt(28, 56));
+  push(pick(['ammo_pistol_hv', 'ammo_buckshot_inc', 'ammo_buckshot_exp', 'ammo_pistol_exp']), rInt(16, 36));
   push('hqm', rInt(18, 38));
   push('scrap', rInt(70, 130));
   push(Math.random() < 0.5 ? 'gears' : 'spring', rInt(2, 4));
@@ -1107,6 +1138,97 @@ const ITEM_SHAPES = {
       <circle cx="32" cy="21" r="4" fill="#4ade80" stroke="#052e16" stroke-width="1.8"/>
       <rect x="26" y="29" width="12" height="17" rx="2" fill="#0f172a"/>
       <rect x="28" y="31" width="8" height="7" rx="1.5" fill="#dc2626"/>
+    </g>`,
+  ammo_pistol_hv: `
+    <g>
+      ${[13, 27, 41].map((x) => `
+        <rect x="${x}" y="30" width="10" height="22" rx="1.5" fill="#94a3b8" stroke="#0f172a" stroke-width="2"/>
+        <path d="M${x} 30 Q${x+5} 14 ${x+10} 30 Z" fill="#38bdf8" stroke="#082f49" stroke-width="2"/>
+      `).join('')}
+      <rect x="8" y="53" width="48" height="9" rx="2" fill="#0c4a6e"/>
+      <text x="32" y="60.5" text-anchor="middle" fill="#7dd3fc" font-size="7.5" font-weight="900">9MM HV</text>
+    </g>`,
+  ammo_pistol_inc: `
+    <g>
+      ${[13, 27, 41].map((x) => `
+        <rect x="${x}" y="30" width="10" height="22" rx="1.5" fill="#eab308" stroke="#422006" stroke-width="2"/>
+        <path d="M${x} 30 Q${x+5} 16 ${x+10} 30 Z" fill="#f97316" stroke="#7c2d12" stroke-width="2"/>
+      `).join('')}
+      <rect x="8" y="53" width="48" height="9" rx="2" fill="#7c2d12"/>
+      <text x="32" y="60.5" text-anchor="middle" fill="#fed7aa" font-size="7.2" font-weight="900">9MM 🔥</text>
+    </g>`,
+  ammo_pistol_exp: `
+    <g>
+      ${[13, 27, 41].map((x) => `
+        <rect x="${x}" y="30" width="10" height="22" rx="1.5" fill="#ca8a04" stroke="#422006" stroke-width="2"/>
+        <path d="M${x} 30 Q${x+5} 16 ${x+10} 30 Z" fill="#ef4444" stroke="#450a0a" stroke-width="2"/>
+      `).join('')}
+      <rect x="8" y="53" width="48" height="9" rx="2" fill="#7f1d1d"/>
+      <text x="32" y="60.5" text-anchor="middle" fill="#fef08a" font-size="7.2" font-weight="900">9MM 💥</text>
+    </g>`,
+  ammo_buckshot_hv: `
+    <g>
+      ${[13, 27, 41].map((x) => `
+        <rect x="${x}" y="14" width="11" height="26" rx="1.8" fill="#0284c7" stroke="#082f49" stroke-width="2"/>
+        <rect x="${x}" y="40" width="11" height="12" rx="1" fill="#cbd5e1" stroke="#0f172a" stroke-width="2"/>
+      `).join('')}
+      <rect x="8" y="53" width="48" height="9" rx="2" fill="#0c4a6e"/>
+      <text x="32" y="60.5" text-anchor="middle" fill="#bae6fd" font-size="7.5" font-weight="900">12G HV</text>
+    </g>`,
+  ammo_buckshot_inc: `
+    <g>
+      ${[13, 27, 41].map((x) => `
+        <rect x="${x}" y="14" width="11" height="26" rx="1.8" fill="#ea580c" stroke="#431407" stroke-width="2"/>
+        <rect x="${x}" y="40" width="11" height="12" rx="1" fill="#facc15" stroke="#422006" stroke-width="2"/>
+      `).join('')}
+      <rect x="8" y="53" width="48" height="9" rx="2" fill="#7c2d12"/>
+      <text x="32" y="60.5" text-anchor="middle" fill="#fed7aa" font-size="7.2" font-weight="900">12G 🔥</text>
+    </g>`,
+  ammo_buckshot_exp: `
+    <g>
+      ${[13, 27, 41].map((x) => `
+        <rect x="${x}" y="14" width="11" height="26" rx="1.8" fill="#991b1b" stroke="#450a0a" stroke-width="2"/>
+        <rect x="${x}" y="40" width="11" height="12" rx="1" fill="#eab308" stroke="#422006" stroke-width="2"/>
+        <circle cx="${x+5.5}" cy="26" r="3" fill="#fef08a"/>
+      `).join('')}
+      <rect x="8" y="53" width="48" height="9" rx="2" fill="#7f1d1d"/>
+      <text x="32" y="60.5" text-anchor="middle" fill="#fef08a" font-size="7.2" font-weight="900">12G 💥</text>
+    </g>`,
+  ammo_rifle_hv: `
+    <g>
+      ${[14, 27, 40].map((x) => `
+        <polygon points="${x+1},25 ${x+9},25 ${x+10},32 ${x+10},51 ${x},51 ${x},32" fill="#94a3b8" stroke="#0f172a" stroke-width="2"/>
+        <path d="M${x+1.5} 25 Q${x+5} 4 ${x+8.5} 25 Z" fill="#38bdf8" stroke="#082f49" stroke-width="1.8"/>
+      `).join('')}
+      <rect x="8" y="53" width="48" height="9" rx="2" fill="#0c4a6e"/>
+      <text x="32" y="60.5" text-anchor="middle" fill="#7dd3fc" font-size="7.2" font-weight="900">5.56 HV</text>
+    </g>`,
+  ammo_rifle_inc: `
+    <g>
+      ${[14, 27, 40].map((x) => `
+        <polygon points="${x+1},25 ${x+9},25 ${x+10},32 ${x+10},51 ${x},51 ${x},32" fill="#d4a328" stroke="#422006" stroke-width="2"/>
+        <path d="M${x+1.5} 25 Q${x+5} 4 ${x+8.5} 25 Z" fill="#f97316" stroke="#7c2d12" stroke-width="1.8"/>
+      `).join('')}
+      <rect x="8" y="53" width="48" height="9" rx="2" fill="#7c2d12"/>
+      <text x="32" y="60.5" text-anchor="middle" fill="#fed7aa" font-size="7.0" font-weight="900">5.56 🔥</text>
+    </g>`,
+  ammo_rifle_exp: `
+    <g>
+      ${[14, 27, 40].map((x) => `
+        <polygon points="${x+1},25 ${x+9},25 ${x+10},32 ${x+10},51 ${x},51 ${x},32" fill="#b45309" stroke="#422006" stroke-width="2"/>
+        <path d="M${x+1.5} 25 Q${x+5} 4 ${x+8.5} 25 Z" fill="#ef4444" stroke="#450a0a" stroke-width="1.8"/>
+      `).join('')}
+      <rect x="8" y="53" width="48" height="9" rx="2" fill="#7f1d1d"/>
+      <text x="32" y="60.5" text-anchor="middle" fill="#fef08a" font-size="7.0" font-weight="900">5.56 💥</text>
+    </g>`,
+  auto_turret: `
+    <g>
+      <path d="M32 34 L14 56 M32 34 L50 56 M32 34 V56" stroke="#475569" stroke-width="4.5" stroke-linecap="round"/>
+      <rect x="24" y="26" width="16" height="12" rx="2" fill="#334155" stroke="#0f172a" stroke-width="2.2"/>
+      <rect x="16" y="12" width="26" height="15" rx="3" fill="#64748b" stroke="#0f172a" stroke-width="2.4"/>
+      <rect x="42" y="16" width="16" height="6" rx="1.5" fill="#1e293b" stroke="#0f172a" stroke-width="2"/>
+      <circle cx="24" cy="19" r="3.2" fill="#ef4444" stroke="#450a0a" stroke-width="1.4"/>
+      <line x1="42" y1="19" x2="60" y2="19" stroke="#ef4444" stroke-width="1.5" stroke-dasharray="2 2"/>
     </g>`,
   ceiling_light: `
     <g>

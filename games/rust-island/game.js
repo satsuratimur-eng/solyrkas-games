@@ -6,13 +6,13 @@ import {
   SURVIVOR_SKINS, ARMOR_SLOT_DEFS, ITEMS, CRAFT_TABS, CRAFT_LIST, DOOR_DEFS, WINDOW_DEFS,
   BUILD_PIECES, BUILD_TIERS, MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE, OUTPOST_SHOPS, OUTPOST_SELL_OFFERS,
   rollCrateLoot, rollOilRigCrateLoot, rollAirdropLoot, rollScientistLoot, getRecycleYield, getItemSvg, getArmorSlotPlaceholderSvg
-} from './items.js?v=12';
+} from './items.js?v=13';
 import {
   ISLAND_SIZE, RING_ROAD_R, WATER_Y, getTerrainHeight, getBiomeAt,
   createTextureLibrary, createSkyEnvironment, createSkyDome, buildIslandWorld,
-  createSunHaloSprite, createAmbientParticles, createCargoPlaneMesh, createAirdropSupplyMesh,
+  createSunHaloSprite, createMoonSprite, createNightStars, createAmbientParticles, createCargoPlaneMesh, createAirdropSupplyMesh,
   mountArmorOnCharacter, styleHazmatRig, styleScientistModel, buildFirstPersonHands, buildFirstPersonItemMesh, createCharPreview3D
-} from './graphics.js?v=12';
+} from './graphics.js?v=13';
 
 (function () {
   // ==================== CONSTANTS & SINGLE GLOBAL SERVER (MAX 15 REAL PLAYERS, ZERO BOTS!) ====================
@@ -26,7 +26,7 @@ import {
   const GRID_STEP = 3.2;
   const TC_RADIUS = 26;
   const STRUCTURAL_KINDS = new Set(['foundation', 'tri_foundation', 'wall', 'doorway', 'window', 'floor', 'tri_floor', 'stairs']);
-  const ELECTRIC_KINDS = new Set(['windmill', 'battery', 'splitter', 'elec_switch', 'ceiling_light']);
+  const ELECTRIC_KINDS = new Set(['windmill', 'battery', 'splitter', 'elec_switch', 'ceiling_light', 'auto_turret']);
 
   const IS_TOUCH_HW = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
   const IS_MOBILE_HW = IS_TOUCH_HW && Math.min(window.screen.width || window.innerWidth, window.screen.height || window.innerHeight) < 960;
@@ -248,7 +248,7 @@ import {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = IS_MOBILE_HW ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.20;
+  renderer.toneMappingExposure = 1.24;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   viewport.appendChild(renderer.domElement);
 
@@ -310,6 +310,13 @@ import {
 
   const sunDisc = createSunHaloSprite();
   scene.add(sunDisc);
+  const moonDisc = createMoonSprite();
+  scene.add(moonDisc);
+  const nightStars = createNightStars(950);
+  scene.add(nightStars);
+  const flashLight = new THREE.PointLight(0xffb85c, 0, 26, 1.5);
+  scene.add(flashLight);
+  let flashTimer = 0;
   const ambientParticles = createAmbientParticles(240);
   scene.add(ambientParticles);
 
@@ -408,6 +415,7 @@ import {
     boatFuelAcc: 0,
     adminUnlocked: false,
     godMode: false,
+    ammoChoice: { ammo_pistol: 'ammo_pistol', ammo_buckshot: 'ammo_buckshot', ammo_rifle: 'ammo_rifle' },
     fireCd: 0,
     stepAcc: 0,
     geigerAcc: 0,
@@ -996,6 +1004,39 @@ import {
       }
       g.add(pole, shade, bulb);
       g.userData.bulbMat = bulbMat;
+    } else if (kind === 'auto_turret') {
+      // 🤖 AUTHENTIC RUST AUTO TURRET (Heavy Tripod + Swivel Head + Laser Scanner + Mounts ANY Firearm!)
+      const darkM = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ map: getTex('hqm_armor'), color: 0x263140, roughness: 0.36, metalness: 0.78 });
+      const legM  = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ map: getTex('metal'), color: 0x475569, roughness: 0.44, metalness: 0.68 });
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 0.38, 12), darkM); hub.position.y = 0.72;
+      for (let i = 0; i < 3; i++) {
+        const a = (i * Math.PI * 2) / 3;
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, 1.05, 8), legM);
+        leg.position.set(Math.cos(a) * 0.36, 0.40, Math.sin(a) * 0.36);
+        leg.rotation.z = Math.cos(a) * 0.48; leg.rotation.x = -Math.sin(a) * 0.48;
+        if (!isGhost) leg.castShadow = true;
+        g.add(leg);
+      }
+      const head = new THREE.Group(); head.position.set(0, 1.06, 0);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.34, 0.64), darkM);
+      const ammoBox = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.30), isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ color: 0x3f6212, roughness: 0.55 }));
+      ammoBox.position.set(0.36, -0.02, 0.02);
+      const turretLedMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+      const camEye = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), turretLedMat);
+      camEye.position.set(-0.14, 0.04, 0.34);
+      const gunMount = new THREE.Group(); gunMount.position.set(0, 0.02, 0.36);
+      const laserMat = new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.55 });
+      const laser = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 14, 6), laserMat);
+      laser.rotation.x = Math.PI / 2; laser.position.set(-0.14, 0.04, 7.35);
+      laser.visible = false;
+      head.add(body, ammoBox, camEye, gunMount, laser);
+      if (!isGhost) { hub.castShadow = true; body.castShadow = true; body.receiveShadow = true; }
+      g.add(hub, head);
+      g.userData.turretHead = head;
+      g.userData.turretGunMount = gunMount;
+      g.userData.turretLedMat = turretLedMat;
+      g.userData.turretLaser = laser;
+      g.userData.turretLaserMat = laserMat;
     }
     g.userData.doorPivot = doorPivot;
     return g;
@@ -1018,7 +1059,7 @@ import {
       cols.push({ minX: wx - hx, maxX: wx + hx, minY: p.y, maxY: p.y + H, minZ: wz - hz, maxZ: wz + hz });
     } else if (p.kind === 'stairs') {
       cols.push({ minX: p.x - S / 2, maxX: p.x + S / 2, minY: p.y, maxY: p.y + H, minZ: p.z - S / 2, maxZ: p.z + S / 2, isStairs: true, rot: p.rot || 0 });
-    } else if (p.kind === 'tc' || p.kind === 'furnace' || p.kind === 'box' || p.kind === 'wb1' || p.kind === 'wb2' || p.kind === 'wb3' || p.kind === 'eng_wb' || p.kind === 'battery' || p.kind === 'windmill') {
+    } else if (p.kind === 'tc' || p.kind === 'furnace' || p.kind === 'box' || p.kind === 'wb1' || p.kind === 'wb2' || p.kind === 'wb3' || p.kind === 'eng_wb' || p.kind === 'battery' || p.kind === 'windmill' || p.kind === 'auto_turret') {
       const rx = (p.kind === 'wb1' || p.kind === 'wb2' || p.kind === 'wb3' || p.kind === 'eng_wb') ? 1.05 : 0.65;
       cols.push({ minX: p.x - rx, maxX: p.x + rx, minY: p.y, maxY: p.y + 1.4, minZ: p.z - 0.65, maxZ: p.z + 0.65 });
     }
@@ -1047,6 +1088,13 @@ import {
     }
     if (rec.kind === 'battery' && rec.charge === undefined) rec.charge = 400; // Starts with 10% factory charge (400 / 4000 rWm)
     if (rec.kind === 'elec_switch' && rec.on === undefined) rec.on = true;
+    if (rec.kind === 'auto_turret') {
+      if (!Array.isArray(rec.slots)) rec.slots = new Array(7).fill(null);
+      else while (rec.slots.length < 7) rec.slots.push(null);
+      if (!Array.isArray(rec.auth)) rec.auth = rec.ownerId ? [rec.ownerId] : [];
+      rec.fireCd = 0; rec.scanPhase = Math.random() * 6.28;
+      refreshTurretGunVisual(rec);
+    }
     if (ELECTRIC_KINDS.has(rec.kind)) { rec.powerIn = rec.powerIn || 0; rec.powerOut = rec.powerOut || 0; }
     rec.colliders = computePieceColliders(rec);
     worldPieces[data.id] = rec;
@@ -1085,6 +1133,7 @@ import {
     if (p.kind === 'splitter') return new THREE.Vector3(p.x, p.y + (isOutput ? 0.90 : 1.40), p.z);
     if (p.kind === 'elec_switch') return new THREE.Vector3(p.x, p.y + (isOutput ? 0.96 : 1.42), p.z);
     if (p.kind === 'ceiling_light') return new THREE.Vector3(p.x, p.y + 2.38, p.z);
+    if (p.kind === 'auto_turret') return new THREE.Vector3(p.x, p.y + 0.72, p.z);
     return new THREE.Vector3(p.x, p.y + 1.0, p.z);
   }
 
@@ -1094,7 +1143,159 @@ import {
     return 0;
   }
   function canAcceptInput(kind) {
-    return kind === 'battery' || kind === 'splitter' || kind === 'elec_switch' || kind === 'ceiling_light';
+    return kind === 'battery' || kind === 'splitter' || kind === 'elec_switch' || kind === 'ceiling_light' || kind === 'auto_turret';
+  }
+
+  function getAmmoVariants(baseId) {
+    if (!baseId) return [];
+    return [baseId, baseId + '_hv', baseId + '_inc', baseId + '_exp'].filter((id) => ITEMS[id]);
+  }
+  function getActiveAmmoId(weaponItem) {
+    if (!weaponItem || !weaponItem.ammoType) return null;
+    const base = weaponItem.ammoType;
+    const chosen = state.ammoChoice[base] || base;
+    if (countItem(chosen) > 0) return chosen;
+    const variants = getAmmoVariants(base);
+    for (const v of variants) { if (countItem(v) > 0) { state.ammoChoice[base] = v; return v; } }
+    return chosen;
+  }
+  function cycleWeaponAmmoType() {
+    const it = getCurItem();
+    if (!it || !it.ammoType) return false;
+    const base = it.ammoType;
+    const variants = getAmmoVariants(base);
+    const owned = variants.filter((v) => countItem(v) > 0);
+    if (owned.length <= 1) {
+      const cur = owned[0] || base;
+      addToast(`🔫 Патроны: ${ITEMS[cur]?.name || cur} (${countItem(cur)} шт.) — скрафтите HV / Зажигательные / Разрывные!`, '', cur);
+      return true;
+    }
+    const cur = getActiveAmmoId(it);
+    const next = owned[(owned.indexOf(cur) + 1) % owned.length];
+    state.ammoChoice[base] = next;
+    sfx.play('clipin', 0.65);
+    addToast(`🔄 Заряжены патроны: ${ITEMS[next].name} (${countItem(next)} шт.)!`, 'green', next);
+    updateHUD();
+    return true;
+  }
+
+  // Visually mounts ANY firearm placed in Slot 0 right onto the 3D Auto Turret's rotating head!
+  function refreshTurretGunVisual(turret) {
+    const mount = turret?.mesh?.userData?.turretGunMount;
+    if (!mount) return;
+    while (mount.children.length) mount.remove(mount.children[0]);
+    const gunSlot = Array.isArray(turret.slots) ? turret.slots[0] : null;
+    const gunIt = gunSlot ? ITEMS[gunSlot.id] : null;
+    if (!gunIt || gunIt.cat !== 'weapon' || !gunIt.mag || gunIt.id === 'bow') {
+      const stub = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.25, 8), new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7 }));
+      stub.rotation.x = Math.PI / 2; stub.position.z = 0.05;
+      mount.add(stub);
+      return;
+    }
+    if (gunIt.glb && loadedModels[gunIt.glb]) {
+      const gm = loadedModels[gunIt.glb].scene.clone(true);
+      gm.scale.setScalar((gunIt.vmScale || 0.8) * 1.15);
+      gm.rotation.y = (gunIt.vmRotY || 0) + Math.PI;
+      gm.position.set(0, -0.02, 0.22);
+      gm.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.frustumCulled = false; } });
+      mount.add(gm);
+    } else {
+      if (gunIt.glb) ensureModel(gunIt.glb, () => refreshTurretGunVisual(turret));
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.75, 10), new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.82, roughness: 0.28 }));
+      barrel.rotation.x = Math.PI / 2; barrel.position.z = 0.34;
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.16, 0.42), new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.7 }));
+      body.position.z = 0.10;
+      mount.add(barrel, body);
+    }
+  }
+
+  function getTurretAmmoSlot(turret, gunIt) {
+    if (!turret || !Array.isArray(turret.slots) || !gunIt || !gunIt.ammoType) return -1;
+    const base = gunIt.ammoType;
+    for (let i = 1; i < turret.slots.length; i++) {
+      const s = turret.slots[i];
+      if (s && s.qty > 0 && ITEMS[s.id]?.ammoBase === base) return i;
+    }
+    return -1;
+  }
+
+  function updateAutoTurrets(dt) {
+    Object.values(worldPieces).forEach((p) => {
+      if (p.kind !== 'auto_turret' || !p.mesh) return;
+      const ud = p.mesh.userData || {};
+      const powered = (p.powerIn || 0) >= 10;
+      const gunSlot = Array.isArray(p.slots) ? p.slots[0] : null;
+      const gunIt = (gunSlot && ITEMS[gunSlot.id]?.cat === 'weapon' && ITEMS[gunSlot.id]?.mag && ITEMS[gunSlot.id].id !== 'bow') ? ITEMS[gunSlot.id] : null;
+      const ammoIdx = gunIt ? getTurretAmmoSlot(p, gunIt) : -1;
+      const armed = powered && Boolean(gunIt) && ammoIdx >= 0;
+
+      if (ud.turretLedMat) ud.turretLedMat.color.setHex(!powered ? 0x64748b : (armed ? 0x22c55e : 0xf59e0b));
+      if (ud.turretLaser) ud.turretLaser.visible = armed;
+
+      if (!powered) {
+        if (ud.turretHead) ud.turretHead.rotation.x = 0.35;
+        return;
+      }
+      if (ud.turretHead) ud.turretHead.rotation.x = 0;
+
+      let target = null, bestD = 28;
+      if (armed) {
+        for (const sc of scientists) {
+          if (!sc.alive) continue;
+          const d = Math.hypot(sc.x - p.x, sc.z - p.z);
+          if (d < bestD && Math.abs(sc.y - p.y) < 12) { bestD = d; target = { type: 'sci', obj: sc, x: sc.x, y: sc.y + 1.1, z: sc.z }; }
+        }
+        if (!target) {
+          Object.values(remotePlayers).forEach((rp) => {
+            if (!rp.alive) return;
+            const isAuth = rp.id === p.ownerId || (p.teamId && rp.teamId === p.teamId) || (Array.isArray(p.auth) && p.auth.includes(rp.id));
+            if (isAuth) return;
+            const d = Math.hypot(rp.x - p.x, rp.z - p.z);
+            if (d < bestD && Math.abs(rp.y - p.y) < 12) { bestD = d; target = { type: 'player', obj: rp, x: rp.x, y: rp.y + 1.1, z: rp.z }; }
+          });
+        }
+      }
+
+      if (target && ud.turretHead) {
+        if (ud.turretLaserMat) ud.turretLaserMat.color.setHex(0xef4444);
+        const dx = target.x - p.x, dz = target.z - p.z;
+        const worldYaw = Math.atan2(dx, dz);
+        const baseRot = (p.rot || 0) * (Math.PI / 2);
+        ud.turretHead.rotation.y = worldYaw - baseRot;
+
+        p.fireCd = Math.max(0, (p.fireCd || 0) - dt);
+        if (p.fireCd <= 0) {
+          p.fireCd = Math.max(0.14, (gunIt.rate || 0.25) * 1.15);
+          const ammoSlot = p.slots[ammoIdx];
+          const ammoIt = ITEMS[ammoSlot.id];
+          ammoSlot.qty--;
+          if (ammoSlot.qty <= 0) p.slots[ammoIdx] = null;
+
+          const dmg = Math.round((gunIt.dmg || 25) * (gunIt.pellets ? 2.4 : 1.0) * (ammoIt?.dmgMult || 1.0));
+          const tCol = ammoIt?.explosive ? 0xef4444 : (ammoIt?.burn ? 0xf97316 : (ammoIt?.ammoMod === 'hv' ? 0x38bdf8 : 0xfde047));
+          spawnTracer(p.x, p.y + 1.12, p.z, target.x, target.y, target.z, tCol);
+          const distToMe = Math.hypot(p.x - state.pos.x, p.z - state.pos.z);
+          if (distToMe < 55) {
+            if (ammoIt?.explosive) sfx.play('explode', Math.max(0.12, 0.55 / (1 + distToMe * 0.04)));
+            else sfx.shoot(gunIt.sfx || 'ak47', distToMe);
+          }
+          if (ammoIt?.explosive) spawnHitSpark(target.x, target.y, target.z, 0xf97316, 0.55);
+          else if (ammoIt?.burn) spawnHitSpark(target.x, target.y, target.z, 0xfb923c, 0.32);
+
+          if (target.type === 'sci') {
+            damageScientist(target.obj, dmg, false);
+          } else if (target.type === 'player' && p.ownerId === myId) {
+            pub('hit', { victim: target.obj.id, dmg, killerName: `🤖 Автотурель (${save.name})`, melee: false });
+          }
+          if (p.ownerId === myId) pub(`build/${p.id}`, cleanPieceForNet(p), true);
+          if (state.invOpen && state.activeContainer?.type === 'piece' && state.activeContainer.obj.id === p.id) renderInventoryUI();
+        }
+      } else if (ud.turretHead) {
+        if (ud.turretLaserMat) ud.turretLaserMat.color.setHex(0x22c55e);
+        p.scanPhase = (p.scanPhase || 0) + dt * 0.85;
+        ud.turretHead.rotation.y = Math.sin(p.scanPhase) * 1.25;
+      }
+    });
   }
 
   function buildWireMesh(w) {
@@ -1285,6 +1486,7 @@ import {
     if (p.lit !== undefined) out.lit = p.lit;
     if (p.on !== undefined) out.on = p.on;
     if (p.charge !== undefined) out.charge = Math.round(p.charge);
+    if (p.auth) out.auth = p.auth;
     if (p.codeLock) { out.codeLock = true; out.pin = p.pin || null; out.auth = p.auth || []; }
     if (p.doorTier !== undefined) { out.doorTier = p.doorTier; out.doorHp = p.doorHp || 0; out.doorMaxHp = p.doorMaxHp || 0; }
     if (p.winTier !== undefined) { out.winTier = p.winTier; out.winHp = p.winHp || 0; out.winMaxHp = p.winMaxHp || 0; }
@@ -1453,6 +1655,7 @@ import {
     const c = state.activeContainer;
     if (!c) return;
     if (c.type === 'piece') {
+      if (c.obj.kind === 'auto_turret') refreshTurretGunVisual(c.obj);
       pub(`build/${c.obj.id}`, cleanPieceForNet(c.obj), true);
     } else if (c.type === 'bag') {
       const hasAny = c.slots.some(Boolean);
@@ -1544,6 +1747,29 @@ import {
         else s.qty = rem;
         sfx.equip();
         afterInvMutate(false);
+        return;
+      }
+      if (state.activeContainer.type === 'piece' && state.activeContainer.obj.kind === 'auto_turret') {
+        const ts = state.activeContainer.slots;
+        if (it.cat === 'weapon' && it.mag && it.id !== 'bow') {
+          if (!ts[0]) {
+            ts[0] = { id: s.id, qty: 1 };
+            s.qty--; if (s.qty <= 0) setSlotAt(ref, null);
+            refreshTurretGunVisual(state.activeContainer.obj);
+            sfx.equip(); addToast(`🤖 В турель вставлено оружие: ${it.name}!`, 'green', it.id);
+            afterInvMutate(false); return;
+          } else {
+            addToast('В 1-м слоте турели уже стоит оружие — сначала заберите его!', 'red'); return;
+          }
+        }
+        if (it.cat === 'ammo' && it.ammoBase) {
+          const ammoView = ts.slice(1, 7);
+          const rem = addItemToList(ammoView, s.id, s.qty);
+          for (let i = 0; i < 6; i++) ts[i + 1] = ammoView[i];
+          if (rem === 0) setSlotAt(ref, null); else s.qty = rem;
+          sfx.equip(); afterInvMutate(false); return;
+        }
+        addToast('В Автотурель можно класть только огнестрельное оружие (слот 1) и патроны (слоты 2–7)!', 'red');
         return;
       }
       const rem = addItemToList(state.activeContainer.slots, s.id, s.qty);
@@ -2030,6 +2256,7 @@ import {
       const c = state.activeContainer;
       const isBurner = c.type === 'piece' && (c.obj.kind === 'furnace' || c.obj.kind === 'campfire');
       const isRecycler = c.type === 'recycler';
+      const isTurret = c.type === 'piece' && c.obj.kind === 'auto_turret';
       const isTc = c.type === 'piece' && c.obj.kind === 'tc';
       const burnerNote = c.obj.kind === 'furnace'
         ? 'Положите <b>🪵 Дерево</b> + сырую руду (<b>Железную / Серную / МВК-руду</b>) и зажгите — печь плавит руду в <b>Металл / Серу / МВК</b> и производит <b>⬛ Уголь</b>!'
@@ -2066,7 +2293,23 @@ import {
             <button type="button" class="btn ${c.obj.lit ? 'sec' : 'green'} sm" id="btn-toggle-fire">${c.obj.lit ? '🔥 Горит (Потушить)' : '❄️ Потушено (Зажечь)'}</button>
           </div>
         ` : ''}
-        ${isRecycler ? `
+        ${isTurret ? `
+          <div class="burner-bar" style="border-color:${(c.obj.powerIn || 0) >= 10 ? '#4ade80' : '#ef4444'};background:${(c.obj.powerIn || 0) >= 10 ? 'rgba(6,40,22,0.75)' : 'rgba(48,14,14,0.78)'};">
+            <div style="font-size:11px;color:#e2e8f0;">
+              ⚡ Питание: <b style="color:${(c.obj.powerIn || 0) >= 10 ? '#4ade80' : '#f87171'};">${c.obj.powerIn || 0} / 10 rW</b> •
+              ${(c.obj.powerIn || 0) >= 10 ? 'Подключена к сети!' : 'Подключите провод от Батареи/Ветряка (10 rW)!'}
+            </div>
+            <button type="button" class="btn green sm" id="btn-auth-turret">${(c.obj.auth || []).includes(myId) ? '✅ Вы в белом списке' : '🛡️ Авторизоваться'}</button>
+          </div>
+          <div style="font-size:10.5px;font-weight:850;color:#fde68a;margin:6px 0 4px;">🔫 ОРУЖИЕ (слот 1 — ставится ЛЮБОЕ огнестрельное оружие!):</div>
+          <div class="container-grid" style="grid-template-columns:repeat(1,minmax(0,92px));">
+            ${renderSlotHtml(c.slots[0], 'container', 0)}
+          </div>
+          <div style="font-size:10.5px;font-weight:850;color:#7dd3fc;margin:8px 0 4px;">📦 ПАТРОНЫ (слоты 2–7 — обычные, HV, зажигательные или разрывные):</div>
+          <div class="container-grid">
+            ${c.slots.slice(1, 7).map((s, i) => renderSlotHtml(s, 'container', i + 1)).join('')}
+          </div>
+        ` : (isRecycler ? `
           <div class="burner-bar" style="border-color:${c.obj.on ? '#4ade80' : 'rgba(245,158,11,0.55)'};background:${c.obj.on ? 'rgba(6,44,22,0.75)' : 'rgba(38,28,10,0.72)'};">
             <div style="font-size:11px;color:#dcfce7;">Перерабатывает предметы каждые 2с → <b>Скрап, МВК, Металл, Ткань</b>!</div>
             <button type="button" class="btn ${c.obj.on ? 'sec' : 'green'} sm" id="btn-toggle-recycler">${c.obj.on ? '⏹ Остановить' : '▶ Включить ♻️'}</button>
@@ -2083,7 +2326,7 @@ import {
           <div class="container-grid">
             ${c.slots.map((s, i) => renderSlotHtml(s, 'container', i)).join('')}
           </div>
-        `}
+        `)}
       `;
     } else {
       const tabsHtml = CRAFT_TABS.map((t) => `<button type="button" class="ctab ${state.craftCat === t.id ? 'active' : ''}" data-cat="${t.id}">${t.name}</button>`).join('');
@@ -2244,6 +2487,18 @@ import {
         rec.acc = 0;
         if (rec.ledMat) rec.ledMat.color.setHex(rec.on ? 0x22c55e : 0xf59e0b);
         sfx.equip();
+        renderInventoryUI();
+      };
+    }
+    const authTurretBtn = document.getElementById('btn-auth-turret');
+    if (authTurretBtn && state.activeContainer?.type === 'piece' && state.activeContainer.obj.kind === 'auto_turret') {
+      authTurretBtn.onclick = () => {
+        const t = state.activeContainer.obj;
+        if (!Array.isArray(t.auth)) t.auth = [];
+        if (!t.auth.includes(myId)) t.auth.push(myId);
+        pub(`build/${t.id}`, cleanPieceForNet(t), true);
+        sfx.buy();
+        addToast('🤖 Вы добавлены в белый список турели!', 'green', 'auto_turret');
         renderInventoryUI();
       };
     }
@@ -3008,14 +3263,20 @@ import {
   };
 
   // ==================== COMBAT, HARVEST, BUILDING & CONTAINER INTERACTION ====================
-  function spawnTracer(x1, y1, z1, x2, y2, z2) {
+  function spawnTracer(x1, y1, z1, x2, y2, z2, color = 0xfde047) {
     const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x1, y1, z1), new THREE.Vector3(x2, y2, z2)]);
-    const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.85 }));
-    fxGroup.add(l); activeFx.push({ mesh: l, t: 0, dur: 0.08 });
+    const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.90 }));
+    fxGroup.add(l); activeFx.push({ mesh: l, t: 0, dur: 0.09 });
   }
-  function spawnHitSpark(x, y, z, color = 0xfbbf24) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.14, 6, 6), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9 }));
-    m.position.set(x, y, z); fxGroup.add(m); activeFx.push({ mesh: m, t: 0, dur: 0.18 });
+  function spawnHitSpark(x, y, z, color = 0xfbbf24, radius = 0.16) {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(radius, 8, 6), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.92 }));
+    m.position.set(x, y, z); fxGroup.add(m); activeFx.push({ mesh: m, t: 0, dur: radius > 0.3 ? 0.32 : 0.18 });
+  }
+  function triggerDynamicFlash(x, y, z, color = 0xffb85c, intensity = 3.6, dur = 0.09) {
+    flashLight.color.setHex(color);
+    flashLight.position.set(x, y, z);
+    flashLight.intensity = intensity;
+    flashTimer = dur;
   }
 
   function getAimedPiece(maxDist = 5.5) {
@@ -3168,6 +3429,7 @@ import {
         if (item.placeKind === 'campfire') { data.slots = new Array(6).fill(null); data.lit = true; }
         if (item.placeKind === 'battery') { data.charge = 400; }
         if (item.placeKind === 'elec_switch') { data.on = true; }
+        if (item.placeKind === 'auto_turret') { data.slots = new Array(7).fill(null); data.auth = [myId]; }
         upsertWorldPiece(data); pub(`build/${pid}`, data, true);
         slotObj.qty--;
         if (slotObj.qty <= 0) state.hotbar[state.curSlot] = null;
@@ -3210,14 +3472,16 @@ import {
       return;
     }
 
-    // 3. WEAPONS, BOW, TOOLS & C4 RAIDING (3 SEPARATE AMMO CALIBERS: 9mm / 12 GA / 5.56mm!)
+    // 3. WEAPONS, BOW, TOOLS & C4 RAIDING (12 AMMO VARIANTS: STANDARD / HV / INCENDIARY / EXPLOSIVE!)
+    let activeAmmo = null;
     if (item.mag && item.id !== 'bow') {
-      const ammoId = item.ammoType || 'ammo_pistol';
+      const ammoId = getActiveAmmoId(item) || 'ammo_pistol';
       if (countItem(ammoId) <= 0) {
-        addToast(`Нет патронов (${ITEMS[ammoId]?.name || ammoId})! Скрафтите в Tab или найдите на РТ`, 'red', ammoId);
+        addToast(`Нет патронов (${ITEMS[ammoId]?.name || ammoId})! Скрафтите в Tab или нажмите [R] для смены типа`, 'red', ammoId);
         state.fireCd = 0.35;
         return;
       }
+      activeAmmo = ITEMS[ammoId] || null;
       consumeItem(ammoId, 1);
     }
     state.fireCd = item.rate || 0.5;
@@ -3227,11 +3491,19 @@ import {
     const o = camera.position;
     const pellets = item.pellets || 1;
     const baseDir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-    const spread = (item.spread || 0) * (state.aiming ? 0.35 : 1.0);
+    const spread = (item.spread || 0) * (state.aiming ? 0.35 : 1.0) * (activeAmmo?.spreadMult || 1.0);
+    const dmgMult = activeAmmo?.dmgMult || 1.0;
+    const rangeMult = activeAmmo?.rangeMult || 1.0;
+    const isExpAmmo = Boolean(activeAmmo?.explosive);
+    const isIncAmmo = Boolean(activeAmmo?.burn);
+    const tracerColor = isExpAmmo ? 0xef4444 : (isIncAmmo ? 0xf97316 : (activeAmmo?.ammoMod === 'hv' ? 0x38bdf8 : 0xfde047));
 
     if (item.id === 'bow') sfx.bow();
     else if (item.id === 'c4raid') sfx.play('explode', 0.9);
-    else if (item.sfx) sfx.shoot(item.sfx, 0);
+    else if (item.sfx) {
+      sfx.shoot(item.sfx, 0);
+      triggerDynamicFlash(o.x + baseDir.x * 1.1, o.y - 0.1, o.z + baseDir.z * 1.1, isIncAmmo || isExpAmmo ? 0xff6b2b : 0xffd27a, 3.8, 0.08);
+    }
 
     let hitSomething = false;
     for (let pi = 0; pi < pellets; pi++) {
@@ -3242,7 +3514,7 @@ import {
         d.z += (Math.random() - 0.5) * spread * 2;
         d.normalize();
       }
-      const range = item.range || 3.5;
+      const range = (item.range || 3.5) * rangeMult;
 
       // Check Real Remote Players
       let hitP = null, hitDist = range, isHead = false;
@@ -3264,11 +3536,13 @@ import {
           addToast('🛡️ В Мирной зоне (Outpost) PvP отключён!', 'green');
         } else if (isMate) addToast('⚠️ Это ваш тиммейт!', '');
         else {
-          const dmg = Math.round((item.dmg || 20) * (isHead ? 1.8 : 1.0));
+          const dmg = Math.round((item.dmg || 20) * dmgMult * (isHead ? 1.8 : 1.0));
           pub('hit', { victim: hitP.id, dmg, killerName: save.name, melee: Boolean(item.melee) });
           sfx.play(isHead ? 'headshot' : 'hit', 0.85);
+          if (isExpAmmo && pi === 0) sfx.play('explode', 0.55);
           showHitmarker(isHead);
-          spawnHitSpark(o.x + d.x * hitDist, o.y + d.y * hitDist, o.z + d.z * hitDist, 0xdc2626);
+          const hx = o.x + d.x * hitDist, hy = o.y + d.y * hitDist, hz = o.z + d.z * hitDist;
+          spawnHitSpark(hx, hy, hz, isExpAmmo ? 0xf97316 : (isIncAmmo ? 0xfb923c : 0xdc2626), isExpAmmo ? 0.58 : (isIncAmmo ? 0.32 : 0.16));
         }
       }
 
@@ -3287,9 +3561,11 @@ import {
         }
         if (hitSci) {
           hitSomething = true; hitDist = sciDist;
-          const dmg = Math.round((item.dmg || 20) * (sciHead ? 1.8 : 1.0));
+          const dmg = Math.round((item.dmg || 20) * dmgMult * (sciHead ? 1.8 : 1.0));
           damageScientist(hitSci, dmg, sciHead);
-          spawnHitSpark(o.x + d.x * sciDist, o.y + d.y * sciDist, o.z + d.z * sciDist, 0x38bdf8);
+          if (isExpAmmo && pi === 0) sfx.play('explode', 0.52);
+          const hx = o.x + d.x * sciDist, hy = o.y + d.y * sciDist, hz = o.z + d.z * sciDist;
+          spawnHitSpark(hx, hy, hz, isExpAmmo ? 0xf97316 : (isIncAmmo ? 0xfb923c : 0x38bdf8), isExpAmmo ? 0.55 : (isIncAmmo ? 0.30 : 0.16));
         }
       }
 
@@ -3312,13 +3588,18 @@ import {
         }
       }
 
-      // Check Raiding Buildings & Doors
+      // Check Raiding Buildings, Doors & Windows (Explosive & Incendiary ammo deal real raid damage!)
       if (!hitP && !hitSomething && pi === 0) {
-        const bp = getAimedPiece(item.id === 'c4raid' ? 6.5 : (item.melee ? 4.5 : 40));
-        if (bp && (item.id === 'c4raid' || !canAccessPiece(bp))) {
-          const rdmg = item.raidDmg || Math.max(6, Math.round((item.dmg || 15) * 0.45));
+        const bp = getAimedPiece(item.id === 'c4raid' ? 6.5 : (item.melee ? 4.5 : 42));
+        if (bp && (item.id === 'c4raid' || isExpAmmo || isIncAmmo || !canAccessPiece(bp))) {
+          const woodBonus = (isIncAmmo && (bp.tier || 0) <= 1) ? 1.8 : 1.0;
+          const rdmg = Math.round(item.raidDmg || (activeAmmo?.raidDmg ? activeAmmo.raidDmg * woodBonus : Math.max(6, (item.dmg || 15) * 0.45)));
           hitSomething = true;
-          spawnHitSpark(bp.x, bp.y + 1.2, bp.z, item.id === 'c4raid' ? 0xf97316 : 0xfbbf24);
+          if (isExpAmmo) {
+            sfx.play('explode', 0.62);
+            triggerDynamicFlash(bp.x, bp.y + 1.2, bp.z, 0xff6b1a, 5.5, 0.14);
+          }
+          spawnHitSpark(bp.x, bp.y + 1.2, bp.z, (item.id === 'c4raid' || isExpAmmo || isIncAmmo) ? 0xf97316 : 0xfbbf24, isExpAmmo ? 0.65 : (isIncAmmo ? 0.36 : 0.18));
           if (bp.kind === 'doorway' && bp.doorTier > 0) {
             bp.doorHp = (bp.doorHp || DOOR_DEFS[bp.doorTier]?.hp || 200) - rdmg;
             if (bp.doorHp <= 0) {
@@ -3356,7 +3637,7 @@ import {
 
       if (!item.melee) {
         const ex = o.x + d.x * hitDist, ey = o.y + d.y * hitDist, ez = o.z + d.z * hitDist;
-        spawnTracer(o.x + d.x * 0.7, o.y - 0.12, o.z + d.z * 0.7, ex, ey, ez);
+        spawnTracer(o.x + d.x * 0.7, o.y - 0.12, o.z + d.z * 0.7, ex, ey, ez, tracerColor);
         if (pi === 0) pub('shoot', { from: myId, sfx: item.sfx || '', ox: +o.x.toFixed(1), oy: +o.y.toFixed(1), oz: +o.z.toFixed(1), ex: +ex.toFixed(1), ey: +ey.toFixed(1), ez: +ez.toFixed(1) });
       }
     }
@@ -3447,7 +3728,7 @@ import {
       if (d < bestD) { bestD = d; best = { type: 'bag', obj: b }; }
     });
     Object.values(worldPieces).forEach((p) => {
-      if (!['doorway','furnace','campfire','box','tc','wb1','wb2','wb3','eng_wb','elec_switch'].includes(p.kind)) return;
+      if (!['doorway','furnace','campfire','box','tc','wb1','wb2','wb3','eng_wb','elec_switch','auto_turret'].includes(p.kind)) return;
       const d = Math.hypot(p.x - state.pos.x, p.z - state.pos.z);
       if (d < 4.1 && Math.abs(p.y - state.pos.y) < 2.8) { bestD = d; best = { type: 'piece', obj: p }; }
     });
@@ -3596,6 +3877,12 @@ import {
         pub(`build/${p.id}`, cleanPieceForNet(p), true);
         sfx.equip();
         addToast(`🔘 Выключатель: ${p.on ? 'ВКЛЮЧЕН 🟢' : 'ВЫКЛЮЧЕН 🔴'}`, p.on ? 'green' : '', 'elec_switch');
+        return;
+      }
+      if (p.kind === 'auto_turret') {
+        if (!Array.isArray(p.slots)) p.slots = new Array(7).fill(null);
+        sfx.door();
+        openInventoryModal({ type: 'piece', obj: p, title: '🤖 АВТОТУРЕЛЬ (Оружие + Патроны • 10 rW)', slots: p.slots });
         return;
       }
       if (p.kind === 'wb1' || p.kind === 'wb2' || p.kind === 'wb3') {
@@ -4171,8 +4458,8 @@ import {
     showModal(`
       <div class="m-head">
         <div>
-          <div class="logo">RUST ISLAND 3D <span style="font-size:12.5px;vertical-align:middle;padding:2px 8px;border-radius:6px;background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;-webkit-text-fill-color:#fde68a;">v11.0 • 🚧 В РАЗРАБОТКЕ</span></div>
-          <div style="font-size:12px;color:#cbd5e1;font-weight:750;">✈️ Аирдроп с самолётом • 🖤 Кевлар-сет • ⚡ Электричество (Ветряк/Батарея/Провода/Лампы) • 🛠️ Инженерный верстак • 4K-тени</div>
+          <div class="logo">RUST ISLAND 3D <span style="font-size:12.5px;vertical-align:middle;padding:2px 8px;border-radius:6px;background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;-webkit-text-fill-color:#fde68a;">v12.0 • 🚧 В РАЗРАБОТКЕ</span></div>
+          <div style="font-size:12px;color:#cbd5e1;font-weight:750;">🏛️ Аванпост с 5 зданиями • 🤖 Электро-Автотурели (любое оружие) • 🔥💥⚡ Патроны HV/Зажиг./Разрыв. • ✈️ Аирдроп • 🖤 Кевлар</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button type="button" class="btn sec sm" id="m-admin">🔐 Админ</button>
@@ -4304,9 +4591,15 @@ import {
 
     const hbHtml = state.hotbar.map((slotObj, i) => {
       const it = slotObj ? ITEMS[slotObj.id] : null;
-      const badge = it && it.mag && it.id !== 'bow'
-        ? `<span class="hb-ammo">${countItem(it.ammoType || 'ammo_pistol')}</span>`
-        : (slotObj && slotObj.qty > 1 ? `<span class="hb-ammo">×${slotObj.qty}</span>` : '');
+      let badge = '';
+      if (it && it.mag && it.id !== 'bow') {
+        const aid = getActiveAmmoId(it);
+        const mod = ITEMS[aid]?.ammoMod;
+        const mIco = mod === 'exp' ? '💥' : (mod === 'inc' ? '🔥' : (mod === 'hv' ? '⚡' : ''));
+        badge = `<span class="hb-ammo">${mIco}${countItem(aid)}</span>`;
+      } else if (slotObj && slotObj.qty > 1) {
+        badge = `<span class="hb-ammo">×${slotObj.qty}</span>`;
+      }
       return `
         <button type="button" class="hb-slot ${state.curSlot === i ? 'active' : ''}" data-hb="${i}">
           <span class="hb-num">${i + 1}</span>
@@ -4481,6 +4774,8 @@ import {
         const it = getCurItem();
         if (it && it.id === 'plan') {
           state.buildIdx = (state.buildIdx + 1) % BUILD_PIECES.length;
+        } else if (it && it.ammoType) {
+          cycleWeaponAmmoType();
         } else {
           const ni = getNearestInteractable();
           if (ni && ni.type === 'piece' && ni.obj.codeLock && ni.obj.ownerId === myId) {
@@ -4548,7 +4843,12 @@ import {
     } else if (it && it.id === 'plan') state.buildIdx = (state.buildIdx + 1) % BUILD_PIECES.length;
     else state.aiming = !state.aiming;
   });
-  document.getElementById('mb-reload').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); state.buildRot = (state.buildRot + 1) % 4; });
+  document.getElementById('mb-reload').addEventListener('pointerdown', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    const it = getCurItem();
+    if (it && it.ammoType) cycleWeaponAmmoType();
+    else state.buildRot = (state.buildRot + 1) % 4;
+  });
 
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
@@ -4705,6 +5005,14 @@ import {
     sunLight.position.set(anchorX + sx, anchorY + sy, anchorZ + sz);
     sunDisc.position.set(camera.position.x + Math.cos(sunAng) * 680, Math.max(-60, sunEl * 580), camera.position.z + 280);
     sunDisc.visible = sunEl > -0.15;
+    moonDisc.position.set(camera.position.x - Math.cos(sunAng) * 680, Math.max(-60, -sunEl * 580), camera.position.z - 280);
+    moonDisc.visible = sunEl < 0.12;
+    nightStars.position.set(camera.position.x, 0, camera.position.z);
+    nightStars.material.opacity = Math.max(0, Math.min(0.92, (-sunEl - 0.04) * 2.4));
+    if (flashTimer > 0) {
+      flashTimer = Math.max(0, flashTimer - dt);
+      if (flashTimer <= 0) flashLight.intensity = 0;
+    }
 
     const dayFactor = Math.max(0, Math.min(1, (sunEl + 0.14) / 0.46));
     const sunsetFactor = Math.max(0, 1 - Math.abs(sunEl - 0.08) / 0.24);
@@ -4993,6 +5301,9 @@ import {
           ipEl.textContent = '[E] ⚡ Инженерный верстак — Изучать Электричество за Скрап';
         } else if (inter.obj.kind === 'elec_switch') {
           ipEl.textContent = `[E] 🔘 ${inter.obj.on !== false ? 'Выключить' : 'Включить'} выключатель (сейчас: ${inter.obj.on !== false ? '🟢 ВКЛ' : '🔴 ВЫКЛ'})`;
+        } else if (inter.obj.kind === 'auto_turret') {
+          const gNm = inter.obj.slots?.[0] ? (ITEMS[inter.obj.slots[0].id]?.name || 'Оружие') : 'нет оружия';
+          ipEl.textContent = `[E] 🤖 Автотурель (${gNm} • ⚡ ${inter.obj.powerIn || 0}/10 rW) — вставить оружие/патроны`;
         } else if (inter.obj.kind === 'wb1' || inter.obj.kind === 'wb2' || inter.obj.kind === 'wb3') {
           const lv = inter.obj.kind === 'wb3' ? 3 : (inter.obj.kind === 'wb2' ? 2 : 1);
           ipEl.textContent = `[E] Верстак Ур. ${lv} — Изучать чертежи за Скрап`;
@@ -5041,6 +5352,10 @@ import {
           else if (tgtE.kind === 'battery') stats = `🔋 Заряд: <b style="color:#fde047;">${Math.round(((tgtE.charge || 0) / 4000) * 100)}%</b> • Вход: +${tgtE.powerIn || 0} rW • Выход: ${tgtE.powerOut || 0}/100 rW`;
           else if (tgtE.kind === 'elec_switch') stats = `🔘 Состояние: ${tgtE.on !== false ? '<b style="color:#4ade80;">ВКЛ</b>' : '<b style="color:#f87171;">ВЫКЛ</b>'} • Вход: ${tgtE.powerIn || 0} rW`;
           else if (tgtE.kind === 'ceiling_light') stats = `💡 ${tgtE.lit ? '<b style="color:#fde047;">ГОРИТ (2 rW)</b>' : '<b style="color:#94a3b8;">НЕТ ТОКА</b>'} • Вход: ${tgtE.powerIn || 0} rW`;
+          else if (tgtE.kind === 'auto_turret') {
+            const gNm = tgtE.slots?.[0] ? (ITEMS[tgtE.slots[0].id]?.name || 'Оружие') : 'пусто';
+            stats = `🤖 Питание: <b style="color:${(tgtE.powerIn || 0) >= 10 ? '#4ade80' : '#f87171'};">${tgtE.powerIn || 0}/10 rW</b> • Оружие: <b>${gNm}</b>`;
+          }
           hiEl.innerHTML = `
             <div style="font-weight:900;color:#38bdf8;">⚡ ${nm}</div>
             <div style="font-size:11.5px;color:#e2e8f0;margin:2px 0;">${stats}</div>
@@ -5263,6 +5578,7 @@ import {
     if (cloudsGroup) cloudsGroup.rotation.y += dt * 0.0025;
     if (oilRigBeacon) oilRigBeacon.visible = Math.floor(now / 600) % 2 === 0;
     simulateElectricity(dt, now);
+    updateAutoTurrets(dt);
     updateAirdrops(dt, now);
 
     // Active Interactive Recycler Processing Tick (every 2.0s: grinds input[0..5] -> output[6..11]!)
@@ -5284,7 +5600,7 @@ import {
       }
       const src = rec.slots[srcIdx];
       const yld = getRecycleYield(src.id);
-      const batch = (src.id === 'ammo_pistol' || src.id === 'ammo_buckshot' || src.id === 'ammo_rifle') ? Math.min(10, src.qty) : 1;
+      const batch = (ITEMS[src.id]?.cat === 'ammo' && ITEMS[src.id]?.ammoBase) ? Math.min(10, src.qty) : 1;
       src.qty -= batch;
       if (src.qty <= 0) rec.slots[srcIdx] = null;
       const outView = rec.slots.slice(6, 12);
