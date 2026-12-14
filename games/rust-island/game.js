@@ -6136,15 +6136,8 @@ import {
   };
 
   function isPlayerHostileToHeli() {
-    if (state.phase !== 'playing' || state.dead || state.godMode || isInSafeZone(state.pos.x, state.pos.z)) return false;
-    if (patrolHeli.aggroT > 0) return true;
-    const it = getCurItem();
-    if (it && it.cat === 'weapon' && it.id !== 'bow' && !it.melee) return true;
-    let armorCnt = 0;
-    for (const k of ['head', 'shirt', 'chest', 'legs', 'feet', 'hands', 'suit']) {
-      if (state.armorSlots[k]) armorCnt++;
-    }
-    return armorCnt >= 3;
+    // Patrol Helicopter is ALWAYS hostile to all players outside the Outpost Safe Zone!
+    return state.phase === 'playing' && !state.dead && !state.godMode && !isInSafeZone(state.pos.x, state.pos.z);
   }
 
   function spawnPatrolHelicopter(nearX = null, nearZ = null) {
@@ -6170,8 +6163,8 @@ import {
     heliMesh.rotation.set(0, 0, 0);
     heliMesh.visible = true;
     sfx.heliAlarm();
-    addToast('🚁 ПАТРУЛЬНЫЙ ВЕРТОЛЁТ ПРИБЫЛ НА ОСТРОВ! Сбейте его ради 4 элитных ящиков (C4, Ракеты, M249)!', 'red', 'm249');
-    pushChat('ВЕРТОЛЁТ', '🚁 Патрульный вертолёт патрулирует остров! Уберите огнестрел или сбейте его (винты = ×2 крит)!', false);
+    addToast('🚁 ПАТРУЛЬНЫЙ ВЕРТОЛЁТ ПРИБЫЛ! Враждебен ко всем игрокам — в укрытие или сбейте ради 4 ящиков!', 'red', 'm249');
+    pushChat('ВЕРТОЛЁТ', '🚁 Патрульный вертолёт враждебен ко всем игрокам вне Мирного города! Прячьтесь или сбейте его (винты = ×2 крит)!', false);
   }
 
   function damagePatrolHeli(dmg, isCrit = false) {
@@ -6315,23 +6308,23 @@ import {
       return;
     }
 
-    const hostile = distP < 165 && isPlayerHostileToHeli();
+    const hostile = (distP < 280 || patrolHeli.aggroT > 0) && isPlayerHostileToHeli();
     let targetX, targetZ, desiredY;
     if (hostile) {
       if (!patrolHeli.announcedAggro) {
         patrolHeli.announcedAggro = true;
         sfx.heliAlarm();
-        addToast('⚠️ ПАТРУЛЬНЫЙ ВЕРТОЛЁТ ЗАСЁК ВАС! Прячьтесь в укрытие или стреляйте по винтам!', 'red');
+        addToast('⚠️ ПАТРУЛЬНЫЙ ВЕРТОЛЁТ ОБНАРУЖИЛ ВАС И ОТКРЫЛ ОГОНЬ! В укрытие или бейте по винтам!', 'red');
       }
-      const orbitAng = now * 0.00055;
-      targetX = state.pos.x + Math.cos(orbitAng) * 62;
-      targetZ = state.pos.z + Math.sin(orbitAng) * 62;
-      desiredY = Math.max(getTerrainHeight(patrolHeli.x, patrolHeli.z) + 42, 54);
+      const orbitAng = now * 0.00062;
+      targetX = state.pos.x + Math.cos(orbitAng) * 54;
+      targetZ = state.pos.z + Math.sin(orbitAng) * 54;
+      desiredY = Math.max(getTerrainHeight(patrolHeli.x, patrolHeli.z) + 38, 48);
     } else {
       patrolHeli.announcedAggro = false;
       const wp = MONUMENTS[patrolHeli.wpIdx % MONUMENTS.length] || { x: 0, z: 0 };
       targetX = wp.x; targetZ = wp.z;
-      desiredY = Math.max(getTerrainHeight(patrolHeli.x, patrolHeli.z) + 46, 62);
+      desiredY = Math.max(getTerrainHeight(patrolHeli.x, patrolHeli.z) + 46, 60);
       if (Math.hypot(targetX - patrolHeli.x, targetZ - patrolHeli.z) < 48) {
         patrolHeli.wpIdx = (patrolHeli.wpIdx + 1) % MONUMENTS.length;
       }
@@ -6339,33 +6332,34 @@ import {
 
     const dx = targetX - patrolHeli.x, dz = targetZ - patrolHeli.z;
     const dl = Math.hypot(dx, dz) || 1;
-    const spd = hostile ? 26 : 30;
+    const spd = hostile ? 29 : 32;
     patrolHeli.x += (dx / dl) * spd * dt;
     patrolHeli.z += (dz / dl) * spd * dt;
-    patrolHeli.y += (desiredY - patrolHeli.y) * Math.min(1, dt * 1.5);
+    patrolHeli.y += (desiredY - patrolHeli.y) * Math.min(1, dt * 1.6);
     const lookDx = hostile ? (state.pos.x - patrolHeli.x) : dx;
     const lookDz = hostile ? (state.pos.z - patrolHeli.z) : dz;
     const wantYaw = Math.atan2(lookDx, lookDz);
     let diff = Math.atan2(Math.sin(wantYaw - patrolHeli.yaw), Math.cos(wantYaw - patrolHeli.yaw));
-    patrolHeli.yaw += diff * Math.min(1, dt * 2.4);
+    patrolHeli.yaw += diff * Math.min(1, dt * 2.8);
     heliMesh.position.set(patrolHeli.x, patrolHeli.y, patrolHeli.z);
     heliMesh.rotation.set(0.14, patrolHeli.yaw, -Math.max(-0.35, Math.min(0.35, diff * 0.6)));
 
-    if (hostile && distP < 155) {
+    if (hostile && distP < 220) {
       if (patrolHeli.burstCd <= 0) {
-        patrolHeli.burstCd = 2.6 + Math.random() * 1.4;
+        patrolHeli.burstCd = 1.7 + Math.random() * 0.9;
         sfx.heliMinigun();
-        const tx = state.pos.x + (Math.random() - 0.5) * 4.5;
-        const ty = state.pos.y + 1.0 + (Math.random() - 0.5) * 1.6;
-        const tz = state.pos.z + (Math.random() - 0.5) * 4.5;
-        spawnTracer(patrolHeli.x, patrolHeli.y - 1.0, patrolHeli.z, tx, ty, tz, 0xf97316);
-        spawnTracer(patrolHeli.x + 1.5, patrolHeli.y - 1.0, patrolHeli.z, tx + 0.8, ty, tz - 0.6, 0xfef08a);
-        if (Math.hypot(tx - state.pos.x, tz - state.pos.z) < 2.6) {
-          takeLocalDamage(13, 'Пулемёт вертолёта', 'bullet');
+        const tx = state.pos.x + (Math.random() - 0.5) * 3.8;
+        const ty = state.pos.y + 1.0 + (Math.random() - 0.5) * 1.4;
+        const tz = state.pos.z + (Math.random() - 0.5) * 3.8;
+        spawnTracer(patrolHeli.x - 1.6, patrolHeli.y - 1.0, patrolHeli.z, tx, ty, tz, 0xf97316);
+        spawnTracer(patrolHeli.x + 1.6, patrolHeli.y - 1.0, patrolHeli.z, tx + 0.6, ty, tz - 0.5, 0xfef08a);
+        spawnTracer(patrolHeli.x, patrolHeli.y - 1.1, patrolHeli.z, tx - 0.4, ty + 0.2, tz + 0.4, 0xf97316);
+        if (Math.hypot(tx - state.pos.x, tz - state.pos.z) < 2.5) {
+          takeLocalDamage(14, 'Пулемёт вертолёта', 'bullet');
         }
       }
-      if (patrolHeli.rocketCd <= 0 && distP < 135) {
-        patrolHeli.rocketCd = 11.5 + Math.random() * 4.0;
+      if (patrolHeli.rocketCd <= 0 && distP < 185) {
+        patrolHeli.rocketCd = 8.0 + Math.random() * 3.5;
         sfx.play('explode', 0.55);
         for (let rk = 0; rk < 2; rk++) {
           const rm = createFlyingRocketMesh('inc');
