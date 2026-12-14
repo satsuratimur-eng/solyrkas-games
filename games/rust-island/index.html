@@ -327,7 +327,8 @@
       display: flex; flex-direction: column; gap: 2px;
     }
     .prot-pill b { font-size: 13px; color: #38bdf8; font-family: Consolas, monospace; }
-    .armor-slots-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .armor-slots-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+    .armor-slots-grid > :last-child { grid-column: span 2; }
 
     /* Center Column: Selected Item Inspector + 24-Slot Backpack + 6-Slot Hotbar */
     .insp-empty {
@@ -598,6 +599,6 @@
     <div class="modal" id="modal-box"></div>
   </div>
 
-  <script type="module" src="./game.js?v=14"></script>
+  <script type="module" src="./game.js?v=15"></script>
 </body>
 </html>

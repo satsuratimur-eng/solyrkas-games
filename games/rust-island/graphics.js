@@ -2,7 +2,7 @@
 // 6 Detailed Glass-Windowed Interior Radtowns, Visible 3D Armor & Rust Survivalist 3D Preview
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE } from './items.js?v=14';
+import { MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE } from './items.js?v=15';
 
 export const ISLAND_SIZE = 2800; // -1400 .. +1400m (Massive 7.84 km² Rust Island!)
 export const RING_ROAD_R = 780;
@@ -138,8 +138,8 @@ export function createTextureLibrary(renderer) {
     return t;
   }
 
-  function makeNormal(srcCanvas, strength = 3.2) {
-    const w = 256, h = 256;
+  function makeNormal(srcCanvas, strength = 3.6) {
+    const w = 512, h = 512;
     const tmp = document.createElement('canvas'); tmp.width = w; tmp.height = h;
     const tg = tmp.getContext('2d'); tg.drawImage(srcCanvas, 0, 0, w, h);
     const d = tg.getImageData(0, 0, w, h).data;
@@ -170,7 +170,7 @@ export function createTextureLibrary(renderer) {
 
   function getTex(kind) {
     if (texCache[kind]) return texCache[kind];
-    const S = (kind === 'terrain' || kind === 'concrete' || kind === 'brick') ? 1024 : 512;
+    const S = ['terrain', 'concrete', 'brick', 'wood', 'stone', 'granite', 'metal', 'hqm_armor'].includes(kind) ? 1024 : 512;
     const c = document.createElement('canvas'); c.width = S; c.height = S;
     const g = c.getContext('2d');
     const rand = mulberry32(kind.split('').reduce((a, ch) => a * 31 + ch.charCodeAt(0), 23));
@@ -183,24 +183,30 @@ export function createTextureLibrary(renderer) {
     };
 
     if (kind === 'terrain') {
-      g.fillStyle = '#d2d2cc'; g.fillRect(0, 0, S, S);
-      for (let i = 0; i < 1800; i++) {
-        const v = 180 + (rand() * 54 | 0);
-        g.fillStyle = `rgba(${v},${v},${v - 5},0.34)`;
-        g.fillRect(rand() * S, rand() * S, 8 + rand() * 20, 8 + rand() * 20);
+      g.fillStyle = '#cfcfc7'; g.fillRect(0, 0, S, S);
+      // Multi-scale organic soil & moss blotches for rich macro+micro surface break-up
+      for (let i = 0; i < 2400; i++) {
+        const v = 168 + (rand() * 68 | 0);
+        g.fillStyle = `rgba(${v},${v + 2},${v - 7},0.32)`;
+        g.beginPath();
+        g.ellipse(rand() * S, rand() * S, 6 + rand() * 18, 4 + rand() * 14, rand() * 3.14, 0, Math.PI * 2);
+        g.fill();
       }
-      for (let i = 0; i < 8500; i++) {
+      // Crisp grass blades, pine needles & dry straw strands
+      for (let i = 0; i < 12500; i++) {
         const x = rand() * S, y = rand() * S;
-        g.strokeStyle = rand() > 0.45 ? 'rgba(54,68,44,0.42)' : 'rgba(248,250,240,0.34)';
-        g.lineWidth = 1.4;
-        g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rand() - 0.5) * 8, y - 5 - rand() * 9); g.stroke();
+        const r = rand();
+        g.strokeStyle = r < 0.42 ? 'rgba(46,62,36,0.46)' : (r < 0.78 ? 'rgba(246,248,236,0.34)' : 'rgba(122,102,68,0.36)');
+        g.lineWidth = 1.1 + rand() * 0.9;
+        g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rand() - 0.5) * 9, y - 4 - rand() * 10); g.stroke();
       }
-      for (let i = 0; i < 2200; i++) {
-        const v = 126 + (rand() * 96 | 0);
-        g.fillStyle = `rgb(${v},${v - 2},${v - 6})`;
-        g.fillRect(rand() * S, rand() * S, 2 + rand() * 4, 2 + rand() * 4);
+      // Small embedded pebbles & mineral grit
+      for (let i = 0; i < 3400; i++) {
+        const v = 110 + (rand() * 116 | 0);
+        g.fillStyle = `rgb(${v},${v - 2},${v - 7})`;
+        g.beginPath(); g.arc(rand() * S, rand() * S, 1.1 + rand() * 2.4, 0, Math.PI * 2); g.fill();
       }
-      fineNoise(5200, 2, 0.14);
+      fineNoise(7500, 2, 0.16);
     } else if (kind === 'twig') {
       g.fillStyle = '#9c7840'; g.fillRect(0, 0, S, S);
       for (let i = 0; i < 420; i++) {
@@ -503,17 +509,60 @@ export function createTextureLibrary(renderer) {
       g.strokeRect(6, 6, S - 12, S - 12);
       g.beginPath(); g.moveTo(0, S * 0.5); g.lineTo(S, S * 0.5); g.stroke();
       fineNoise(2600, 2, 0.18);
+    } else if (kind === 'desert_camo') {
+      // Authentic Desert Camouflage Military Ripstop Fabric (Sand / Coyote Tan / Brown / Sage Olive)!
+      g.fillStyle = '#cbb789'; g.fillRect(0, 0, S, S);
+      const camoCols = ['#a68f60', '#7c643c', '#5e6540', '#dfd0a8', '#685032'];
+      for (let i = 0; i < 140; i++) {
+        g.fillStyle = camoCols[i % camoCols.length];
+        const cx = rand() * S, cy = rand() * S;
+        const rx = 24 + rand() * 68, ry = 14 + rand() * 42;
+        g.beginPath();
+        g.ellipse(cx, cy, rx, ry, rand() * Math.PI, 0, Math.PI * 2);
+        g.fill();
+        // Wrap around edges for seamless tiling
+        if (cx + rx > S) { g.beginPath(); g.ellipse(cx - S, cy, rx, ry, 0, 0, Math.PI * 2); g.fill(); }
+        if (cy + ry > S) { g.beginPath(); g.ellipse(cx, cy - S, rx, ry, 0, 0, Math.PI * 2); g.fill(); }
+      }
+      // Subtle military ripstop fabric grid weave
+      g.strokeStyle = 'rgba(40,32,18,0.12)'; g.lineWidth = 1;
+      for (let k = 0; k < S; k += 8) {
+        g.beginPath(); g.moveTo(k, 0); g.lineTo(k, S); g.stroke();
+        g.beginPath(); g.moveTo(0, k); g.lineTo(S, k); g.stroke();
+      }
+      fineNoise(2200, 2, 0.10);
+    } else if (kind === 'boar_fur') {
+      // Coarse Wild Boar Bristle Hide Texture
+      g.fillStyle = '#4a3525'; g.fillRect(0, 0, S, S);
+      for (let i = 0; i < 6500; i++) {
+        const x = rand() * S, y = rand() * S;
+        g.strokeStyle = i % 3 === 0 ? '#2b1d13' : (i % 3 === 1 ? '#6b4f39' : '#3a281c');
+        g.lineWidth = 1.6;
+        g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rand() - 0.5) * 4, y + 6 + rand() * 11); g.stroke();
+      }
+      fineNoise(1800, 2, 0.14);
+    } else if (kind === 'bear_fur') {
+      // Thick Grizzly Bear Shaggy Fur Texture
+      g.fillStyle = '#3b2416'; g.fillRect(0, 0, S, S);
+      for (let i = 0; i < 8200; i++) {
+        const x = rand() * S, y = rand() * S;
+        g.strokeStyle = i % 4 === 0 ? '#1f120a' : (i % 4 === 1 ? '#5c3a23' : (i % 4 === 2 ? '#4d2f1c' : '#734d32'));
+        g.lineWidth = 1.8;
+        g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rand() - 0.5) * 5, y + 8 + rand() * 14); g.stroke();
+      }
+      fineNoise(2000, 2, 0.14);
     } else if (kind === 'water_norm') {
       g.fillStyle = '#808080'; g.fillRect(0, 0, S, S);
-      for (let y = 0; y < S; y += 8) {
-        for (let x = 0; x < S; x += 8) {
-          const w1 = Math.sin(x * 0.049 + Math.sin(y * 0.036) * 2.0);
+      for (let y = 0; y < S; y += 4) {
+        for (let x = 0; x < S; x += 4) {
+          const w1 = Math.sin(x * 0.049 + Math.sin(y * 0.036) * 2.1);
           const w2 = Math.cos(y * 0.073 - x * 0.024);
-          const v = Math.floor(128 + (w1 + w2) * 52);
-          g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x, y, 8, 8);
+          const w3 = Math.sin((x + y) * 0.115) * 0.45;
+          const v = Math.floor(128 + (w1 + w2 + w3) * 44);
+          g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x, y, 4, 4);
         }
       }
-      const wn = makeNormal(c, 3.8);
+      const wn = makeNormal(c, 4.4);
       texCache[kind] = wn; normCache[kind] = wn;
       return wn;
     } else {
@@ -521,7 +570,7 @@ export function createTextureLibrary(renderer) {
     }
 
     const t = configureTex(new THREE.CanvasTexture(c), true);
-    normCache[kind] = makeNormal(c, kind === 'granite' ? 4.8 : (kind === 'terrain' ? 2.9 : (kind === 'car_rust' || kind === 'rust_metal' ? 4.2 : 3.8)));
+    normCache[kind] = makeNormal(c, kind === 'granite' ? 5.2 : (kind === 'terrain' ? 3.4 : (kind === 'car_rust' || kind === 'rust_metal' ? 4.5 : (kind === 'desert_camo' ? 1.8 : 4.0))));
     texCache[kind] = t;
     return t;
   }
@@ -644,25 +693,59 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
   tGeo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
   tGeo.computeVertexNormals();
 
-  const tTex = getTex('terrain').clone(); tTex.needsUpdate = true; tTex.repeat.set(480, 480); tTex.anisotropy = texLib.maxAniso;
-  const tNorm = getNorm('terrain').clone(); tNorm.needsUpdate = true; tNorm.repeat.set(480, 480); tNorm.anisotropy = texLib.maxAniso;
+  const tTex = getTex('terrain').clone(); tTex.needsUpdate = true; tTex.repeat.set(520, 520); tTex.anisotropy = texLib.maxAniso;
+  const tNorm = getNorm('terrain').clone(); tNorm.needsUpdate = true; tNorm.repeat.set(520, 520); tNorm.anisotropy = texLib.maxAniso;
   const terrain = new THREE.Mesh(
     tGeo,
     new THREE.MeshStandardMaterial({
       vertexColors: true, map: tTex, normalMap: tNorm,
-      normalScale: new THREE.Vector2(1.48, 1.48), roughness: 0.90, metalness: 0.03
+      normalScale: new THREE.Vector2(1.72, 1.72), roughness: 0.88, metalness: 0.04
     })
   );
   terrain.receiveShadow = true;
   worldGroup.add(terrain);
 
+  // 1b. Lush Instanced Forest Grass Tufts & Ferns (Single Draw Call — huge visual realism upgrade!)
+  {
+    const gRand = mulberry32(44921);
+    const bladeGeo = new THREE.ConeGeometry(0.24, 0.82, 4);
+    bladeGeo.translate(0, 0.36, 0);
+    const bladeMat = new THREE.MeshStandardMaterial({ color: 0x4d7c2b, roughness: 0.86, metalness: 0.02 });
+    const count = 950;
+    const inst = new THREE.InstancedMesh(bladeGeo, bladeMat, count);
+    const dummy = new THREE.Object3D();
+    const col = new THREE.Color();
+    let placed = 0;
+    for (let tries = 0; tries < 3600 && placed < count; tries++) {
+      const gx = (gRand() - 0.5) * 2100;
+      const gz = (gRand() - 0.5) * 2100;
+      const gy = getTerrainHeight(gx, gz);
+      if (gy < 2.6 || gy > 21.0) continue;
+      if (getBiomeAt(gx, gz) !== 'forest') continue;
+      const d = Math.hypot(gx, gz);
+      if (Math.abs(d - RING_ROAD_R) < 13 || (Math.abs(gx) < 11 && d < RING_ROAD_R) || (Math.abs(gz) < 11 && d < RING_ROAD_R)) continue;
+      dummy.position.set(gx, gy - 0.05, gz);
+      dummy.rotation.set((gRand() - 0.5) * 0.25, gRand() * Math.PI * 2, (gRand() - 0.5) * 0.25);
+      const sc = 0.72 + gRand() * 1.15;
+      dummy.scale.set(sc * 1.35, sc, sc * 1.35);
+      dummy.updateMatrix();
+      inst.setMatrixAt(placed, dummy.matrix);
+      col.setHSL(0.24 + (gRand() - 0.5) * 0.06, 0.44 + gRand() * 0.16, 0.28 + gRand() * 0.14);
+      inst.setColorAt(placed, col);
+      placed++;
+    }
+    inst.count = placed;
+    inst.receiveShadow = true;
+    worldGroup.add(inst);
+  }
+
   // 2. Vast Animated Shimmering Ocean + 36 Drifting 3D Sky Clouds for richer atmosphere!
-  const waterNorm = getTex('water_norm').clone(); waterNorm.needsUpdate = true; waterNorm.repeat.set(420, 420);
+  const waterNorm = getTex('water_norm').clone(); waterNorm.needsUpdate = true; waterNorm.repeat.set(460, 460);
   const oceanMesh = new THREE.Mesh(
     new THREE.PlaneGeometry(7600, 7600, 40, 40),
     new THREE.MeshStandardMaterial({
-      color: 0x065475, normalMap: waterNorm, normalScale: new THREE.Vector2(1.30, 1.30),
-      roughness: 0.06, metalness: 0.82, envMapIntensity: 2.15, transparent: true, opacity: 0.94
+      color: 0x065475, normalMap: waterNorm, normalScale: new THREE.Vector2(1.48, 1.48),
+      roughness: 0.05, metalness: 0.84, envMapIntensity: 2.35, transparent: true, opacity: 0.94
     })
   );
   oceanMesh.rotation.x = -Math.PI / 2;
@@ -2691,19 +2774,22 @@ export function mountArmorOnCharacter(modelRoot, armorSlots, texLib) {
   const hqmNorm = texLib ? texLib.getNorm('hqm_armor') : null;
   const wdTex  = texLib ? texLib.getTex('wood') : null;
   const wdNorm = texLib ? texLib.getNorm('wood') : null;
-  const hazTex = texLib ? texLib.getTex('hazmat_suit') : null;
+  const hazTex   = texLib ? texLib.getTex('hazmat_suit') : null;
+  const camoTex  = texLib ? texLib.getTex('desert_camo') : null;
+  const camoNorm = texLib ? texLib.getNorm('desert_camo') : null;
 
   const matWood    = new THREE.MeshStandardMaterial({ map: wdTex, normalMap: wdNorm, normalScale: new THREE.Vector2(1.2, 1.2), color: 0xb67b40, roughness: 0.78 });
   const matBurlap  = new THREE.MeshStandardMaterial({ color: 0xd9c39a, roughness: 0.92 });
-  const matLeather = new THREE.MeshStandardMaterial({ color: 0x542e16, roughness: 0.64, metalness: 0.08 });
+  const matLeather = new THREE.MeshStandardMaterial({ color: 0x6b3a1c, roughness: 0.62, metalness: 0.06 });
   const matSteel   = new THREE.MeshStandardMaterial({ map: hqmTex || metTex, normalMap: hqmNorm || metNorm, normalScale: new THREE.Vector2(1.1, 1.1), color: 0xaab7c4, roughness: 0.24, metalness: 0.88, envMapIntensity: 1.55 });
   const matDark    = new THREE.MeshStandardMaterial({ color: 0x1a2230, roughness: 0.42, metalness: 0.58, envMapIntensity: 1.15 });
   const matYellow  = new THREE.MeshStandardMaterial({ map: metTex, color: 0xfacc15, roughness: 0.34, metalness: 0.32, envMapIntensity: 1.25 });
   const matRed     = new THREE.MeshStandardMaterial({ map: metTex, color: 0xdc2626, roughness: 0.36, metalness: 0.36, envMapIntensity: 1.2 });
   const matBrass   = new THREE.MeshStandardMaterial({ color: 0xd99b26, roughness: 0.28, metalness: 0.88, envMapIntensity: 1.4 });
-  const matKevlar  = new THREE.MeshStandardMaterial({ map: hqmTex || metTex, normalMap: hqmNorm || metNorm, normalScale: new THREE.Vector2(1.2, 1.2), color: 0x1e2530, roughness: 0.38, metalness: 0.46, envMapIntensity: 1.45 });
-  const matKevTrim = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.32, metalness: 0.72, envMapIntensity: 1.5 });
-  const matKevCyan = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0369a1, emissiveIntensity: 0.55, roughness: 0.2, metalness: 0.5 });
+  const matCamo    = new THREE.MeshStandardMaterial({ map: camoTex, normalMap: camoNorm, normalScale: new THREE.Vector2(0.85, 0.85), roughness: 0.82, metalness: 0.04 });
+  const matCoyote  = new THREE.MeshStandardMaterial({ map: camoTex, normalMap: camoNorm, normalScale: new THREE.Vector2(1.0, 1.0), color: 0xb59c6c, roughness: 0.68, metalness: 0.14 });
+  const matOlive   = new THREE.MeshStandardMaterial({ color: 0x4b5320, roughness: 0.58, metalness: 0.18 });
+  const matTanTrim = new THREE.MeshStandardMaterial({ color: 0x6b5a3e, roughness: 0.52, metalness: 0.22 });
   const matHaz     = new THREE.MeshStandardMaterial({ map: hazTex, color: 0xfacc15, roughness: 0.36, metalness: 0.10 });
   const matVisor   = new THREE.MeshStandardMaterial({ color: 0x07101f, roughness: 0.06, metalness: 0.92, envMapIntensity: 1.8 });
 
@@ -2828,29 +2914,52 @@ export function mountArmorOnCharacter(modelRoot, armorSlots, texLib) {
     hd.add(shield, chinGuard, browRidge, crownCap, backPlate, eyeSlit, noseBridge, strap);
     attachUpright(bHead, hd, [0, 1.56, 0]);
   } else if (headId === 'kevlar_helmet') {
-    // ELITE BLACK TACTICAL KEVLAR HELMET + BALLISTIC VISOR + NVG MOUNT!
+    // MILITARY TACTICAL FAST HELMET (DESERT CAMO COVER + BALLISTIC GOGGLES + SIDE ARC RAILS + NVG SHROUD + COMMS HEADSET!)
     const hd = new THREE.Group();
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.178, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.62), matKevlar);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.180, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.60), matCamo);
     dome.position.set(0, 0.145, 0);
-    const earGuard = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.172, 0.10, 20, 1, true, 0.7, Math.PI * 1.55), matKevTrim);
-    earGuard.position.set(0, 0.085, -0.005);
-    const visor = new THREE.Mesh(new THREE.CylinderGeometry(0.179, 0.174, 0.072, 18, 1, true, -0.92, 1.84), matVisor);
-    visor.position.set(0, 0.135, 0.015);
-    const visorRim = new THREE.Mesh(new THREE.TorusGeometry(0.178, 0.012, 8, 20, 1.85), matKevCyan);
-    visorRim.rotation.x = Math.PI / 2; visorRim.rotation.z = Math.PI / 2 - 0.92; visorRim.position.set(0, 0.172, 0.015);
-    const nvgMount = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.052, 0.048), matKevTrim);
-    nvgMount.position.set(0, 0.215, 0.155);
-    const nvgLens = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.025, 10), matKevCyan);
-    nvgLens.rotation.x = Math.PI / 2; nvgLens.position.set(0, 0.215, 0.182);
-    const chinStrap = new THREE.Mesh(new THREE.TorusGeometry(0.152, 0.014, 6, 18), matKevTrim);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.178, 0.012, 8, 22), matOlive);
+    rim.rotation.x = Math.PI / 2; rim.position.set(0, 0.095, 0);
+    // Side ARC accessory rails + tactical comms headset cups
+    [-0.172, 0.172].forEach((sx) => {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.036, 0.14), matTanTrim);
+      rail.position.set(sx, 0.135, 0.01); hd.add(rail);
+      const earCup = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.046, 0.034, 12), matOlive);
+      earCup.rotation.z = Math.PI / 2; earCup.position.set(sx * 1.04, 0.065, -0.01); hd.add(earCup);
+    });
+    // Ballistic desert tactical goggles + strap
+    const goggleFrame = new THREE.Mesh(new THREE.CylinderGeometry(0.184, 0.182, 0.072, 18, 1, true, -0.82, 1.64), matTanTrim);
+    goggleFrame.position.set(0, 0.145, 0.014);
+    const goggleLens = new THREE.Mesh(new THREE.CylinderGeometry(0.186, 0.184, 0.052, 18, 1, true, -0.74, 1.48), matVisor);
+    goggleLens.position.set(0, 0.145, 0.016);
+    const nvgMount = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.052, 0.044), matOlive);
+    nvgMount.position.set(0, 0.222, 0.155);
+    const chinStrap = new THREE.Mesh(new THREE.TorusGeometry(0.152, 0.013, 6, 18), matTanTrim);
     chinStrap.rotation.x = Math.PI / 2; chinStrap.position.set(0, 0.02, 0.01);
-    hd.add(dome, earGuard, visor, visorRim, nvgMount, nvgLens, chinStrap);
+    hd.add(dome, rim, goggleFrame, goggleLens, nvgMount, chinStrap);
     attachUpright(bHead, hd, [0, 1.56, 0]);
   }
 
-  // ==================== 2. CHEST ARMOR & SHIRTS ====================
-  const chestId = s.chest?.id;
-  if (chestId === 'burlap_shirt') {
+  // ==================== 1.5 UNDER-SHIRT LAYER (DESERT CAMO SHIRT / BURLAP SHIRT — WORN UNDER VESTS!) ====================
+  const shirtId = s.shirt?.id || (s.chest?.id === 'burlap_shirt' ? 'burlap_shirt' : null);
+  if (shirtId === 'mil_shirt') {
+    const sh = new THREE.Group();
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.244, 0.234, 0.50, 20), matCamo);
+    torso.scale.set(1.06, 1, 0.84); torso.position.set(0, -0.02, 0.01);
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.162, 0.030, 8, 18), matCoyote);
+    collar.rotation.x = Math.PI / 2; collar.position.set(0, 0.23, 0.01);
+    sh.add(torso, collar);
+    attachUpright(bChest, sh, [0, 1.24, 0]);
+    [bArmL, bArmR].forEach((bA, i) => {
+      const grp = new THREE.Group();
+      const slv = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.080, 0.34, 14), matCamo);
+      slv.position.set(0, 0.15, 0);
+      const patch = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.075, 0.02), matOlive);
+      patch.position.set(i === 0 ? 0.088 : -0.088, 0.10, 0);
+      grp.add(slv, patch);
+      attachLimb(bA, grp, [i === 0 ? 0.28 : -0.28, 1.24, 0]);
+    });
+  } else if (shirtId === 'burlap_shirt') {
     const ch = new THREE.Group();
     const tunic = new THREE.Mesh(new THREE.CylinderGeometry(0.245, 0.235, 0.50, 20), matBurlap);
     tunic.scale.set(1.06, 1, 0.84); tunic.position.set(0, -0.02, 0.01);
@@ -2865,6 +2974,18 @@ export function mountArmorOnCharacter(modelRoot, armorSlots, texLib) {
       slv.position.set(0, 0.13, 0);
       attachLimb(bA, slv, [i === 0 ? 0.28 : -0.28, 1.24, 0]);
     });
+  }
+
+  // ==================== 2. CHEST ARMOR & PLATE CARRIERS ====================
+  const chestId = s.chest?.id;
+  if (chestId === 'leather_poncho') {
+    const ch = new THREE.Group();
+    const drape = new THREE.Mesh(new THREE.ConeGeometry(0.37, 0.52, 14, 1, true), matLeather);
+    drape.position.set(0, 0.04, 0.01); drape.scale.set(1.06, 1, 0.86);
+    const trim = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.026, 8, 18), matBurlap);
+    trim.rotation.x = Math.PI / 2; trim.position.set(0, 0.23, 0.01);
+    ch.add(drape, trim);
+    attachUpright(bChest, ch, [0, 1.24, 0]);
   } else if (chestId === 'wood_chest') {
     const ch = new THREE.Group();
     const cuirass = new THREE.Mesh(new THREE.CylinderGeometry(0.252, 0.238, 0.48, 14), matWood);
@@ -2939,36 +3060,44 @@ export function mountArmorOnCharacter(modelRoot, armorSlots, texLib) {
       attachUpright(bCl || bChest, pGrp, [idx === 0 ? 0.27 : -0.27, 1.40, 0]);
     });
   } else if (chestId === 'kevlar_vest') {
-    // ELITE BLACK TACTICAL KEVLAR PLATE CARRIER + MOLLE POUCHES + COLLAR + CARBON SHOULDER PADS!
+    // MILITARY TACTICAL PLATE CARRIER (COYOTE TAN + OLIVE MOLLE + 3 RIFLE MAG POUCHES + RADIO & ANTENNA + SHOULDER PADS!)
     const ch = new THREE.Group();
-    const carrier = new THREE.Mesh(new THREE.CylinderGeometry(0.262, 0.244, 0.52, 22), matKevlar);
-    carrier.scale.set(1.08, 1, 0.89); carrier.position.set(0, -0.02, 0.01);
-    const frontPlate = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.34, 0.065), matKevTrim);
+    const carrier = new THREE.Mesh(new THREE.CylinderGeometry(0.262, 0.244, 0.50, 22), matCoyote);
+    carrier.scale.set(1.08, 1, 0.89); carrier.position.set(0, -0.01, 0.01);
+    const frontPlate = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.34, 0.068), matTanTrim);
     frontPlate.position.set(0, 0.05, 0.236);
-    const backPlate = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.36, 0.065), matKevTrim);
+    const backPlate = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.36, 0.068), matTanTrim);
     backPlate.position.set(0, 0.05, -0.215);
-    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.182, 0.036, 10, 20), matKevlar);
-    collar.rotation.x = Math.PI / 2; collar.scale.set(1.15, 0.92, 1); collar.position.set(0, 0.235, 0.01);
-    const badge = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.032, 0.02), matKevCyan);
-    badge.position.set(0, 0.16, 0.270);
+    // Olive MOLLE webbing strips across chest
+    [0.14, 0.08, 0.02].forEach((my) => {
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.022, 0.018), matOlive);
+      strip.position.set(0, my, 0.272); ch.add(strip);
+    });
+    // Tactical Radio + Whip Antenna on left shoulder!
+    const radio = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.11, 0.045), matDark);
+    radio.position.set(-0.14, 0.14, 0.255);
+    const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.005, 0.24, 6), matDark);
+    ant.position.set(-0.155, 0.29, 0.252);
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.182, 0.032, 10, 20), matOlive);
+    collar.rotation.x = Math.PI / 2; collar.scale.set(1.14, 0.90, 1); collar.position.set(0, 0.235, 0.01);
     // 3 Front Tactical Mag Pouches + Duty Belt!
     [-0.105, 0, 0.105].forEach((px) => {
-      const magP = new THREE.Mesh(new THREE.BoxGeometry(0.082, 0.14, 0.072), matKevlar);
+      const magP = new THREE.Mesh(new THREE.BoxGeometry(0.084, 0.14, 0.072), matCoyote);
       magP.position.set(px, -0.10, 0.258); ch.add(magP);
     });
-    const belt = new THREE.Mesh(new THREE.TorusGeometry(0.256, 0.030, 8, 22), matKevTrim);
+    const belt = new THREE.Mesh(new THREE.TorusGeometry(0.256, 0.030, 8, 22), matOlive);
     belt.rotation.x = Math.PI / 2; belt.scale.set(1.09, 0.91, 1); belt.position.set(0, -0.21, 0.01);
-    ch.add(carrier, frontPlate, backPlate, collar, badge, belt);
+    ch.add(carrier, frontPlate, backPlate, radio, ant, collar, belt);
     attachUpright(bChest, ch, [0, 1.24, 0]);
     [bClavL, bClavR].forEach((bCl, idx) => {
       const pGrp = new THREE.Group();
-      const pad = new THREE.Mesh(new THREE.SphereGeometry(0.150, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.58), matKevlar);
-      pad.scale.set(1.15, 1.08, 1.08);
+      const pad = new THREE.Mesh(new THREE.SphereGeometry(0.146, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.56), matCoyote);
+      pad.scale.set(1.14, 1.06, 1.06);
       pad.position.set(idx === 0 ? 0.175 : -0.175, 0.05, 0);
       pad.rotation.z = idx === 0 ? -0.35 : 0.35;
-      const stripe = new THREE.Mesh(new THREE.TorusGeometry(0.146, 0.014, 6, 18), matKevCyan);
-      stripe.rotation.x = Math.PI / 2; stripe.position.copy(pad.position); stripe.position.y -= 0.012;
-      pGrp.add(pad, stripe);
+      const trim = new THREE.Mesh(new THREE.TorusGeometry(0.142, 0.014, 6, 18), matOlive);
+      trim.rotation.x = Math.PI / 2; trim.position.copy(pad.position); trim.position.y -= 0.012;
+      pGrp.add(pad, trim);
       attachUpright(bCl || bChest, pGrp, [idx === 0 ? 0.27 : -0.27, 1.40, 0]);
     });
   }
@@ -3019,38 +3148,40 @@ export function mountArmorOnCharacter(modelRoot, armorSlots, texLib) {
       attachLimb(bSh, slv, [i === 0 ? 0.11 : -0.11, 0.32, 0]);
     });
   } else if (legsId === 'kevlar_pants') {
-    // ELITE KEVLAR BALLISTIC PANTS + THIGH PLATES + CARBON KNEE GUARDS!
-    const waist = new THREE.Mesh(new THREE.CylinderGeometry(0.244, 0.248, 0.24, 20), matKevlar);
+    // MILITARY DESERT CAMO COMBAT PANTS + CARGO POCKETS + TACTICAL KNEE PADS!
+    const waist = new THREE.Mesh(new THREE.CylinderGeometry(0.244, 0.248, 0.24, 20), matCamo);
     waist.scale.set(1.08, 1, 0.88); waist.position.set(0, -0.02, 0.01);
-    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.04), matKevCyan);
+    const belt = new THREE.Mesh(new THREE.TorusGeometry(0.246, 0.026, 8, 22), matOlive);
+    belt.rotation.x = Math.PI / 2; belt.scale.set(1.08, 0.89, 1); belt.position.set(0, 0.05, 0.01);
+    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.04), matBrass);
     buckle.position.set(0, 0.05, 0.23);
-    const wg = new THREE.Group(); wg.add(waist, buckle);
+    const wg = new THREE.Group(); wg.add(waist, belt, buckle);
     attachUpright(bPelvis, wg, [0, 0.90, 0]);
     [bThighL, bThighR].forEach((bTh, i) => {
       const grp = new THREE.Group();
-      const slv = new THREE.Mesh(new THREE.CylinderGeometry(0.132, 0.110, 0.39, 14), matKevlar);
+      const slv = new THREE.Mesh(new THREE.CylinderGeometry(0.132, 0.110, 0.39, 14), matCamo);
       slv.position.set(0, 0.18, 0);
-      const thighPad = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.20, 0.14), matKevTrim);
-      thighPad.position.set(i === 0 ? 0.115 : -0.115, 0.19, 0.02);
-      grp.add(slv, thighPad);
+      const cargoPocket = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.18, 0.13), matCoyote);
+      cargoPocket.position.set(i === 0 ? 0.115 : -0.115, 0.19, 0.02);
+      grp.add(slv, cargoPocket);
       attachLimb(bTh, grp, [i === 0 ? 0.11 : -0.11, 0.66, 0]);
     });
     [bShinL, bShinR].forEach((bSh, i) => {
       const grp = new THREE.Group();
-      const slv = new THREE.Mesh(new THREE.CylinderGeometry(0.106, 0.090, 0.35, 14), matKevlar);
+      const slv = new THREE.Mesh(new THREE.CylinderGeometry(0.106, 0.090, 0.35, 14), matCamo);
       slv.position.set(0, 0.17, 0);
-      const knee = new THREE.Mesh(new THREE.SphereGeometry(0.092, 12, 10, 0, Math.PI), matKevTrim);
+      const knee = new THREE.Mesh(new THREE.SphereGeometry(0.092, 12, 10, 0, Math.PI), matTanTrim);
       knee.scale.set(1.02, 1.18, 0.68); knee.position.set(0, 0.05, 0.078);
       grp.add(slv, knee);
       attachLimb(bSh, grp, [i === 0 ? 0.11 : -0.11, 0.32, 0]);
     });
   }
 
-  // ==================== 4. BOOTS (LEATHER & KEVLAR COMBAT BOOTS!) ====================
+  // ==================== 4. BOOTS (LEATHER & DESERT TACTICAL COMBAT BOOTS!) ====================
   if (s.feet?.id === 'boots' || s.feet?.id === 'kevlar_boots') {
-    const isKev = s.feet.id === 'kevlar_boots';
-    const bMat = isKev ? matKevlar : matLeather;
-    const sMat = isKev ? matKevTrim : matDark;
+    const isMil = s.feet.id === 'kevlar_boots';
+    const bMat = isMil ? matCoyote : matLeather;
+    const sMat = isMil ? matTanTrim : matDark;
     [bFootL, bFootR].forEach((bFt, i) => {
       const bt = new THREE.Group();
       const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.082, 0.20, 14), bMat);
@@ -3060,8 +3191,8 @@ export function mountArmorOnCharacter(modelRoot, armorSlots, texLib) {
       const sole = new THREE.Mesh(new THREE.CapsuleGeometry(0.076, 0.155, 4, 10), sMat);
       sole.rotation.x = Math.PI / 2; sole.scale.set(1.08, 1, 0.36); sole.position.set(0, -0.068, 0.06);
       bt.add(cuff, vamp, sole);
-      if (isKev) {
-        const toeCap = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 8), matKevTrim);
+      if (isMil) {
+        const toeCap = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 8), matOlive);
         toeCap.scale.set(1.05, 0.72, 0.9); toeCap.position.set(0, -0.03, 0.145);
         bt.add(toeCap);
       }
@@ -3069,14 +3200,14 @@ export function mountArmorOnCharacter(modelRoot, armorSlots, texLib) {
     });
   }
 
-  // ==================== 5. TACTICAL & KEVLAR GLOVES ====================
+  // ==================== 5. TACTICAL & MILITARY GLOVES ====================
   if (s.hands?.id === 'tact_gloves' || s.hands?.id === 'kevlar_gloves') {
-    const isKev = s.hands.id === 'kevlar_gloves';
+    const isMil = s.hands.id === 'kevlar_gloves';
     [bHandL, bHandR].forEach((bHd, i) => {
       const gl = new THREE.Group();
-      const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.060, 0.13, 12), isKev ? matKevlar : matDark);
+      const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.060, 0.13, 12), isMil ? matCoyote : matDark);
       cuff.position.set(0, 0.02, 0);
-      const knuckle = new THREE.Mesh(new THREE.SphereGeometry(0.070, 12, 10), isKev ? matKevTrim : matSteel);
+      const knuckle = new THREE.Mesh(new THREE.SphereGeometry(0.070, 12, 10), isMil ? matOlive : matSteel);
       knuckle.scale.set(1.12, 0.78, 0.95); knuckle.position.set(0, 0.085, 0.01);
       gl.add(cuff, knuckle);
       attachLimb(bHd, gl, [i === 0 ? 0.32 : -0.32, 0.92, 0]);
@@ -3091,22 +3222,30 @@ export function buildArmorAttachments(armorSlots, texLib) {
 }
 
 // ==================== FIRST-PERSON ARMS + CUSTOM RUST TOOLS (AND CLEAN GUN HANDS!) ====================
-export function buildFirstPersonHands(armorSlots) {
+export function buildFirstPersonHands(armorSlots, texLib = null) {
   const g = new THREE.Group();
   const s = armorSlots || {};
   const skinMat = new THREE.MeshStandardMaterial({ color: 0xdca882, roughness: 0.72 });
-  let sleeveCol = 0xdca882, hasSleeve = false;
-  if (s.suit?.id === 'hazmat') { sleeveCol = 0xeab308; hasSleeve = true; }
-  else if (s.chest?.id === 'kevlar_vest') { sleeveCol = 0x1e293b; hasSleeve = true; }
-  else if (s.chest?.id === 'metal_chest') { sleeveCol = 0x64748b; hasSleeve = true; }
-  else if (s.chest?.id === 'roadsign_jacket') { sleeveCol = 0x334155; hasSleeve = true; }
-  else if (s.chest?.id === 'wood_chest') { sleeveCol = 0x8b5a2b; hasSleeve = true; }
-  else if (s.chest?.id === 'burlap_shirt') { sleeveCol = 0xc9b38c; hasSleeve = true; }
-  const sleeveMat = hasSleeve
-    ? new THREE.MeshStandardMaterial({ color: sleeveCol, roughness: 0.72, metalness: (s.chest?.id === 'metal_chest' || s.chest?.id === 'kevlar_vest') ? 0.55 : 0.08 })
-    : skinMat;
+  let sleeveMat = skinMat;
+  if (s.suit?.id === 'hazmat') {
+    sleeveMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.55, metalness: 0.08 });
+  } else if (s.shirt?.id === 'mil_shirt') {
+    sleeveMat = new THREE.MeshStandardMaterial({ map: texLib ? texLib.getTex('desert_camo') : null, color: texLib ? 0xffffff : 0xcbb789, roughness: 0.80 });
+  } else if (s.chest?.id === 'kevlar_vest') {
+    sleeveMat = new THREE.MeshStandardMaterial({ map: texLib ? texLib.getTex('desert_camo') : null, color: 0xb59c6c, roughness: 0.72 });
+  } else if (s.chest?.id === 'metal_chest') {
+    sleeveMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.50, metalness: 0.55 });
+  } else if (s.chest?.id === 'roadsign_jacket') {
+    sleeveMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.72, metalness: 0.14 });
+  } else if (s.chest?.id === 'leather_poncho') {
+    sleeveMat = new THREE.MeshStandardMaterial({ color: 0x6b3a1c, roughness: 0.76 });
+  } else if (s.chest?.id === 'wood_chest') {
+    sleeveMat = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.82 });
+  } else if (s.shirt?.id === 'burlap_shirt' || s.chest?.id === 'burlap_shirt') {
+    sleeveMat = new THREE.MeshStandardMaterial({ color: 0xc9b38c, roughness: 0.88 });
+  }
   const handMat = (s.hands?.id === 'tact_gloves' || s.hands?.id === 'kevlar_gloves' || s.suit?.id === 'hazmat')
-    ? new THREE.MeshStandardMaterial({ color: s.hands?.id === 'kevlar_gloves' ? 0x0f172a : (s.suit?.id === 'hazmat' ? 0x1e293b : 0x26313f), roughness: 0.55 })
+    ? new THREE.MeshStandardMaterial({ color: s.hands?.id === 'kevlar_gloves' ? 0x9b875d : (s.suit?.id === 'hazmat' ? 0x1e293b : 0x26313f), roughness: 0.58 })
     : skinMat;
 
   const rSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.056, 0.36, 10), sleeveMat);
@@ -3127,19 +3266,26 @@ export function buildFirstPersonItemMesh(id, armorSlots, texLib) {
   const g = new THREE.Group();
   const s = armorSlots || {};
   const skinMat = new THREE.MeshStandardMaterial({ color: 0xdca882, roughness: 0.72 });
-  let sleeveCol = 0xdca882; // Bare Rust survivor arms when no chest armor is worn!
-  let hasSleeve = false;
-  if (s.suit?.id === 'hazmat') { sleeveCol = 0xeab308; hasSleeve = true; }
-  else if (s.chest?.id === 'kevlar_vest') { sleeveCol = 0x1e293b; hasSleeve = true; }
-  else if (s.chest?.id === 'metal_chest') { sleeveCol = 0x64748b; hasSleeve = true; }
-  else if (s.chest?.id === 'roadsign_jacket') { sleeveCol = 0x334155; hasSleeve = true; }
-  else if (s.chest?.id === 'wood_chest') { sleeveCol = 0x8b5a2b; hasSleeve = true; }
-  else if (s.chest?.id === 'burlap_shirt') { sleeveCol = 0xc9b38c; hasSleeve = true; }
-  const sleeveMat = hasSleeve
-    ? new THREE.MeshStandardMaterial({ color: sleeveCol, roughness: 0.75, metalness: (s.chest?.id === 'metal_chest' || s.chest?.id === 'kevlar_vest') ? 0.55 : 0.08 })
-    : skinMat;
+  let sleeveMat = skinMat;
+  if (s.suit?.id === 'hazmat') {
+    sleeveMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.55, metalness: 0.08 });
+  } else if (s.shirt?.id === 'mil_shirt') {
+    sleeveMat = new THREE.MeshStandardMaterial({ map: texLib ? texLib.getTex('desert_camo') : null, color: texLib ? 0xffffff : 0xcbb789, roughness: 0.80 });
+  } else if (s.chest?.id === 'kevlar_vest') {
+    sleeveMat = new THREE.MeshStandardMaterial({ map: texLib ? texLib.getTex('desert_camo') : null, color: 0xb59c6c, roughness: 0.72 });
+  } else if (s.chest?.id === 'metal_chest') {
+    sleeveMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.50, metalness: 0.55 });
+  } else if (s.chest?.id === 'roadsign_jacket') {
+    sleeveMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.72, metalness: 0.14 });
+  } else if (s.chest?.id === 'leather_poncho') {
+    sleeveMat = new THREE.MeshStandardMaterial({ color: 0x6b3a1c, roughness: 0.76 });
+  } else if (s.chest?.id === 'wood_chest') {
+    sleeveMat = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.82 });
+  } else if (s.shirt?.id === 'burlap_shirt' || s.chest?.id === 'burlap_shirt') {
+    sleeveMat = new THREE.MeshStandardMaterial({ color: 0xc9b38c, roughness: 0.88 });
+  }
   const handMat = (s.hands?.id === 'tact_gloves' || s.hands?.id === 'kevlar_gloves' || s.suit?.id === 'hazmat')
-    ? new THREE.MeshStandardMaterial({ color: s.hands?.id === 'kevlar_gloves' ? 0x0f172a : (s.suit?.id === 'hazmat' ? 0x1e293b : 0x26313f), roughness: 0.55 })
+    ? new THREE.MeshStandardMaterial({ color: s.hands?.id === 'kevlar_gloves' ? 0x9b875d : (s.suit?.id === 'hazmat' ? 0x1e293b : 0x26313f), roughness: 0.58 })
     : skinMat;
 
   const rArm = new THREE.Group();
@@ -3351,4 +3497,169 @@ export function createCharPreview3D(texLib) {
   }
 
   return { domElement: renderer.domElement, rebuild, render };
+}
+
+// ==================== DETAILED 3D WILDLIFE MODELS (WILD BOAR & GRIZZLY BEAR — ANIMATED LEGS & TUSKS/CLAWS!) ====================
+export function createBoarModel(texLib) {
+  const root = new THREE.Group();
+  const furTex  = texLib ? texLib.getTex('boar_fur') : null;
+  const furNorm = texLib ? texLib.getNorm('boar_fur') : null;
+  const bodyM  = new THREE.MeshStandardMaterial({ map: furTex, normalMap: furNorm, normalScale: new THREE.Vector2(1.4, 1.4), color: 0x5c4230, roughness: 0.90 });
+  const maneM  = new THREE.MeshStandardMaterial({ color: 0x23170f, roughness: 0.94 });
+  const snoutM = new THREE.MeshStandardMaterial({ color: 0x8d5b4c, roughness: 0.65 });
+  const hoofM  = new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.45 });
+  const tuskM  = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.30, metalness: 0.08 });
+  const eyeM   = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.15, metalness: 0.4 });
+
+  // Muscular barrel torso (faces +Z)
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.36, 0.68, 10, 16), bodyM);
+  body.rotation.x = Math.PI / 2;
+  body.scale.set(0.95, 1.0, 1.12);
+  body.position.set(0, 0.58, 0);
+  body.castShadow = true; body.receiveShadow = true;
+  root.add(body);
+
+  // Heavy front shoulder hump & bristled spine ridge
+  const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.37, 14, 12), bodyM);
+  shoulder.scale.set(0.94, 1.06, 0.95);
+  shoulder.position.set(0, 0.63, 0.28);
+  shoulder.castShadow = true;
+  root.add(shoulder);
+
+  for (let i = 0; i < 6; i++) {
+    const bristle = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.15, 5), maneM);
+    bristle.position.set(0, 0.95 - i * 0.018, 0.36 - i * 0.13);
+    bristle.rotation.x = -0.35;
+    root.add(bristle);
+  }
+
+  // Head + Tapered Snout + Curved Ivory Tusks + Ears
+  const head = new THREE.Group();
+  head.position.set(0, 0.60, 0.64);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 12), bodyM);
+  skull.scale.set(0.88, 0.92, 1.25); skull.castShadow = true;
+  const snout = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.155, 0.28, 12), bodyM);
+  snout.rotation.x = Math.PI / 2 + 0.18; snout.position.set(0, -0.05, 0.25);
+  const noseDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.092, 0.04, 12), snoutM);
+  noseDisc.rotation.x = Math.PI / 2 + 0.18; noseDisc.position.set(0, -0.08, 0.39);
+  head.add(skull, snout, noseDisc);
+
+  [-1, 1].forEach((side) => {
+    const tusk = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.18, 8), tuskM);
+    tusk.position.set(side * 0.105, -0.07, 0.29);
+    tusk.rotation.set(0.45, 0, -side * 0.55);
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.16, 6), maneM);
+    ear.position.set(side * 0.15, 0.19, -0.04);
+    ear.rotation.set(-0.2, 0, -side * 0.42);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 6), eyeM);
+    eye.position.set(side * 0.145, 0.06, 0.12);
+    head.add(tusk, ear, eye);
+  });
+  root.add(head);
+
+  // 4 Articulated Legs with Hooves
+  const legs = [];
+  const legPos = [[-0.21, 0.42, 0.34], [0.21, 0.42, 0.34], [-0.21, 0.42, -0.34], [0.21, 0.42, -0.34]];
+  legPos.forEach(([lx, ly, lz]) => {
+    const piv = new THREE.Group();
+    piv.position.set(lx, ly, lz);
+    const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.056, 0.36, 10), bodyM);
+    upper.position.y = -0.17; upper.castShadow = true;
+    const hoof = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.060, 0.09, 8), hoofM);
+    hoof.position.y = -0.37;
+    piv.add(upper, hoof);
+    root.add(piv);
+    legs.push(piv);
+  });
+
+  // Tail
+  const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.015, 0.24, 6), maneM);
+  tail.position.set(0, 0.62, -0.66); tail.rotation.x = -0.65;
+  root.add(tail);
+
+  root.userData.legs = legs;
+  root.userData.head = head;
+  root.userData.tail = tail;
+  return root;
+}
+
+export function createBearModel(texLib) {
+  const root = new THREE.Group();
+  const furTex  = texLib ? texLib.getTex('bear_fur') : null;
+  const furNorm = texLib ? texLib.getNorm('bear_fur') : null;
+  const bodyM  = new THREE.MeshStandardMaterial({ map: furTex, normalMap: furNorm, normalScale: new THREE.Vector2(1.5, 1.5), color: 0x4b2e1b, roughness: 0.92 });
+  const darkM  = new THREE.MeshStandardMaterial({ color: 0x1e120a, roughness: 0.85 });
+  const muzzleM = new THREE.MeshStandardMaterial({ color: 0x6e472c, roughness: 0.78 });
+  const clawM  = new THREE.MeshStandardMaterial({ color: 0xe7dcc6, roughness: 0.35 });
+  const eyeM   = new THREE.MeshStandardMaterial({ color: 0x09090b, roughness: 0.12, metalness: 0.5 });
+
+  // Massive Grizzly Torso (faces +Z)
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.56, 1.12, 12, 18), bodyM);
+  torso.rotation.x = Math.PI / 2;
+  torso.scale.set(1.02, 1.0, 1.08);
+  torso.position.set(0, 0.96, 0);
+  torso.castShadow = true; torso.receiveShadow = true;
+  root.add(torso);
+
+  // Iconic Grizzly Shoulder Hump & Broad Hindquarters
+  const hump = new THREE.Mesh(new THREE.SphereGeometry(0.58, 16, 14), bodyM);
+  hump.scale.set(0.98, 1.05, 0.95);
+  hump.position.set(0, 1.12, 0.44);
+  hump.castShadow = true;
+  const rump = new THREE.Mesh(new THREE.SphereGeometry(0.54, 14, 12), bodyM);
+  rump.position.set(0, 0.96, -0.58);
+  rump.castShadow = true;
+  root.add(hump, rump);
+
+  // Heavy Bear Head + Snout + Rounded Ears + Teeth
+  const head = new THREE.Group();
+  head.position.set(0, 1.10, 1.04);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.35, 16, 14), bodyM);
+  skull.scale.set(1.02, 0.94, 1.10); skull.castShadow = true;
+  const muzzle = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.22, 0.34), muzzleM);
+  muzzle.position.set(0, -0.07, 0.30);
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), darkM);
+  nose.scale.set(1.15, 0.85, 0.8); nose.position.set(0, -0.02, 0.47);
+  head.add(skull, muzzle, nose);
+
+  [-1, 1].forEach((side) => {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 8), bodyM);
+    ear.scale.set(0.9, 1.0, 0.55);
+    ear.position.set(side * 0.24, 0.27, -0.02);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 6), eyeM);
+    eye.position.set(side * 0.16, 0.08, 0.24);
+    head.add(ear, eye);
+  });
+  root.add(head);
+
+  // 4 Thick Articulated Legs + Paws & Claws
+  const legs = [];
+  const legPos = [[-0.36, 0.72, 0.56], [0.36, 0.72, 0.56], [-0.36, 0.72, -0.56], [0.36, 0.72, -0.56]];
+  legPos.forEach(([lx, ly, lz]) => {
+    const piv = new THREE.Group();
+    piv.position.set(lx, ly, lz);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.135, 0.66, 12), bodyM);
+    leg.position.y = -0.32; leg.castShadow = true;
+    const paw = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.12, 0.32), darkM);
+    paw.position.set(0, -0.66, 0.06);
+    for (let c = -1; c <= 1; c++) {
+      const claw = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.09, 5), clawM);
+      claw.rotation.x = Math.PI / 2 + 0.25;
+      claw.position.set(c * 0.065, -0.68, 0.23);
+      piv.add(claw);
+    }
+    piv.add(leg, paw);
+    root.add(piv);
+    legs.push(piv);
+  });
+
+  // Short Stubby Tail
+  const tail = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), bodyM);
+  tail.position.set(0, 0.94, -1.08);
+  root.add(tail);
+
+  root.userData.legs = legs;
+  root.userData.head = head;
+  root.userData.tail = tail;
+  return root;
 }

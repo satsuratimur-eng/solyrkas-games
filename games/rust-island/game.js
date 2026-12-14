@@ -6,14 +6,15 @@ import {
   SURVIVOR_SKINS, ARMOR_SLOT_DEFS, ITEMS, CRAFT_TABS, CRAFT_LIST, DOOR_DEFS, WINDOW_DEFS,
   BUILD_PIECES, BUILD_TIERS, MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE, OUTPOST_SHOPS, OUTPOST_SELL_OFFERS,
   rollCrateLoot, rollOilRigCrateLoot, rollAirdropLoot, rollScientistLoot, getRecycleYield, getItemSvg, getArmorSlotPlaceholderSvg
-} from './items.js?v=14';
+} from './items.js?v=15';
 import {
   ISLAND_SIZE, RING_ROAD_R, WATER_Y, getTerrainHeight, getBiomeAt,
   createTextureLibrary, createSkyEnvironment, createSkyDome, buildIslandWorld,
   createSunHaloSprite, createMoonSprite, createNightStars, createAmbientParticles, createCargoPlaneMesh, createAirdropSupplyMesh,
   createDetailedC4Mesh, createDynamiteBundleMesh, createFlyingRocketMesh,
+  createBoarModel, createBearModel,
   mountArmorOnCharacter, styleHazmatRig, styleScientistModel, buildFirstPersonHands, buildFirstPersonItemMesh, createCharPreview3D
-} from './graphics.js?v=14';
+} from './graphics.js?v=15';
 
 (function () {
   // ==================== CONSTANTS & SINGLE GLOBAL SERVER (MAX 15 REAL PLAYERS, ZERO BOTS!) ====================
@@ -223,6 +224,20 @@ import {
       this.noise(0.28, 'bandpass', 1400, 520, 2.2, 0.20, 0.04);
       this.tone(240, 150, 0.14, 'square', 0.08, 0.14);
     }
+    boarGrunt() {
+      this.tone(145, 78, 0.19, 'sawtooth', 0.20);
+      this.noise(0.16, 'bandpass', 540, 240, 2.8, 0.22, 0.02);
+      this.tone(110, 62, 0.12, 'triangle', 0.16, 0.12);
+    }
+    bearRoar() {
+      this.tone(92, 46, 0.44, 'sawtooth', 0.28);
+      this.tone(132, 64, 0.36, 'sawtooth', 0.18, 0.04);
+      this.noise(0.42, 'bandpass', 420, 150, 2.0, 0.32, 0.02);
+    }
+    harvestFlesh() {
+      this.noise(0.12, 'bandpass', 1180, 380, 1.9, 0.32);
+      this.tone(165, 72, 0.09, 'triangle', 0.22, 0.01);
+    }
     step() { this.stepT = !this.stepT; this.play(this.stepT ? 'step1' : 'step2', 0.28, 0.92 + Math.random() * 0.16); }
   }
   const sfx = new RustAudio();
@@ -427,7 +442,7 @@ import {
     // REAL RUST SLOT INVENTORY: 24 Main + 6 Hotbar + 6 Armor Slots!
     inv: new Array(24).fill(null),
     hotbar: new Array(6).fill(null),
-    armorSlots: { head: null, chest: null, legs: null, feet: null, hands: null, suit: null },
+    armorSlots: { head: null, shirt: null, chest: null, legs: null, feet: null, hands: null, suit: null },
     curSlot: 0,
     buildIdx: 0,
     buildRot: 0,
@@ -450,7 +465,7 @@ import {
       null,
       null
     ];
-    state.armorSlots = { head: null, chest: null, legs: null, feet: null, hands: null, suit: null };
+    state.armorSlots = { head: null, shirt: null, chest: null, legs: null, feet: null, hands: null, suit: null };
     state.curSlot = 0;
   }
   resetStarterInventory();
@@ -529,7 +544,7 @@ import {
       const p = ITEMS[state.armorSlots.suit.id].prot;
       bullet += p.bullet; melee += p.melee; rad += p.rad;
     }
-    for (const k of ['head', 'chest', 'legs', 'feet', 'hands']) {
+    for (const k of ['head', 'shirt', 'chest', 'legs', 'feet', 'hands']) {
       const s = state.armorSlots[k];
       if (s && ITEMS[s.id]?.prot) {
         const p = ITEMS[s.id].prot;
@@ -660,7 +675,7 @@ import {
       pivot.position.set(0.20, -0.20, -0.52);
 
       // Pair every unique 3D gun cleanly with our survivor's hands & armor sleeves!
-      const hands = buildFirstPersonHands(state.armorSlots);
+      const hands = buildFirstPersonHands(state.armorSlots, texLib);
       wrap.add(hands, pivot);
       vmRoot.add(wrap);
       vmObj = wrap;
@@ -1936,6 +1951,16 @@ import {
       state.hp = Math.min(100, state.hp + 10);
       sfx.eat();
       addToast('Тушёнка: +45 сытости, +10 HP', 'green', it.id);
+    } else if (it.usable === 'raw_meat') {
+      state.hunger = Math.min(100, state.hunger + 12);
+      state.hp = Math.max(5, state.hp - 6);
+      sfx.eat();
+      addToast('🥩 Сырое мясо: +12 сытости, -6 HP (лучше пожарьте на Костре!)', 'red', it.id);
+    } else if (it.usable === 'cooked_meat') {
+      state.hunger = Math.min(100, state.hunger + 55);
+      state.hp = Math.min(100, state.hp + 25);
+      sfx.eat();
+      addToast('🍖 Жареное мясо: +55 сытости, +25 HP!', 'green', it.id);
     } else if (it.usable === 'water') {
       state.water = Math.min(100, state.water + 55);
       state.rad = Math.max(0, state.rad - 15);
@@ -2804,6 +2829,244 @@ import {
     }
   }
 
+  // ==================== WILDLIFE AI: BOARS & BEARS + HARVESTABLE CARCASSES (ROCK / HATCHET -> LEATHER & RAW MEAT!) ====================
+  const animals = [];
+  const animalGroup = new THREE.Group();
+  scene.add(animalGroup);
+
+  function spawnWildlife() {
+    let seed = 918273;
+    const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+    const want = [
+      ...Array(16).fill('boar'),
+      ...Array(10).fill('bear')
+    ];
+    for (let i = 0; i < want.length; i++) {
+      const kind = want[i];
+      let sx = 0, sz = 0, sy = 4, found = false;
+      for (let t = 0; t < 80; t++) {
+        // Place several boars near the mainland plains/forests & bears deeper in forests/mountains
+        const rMin = kind === 'boar' ? 145 : 220;
+        const rMax = kind === 'boar' ? 980 : 1080;
+        const ang = rand() * Math.PI * 2;
+        const dist = rMin + rand() * (rMax - rMin);
+        const cx = Math.cos(ang) * dist, cz = Math.sin(ang) * dist;
+        const cy = getTerrainHeight(cx, cz);
+        if (cy < 2.2 || cy > 23.0) continue;
+        if (Math.hypot(cx - OUTPOST_ZONE.x, cz - OUTPOST_ZONE.z) < OUTPOST_ZONE.r + 38) continue;
+        let nearMon = false;
+        for (const m of MONUMENTS) {
+          if (Math.hypot(cx - m.x, cz - m.z) < (m.r || 60) + 22) { nearMon = true; break; }
+        }
+        if (nearMon) continue;
+        sx = cx; sz = cz; sy = cy; found = true; break;
+      }
+      if (!found) continue;
+      const isBear = kind === 'bear';
+      const mesh = isBear ? createBearModel(texLib) : createBoarModel(texLib);
+      const label = makePlayerNameSprite(isBear ? '🐻 МЕДВЕДЬ' : '🐗 КАБАН', false);
+      label.scale.set(isBear ? 2.4 : 1.9, isBear ? 0.46 : 0.38, 1);
+      label.position.y = isBear ? 2.15 : 1.48;
+      mesh.add(label);
+      mesh.position.set(sx, sy, sz);
+      animalGroup.add(mesh);
+
+      animals.push({
+        id: kind + '_' + i,
+        kind,
+        name: isBear ? 'Медведь' : 'Кабан',
+        homeX: sx, homeZ: sz,
+        x: sx, y: sy, z: sz,
+        yaw: rand() * Math.PI * 2,
+        wanderAng: rand() * Math.PI * 2,
+        wanderT: 2 + rand() * 5,
+        hp: isBear ? 320 : 110,
+        maxHp: isBear ? 320 : 110,
+        carcassHp: isBear ? 160 : 100,
+        carcassMaxHp: isBear ? 160 : 100,
+        state: 'alive', // 'alive' | 'corpse' | 'respawning'
+        aggroT: 0,
+        atkCd: 0,
+        soundCd: 4 + rand() * 8,
+        walkPhase: rand() * 6.28,
+        corpseT: 0,
+        respawnT: 0,
+        radius: isBear ? 1.15 : 0.72,
+        height: isBear ? 1.65 : 1.05,
+        mesh, label
+      });
+    }
+  }
+  spawnWildlife();
+
+  function damageAnimal(a, dmg, isHead = false) {
+    if (!a || a.state !== 'alive') return;
+    a.hp -= dmg;
+    a.aggroT = 18;
+    sfx.play(isHead ? 'headshot' : 'hit', 0.85);
+    if (a.kind === 'bear') sfx.bearRoar();
+    else sfx.boarGrunt();
+    showHitmarker(isHead);
+    if (a.hp <= 0) {
+      a.hp = 0;
+      a.state = 'corpse';
+      a.carcassHp = a.carcassMaxHp;
+      a.corpseT = 150;
+      if (a.mesh) {
+        a.mesh.rotation.z = Math.PI / 2;
+        a.mesh.position.y = a.y + (a.kind === 'bear' ? 0.44 : 0.28);
+        if (a.label) a.label.visible = false;
+      }
+      addToast(`${a.kind === 'bear' ? '🐻 Медведь' : '🐗 Кабан'} убит! Разделайте тушу Камнем или Топором (ЛКМ) → Кожа и Сырое мясо!`, 'green', 'raw_meat');
+    }
+  }
+
+  function harvestAnimalCarcass(a, item) {
+    if (!a || a.state !== 'corpse') return;
+    const isHatchet = item.id === 'hatchet';
+    const isRock = item.id === 'rock';
+    const isPick = item.id === 'pickaxe';
+    if (!isHatchet && !isRock && !isPick) {
+      addToast('🪨 Для разделки туши возьмите Камень-орудие или Топор!', 'red', 'hatchet');
+      return;
+    }
+    const isBear = a.kind === 'bear';
+    const swingDmg = isHatchet ? 38 : (isPick ? 26 : 22);
+    const leatherGain = isHatchet ? (isBear ? 9 : 5) : (isPick ? (isBear ? 5 : 3) : (isBear ? 5 : 3));
+    const meatGain    = isHatchet ? (isBear ? 3 : 2) : (isPick ? (isBear ? 2 : 1) : (isBear ? 2 : 1));
+    a.carcassHp -= swingDmg;
+    addItem('leather', leatherGain);
+    addItem('raw_meat', meatGain);
+    sfx.harvestFlesh();
+    spawnHitSpark(a.x, a.y + 0.35, a.z, 0xdc2626, 0.28);
+    addToast(`🥩 Разделка (${a.name}): +${leatherGain} Кожа, +${meatGain} Сырое мясо`, 'green', 'raw_meat');
+    if (a.carcassHp <= 0) {
+      a.state = 'respawning';
+      a.respawnT = 115;
+      if (a.mesh) a.mesh.visible = false;
+      addToast(`✅ Туша (${a.name}) полностью разделана! Пожарьте мясо на Костре!`, 'green', 'leather');
+    }
+  }
+
+  function getAimedAnimalCarcass(maxD = 4.6) {
+    const o = camera.position.clone();
+    const d = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+    let best = null, bestD = maxD;
+    for (const a of animals) {
+      if (a.state !== 'corpse') continue;
+      const vx = a.x - o.x, vy = (a.y + 0.35) - o.y, vz = a.z - o.z;
+      const proj = vx * d.x + vy * d.y + vz * d.z;
+      if (proj < 0.2 || proj > bestD) continue;
+      const perp = Math.hypot(vx - d.x * proj, vy - d.y * proj, vz - d.z * proj);
+      if (perp < a.radius + 0.65) { bestD = proj; best = a; }
+    }
+    return best;
+  }
+
+  function updateAnimals(dt) {
+    for (const a of animals) {
+      if (a.state === 'respawning') {
+        a.respawnT -= dt;
+        if (a.respawnT <= 0) {
+          a.state = 'alive';
+          a.hp = a.maxHp;
+          a.carcassHp = a.carcassMaxHp;
+          a.x = a.homeX; a.z = a.homeZ; a.y = getTerrainHeight(a.x, a.z);
+          a.aggroT = 0;
+          if (a.mesh) {
+            a.mesh.visible = true;
+            a.mesh.rotation.set(0, a.yaw, 0);
+            a.mesh.position.set(a.x, a.y, a.z);
+            if (a.label) a.label.visible = true;
+          }
+        }
+        continue;
+      }
+      if (a.state === 'corpse') {
+        a.corpseT -= dt;
+        if (a.corpseT <= 0) {
+          a.state = 'respawning';
+          a.respawnT = 95;
+          if (a.mesh) a.mesh.visible = false;
+        }
+        continue;
+      }
+      // Alive AI: Wander or Chase/Attack Player!
+      if (a.atkCd > 0) a.atkCd -= dt;
+      if (a.aggroT > 0) a.aggroT -= dt;
+      if (a.soundCd > 0) a.soundCd -= dt;
+
+      const isBear = a.kind === 'bear';
+      const aggroR = isBear ? 24 : 13;
+      const pdx = state.pos.x - a.x, pdz = state.pos.z - a.z;
+      const pDist = Math.hypot(pdx, pdz);
+      const canChase = state.phase === 'playing' && !state.dead && !state.godMode && !state.activeBoat
+        && !isInSafeZone(state.pos.x, state.pos.z)
+        && (pDist < aggroR || (a.aggroT > 0 && pDist < 55));
+
+      let moveSpd = 0;
+      if (canChase) {
+        a.yaw = Math.atan2(pdx, pdz);
+        const atkDist = isBear ? 2.55 : 1.95;
+        if (pDist > atkDist) {
+          moveSpd = isBear ? 7.2 : 5.9;
+          const nx = a.x + (pdx / pDist) * moveSpd * dt;
+          const nz = a.z + (pdz / pDist) * moveSpd * dt;
+          if (getTerrainHeight(nx, nz) > 0.7 && !isInSafeZone(nx, nz)) {
+            a.x = nx; a.z = nz;
+          }
+        } else if (a.atkCd <= 0) {
+          a.atkCd = isBear ? 1.25 : 1.05;
+          if (isBear) sfx.bearRoar();
+          else sfx.boarGrunt();
+          takeLocalDamage(isBear ? 30 : 15, isBear ? 'Медведь' : 'Кабан', 'melee');
+          state.shakeT = Math.max(state.shakeT, isBear ? 0.35 : 0.18);
+        }
+        if (a.soundCd <= 0 && pDist < 22) {
+          a.soundCd = 4.5 + Math.random() * 4;
+          if (isBear) sfx.bearRoar(); else sfx.boarGrunt();
+        }
+      } else {
+        a.wanderT -= dt;
+        if (a.wanderT <= 0) {
+          a.wanderT = 3 + Math.random() * 5;
+          const hd = Math.hypot(a.homeX - a.x, a.homeZ - a.z);
+          a.wanderAng = hd > 42 ? Math.atan2(a.homeX - a.x, a.homeZ - a.z) + (Math.random() - 0.5) * 0.6 : Math.random() * Math.PI * 2;
+        }
+        moveSpd = isBear ? 2.3 : 2.1;
+        const nx = a.x + Math.sin(a.wanderAng) * moveSpd * dt;
+        const nz = a.z + Math.cos(a.wanderAng) * moveSpd * dt;
+        if (getTerrainHeight(nx, nz) > 1.2 && !isInSafeZone(nx, nz)) {
+          a.x = nx; a.z = nz;
+          a.yaw = a.wanderAng;
+        } else {
+          a.wanderAng += Math.PI * 0.75;
+        }
+      }
+
+      a.y = getTerrainHeight(a.x, a.z);
+      if (a.mesh) {
+        a.mesh.position.set(a.x, a.y, a.z);
+        a.mesh.rotation.y = a.yaw;
+        a.mesh.rotation.z = 0;
+        // Animate 4 legs & head sway smoothly!
+        a.walkPhase += dt * (moveSpd > 4.5 ? 12.5 : (moveSpd > 0.5 ? 5.8 : 1.5));
+        const amp = moveSpd > 4.5 ? 0.62 : (moveSpd > 0.5 ? 0.30 : 0.03);
+        const legs = a.mesh.userData.legs;
+        if (legs && legs.length === 4) {
+          const s = Math.sin(a.walkPhase) * amp;
+          legs[0].rotation.x = s;
+          legs[1].rotation.x = -s;
+          legs[2].rotation.x = -s;
+          legs[3].rotation.x = s;
+        }
+        if (a.mesh.userData.head) {
+          a.mesh.userData.head.rotation.x = Math.sin(a.walkPhase * 0.5) * 0.08 + (a.atkCd > 0.8 ? -0.22 : 0);
+        }
+      }
+    }
+  }
+
   // ==================== REMOTE 3D PLAYERS (WITH VISIBLE 3D ARMOR — ZERO BOTS!) ====================
   function makePlayerNameSprite(text, isMate) {
     const c = document.createElement('canvas'); c.width = 256; c.height = 54;
@@ -3263,10 +3526,10 @@ import {
           <div style="font-size:11px;color:#cbd5e1;line-height:1.6;">
             ▲ Жёлтая стрелка — Вы<br/>
             🟢 Зелёная стрелка с меткой — Тиммейты (турели по ним не стреляют!)<br/>
-            🪂 Оранжевый круг / ✈️ — Самолёт и Аирдроп (Кевлар и воен. ганы)<br/>
+            🪂 Оранжевый круг / ✈️ — Самолёт и Аирдроп (Военная броня и ганы)<br/>
             ● Голубая/Фиолет. — Спальник / База<br/>
             ☢️ Салатовые круги — Радиация (Сфера, Спутники, Электростанция)<br/>
-            🛢️ Красный круг в океане — Нефтянка (🟥 + 5 мин ящик с воен. ганами и Кевларом)<br/>
+            🛢️ Красный круг в океане — Нефтянка (🟥 + 5 мин ящик с воен. ганами и бронёй)<br/>
             🔵 Голубые точки у берега — Моторные лодки (на Топливе ТНК)<br/>
             🟩/🟦/🟥 — Комнаты с картами доступа (Спутники → Аэродром / Электростанция → Нефтянка)
           </div>
@@ -3537,11 +3800,16 @@ import {
     if (destroyedCnt > 0) addToast(`💥 ${sourceName}: разрушено конструкций — ${destroyedCnt}!`, 'green');
     else if (damagedCnt > 0) addToast(`💥 ${sourceName}: повреждено конструкций — ${damagedCnt} (-${raidDmg} HP)!`, '');
 
-    // 2. Splash Damage to Hostile Scientists!
+    // 2. Splash Damage to Hostile Scientists & Wildlife!
     for (const sc of scientists) {
       if (!sc.alive) continue;
       const d = Math.hypot(sc.x - x, sc.y + 1.0 - y, sc.z - z);
       if (d < splashR + 2.5) damageScientist(sc, Math.round(180 * (1 - d / (splashR + 3.0))), false);
+    }
+    for (const a of animals) {
+      if (a.state !== 'alive') continue;
+      const d = Math.hypot(a.x - x, a.y + 0.8 - y, a.z - z);
+      if (d < splashR + 2.5) damageAnimal(a, Math.round(240 * (1 - d / (splashR + 3.0))), false);
     }
 
     // 3. Splash Damage to Remote Enemy Players (respecting Safe Zone & Teammates!)
@@ -4009,6 +4277,37 @@ import {
         }
       }
 
+      // Check Wild Animals (Boars & Bears) — Combat when alive, Rock/Hatchet Harvesting when Corpse!
+      if (!hitP && !hitSomething) {
+        let hitAn = null, anDist = hitDist, anHead = false;
+        for (const a of animals) {
+          if (a.state === 'respawning') continue;
+          if (a.state === 'corpse' && (!item.melee || pi > 0)) continue;
+          const maxR = a.state === 'corpse' ? (state.thirdPerson ? 6.8 : 4.5) : anDist;
+          const cy = a.y + (a.state === 'corpse' ? 0.35 : a.height * 0.55);
+          const vx = a.x - o.x, vy = cy - o.y, vz = a.z - o.z;
+          const proj = vx * d.x + vy * d.y + vz * d.z;
+          if (proj < 0.2 || proj > Math.min(anDist, maxR)) continue;
+          const perp = Math.hypot(vx - d.x * proj, vy - d.y * proj, vz - d.z * proj);
+          if (perp < a.radius + (a.state === 'corpse' ? 0.65 : 0.28)) {
+            anDist = proj; hitAn = a;
+            const py = o.y + d.y * proj;
+            anHead = a.state === 'alive' && py > a.y + a.height * 0.68;
+          }
+        }
+        if (hitAn) {
+          hitSomething = true; hitDist = anDist;
+          if (hitAn.state === 'alive') {
+            const dmg = Math.round((item.dmg || 20) * dmgMult * (anHead ? 1.65 : 1.0));
+            damageAnimal(hitAn, dmg, anHead);
+            const hx = o.x + d.x * anDist, hy = o.y + d.y * anDist, hz = o.z + d.z * anDist;
+            spawnHitSpark(hx, hy, hz, isExpAmmo ? 0xf97316 : 0xdc2626, isExpAmmo ? 0.5 : 0.20);
+          } else if (hitAn.state === 'corpse' && pi === 0) {
+            harvestAnimalCarcass(hitAn, item);
+          }
+        }
+      }
+
       // Check Resource Nodes (Trees, Ores, Barrels)
       if (!hitP && !hitSomething && pi === 0) {
         let bestNode = null, bestND = Math.min(range, item.melee ? (state.thirdPerson ? 7.2 : 4.4) : 45);
@@ -4298,7 +4597,7 @@ import {
       const ad = it.obj;
       if (!Array.isArray(ad.slots)) ad.slots = rollAirdropLoot();
       sfx.door();
-      openInventoryModal({ type: 'airdrop', obj: ad, title: '🪂 АИРДРОП (Кевлар-сет и Военные ганы!)', slots: ad.slots });
+      openInventoryModal({ type: 'airdrop', obj: ad, title: '🪂 АИРДРОП (Военная броня и ганы!)', slots: ad.slots });
     } else if (it.type === 'vendor') {
       const v = it.obj;
       sfx.loot();
@@ -4363,7 +4662,7 @@ import {
       } else if (p.kind === 'campfire') {
         if (!Array.isArray(p.slots)) p.slots = new Array(6).fill(null);
         sfx.door();
-        openInventoryModal({ type: 'piece', obj: p, title: '🏕️ Костёр', slots: p.slots });
+        openInventoryModal({ type: 'piece', obj: p, title: '🏕️ Костёр (Жарка Сырого мяса + Уголь)', slots: p.slots });
       }
     }
   }
@@ -4787,7 +5086,7 @@ import {
     state.modalOpen = true; state.invOpen = false; state.mapOpen = false;
     if (document.pointerLockElement) document.exitPointerLock();
     const cats = [
-      { id: 'all', n: 'Все' }, { id: 'weapon', n: 'Оружие' }, { id: 'armor', n: 'Броня/Кевлар' },
+      { id: 'all', n: 'Все' }, { id: 'weapon', n: 'Оружие' }, { id: 'armor', n: 'Военная броня' },
       { id: 'elec', n: '⚡ Электрика' }, { id: 'res', n: 'Ресурсы/Карты' }, { id: 'build', n: 'Двери/База' }, { id: 'med', n: 'Мед/Патроны' }
     ];
     const q = query.trim().toLowerCase();
@@ -4898,7 +5197,7 @@ import {
     showModal(`
       <div class="m-head">
         <div>
-          <div class="logo">RUST ISLAND 3D <span style="font-size:12.5px;vertical-align:middle;padding:2px 8px;border-radius:6px;background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;-webkit-text-fill-color:#fde68a;">v13.0 • 🚧 В РАЗРАБОТКЕ</span></div>
+          <div class="logo">RUST ISLAND 3D <span style="font-size:12.5px;vertical-align:middle;padding:2px 8px;border-radius:6px;background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;-webkit-text-fill-color:#fde68a;">v14.0 • 🚧 В РАЗРАБОТКЕ</span></div>
           <div style="font-size:12px;color:#cbd5e1;font-weight:750;">🚀 Ракетница и Динамит • 💣 Новый C4 и Разрушаемость • 🚪 Гаражная дверь • 👥 Тима на карте + защита турелей • 🏗️ Умная стройка</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -5347,7 +5646,7 @@ import {
     cargoPlaneMesh.rotateY(Math.PI); // Plane nose points -Z in local mesh
     sfx.research();
     addToast('✈️ ТРАНСПОРТНЫЙ САМОЛЁТ ЛЕТИТ НАД ОСТРОВОМ! Сброс Аирдропа — смотрите небо и карту [M]!', 'green', 'kevlar_vest');
-    pushChat('АИРДРОП', '✈️ Самолёт C-130 заходит на сброс Аирдропа (Кевлар-сет и военные ганы)! Смотрите карту [M]!', false);
+    pushChat('АИРДРОП', '✈️ Самолёт C-130 заходит на сброс Аирдропа (Военная броня и оружие)! Смотрите карту [M]!', false);
   }
 
   function updateAirdrops(dt, now) {
@@ -5514,6 +5813,9 @@ import {
         if (woodCount < 10) return;
         consumeSlotItem(p.slots, 'wood', 10);
         addItemToList(p.slots, 'charcoal', 8); // Wood ALWAYS turns into Charcoal for Gunpowder!
+        // Both Campfire and Furnace roast Raw Meat -> Cooked Meat!
+        const rawM = countSlotItem(p.slots, 'raw_meat');
+        if (rawM > 0) { const take = Math.min(2, rawM); consumeSlotItem(p.slots, 'raw_meat', take); addItemToList(p.slots, 'cooked_meat', take); }
         if (p.kind === 'furnace') {
           const mOre = countSlotItem(p.slots, 'metal_ore');
           if (mOre > 0) { const take = Math.min(12, mOre); consumeSlotItem(p.slots, 'metal_ore', take); addItemToList(p.slots, 'metal', take); }
@@ -5736,7 +6038,7 @@ import {
         } else if (inter.type === 'recycler') {
           ipEl.textContent = `[E] Открыть ♻️ ПЕРЕРАБОТЧИК (${inter.obj.on ? '🟢 РАБОТАЕТ' : 'положить вещи → Скрап/МВК'})`;
         } else if (inter.type === 'airdrop') {
-          ipEl.textContent = '[E] 🪂 Открыть АИРДРОП (Кевлар-сет и Военные ганы!)';
+          ipEl.textContent = '[E] 🪂 Открыть АИРДРОП (Военная броня и ганы!)';
         } else if (inter.type === 'vendor') {
           ipEl.textContent = inter.obj.kind === 'shop'
             ? `[E] Открыть ${inter.obj.label}`
@@ -5767,10 +6069,17 @@ import {
         } else if (inter.obj.kind === 'furnace') {
           ipEl.textContent = '[E] Открыть печь (положить дрова и сырую руду → Металл/Сера/МВК/Уголь)';
         } else if (inter.obj.kind === 'campfire') {
-          ipEl.textContent = '[E] Открыть костёр (пережигает дерево в Уголь)';
+          ipEl.textContent = '[E] Открыть костёр (жарит Сырое мясо и пережигает дерево в Уголь)';
         }
         ipEl.classList.remove('hidden');
-      } else ipEl.classList.add('hidden');
+      } else {
+        const aimedCarcass = !state.modalOpen ? getAimedAnimalCarcass(4.6) : null;
+        if (aimedCarcass) {
+          const pct = Math.max(1, Math.round((aimedCarcass.carcassHp / aimedCarcass.carcassMaxHp) * 100));
+          ipEl.textContent = `🥩 [ЛКМ камнем или топором] Разделать: Туша (${aimedCarcass.name}) • осталось ${pct}% → Кожа + Сырое мясо`;
+          ipEl.classList.remove('hidden');
+        } else ipEl.classList.add('hidden');
+      }
 
       // Live 3D Wire Drag Preview Line + Electric Device Inspector HUD!
       if (item && item.id === 'wire_tool' && wireDraftFromId && worldPieces[wireDraftFromId] && !state.modalOpen) {
@@ -6023,6 +6332,7 @@ import {
     if (oilRigBeacon) oilRigBeacon.visible = Math.floor(now / 600) % 2 === 0;
     simulateElectricity(dt, now);
     updateAutoTurrets(dt);
+    updateAnimals(dt);
     updateDestructionAndExplosives(dt, now);
     updateAirdrops(dt, now);
 

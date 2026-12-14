@@ -8,9 +8,10 @@ export const SURVIVOR_SKINS = [
 
 export const ARMOR_SLOT_DEFS = [
   { key: 'head',  label: 'Шлем',     hint: 'Голова' },
-  { key: 'chest', label: 'Торс',     hint: 'Броня' },
-  { key: 'legs',  label: 'Ноги',     hint: 'Штаны/Килт' },
-  { key: 'feet',  label: 'Обувь',    hint: 'Ботинки' },
+  { key: 'shirt', label: 'Рубашка',  hint: 'Одежда' },
+  { key: 'chest', label: 'Броня',    hint: 'Торс' },
+  { key: 'legs',  label: 'Штаны',    hint: 'Ноги' },
+  { key: 'feet',  label: 'Обувь',    hint: 'Берцы' },
   { key: 'hands', label: 'Перчатки', hint: 'Руки' },
   { key: 'suit',  label: 'Костюм',   hint: 'Антирад' }
 ];
@@ -27,6 +28,7 @@ export const ITEMS = {
   charcoal:   { id: 'charcoal',   name: 'Уголь',         cat: 'res',  stack: 1000, desc: 'Образуется при сгорании Дерева в Печи или Костре. Нужен с Серой для крафта Пороха!' },
   lowgrade:   { id: 'lowgrade',   name: 'Топливо (ТНК)', cat: 'res',  stack: 500,  desc: 'Топливо низкого качества из красных топливных бочек на дорогах и РТ. Нужно для крафта Печи!' },
   cloth:      { id: 'cloth',      name: 'Ткань',         cat: 'res',  stack: 500,  desc: 'Добывается из конопли. Для бинтов, спальников и одежды.' },
+  leather:    { id: 'leather',    name: 'Кожа',          cat: 'res',  stack: 500,  desc: 'Добывается при разделке туш кабанов и медведей камнем или топором! Для кожаной брони и торговли.' },
   scrap:      { id: 'scrap',      name: 'Скрап',         cat: 'res',  stack: 1000, desc: 'Металлолом из бочек, РТшек и учёных для изучения чертежей и покупок.' },
   hqm:        { id: 'hqm',        name: 'МВК',           cat: 'res',  stack: 500,  desc: 'Переплавленный металл высокого качества (из Печи): для МВК-стен/дверей (2200 HP), верстаков 2-3 ур. и топ-снаряжения.' },
   gears:      { id: 'gears',      name: 'Шестерни',      cat: 'res',  stack: 50,   desc: 'Редкий компонент из ящиков РТ, бочек и учёных. Нужен для верстаков, C4, замков, МВК-дверей и брони.' },
@@ -96,7 +98,7 @@ export const ITEMS = {
   bow:      { id: 'bow',      name: 'Охотничий лук', cat: 'weapon', stack: 1, wbTier: 0, bpCost: 0,   dmg: 44, rate: 0.82, range: 90,  mag: 1,  auto: false, spread: 0.012, cost: { wood: 200, cloth: 45 }, desc: 'Тихий и смертоносный лук (не тратит патроны).' },
   revolver: { id: 'revolver', name: 'Револьвер',     cat: 'weapon', stack: 1, wbTier: 1, bpCost: 75,  dmg: 38, rate: 0.28, range: 95,  mag: 8,  ammoType: 'ammo_pistol',   auto: false, spread: 0.020, glb: 'gun_revolver', vmRotY: Math.PI / 2, vmScale: 0.44, sfx: 'deagle', cost: { metal: 130, cloth: 30, spring: 1, scrap: 25 }, desc: 'Надёжный 8-зарядный револьвер • Калибр: 9мм пистолетные (Верстак Ур.1).' },
   shotgun:  { id: 'shotgun',  name: 'Дробовик',      cat: 'weapon', stack: 1, wbTier: 1, bpCost: 125, dmg: 19, pellets: 7, rate: 0.80, range: 50, mag: 6, ammoType: 'ammo_buckshot', auto: false, spread: 0.056, glb: 'gun_shotgun', vmRotY: Math.PI, vmScale: 0.86, sfx: 'nova', cost: { metal: 220, hqm: 8, gears: 2, spring: 2, scrap: 60 }, desc: 'Помповый дробовик (7 дробин) • Калибр: Дробь 12 кал. (Верстак Ур.1).' },
-  smg:      { id: 'smg',      name: 'Custom SMG',    cat: 'weapon', stack: 1, wbTier: 2, bpCost: 150, dmg: 25, rate: 0.092, range: 98, mag: 24, ammoType: 'ammo_pistol',   auto: true,  spread: 0.030, glb: 'gun_smg', vmRotY: 0, vmScale: 0.62, sfx: 'mp9', cost: { metal: 260, hqm: 16, gears: 2, spring: 2, scrap: 95 }, desc: 'Скорострельный ПП • Калибр: 9мм пистолетные (Верстак Ур.2).' },
+  smg:      { id: 'smg',      name: 'Custom SMG',    cat: 'weapon', stack: 1, wbTier: 2, bpCost: 150, dmg: 25, rate: 0.092, range: 98, mag: 24, ammoType: 'ammo_pistol',   auto: true,  spread: 0.030, glb: 'gun_smg', vmRotY: Math.PI, vmScale: 0.62, sfx: 'mp9', cost: { metal: 260, hqm: 16, gears: 2, spring: 2, scrap: 95 }, desc: 'Скорострельный ПП • Калибр: 9мм пистолетные (Верстак Ур.2).' },
   ak47:     { id: 'ak47',     name: 'Автомат АК-47', cat: 'weapon', stack: 1, wbTier: 3, bpCost: 350, dmg: 39, rate: 0.112, range: 145, mag: 30, ammoType: 'ammo_rifle',   auto: true,  spread: 0.019, glb: 'gun_ak47', vmRotY: Math.PI, vmScale: 0.84, sfx: 'ak47', cost: { metal: 420, wood: 140, hqm: 50, gears: 3, spring: 4, scrap: 180 }, desc: 'Крайне редкий штурмовой автомат Rust • Калибр: 5.56мм винтовочные (Верстак Ур.3)!' },
   bolt:            { id: 'bolt',            name: 'Болтовка',        cat: 'weapon', stack: 1, wbTier: 3, bpCost: 350, dmg: 90,  rate: 1.22, range: 220, mag: 4,  ammoType: 'ammo_rifle',  auto: false, spread: 0.004, scoped: true, glb: 'gun_bolt', vmRotY: Math.PI / 2, vmScale: 0.94, sfx: 'awp', cost: { metal: 450, hqm: 35, spring: 3, scrap: 180 }, desc: 'Снайперская винтовка Bolt Action • Калибр: 5.56мм винтовочные (Верстак Ур.3).' },
   rocket_launcher: { id: 'rocket_launcher', name: 'Ракетница (RPG)', cat: 'weapon', stack: 1, wbTier: 3, bpCost: 400, dmg: 150, rate: 1.60, range: 150, mag: 1,  ammoType: 'ammo_rocket', auto: false, spread: 0.008, isRocket: true, cost: { metal: 500, hqm: 40, gears: 6, spring: 3 }, desc: '🚀 Мощная рейд-ракетница (Верстак Ур.3)! Стреляет Боевыми / HV / Зажигательными ракетами со сплеш-разрушением стен!' },
@@ -105,8 +107,8 @@ export const ITEMS = {
 
   // RARE UNCRAFTABLE MILITARY-GRADE WEAPONS — DROP EXCLUSIVELY ON THE OFFSHORE OIL RIG!
   m4:            { id: 'm4',            name: 'LR-300 (Военная)',  cat: 'weapon', stack: 1, uncraftable: true, dmg: 37, rate: 0.092, range: 155, mag: 30,  ammoType: 'ammo_rifle',  auto: true,  spread: 0.011, glb: 'gun_m4',   vmRotY: Math.PI,     vmScale: 0.82, sfx: 'm4a1s', desc: '🎖️ ВОЕННОЕ ОРУЖИЕ (НЕ КРАФТИТСЯ) • Калибр: 5.56мм • Выбивается ТОЛЬКО на Нефтянке!' },
-  mp5_mil:       { id: 'mp5_mil',       name: 'MP5A4 (Военный)',   cat: 'weapon', stack: 1, uncraftable: true, dmg: 29, rate: 0.082, range: 115, mag: 30,  ammoType: 'ammo_pistol', auto: true,  spread: 0.016, glb: 'gun_mp5',  vmRotY: Math.PI / 2, vmScale: 0.64, sfx: 'mp9',   desc: '🎖️ ВОЕННОЕ ОРУЖИЕ (НЕ КРАФТИТСЯ) • Калибр: 9мм • Выбивается ТОЛЬКО на Нефтянке!' },
-  m249:          { id: 'm249',          name: 'Пулемёт M249',      cat: 'weapon', stack: 1, uncraftable: true, dmg: 45, rate: 0.095, range: 170, mag: 100, ammoType: 'ammo_rifle',  auto: true,  spread: 0.022, glb: 'gun_m249', vmRotY: Math.PI / 2, vmScale: 0.90, sfx: 'ak47',  desc: '🎖️ ВОЕННЫЙ ПУЛЕМЁТ (НЕ КРАФТИТСЯ) • Калибр: 5.56мм • 100 патр. Выбивается ТОЛЬКО на Нефтянке!' },
+  mp5_mil:       { id: 'mp5_mil',       name: 'MP5A4 (Военный)',   cat: 'weapon', stack: 1, uncraftable: true, dmg: 29, rate: 0.082, range: 115, mag: 30,  ammoType: 'ammo_pistol', auto: true,  spread: 0.016, glb: 'gun_mp5',  vmRotY: -Math.PI / 2, vmScale: 0.64, sfx: 'mp9',   desc: '🎖️ ВОЕННОЕ ОРУЖИЕ (НЕ КРАФТИТСЯ) • Калибр: 9мм • Выбивается ТОЛЬКО на Нефтянке!' },
+  m249:          { id: 'm249',          name: 'Пулемёт M249',      cat: 'weapon', stack: 1, uncraftable: true, dmg: 45, rate: 0.095, range: 170, mag: 100, ammoType: 'ammo_rifle',  auto: true,  spread: 0.022, glb: 'gun_m249', vmRotY: -Math.PI / 2, vmScale: 0.90, sfx: 'ak47',  desc: '🎖️ ВОЕННЫЙ ПУЛЕМЁТ (НЕ КРАФТИТСЯ) • Калибр: 5.56мм • 100 патр. Выбивается ТОЛЬКО на Нефтянке!' },
   l96:           { id: 'l96',           name: 'Снайперка L96',     cat: 'weapon', stack: 1, uncraftable: true, dmg: 115, rate: 1.32, range: 270, mag: 5,   ammoType: 'ammo_rifle',  auto: false, spread: 0.002, scoped: true, glb: 'gun_l96', vmRotY: Math.PI, vmScale: 0.96, sfx: 'awp', desc: '🎖️ ВОЕННАЯ СНАЙПЕРКА (НЕ КРАФТИТСЯ) • Калибр: 5.56мм • Выбивается ТОЛЬКО на Нефтянке!' },
   mil_rifle_kit: { id: 'mil_rifle_kit', name: 'Набор воен. винтовки', cat: 'med', stack: 2, uncraftable: true, usable: 'mil_kit', desc: '🎖️ ВОЕННЫЙ КЕЙС С НЕФТЯНКИ! «Использовать» — выпадет военная пушка (LR-300/MP5/M249/L96) + 60 патронов нужного калибра + 15 МВК!' },
 
@@ -116,7 +118,8 @@ export const ITEMS = {
   coffee_helmet:   { id: 'coffee_helmet',   name: 'Кофейный шлем',      cat: 'armor', stack: 1, wbTier: 1, bpCost: 75,  slot: 'head',  prot: { bullet: 34, melee: 32, rad: 12 }, cost: { metal: 120, cloth: 25, gears: 1, scrap: 35 }, desc: 'Классический шлем Coffee Can из стали (Верстак Ур.1 + Шестерня).' },
   metal_facemask:  { id: 'metal_facemask',  name: 'Железная маска',     cat: 'armor', stack: 1, wbTier: 3, bpCost: 275, slot: 'head',  prot: { bullet: 48, melee: 45, rad: 16 }, cost: { metal: 240, hqm: 22, spring: 2, cloth: 40, scrap: 100 }, desc: 'Топовая металлическая маска Rust (Верстак Ур.3 + 22 МВК + 2 Пружины).' },
 
-  burlap_shirt:    { id: 'burlap_shirt',    name: 'Тканевая куртка',    cat: 'armor', stack: 1, wbTier: 0, bpCost: 0,   slot: 'chest', prot: { bullet: 10, melee: 12, rad: 10 }, cost: { cloth: 30 }, desc: 'Стартовая одежда из мешковины.' },
+  burlap_shirt:    { id: 'burlap_shirt',    name: 'Тканевая куртка',    cat: 'armor', stack: 1, wbTier: 0, bpCost: 0,   slot: 'shirt', prot: { bullet: 10, melee: 12, rad: 10 }, cost: { cloth: 30 }, desc: 'Стартовая одежда из мешковины (носится под бронежилетом!).' },
+  leather_poncho:  { id: 'leather_poncho',  name: 'Кожаное пончо',      cat: 'armor', stack: 1, wbTier: 0, bpCost: 0,   slot: 'chest', prot: { bullet: 18, melee: 28, rad: 12 }, cost: { leather: 25, cloth: 15 }, desc: 'Прочная накидка из кожи кабана/медведя — отличная стартовая защита от зверей и пуль!' },
   wood_chest:      { id: 'wood_chest',      name: 'Деревянная кираса',  cat: 'armor', stack: 1, wbTier: 0, bpCost: 0,   slot: 'chest', prot: { bullet: 22, melee: 26, rad: 8 },  cost: { wood: 220, cloth: 25 }, desc: 'Защита груди из деревянных пластин.' },
   roadsign_jacket: { id: 'roadsign_jacket', name: 'Броня из знаков',    cat: 'armor', stack: 1, wbTier: 2, bpCost: 125, slot: 'chest', prot: { bullet: 36, melee: 36, rad: 15 }, cost: { metal: 160, hqm: 8, gears: 2, cloth: 40, scrap: 55 }, desc: 'Бронежилет из дорожных знаков (Верстак Ур.2 + МВК + Шестерни).' },
   metal_chest:     { id: 'metal_chest',     name: 'Металл. нагрудник',  cat: 'armor', stack: 1, wbTier: 3, bpCost: 325, slot: 'chest', prot: { bullet: 52, melee: 48, rad: 18 }, cost: { metal: 320, hqm: 32, gears: 2, spring: 3, cloth: 50, scrap: 125 }, desc: 'Тяжёлый стальной нагрудник (Верстак Ур.3 + 32 МВК + Шестерни + Пружины)!' },
@@ -128,18 +131,21 @@ export const ITEMS = {
   tact_gloves:     { id: 'tact_gloves',     name: 'Такт. перчатки',     cat: 'armor', stack: 1, wbTier: 1, bpCost: 60,  slot: 'hands', prot: { bullet: 10, melee: 14, rad: 8 },  cost: { cloth: 40, metal: 40, scrap: 20 }, desc: 'Армейские перчатки — видны от 1-го лица (Верстак Ур.1)!' },
   hazmat:          { id: 'hazmat',          name: 'Антирад-костюм',     cat: 'armor', stack: 1, wbTier: 2, bpCost: 175, slot: 'suit',  prot: { bullet: 30, melee: 28, rad: 95 }, cost: { cloth: 90, hqm: 12, gears: 2, metal: 120, scrap: 85 }, desc: 'Костюм химзащиты Hazmat: 95% защита от радиации (Верстак Ур.2 + МВК + Шестерни)!' },
 
-  // RARE UNCRAFTABLE KEVLAR ARMOR SET — DROPS EXCLUSIVELY ON OIL RIG & AIRDROP!
-  kevlar_helmet:   { id: 'kevlar_helmet',   name: 'Кевларовый шлем',       cat: 'armor', stack: 1, uncraftable: true, slot: 'head',  prot: { bullet: 56, melee: 52, rad: 20 }, desc: '🖤 ЭЛИТНЫЙ КЕВЛАРОВЫЙ СЕТ (НЕ КРАФТИТСЯ)! Топовая защита головы. Выбивается ТОЛЬКО на Нефтянке и с Аирдропа!' },
-  kevlar_vest:     { id: 'kevlar_vest',     name: 'Кевларовый бронежилет', cat: 'armor', stack: 1, uncraftable: true, slot: 'chest', prot: { bullet: 60, melee: 55, rad: 22 }, desc: '🖤 ЭЛИТНЫЙ КЕВЛАРОВЫЙ СЕТ (НЕ КРАФТИТСЯ)! Тактический плитник. Выбивается ТОЛЬКО на Нефтянке и с Аирдропа!' },
-  kevlar_pants:    { id: 'kevlar_pants',    name: 'Кевларовые поножи',     cat: 'armor', stack: 1, uncraftable: true, slot: 'legs',  prot: { bullet: 34, melee: 34, rad: 16 }, desc: '🖤 ЭЛИТНЫЙ КЕВЛАРОВЫЙ СЕТ (НЕ КРАФТИТСЯ)! Баллистическая защита ног. Выбивается ТОЛЬКО на Нефтянке и с Аирдропа!' },
-  kevlar_boots:    { id: 'kevlar_boots',    name: 'Кевларовые ботинки',    cat: 'armor', stack: 1, uncraftable: true, slot: 'feet',  prot: { bullet: 18, melee: 22, rad: 12 }, desc: '🖤 ЭЛИТНЫЙ КЕВЛАРОВЫЙ СЕТ (НЕ КРАФТИТСЯ)! Армейские тактические берцы. Выбивается ТОЛЬКО на Нефтянке и с Аирдропа!' },
-  kevlar_gloves:   { id: 'kevlar_gloves',   name: 'Кевларовые перчатки',   cat: 'armor', stack: 1, uncraftable: true, slot: 'hands', prot: { bullet: 15, melee: 18, rad: 10 }, desc: '🖤 ЭЛИТНЫЙ КЕВЛАРОВЫЙ СЕТ (НЕ КРАФТИТСЯ)! Карбоновые перчатки (видны от 1-го лица). ТОЛЬКО Нефтянка и Аирдроп!' },
+  // RARE UNCRAFTABLE MILITARY TACTICAL ARMOR SET — DROPS EXCLUSIVELY ON OIL RIG & AIRDROP!
+  kevlar_helmet:   { id: 'kevlar_helmet',   name: 'Тактический шлем',         cat: 'armor', stack: 1, uncraftable: true, slot: 'head',  prot: { bullet: 56, melee: 52, rad: 20 }, desc: '🎖️ ВОЕННАЯ БРОНЯ (НЕ КРАФТИТСЯ)! Армейский тактический шлем с ПНВ-креплением и очками. ТОЛЬКО Нефтянка и Аирдроп!' },
+  kevlar_vest:     { id: 'kevlar_vest',     name: 'Тактический бронежилет',   cat: 'armor', stack: 1, uncraftable: true, slot: 'chest', prot: { bullet: 60, melee: 55, rad: 22 }, desc: '🎖️ ВОЕННАЯ БРОНЯ (НЕ КРАФТИТСЯ)! Армейский тактический плитник с подсумками MOLLE и рацией. ТОЛЬКО Нефтянка и Аирдроп!' },
+  mil_shirt:       { id: 'mil_shirt',       name: 'Пустынная кам. рубашка',   cat: 'armor', stack: 1, uncraftable: true, slot: 'shirt', prot: { bullet: 18, melee: 20, rad: 14 }, desc: '🎖️ ВОЕННАЯ ФОРМА (НЕ КРАФТИТСЯ)! Пустынная камуфляжная боевая рубашка (носится под бронежилетом, видна от 1-го лица!). ТОЛЬКО Нефтянка и Аирдроп!' },
+  kevlar_pants:    { id: 'kevlar_pants',    name: 'Пустынные кам. штаны',     cat: 'armor', stack: 1, uncraftable: true, slot: 'legs',  prot: { bullet: 34, melee: 34, rad: 16 }, desc: '🎖️ ВОЕННАЯ ФОРМА (НЕ КРАФТИТСЯ)! Пустынные камуфляжные тактические штаны с наколенниками. ТОЛЬКО Нефтянка и Аирдроп!' },
+  kevlar_boots:    { id: 'kevlar_boots',    name: 'Армейские берцы',          cat: 'armor', stack: 1, uncraftable: true, slot: 'feet',  prot: { bullet: 18, melee: 22, rad: 12 }, desc: '🎖️ ВОЕННАЯ БРОНЯ (НЕ КРАФТИТСЯ)! Усиленные пустынные тактические берцы. ТОЛЬКО Нефтянка и Аирдроп!' },
+  kevlar_gloves:   { id: 'kevlar_gloves',   name: 'Военные перчатки',         cat: 'armor', stack: 1, uncraftable: true, slot: 'hands', prot: { bullet: 15, melee: 18, rad: 10 }, desc: '🎖️ ВОЕННАЯ БРОНЯ (НЕ КРАФТИТСЯ)! Тактические армейские перчатки (видны от 1-го лица). ТОЛЬКО Нефтянка и Аирдроп!' },
 
   // ==================== MEDICAL & FOOD ====================
-  bandage:      { id: 'bandage',      name: 'Бинт',           cat: 'med', stack: 10, wbTier: 0, bpCost: 0,  usable: 'heal30', cost: { cloth: 15 }, desc: 'Восстанавливает +30 HP (ПКМ в инвентаре или ЛКМ в руке).' },
-  syringe:      { id: 'syringe',      name: 'Мед. шприц',     cat: 'med', stack: 6,  wbTier: 1, bpCost: 75, usable: 'heal65', cost: { cloth: 30, metal: 20 }, desc: '+65 HP и мгновенно выводит всю радиацию (Верстак Ур.1)!' },
-  food_can:     { id: 'food_can',     name: 'Тушёнка',        cat: 'med', stack: 10, usable: 'food',   cost: { wood: 25, cloth: 10 }, desc: '+45 сытости и +10 здоровья.' },
-  water_bottle: { id: 'water_bottle', name: 'Фляга воды',     cat: 'med', stack: 10, usable: 'water',  cost: { wood: 20 }, desc: '+55 жажды и -15 радиации.' }
+  bandage:      { id: 'bandage',      name: 'Бинт',           cat: 'med', stack: 10, wbTier: 0, bpCost: 0,  usable: 'heal30',      cost: { cloth: 15 }, desc: 'Восстанавливает +30 HP (ПКМ в инвентаре или ЛКМ в руке).' },
+  syringe:      { id: 'syringe',      name: 'Мед. шприц',     cat: 'med', stack: 6,  wbTier: 1, bpCost: 75, usable: 'heal65',      cost: { cloth: 30, metal: 20 }, desc: '+65 HP и мгновенно выводит всю радиацию (Верстак Ур.1)!' },
+  food_can:     { id: 'food_can',     name: 'Тушёнка',        cat: 'med', stack: 10, usable: 'food',        cost: { wood: 25, cloth: 10 }, desc: '+45 сытости и +10 здоровья.' },
+  raw_meat:     { id: 'raw_meat',     name: 'Сырое мясо',     cat: 'med', stack: 20, usable: 'raw_meat',    desc: '🥩 Сырое мясо кабана или медведя! Пожарьте на Костре или в Печи → Жареное мясо (+55 сытости, +25 HP). Сырым есть опасно!' },
+  cooked_meat:  { id: 'cooked_meat',  name: 'Жареное мясо',   cat: 'med', stack: 20, usable: 'cooked_meat', desc: '🍖 Сочный прожаренный стейк с костра! Восстанавливает +55 сытости и +25 HP.' },
+  water_bottle: { id: 'water_bottle', name: 'Фляга воды',     cat: 'med', stack: 10, usable: 'water',       cost: { wood: 20 }, desc: '+55 жажды и -15 радиации.' }
 };
 
 export const CRAFT_TABS = [
@@ -166,7 +172,7 @@ export const CRAFT_LIST = [
   'ammo_rocket', 'ammo_rocket_hv', 'ammo_rocket_inc',
   'bow', 'revolver', 'shotgun', 'smg', 'ak47', 'bolt', 'rocket_launcher', 'dynamite', 'c4raid',
   'burlap_headwrap', 'wood_helmet', 'coffee_helmet', 'metal_facemask',
-  'burlap_shirt', 'wood_chest', 'roadsign_jacket', 'metal_chest',
+  'burlap_shirt', 'leather_poncho', 'wood_chest', 'roadsign_jacket', 'metal_chest',
   'burlap_pants', 'roadsign_kilt', 'boots', 'tact_gloves', 'hazmat',
   'bandage', 'syringe', 'food_can', 'water_bottle'
 ];
@@ -200,9 +206,11 @@ export function getRecycleYield(itemId) {
     mil_rifle_kit: { hqm: 25, gears: 3, spring: 3, scrap: 80 },
     kevlar_helmet: { hqm: 18, cloth: 30, scrap: 45 },
     kevlar_vest:   { hqm: 24, cloth: 40, gears: 2, scrap: 60 },
+    mil_shirt:     { cloth: 45, leather: 10, scrap: 30 },
     kevlar_pants:  { hqm: 14, cloth: 30, scrap: 35 },
-    kevlar_boots:  { hqm: 10, cloth: 20, scrap: 25 },
-    kevlar_gloves: { hqm: 8,  cloth: 20, scrap: 22 },
+    kevlar_boots:  { hqm: 10, leather: 12, scrap: 25 },
+    kevlar_gloves: { hqm: 8,  leather: 10, scrap: 22 },
+    leather:       { cloth: 1 },
     food_can:      { metal: 8 },
     water_bottle:  { cloth: 6 },
     ammo_pistol:       { metal: 1, gunpowder: 1 },
@@ -304,8 +312,9 @@ export const OUTPOST_SELL_OFFERS = [
   { id: 'stone',  qty: 250, scrap: 20 },
   { id: 'metal',  qty: 150, scrap: 30 },
   { id: 'hqm',    qty: 10,  scrap: 35 },
-  { id: 'sulfur', qty: 100, scrap: 35 },
-  { id: 'cloth',  qty: 80,  scrap: 20 }
+  { id: 'sulfur',  qty: 100, scrap: 35 },
+  { id: 'cloth',   qty: 80,  scrap: 20 },
+  { id: 'leather', qty: 40,  scrap: 25 }
 ];
 
 export const BUILD_PIECES = [
@@ -411,10 +420,10 @@ export function rollCrateLoot(isMilitary = false, isElite = false, zoneType = 'r
     if (Math.random() < 0.55) push(pick(['ammo_pistol', 'ammo_buckshot', 'ammo_rifle']), rInt(8, 18));
     const r = Math.random();
     if (zoneType === 'oilrig') {
-      // Oil Rig deck military crates have a small chance to drop military weapons or Kevlar!
+      // Oil Rig deck military crates have a small chance to drop military weapons or Military Armor!
       if (r < 0.08) push(pick(['m4', 'mp5_mil']), 1);
-      else if (r < 0.16) push(pick(['kevlar_helmet', 'kevlar_vest', 'kevlar_pants', 'kevlar_boots', 'kevlar_gloves']), 1);
-      else if (r < 0.20) push('ak47', 1);
+      else if (r < 0.17) push(pick(['kevlar_helmet', 'kevlar_vest', 'mil_shirt', 'kevlar_pants', 'kevlar_boots', 'kevlar_gloves']), 1);
+      else if (r < 0.21) push('ak47', 1);
       else if (r < 0.48) push(pick(['metal_facemask', 'roadsign_jacket', 'hazmat', 'syringe']), 1);
     } else {
       // Mainland Scientist Radtown: ZERO military guns, AK-47 is ultra-rare (1.5%)!
@@ -434,21 +443,21 @@ export function rollCrateLoot(isMilitary = false, isElite = false, zoneType = 'r
   return slots;
 }
 
-// OIL RIG 5-MINUTE LOCKED HACKABLE CRATE — EXCLUSIVE SOURCE OF MILITARY WEAPONS & KEVLAR SET!
+// OIL RIG 5-MINUTE LOCKED HACKABLE CRATE — EXCLUSIVE SOURCE OF MILITARY WEAPONS & MILITARY ARMOR SET!
 export function rollOilRigCrateLoot() {
   const slots = new Array(12).fill(null);
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const rInt = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
-  const kevlarPool = ['kevlar_helmet', 'kevlar_vest', 'kevlar_pants', 'kevlar_boots', 'kevlar_gloves'];
+  const milArmorPool = ['kevlar_helmet', 'kevlar_vest', 'mil_shirt', 'kevlar_pants', 'kevlar_boots', 'kevlar_gloves'];
   let idx = 0;
   const push = (id, qty = 1) => { if (idx < 12) slots[idx++] = { id, qty }; };
 
   // Guaranteed Oil Rig Military Weapon or Military Rifle Kit!
   if (Math.random() < 0.42) push('mil_rifle_kit', 1);
   else push(pick(['m4', 'mp5_mil', 'm249', 'l96']), 1);
-  // Guaranteed Kevlar Set Piece (+ 45% chance for a second Kevlar piece!)
-  push(pick(kevlarPool), 1);
-  if (Math.random() < 0.45) push(pick(kevlarPool), 1);
+  // Guaranteed Military Armor Set Piece (+ 50% chance for a second piece!)
+  push(pick(milArmorPool), 1);
+  if (Math.random() < 0.50) push(pick(milArmorPool), 1);
   // Bonus 30% chance for a second military weapon!
   if (Math.random() < 0.30) push(pick(['m4', 'mp5_mil', 'm249', 'l96']), 1);
   push(pick(['ammo_rifle', 'ammo_rifle_hv', 'ammo_rifle_inc', 'ammo_rifle_exp']), rInt(36, 72));
@@ -462,18 +471,18 @@ export function rollOilRigCrateLoot() {
   return slots;
 }
 
-// AIRDROP SUPPLY CRATE (DROPPED BY CARGO PLANE!) — KEVLAR SET + MILITARY GUNS + HIGH-TIER LOOT!
+// AIRDROP SUPPLY CRATE (DROPPED BY CARGO PLANE!) — MILITARY ARMOR SET + MILITARY GUNS + HIGH-TIER LOOT!
 export function rollAirdropLoot() {
   const slots = new Array(12).fill(null);
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const rInt = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
-  const kevlarPool = ['kevlar_helmet', 'kevlar_vest', 'kevlar_pants', 'kevlar_boots', 'kevlar_gloves'];
+  const milArmorPool = ['kevlar_helmet', 'kevlar_vest', 'mil_shirt', 'kevlar_pants', 'kevlar_boots', 'kevlar_gloves'];
   let idx = 0;
   const push = (id, qty = 1) => { if (idx < 12) slots[idx++] = { id, qty }; };
 
-  // Guaranteed 1-2 Kevlar Set pieces!
-  push(pick(kevlarPool), 1);
-  if (Math.random() < 0.55) push(pick(kevlarPool), 1);
+  // Guaranteed 1-2 Military Armor Set pieces!
+  push(pick(milArmorPool), 1);
+  if (Math.random() < 0.55) push(pick(milArmorPool), 1);
   // High chance (75%) for an uncraftable Military Weapon or Military Kit!
   const wr = Math.random();
   if (wr < 0.32) push('mil_rifle_kit', 1);
@@ -1060,45 +1069,87 @@ const ITEM_SHAPES = {
       <path d="M21 31 H43 V47 H21 Z" fill="#0ea5e9" opacity="0.65"/>
       <path d="M24 26 V48" stroke="#e0f2fe" stroke-width="2.5" stroke-linecap="round" opacity="0.7"/>
     </g>`,
-  // ==================== KEVLAR SET ARTWORK ====================
+  // ==================== MILITARY TACTICAL ARMOR & HUNTING ARTWORK ====================
   kevlar_helmet: `
     <g>
-      <path d="M13 42 C11 18 20 10 32 10 C44 10 53 18 51 42 L45 48 H19 Z" fill="#1e293b" stroke="#020617" stroke-width="2.6" stroke-linejoin="round"/>
-      <path d="M16 26 H48 V36 C48 40 42 42 32 42 C22 42 16 40 16 36 Z" fill="#0f172a" stroke="#38bdf8" stroke-width="1.8"/>
-      <rect x="25" y="13" width="14" height="7" rx="1.5" fill="#475569" stroke="#020617" stroke-width="1.6"/>
-      <circle cx="32" cy="16.5" r="2.2" fill="#38bdf8"/>
-      <path d="M20 31 H44" stroke="#7dd3fc" stroke-width="1.4" opacity="0.7"/>
+      <path d="M12 41 C11 17 20 10 32 10 C44 10 53 17 52 41 L46 47 H18 Z" fill="#9c8a62" stroke="#3b311e" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M18 19 Q25 14 31 21 Q23 26 16 24 Z" fill="#6b5d3f"/>
+      <path d="M35 16 Q44 16 46 25 Q39 27 34 22 Z" fill="#c7b589"/>
+      <rect x="16" y="25" width="32" height="12" rx="4" fill="#1e293b" stroke="#475569" stroke-width="2"/>
+      <rect x="19" y="27.5" width="11" height="7" rx="2" fill="#334155"/>
+      <rect x="34" y="27.5" width="11" height="7" rx="2" fill="#334155"/>
+      <rect x="25" y="12" width="14" height="7" rx="1.5" fill="#4b5320" stroke="#1f240c" stroke-width="1.6"/>
+      <circle cx="32" cy="15.5" r="2" fill="#d6c59a"/>
+      <path d="M18 44 Q32 52 46 44" fill="none" stroke="#3b311e" stroke-width="2.4"/>
     </g>`,
   kevlar_vest: `
     <g>
-      <path d="M14 14 L24 10 H40 L50 14 L53 26 L46 30 L45 54 H19 L18 30 L11 26 Z" fill="#1e293b" stroke="#020617" stroke-width="2.6" stroke-linejoin="round"/>
-      <rect x="22" y="19" width="20" height="14" rx="2" fill="#334155" stroke="#020617" stroke-width="1.8"/>
-      <path d="M23 24 H41 M23 29 H41" stroke="#0f172a" stroke-width="2"/>
-      <rect x="21" y="36" width="6" height="12" rx="1" fill="#475569" stroke="#020617" stroke-width="1.6"/>
-      <rect x="29" y="36" width="6" height="12" rx="1" fill="#475569" stroke="#020617" stroke-width="1.6"/>
-      <rect x="37" y="36" width="6" height="12" rx="1" fill="#475569" stroke="#020617" stroke-width="1.6"/>
-      <circle cx="32" cy="14" r="2" fill="#38bdf8"/>
+      <path d="M15 13 L23 10 H41 L49 13 L51 25 L46 29 L45 54 H19 L18 29 L13 25 Z" fill="#8f7b52" stroke="#3a2f1a" stroke-width="2.6" stroke-linejoin="round"/>
+      <rect x="22" y="18" width="20" height="15" rx="2" fill="#6f5e3d" stroke="#3a2f1a" stroke-width="1.8"/>
+      <path d="M23 23 H41 M23 28 H41" stroke="#3a2f1a" stroke-width="2"/>
+      <rect x="20" y="36" width="7" height="13" rx="1.5" fill="#7c6a46" stroke="#3a2f1a" stroke-width="1.6"/>
+      <rect x="28.5" y="36" width="7" height="13" rx="1.5" fill="#7c6a46" stroke="#3a2f1a" stroke-width="1.6"/>
+      <rect x="37" y="36" width="7" height="13" rx="1.5" fill="#7c6a46" stroke="#3a2f1a" stroke-width="1.6"/>
+      <rect x="26" y="12" width="12" height="4" rx="1" fill="#4b5320"/>
+    </g>`,
+  mil_shirt: `
+    <g>
+      <path d="M17 12 L25 9 H39 L47 12 L58 28 L49 34 L44 26 V54 H20 V26 L15 34 L6 28 Z" fill="#cbb789" stroke="#4a3d24" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M20 20 Q28 16 32 25 Q24 29 20 27 Z" fill="#8b7349"/>
+      <path d="M33 28 Q42 25 44 35 Q36 39 31 35 Z" fill="#705d38"/>
+      <path d="M21 39 Q29 36 33 45 Q25 49 20 46 Z" fill="#5e6540"/>
+      <path d="M10 25 L16 21 L19 26 L13 30 Z M48 21 L54 25 L51 30 L45 26 Z" fill="#8b7349"/>
+      <path d="M26 11 L32 18 L38 11" fill="none" stroke="#4a3d24" stroke-width="2.2"/>
     </g>`,
   kevlar_pants: `
     <g>
-      <path d="M17 11 H47 L49 54 H36 L32 30 L28 54 H15 Z" fill="#1e293b" stroke="#020617" stroke-width="2.6" stroke-linejoin="round"/>
-      <rect x="17" y="11" width="30" height="6" fill="#0f172a"/>
-      <rect x="28" y="11.5" width="8" height="5" rx="1" fill="#38bdf8"/>
-      <rect x="17" y="31" width="11" height="11" rx="2" fill="#334155" stroke="#020617" stroke-width="1.8"/>
-      <rect x="36" y="31" width="11" height="11" rx="2" fill="#334155" stroke="#020617" stroke-width="1.8"/>
+      <path d="M17 11 H47 L49 54 H36 L32 30 L28 54 H15 Z" fill="#cbb789" stroke="#4a3d24" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M18 19 Q26 17 28 26 Q21 29 17 25 Z" fill="#8b7349"/>
+      <path d="M35 20 Q45 19 46 28 Q38 30 34 25 Z" fill="#6d5a37"/>
+      <path d="M17 42 Q24 40 27 48 Q20 51 16 48 Z" fill="#5e6540"/>
+      <path d="M37 41 Q45 39 48 48 Q40 50 36 47 Z" fill="#8b7349"/>
+      <rect x="17" y="11" width="30" height="6" fill="#4b5320"/>
+      <rect x="28" y="11.5" width="8" height="5" rx="1" fill="#d4b46a"/>
+      <rect x="17" y="32" width="11" height="9" rx="2" fill="#6b5b3e" stroke="#3a2f1a" stroke-width="1.8"/>
+      <rect x="36" y="32" width="11" height="9" rx="2" fill="#6b5b3e" stroke="#3a2f1a" stroke-width="1.8"/>
     </g>`,
   kevlar_boots: `
     <g>
-      <path d="M11 16 H26 V40 H36 V49 H11 Z" fill="#1e293b" stroke="#020617" stroke-width="2.5" stroke-linejoin="round"/>
-      <path d="M32 21 H47 V42 H55 V51 H32 Z" fill="#334155" stroke="#020617" stroke-width="2.5" stroke-linejoin="round"/>
-      <rect x="11" y="45" width="25" height="4.5" fill="#020617"/>
-      <rect x="32" y="47" width="23" height="4.5" fill="#020617"/>
-      <path d="M16 24 H23 M16 30 H23 M37 29 H44 M37 35 H44" stroke="#38bdf8" stroke-width="1.8"/>
+      <path d="M11 16 H26 V40 H36 V49 H11 Z" fill="#b59d70" stroke="#423520" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M32 21 H47 V42 H55 V51 H32 Z" fill="#9c855a" stroke="#423520" stroke-width="2.5" stroke-linejoin="round"/>
+      <rect x="11" y="45" width="25" height="4.5" fill="#3a2f1a"/>
+      <rect x="32" y="47" width="23" height="4.5" fill="#3a2f1a"/>
+      <path d="M16 24 H23 M16 30 H23 M37 29 H44 M37 35 H44" stroke="#4b5320" stroke-width="2"/>
     </g>`,
   kevlar_gloves: `
     <g>
-      <path d="M16 49 V24 C16 20 21 20 21 24 V30 V16 C21 12 27 12 27 16 V28 V14 C27 10 33 10 33 14 V28 V17 C33 13 39 13 39 17 V30 L44 26 C48 24 51 28 47 33 L40 49 Z" fill="#1e293b" stroke="#020617" stroke-width="2.4" stroke-linejoin="round"/>
-      <rect x="18" y="31" width="21" height="6" rx="2" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5"/>
+      <path d="M16 49 V24 C16 20 21 20 21 24 V30 V16 C21 12 27 12 27 16 V28 V14 C27 10 33 10 33 14 V28 V17 C33 13 39 13 39 17 V30 L44 26 C48 24 51 28 47 33 L40 49 Z" fill="#9b875d" stroke="#3a2f1a" stroke-width="2.4" stroke-linejoin="round"/>
+      <rect x="18" y="31" width="21" height="6" rx="2" fill="#4b5320" stroke="#262b10" stroke-width="1.6"/>
+    </g>`,
+  leather: `
+    <g>
+      <path d="M14 14 C22 10 42 10 50 14 C46 24 46 38 52 50 C42 54 22 54 12 50 C18 38 18 24 14 14 Z" fill="#8b4d24" stroke="#3d1e0a" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M22 19 C28 24 36 24 42 19 M21 33 C28 38 36 38 43 33 M23 45 C29 48 35 48 41 45" fill="none" stroke="#b5713d" stroke-width="2" stroke-linecap="round" opacity="0.7"/>
+    </g>`,
+  leather_poncho: `
+    <g>
+      <path d="M32 10 L54 26 L46 53 L32 45 L18 53 L10 26 Z" fill="#7c421e" stroke="#3b1c0a" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M24 16 Q32 23 40 16" fill="none" stroke="#d4a373" stroke-width="2.6"/>
+      <path d="M18 34 L32 42 L46 34" fill="none" stroke="#d4a373" stroke-width="2" stroke-dasharray="3 2"/>
+    </g>`,
+  raw_meat: `
+    <g>
+      <path d="M12 36 C10 22 22 12 38 14 C50 16 55 28 50 40 C45 52 24 54 15 46 C12 43 12 39 12 36 Z" fill="#dc2626" stroke="#7f1d1d" stroke-width="2.6"/>
+      <path d="M18 34 C19 24 27 19 37 20 C45 21 48 28 45 36 C42 44 26 46 20 40 Z" fill="#ef4444"/>
+      <path d="M22 28 Q30 24 38 30 M24 37 Q32 34 40 38" fill="none" stroke="#fecaca" stroke-width="2.4" stroke-linecap="round"/>
+      <circle cx="38" cy="31" r="5" fill="#fef3c7" stroke="#b45309" stroke-width="2"/>
+    </g>`,
+  cooked_meat: `
+    <g>
+      <path d="M12 36 C10 22 22 12 38 14 C50 16 55 28 50 40 C45 52 24 54 15 46 C12 43 12 39 12 36 Z" fill="#7c2d12" stroke="#431407" stroke-width="2.6"/>
+      <path d="M18 34 C19 24 27 19 37 20 C45 21 48 28 45 36 C42 44 26 46 20 40 Z" fill="#9a3412"/>
+      <path d="M21 25 L35 42 M28 21 L42 38 M35 19 L46 32" stroke="#431407" stroke-width="2.6" stroke-linecap="round"/>
+      <circle cx="38" cy="31" r="4.5" fill="#fde68a" stroke="#78350f" stroke-width="1.8"/>
     </g>`,
   // ==================== ENGINEERING WORKBENCH & ELECTRICITY ARTWORK ====================
   eng_wb: `
@@ -1314,6 +1365,7 @@ export function getItemSvg(id) {
 export function getArmorSlotPlaceholderSvg(slotKey) {
   const shapes = {
     head:  `<path d="M18 46 C16 20 24 12 32 12 C40 12 48 20 46 46 Z" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="4 3"/>`,
+    shirt: `<path d="M18 14 H46 L56 28 L47 34 L43 26 V52 H21 V26 L17 34 L8 28 Z" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="4 3"/>`,
     chest: `<path d="M18 14 H46 L52 28 L45 50 H19 L12 28 Z" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="4 3"/>`,
     legs:  `<path d="M18 14 H46 L48 52 H36 L32 30 L28 52 H16 Z" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="4 3"/>`,
     feet:  `<path d="M14 20 H28 V42 H44 V50 H14 Z" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="4 3"/>`,
