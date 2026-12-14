@@ -4,9 +4,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import {
   SURVIVOR_SKINS, ARMOR_SLOT_DEFS, CAR_ENGINE_SLOTS, ITEMS, CRAFT_TABS, CRAFT_LIST, DOOR_DEFS, WINDOW_DEFS,
-  BUILD_PIECES, BUILD_TIERS, MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE, OUTPOST_SHOPS, OUTPOST_SELL_OFFERS,
+  BUILD_PIECES, BUILD_TIERS, MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE, HARBOR_DOCK, OUTPOST_SHOPS, OUTPOST_SELL_OFFERS,
   rollCrateLoot, rollOilRigCrateLoot, rollAirdropLoot, rollHeliCrateLoot, rollScientistLoot, getRecycleYield, getItemSvg, getArmorSlotPlaceholderSvg
-} from './items.js?v=26';
+} from './items.js?v=27';
 import {
   ISLAND_SIZE, RING_ROAD_R, WATER_Y, getTerrainHeight, getBiomeAt,
   createTextureLibrary, createSkyEnvironment, createSkyDome, buildIslandWorld,
@@ -15,7 +15,7 @@ import {
   createBoarModel, createBearModel, createTreeXMarkerMesh, createOreSparkMarkerMesh,
   createPatrolHeliMesh, createHeliCrashCrateMesh, createDetailedHeliWreckMesh, createCargoShipMesh,
   mountArmorOnCharacter, styleHazmatRig, styleScientistModel, buildFirstPersonHands, buildFirstPersonItemMesh, createCharPreview3D
-} from './graphics.js?v=26';
+} from './graphics.js?v=27';
 
 (function () {
   // ==================== CONSTANTS & SINGLE GLOBAL SERVER (MAX 15 REAL PLAYERS, ZERO BOTS!) ====================
@@ -252,6 +252,11 @@ import {
     emptyClick() {
       this.tone(920, 480, 0.032, 'square', 0.12);
       this.noise(0.025, 'highpass', 2400, 1200, 1.5, 0.14);
+    }
+    shipHorn() {
+      this.tone(92, 86, 1.45, 'sawtooth', 0.24);
+      this.tone(138, 132, 1.40, 'triangle', 0.18, 0.03);
+      this.noise(1.2, 'lowpass', 240, 140, 1.2, 0.12, 0.05);
     }
     sweetSpotWood(combo = 1) {
       const f = 320 + Math.min(8, combo) * 42;
@@ -4172,8 +4177,9 @@ import {
       g.beginPath(); g.moveTo(0, -11); g.lineTo(5, 8); g.lineTo(-5, 8); g.closePath(); g.fill(); g.stroke();
       g.restore();
       g.font = 'bold 11.5px Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillStyle = '#0f172a'; g.fillText('🚢 КАРГО (4 КРЕЙТА)', cx + 1, cy - 17);
-      g.fillStyle = '#7dd3fc'; g.fillText('🚢 КАРГО (4 КРЕЙТА)', cx, cy - 18);
+      const cgLbl = cargoShip.state === 'docked' ? '⚓ КАРГО В ПОРТУ!' : (cargoShip.state === 'approaching' ? '🚢 КАРГО → ПОРТ' : '🚢 КАРГО (4 КРЕЙТА)');
+      g.fillStyle = '#0f172a'; g.fillText(cgLbl, cx + 1, cy - 17);
+      g.fillStyle = cargoShip.state === 'docked' ? '#4ade80' : '#7dd3fc'; g.fillText(cgLbl, cx, cy - 18);
     }
 
     // Coastal Motorboats & Asphalt Highway Drivable Cars markers on the map!
@@ -5940,9 +5946,15 @@ import {
   // ==================== PHYSICS & SPATIAL-HASH COLLISIONS ====================
   function getGroundAt(x, z, curY) {
     let gY = getTerrainHeight(x, z);
-    if (typeof cargoShip !== 'undefined' && cargoShip.active && curY >= 3.2) {
-      const loc = worldToCargoLocal(x, z);
-      if (Math.abs(loc.lx) <= 9.2 && loc.lz >= -33.5 && loc.lz <= 37.5) gY = Math.max(gY, 4.75);
+    if (typeof cargoShip !== 'undefined' && cargoShip.active) {
+      if (cargoShip.state === 'docked' && x >= HARBOR_DOCK.pierEdgeX - 2 && x <= HARBOR_DOCK.x - 6.5 && (Math.abs(z - 12) < 3.2 || Math.abs(z + 12) < 3.2)) {
+        // Walkable steel gangway bridge straight from Harbor Pier (3.15m) onto Docked Cargo Ship Deck (4.75m)!
+        const frac = Math.max(0, Math.min(1, (x - (HARBOR_DOCK.pierEdgeX - 1)) / 6.0));
+        gY = Math.max(gY, HARBOR_DOCK.pierY + frac * (4.75 - HARBOR_DOCK.pierY));
+      } else if (curY >= 3.2) {
+        const loc = worldToCargoLocal(x, z);
+        if (Math.abs(loc.lx) <= 9.2 && loc.lz >= -33.5 && loc.lz <= 37.5) gY = Math.max(gY, 4.75);
+      }
     }
     const localCols = getNearbyColliders(x, z);
     for (let i = 0; i < localCols.length; i++) {
@@ -6313,6 +6325,7 @@ import {
         <button type="button" class="btn green sm" id="adm-bp">🔓 Изучить все чертежи</button>
         <button type="button" class="btn sec sm" id="adm-heal">❤️ Фулл ХП/Еда</button>
         <button type="button" class="btn sec sm" id="adm-tp-rig">🛢️ ТП Нефтянка</button>
+        <button type="button" class="btn sec sm" id="adm-tp-harbor">⚓ ТП Порт</button>
         <button type="button" class="btn sec sm" id="adm-tp-launch">🚀 ТП Космодром</button>
         <button type="button" class="btn sec sm" id="adm-tp-train">🚂 ТП Ж/Д Депо</button>
         <button type="button" class="btn sec sm" id="adm-tp-power">⚡ ТП Электростанция</button>
@@ -6322,6 +6335,7 @@ import {
         <button type="button" class="btn sec sm" id="adm-tp-out">🛡️ ТП Мирный город</button>
         <button type="button" class="btn sec sm" id="adm-unlock-rig">🔓 Разблокать ящик Нефтянки</button>
         <button type="button" class="btn green sm" id="adm-cargo">🚢 Вызвать Карго</button>
+        <button type="button" class="btn green sm" id="adm-dock-cargo">⚓ Причалить Карго в Порт</button>
         <button type="button" class="btn sec sm" id="adm-tp-cargo">🚢 ТП на Карго</button>
         <button type="button" class="btn green sm" id="adm-airdrop">✈️ Вызвать Аирдроп</button>
         <button type="button" class="btn sec sm" id="adm-tp-airdrop">🪂 ТП к Аирдропу</button>
@@ -6366,6 +6380,7 @@ import {
       if (state.phase === 'playing') closeModal();
     };
     document.getElementById('adm-tp-rig').onclick  = () => tpTo(OIL_RIG_ZONE.x - 14, 5.1, OIL_RIG_ZONE.z + 8, 'Нефтяная вышка');
+    document.getElementById('adm-tp-harbor').onclick = () => tpTo(3826, HARBOR_DOCK.pierY + 0.5, 4, 'Морской Порт (Пирс Карго)');
     document.getElementById('adm-tp-launch').onclick = () => { const m = MONUMENTS.find((x) => x.id === 'launch_site'); if (m) tpTo(m.x, getTerrainHeight(m.x, m.z + 36) + 1.0, m.z + 36, 'Космодром'); };
     document.getElementById('adm-tp-train').onclick  = () => { const m = MONUMENTS.find((x) => x.id === 'trainyard'); if (m) tpTo(m.x, getTerrainHeight(m.x, m.z + 30) + 1.0, m.z + 30, 'Ж/Д Депо'); };
     document.getElementById('adm-tp-power').onclick = () => { const pp = MONUMENTS.find((m) => m.id === 'powerplant'); if (pp) tpTo(pp.x, getTerrainHeight(pp.x, pp.z + 24) + 1.0, pp.z + 24, 'Электростанция'); };
@@ -6373,7 +6388,8 @@ import {
     document.getElementById('adm-tp-car').onclick  = () => { const c = cars[0]; if (c) tpTo(c.x + 3.2, getTerrainHeight(c.x + 3.2, c.z) + 0.8, c.z, c.name); };
     document.getElementById('adm-tp-dome').onclick = () => { const m = MONUMENTS.find((x) => x.id === 'dome'); if (m) tpTo(m.x, getTerrainHeight(m.x, m.z + 38) + 1.0, m.z + 38, 'Сфера (Dome)'); };
     document.getElementById('adm-tp-out').onclick  = () => tpTo(OUTPOST_ZONE.x, getTerrainHeight(OUTPOST_ZONE.x, OUTPOST_ZONE.z) + 1.0, OUTPOST_ZONE.z + 18, 'Мирный город');
-    document.getElementById('adm-cargo').onclick = () => { spawnCargoShip(); if (state.phase === 'playing') closeModal(); };
+    document.getElementById('adm-cargo').onclick = () => { spawnCargoShip(false); if (state.phase === 'playing') closeModal(); };
+    document.getElementById('adm-dock-cargo').onclick = () => { spawnCargoShip(true); if (state.phase === 'playing') closeModal(); };
     document.getElementById('adm-tp-cargo').onclick = () => {
       if (!cargoShip.active) spawnCargoShip();
       const wp = cargoLocalToWorld(0, 5.1, 14);
@@ -6436,8 +6452,8 @@ import {
     showModal(`
       <div class="m-head">
         <div>
-          <div class="logo">RUST ISLAND 3D <span style="font-size:12.5px;vertical-align:middle;padding:2px 8px;border-radius:6px;background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;-webkit-text-fill-color:#fde68a;">v20.1 • 🚧 В РАЗРАБОТКЕ</span></div>
-          <div style="font-size:12px;color:#cbd5e1;font-weight:750;">🗺️ Карта ×10 (8.8 км!) • 🚢 КАРГО (4 крейта по 3:00) • 🌾 Фермерство + 💧 Шланг (Водопровод) • 🚀 Космодром и 🚂 Ж/Д Депо • 🚗 Новые авто и RHIB</div>
+          <div class="logo">RUST ISLAND 3D <span style="font-size:12.5px;vertical-align:middle;padding:2px 8px;border-radius:6px;background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;-webkit-text-fill-color:#fde68a;">v20.2 • 🚧 В РАЗРАБОТКЕ</span></div>
+          <div style="font-size:12px;color:#cbd5e1;font-weight:750;">⚓ Морской Порт (причал для КАРГО с трапами!) • 🗺️ Карта ×10 • 🌾 Фермерство + 💧 Шланг • 🚀 Космодром и 🚂 Ж/Д Депо</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button type="button" class="btn sec sm" id="m-admin">🔐 Админ</button>
@@ -7286,17 +7302,20 @@ import {
     }
   }
 
-  // ==================== CARGO SHIP WORLD EVENT (78m FREIGHTER + 4 HACKABLE 3:00 CRATES + 6 DECK SCIENTISTS!) ====================
+  // ==================== CARGO SHIP WORLD EVENT (78m FREIGHTER + HARBOR DOCKING CYCLE + 4 HACKABLE 3:00 CRATES!) ====================
   const cargoShipMesh = createCargoShipMesh(texLib);
   cargoShipMesh.visible = false;
   airdropGroup.add(cargoShipMesh);
   let nextCargoCountdown = 540; // First Cargo Ship arrives after 9 min, then every 20 min!
   const cargoShip = {
     active: false,
+    state: 'orbit', // 'orbit' | 'approaching' | 'docked' | 'departing'
     x: 4550, z: 0, yaw: 0,
     prevX: 4550, prevZ: 0,
     orbitR: 4550, angle: -0.35,
     timer: 0,
+    dockDelay: 75,
+    dockTimer: 0,
     crates: [],
     scientists: []
   };
@@ -7313,7 +7332,9 @@ import {
 
   function despawnCargoShip() {
     cargoShip.active = false;
+    cargoShip.state = 'orbit';
     cargoShipMesh.visible = false;
+    if (cargoShipMesh.userData.gangways) cargoShipMesh.userData.gangways.visible = false;
     nextCargoCountdown = 1200; // Next Cargo Ship in 20 minutes!
     for (let i = scientists.length - 1; i >= 0; i--) {
       if (scientists[i].onCargo) {
@@ -7325,15 +7346,29 @@ import {
     pushChat('КАРГО', '🚢 Корабль КАРГО покинул акваторию острова.', false);
   }
 
-  function spawnCargoShip() {
+  function spawnCargoShip(dockImmediately = false) {
     if (cargoShip.active) despawnCargoShip();
     cargoShip.active = true;
-    cargoShip.angle = -0.55 + Math.random() * 1.1;
-    cargoShip.x = Math.cos(cargoShip.angle) * cargoShip.orbitR;
-    cargoShip.z = Math.sin(cargoShip.angle) * cargoShip.orbitR;
+    cargoShip.timer = 1080; // Sails & docks for 18 minutes total!
+    if (dockImmediately) {
+      cargoShip.state = 'docked';
+      cargoShip.x = HARBOR_DOCK.x;
+      cargoShip.z = HARBOR_DOCK.z;
+      cargoShip.yaw = HARBOR_DOCK.yaw;
+      cargoShip.dockTimer = 180; // Moored at Harbor Pier for 3:00!
+      cargoShip.dockDelay = 240;
+      if (cargoShipMesh.userData.gangways) cargoShipMesh.userData.gangways.visible = true;
+    } else {
+      cargoShip.state = 'orbit';
+      cargoShip.angle = -0.32;
+      cargoShip.x = Math.cos(cargoShip.angle) * cargoShip.orbitR;
+      cargoShip.z = Math.sin(cargoShip.angle) * cargoShip.orbitR;
+      cargoShip.yaw = Math.atan2(-Math.sin(cargoShip.angle), Math.cos(cargoShip.angle));
+      cargoShip.dockDelay = 55; // Approaches Harbor Pier ~55s after entering sea!
+      cargoShip.dockTimer = 0;
+      if (cargoShipMesh.userData.gangways) cargoShipMesh.userData.gangways.visible = false;
+    }
     cargoShip.prevX = cargoShip.x; cargoShip.prevZ = cargoShip.z;
-    cargoShip.yaw = -cargoShip.angle;
-    cargoShip.timer = 900; // Sails for 15 minutes!
     cargoShipMesh.visible = true;
     cargoShipMesh.position.set(cargoShip.x, WATER_Y, cargoShip.z);
     cargoShipMesh.rotation.y = cargoShip.yaw;
@@ -7368,33 +7403,97 @@ import {
       buildScientistMesh(sc);
     });
 
-    sfx.heliAlarm();
-    addToast('🚢 КОРАБЛЬ КАРГО ВОШЁЛ В МОРЕ! 4 заблокированных крейта по 3:00 — берите лодку RHIB и смотрите карту [M]!', 'green', 'mil_rifle_kit');
-    pushChat('КАРГО', '🚢 Огромный корабль КАРГО огибает остров (4 крейта по 3:00 с военным лутом)! Смотрите карту [M]!', false);
+    sfx.shipHorn();
+    if (dockImmediately) {
+      addToast('⚓ КАРГО ПРИЧАЛИЛ В ПОРТУ на 3:00! Трапы опущены — забегайте на палубу с пирса (4 крейта по 3:00)!', 'green', 'mil_rifle_kit');
+      pushChat('КАРГО', '⚓ Корабль КАРГО пришвартовался в Морском Порту на 3:00! Потом отчалит обратно в море!', false);
+    } else {
+      addToast('🚢 КОРАБЛЬ КАРГО ВОШЁЛ В МОРЕ! Скоро зайдёт в Морской Порт (4 крейта по 3:00) — смотрите карту [M]!', 'green', 'mil_rifle_kit');
+      pushChat('КАРГО', '🚢 Огромный корабль КАРГО вошёл в море и скоро причалит в Морском Порту! Смотрите карту [M]!', false);
+    }
   }
 
   function updateCargoShip(dt, now) {
     if (state.phase === 'playing' && !cargoShip.active) {
       nextCargoCountdown -= dt;
-      if (nextCargoCountdown <= 0) spawnCargoShip();
+      if (nextCargoCountdown <= 0) spawnCargoShip(false);
     }
     if (!cargoShip.active) return;
 
     cargoShip.timer -= dt;
-    if (cargoShip.timer <= 0) { despawnCargoShip(); return; }
+    if (cargoShip.timer <= 0 && cargoShip.state === 'orbit') { despawnCargoShip(); return; }
 
     cargoShip.prevX = cargoShip.x;
     cargoShip.prevZ = cargoShip.z;
-    const angSpd = 10.5 / cargoShip.orbitR;
-    cargoShip.angle += angSpd * dt;
-    cargoShip.x = Math.cos(cargoShip.angle) * cargoShip.orbitR;
-    cargoShip.z = Math.sin(cargoShip.angle) * cargoShip.orbitR;
-    // Ship local +Z points along tangent (-sin(angle), cos(angle))
-    cargoShip.yaw = Math.atan2(-Math.sin(cargoShip.angle), Math.cos(cargoShip.angle));
+
+    if (cargoShip.state === 'orbit') {
+      const angSpd = 11.5 / cargoShip.orbitR;
+      cargoShip.angle += angSpd * dt;
+      cargoShip.x = Math.cos(cargoShip.angle) * cargoShip.orbitR;
+      cargoShip.z = Math.sin(cargoShip.angle) * cargoShip.orbitR;
+      cargoShip.yaw = Math.atan2(-Math.sin(cargoShip.angle), Math.cos(cargoShip.angle));
+      cargoShip.dockDelay -= dt;
+      const dHarbor = Math.hypot(cargoShip.x - HARBOR_DOCK.x, cargoShip.z - HARBOR_DOCK.z);
+      if (cargoShip.dockDelay <= 0 && dHarbor < 1350 && cargoShip.timer > 240) {
+        cargoShip.state = 'approaching';
+        sfx.shipHorn();
+        addToast('🚢 КАРГО ЗАХОДИТ В МОРСКОЙ ПОРТ! Готовьтесь к абордажу прямо с пирса!', 'green', 'mil_rifle_kit');
+        pushChat('КАРГО', '⚓ Корабль КАРГО снижает ход и заходит на причал в Морской Порт (восток острова)!', false);
+      }
+    } else if (cargoShip.state === 'approaching') {
+      const tx = HARBOR_DOCK.x, tz = HARBOR_DOCK.z;
+      const ddx = tx - cargoShip.x, ddz = tz - cargoShip.z;
+      const dist = Math.hypot(ddx, ddz);
+      if (dist < 2.2) {
+        cargoShip.x = tx; cargoShip.z = tz; cargoShip.yaw = HARBOR_DOCK.yaw;
+        cargoShip.state = 'docked';
+        cargoShip.dockTimer = 180; // Docked at Harbor Pier for 3 minutes!
+        if (cargoShipMesh.userData.gangways) cargoShipMesh.userData.gangways.visible = true;
+        sfx.shipHorn();
+        addToast('⚓ КАРГО ПРИШВАРТОВАН В ПОРТУ (3:00)! Трапы опущены — забегайте прямо с пирса!', 'green', 'mil_rifle_kit');
+        pushChat('КАРГО', '⚓ КАРГО причалил в Порту на 3 минуты! Заходите по трапам на палубу!', false);
+      } else {
+        const spd = Math.max(4.5, Math.min(13.5, dist * 0.25));
+        cargoShip.x += (ddx / dist) * spd * dt;
+        cargoShip.z += (ddz / dist) * spd * dt;
+        const wantYaw = dist < 35 ? HARBOR_DOCK.yaw : Math.atan2(ddx, ddz);
+        const diff = Math.atan2(Math.sin(wantYaw - cargoShip.yaw), Math.cos(wantYaw - cargoShip.yaw));
+        cargoShip.yaw += diff * Math.min(1, dt * 1.4);
+      }
+    } else if (cargoShip.state === 'docked') {
+      cargoShip.x = HARBOR_DOCK.x;
+      cargoShip.z = HARBOR_DOCK.z;
+      cargoShip.yaw = HARBOR_DOCK.yaw;
+      cargoShip.dockTimer -= dt;
+      if (cargoShip.dockTimer <= 0) {
+        cargoShip.state = 'departing';
+        if (cargoShipMesh.userData.gangways) cargoShipMesh.userData.gangways.visible = false;
+        sfx.shipHorn();
+        addToast('🚢 КАРГО ОТЧАЛИВАЕТ ОТ ПОРТА И УХОДИТ В МОРЕ!', '', 'mil_rifle_kit');
+        pushChat('КАРГО', '🚢 КАРГО поднял трапы, отчаливает от Морского Порта и возвращается на морской маршрут!', false);
+      }
+    } else if (cargoShip.state === 'departing') {
+      const tx = 4550, tz = 380;
+      const ddx = tx - cargoShip.x, ddz = tz - cargoShip.z;
+      const dist = Math.hypot(ddx, ddz);
+      if (dist < 28) {
+        cargoShip.angle = Math.atan2(cargoShip.z, cargoShip.x);
+        cargoShip.state = 'orbit';
+        cargoShip.dockDelay = 260; // Will return to dock at Harbor again on its next lap!
+      } else {
+        const spd = 12.0;
+        cargoShip.x += (ddx / dist) * spd * dt;
+        cargoShip.z += (ddz / dist) * spd * dt;
+        const wantYaw = Math.atan2(ddx, ddz);
+        const diff = Math.atan2(Math.sin(wantYaw - cargoShip.yaw), Math.cos(wantYaw - cargoShip.yaw));
+        cargoShip.yaw += diff * Math.min(1, dt * 1.2);
+      }
+    }
+
     const dx = cargoShip.x - cargoShip.prevX, dz = cargoShip.z - cargoShip.prevZ;
 
-    cargoShipMesh.position.set(cargoShip.x, WATER_Y + Math.sin(now * 0.0016) * 0.16, cargoShip.z);
-    cargoShipMesh.rotation.set(Math.sin(now * 0.0012) * 0.012, cargoShip.yaw, Math.cos(now * 0.0014) * 0.014);
+    cargoShipMesh.position.set(cargoShip.x, WATER_Y + Math.sin(now * 0.0016) * (cargoShip.state === 'docked' ? 0.07 : 0.16), cargoShip.z);
+    cargoShipMesh.rotation.set(Math.sin(now * 0.0012) * 0.010, cargoShip.yaw, Math.cos(now * 0.0014) * 0.012);
     const ud = cargoShipMesh.userData;
     if (ud.radarBar) ud.radarBar.rotation.y += dt * 3.8;
     if (ud.beaconMat) ud.beaconMat.color.setHex(Math.floor(now / 420) % 2 === 0 ? 0xef4444 : 0x450a0a);
@@ -8087,7 +8186,14 @@ import {
           } else if (cargoShip.active) {
             const unl = cargoShip.crates.filter((c) => c.state === 'unlocked').length;
             const rem = cargoShip.crates.filter((c) => c.state !== 'looted').length;
-            rigPill.textContent = `🚢 КАРГО В МОРЕ • Крейтов: ${rem}/4${unl ? ` (${unl} открыто!)` : ' (по 3:00)'} • КАРТА [M]`;
+            if (cargoShip.state === 'docked') {
+              const dm = Math.floor(cargoShip.dockTimer / 60), ds = Math.floor(cargoShip.dockTimer % 60);
+              rigPill.textContent = `⚓ КАРГО ПРИШВАРТОВАН В ПОРТУ • Отплытие: ${dm}:${String(ds).padStart(2, '0')} • Крейтов: ${rem}/4 • КАРТА [M]`;
+            } else if (cargoShip.state === 'approaching') {
+              rigPill.textContent = `🚢 КАРГО ЗАХОДИТ В ПОРТ • Крейтов: ${rem}/4 • КАРТА [M]`;
+            } else {
+              rigPill.textContent = `🚢 КАРГО В МОРЕ • Крейтов: ${rem}/4${unl ? ` (${unl} открыто!)` : ' (по 3:00)'} • КАРТА [M]`;
+            }
             rigPill.classList.remove('hidden');
           } else if (patrolHeli.active) {
             rigPill.textContent = patrolHeli.state === 'crashing'

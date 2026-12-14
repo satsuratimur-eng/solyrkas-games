@@ -2,7 +2,7 @@
 // 6 Detailed Glass-Windowed Interior Radtowns, Visible 3D Armor & Rust Survivalist 3D Preview
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE } from './items.js?v=26';
+import { MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE, HARBOR_DOCK } from './items.js?v=27';
 
 export const ISLAND_SIZE = 8800; // -4400 .. +4400m (10x Larger — Massive 77.4 km² Rust Island!)
 export const RING_ROAD_R = 2450;
@@ -102,14 +102,30 @@ export function getTerrainHeight(x, z) {
   const northPeaks = Math.max(0, (-z - 1450) / 1750) * (14.5 + Math.sin(x * 0.0038) * 6.5);
   h += (n1 + n2 + n3 + centerMountain + northPeaks) * smoothCoast;
 
-  // Smooth flat pads under all 9 Radtowns + Outpost Safe Zone!
+  // Smooth flat pads under all 10 Radtowns + Outpost Safe Zone + Deep Harbor Shipping Basin!
   for (const mon of MONUMENTS) {
+    if (mon.id === 'harbor') continue;
     const dm = Math.hypot(x - mon.x, z - mon.z);
     if (dm < mon.r + 36) {
       const targetH = mon.id === 'lighthouse' ? 4.4 : (mon.id === 'dome' ? 14.2 : (mon.id === 'launch_site' ? 8.2 : (mon.id === 'powerplant' || mon.id === 'trainyard' ? 7.6 : 6.4)));
       const blend = Math.max(0, Math.min(1, (mon.r + 36 - dm) / 36));
       const s = blend * blend * (3 - 2 * blend);
       h = h * (1 - s) + targetH * s;
+    }
+  }
+  // Harbor coastal yard (flat 3.0m on west land side) + deep shipping channel (-6.2m east of x=3812) for Cargo Ship docking!
+  if (x > 3620 && x < 4120 && Math.abs(z) < 115) {
+    const zBlend = Math.max(0, Math.min(1, (115 - Math.abs(z)) / 35));
+    const zs = zBlend * zBlend * (3 - 2 * zBlend);
+    if (x <= 3802) {
+      const xBlend = Math.max(0, Math.min(1, (x - 3620) / 48));
+      const s = xBlend * xBlend * (3 - 2 * xBlend) * zs;
+      h = h * (1 - s) + 3.0 * s;
+    } else {
+      const t = Math.max(0, Math.min(1, (x - 3802) / 28));
+      const ts = t * t * (3 - 2 * t);
+      const wantH = 3.0 * (1 - ts) + (-6.2) * ts;
+      h = h * (1 - zs) + wantH * zs;
     }
   }
   const dOut = Math.hypot(x - OUTPOST_ZONE.x, z - OUTPOST_ZONE.z);
@@ -1755,6 +1771,110 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     scientistSpawnPoints.push({ x: mx - 18, z: mz - 4,  homeX: mx - 14, homeZ: mz - 10, mon: 'Ж/Д Депо' });
   }
 
+  // ===== RADTOWN #10 (NEW!): ⚓ МОРСКОЙ ПОРТ (HARBOR — CARGO SHIP BERTH, GANTRY CRANES, WAREHOUSE, GREEN ROOM & BOAT DOCK!) =====
+  {
+    const { x: mx, z: mz } = monPos('harbor'); // x=3740, z=0
+    const by = 3.0;
+    const pierY = HARBOR_DOCK.pierY; // 3.15
+    const pierEdgeX = HARBOR_DOCK.pierEdgeX; // 3848
+    const craneBlu = new THREE.MeshStandardMaterial({ color: 0x0369a1, roughness: 0.44, metalness: 0.62 });
+    const craneYel = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.42, metalness: 0.45 });
+
+    // 1. Concrete Terminal Yard (x: 3684..3804, z: -48..+48) + Concrete Deep-Water Pier Jetty (x: 3800..3848, z: -46..+46)!
+    addBox(mx, by - 0.30, mz, 118, 0.45, 96, concMat, false);
+    addBox(3824, pierY - 3.6, mz, 48, 3.6, 92, concMat, false);
+    worldColliders.push({ minX: 3798, maxX: pierEdgeX, minY: -2, maxY: pierY, minZ: -46, maxZ: 46, walkTop: true });
+    // Yellow Safety Quay Edge Stripe + Black Rubber Marine Fenders + Iron Mooring Bollards along Berth Wall (x=3848)!
+    addBox(pierEdgeX - 0.45, pierY + 0.02, mz, 0.9, 0.08, 91, craneYel, false);
+    for (let bz = -38; bz <= 38; bz += 12) {
+      addBox(pierEdgeX + 0.35, pierY - 1.4, bz, 0.7, 2.2, 1.4, drkMat, false);
+      const bol = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 0.72, 10), drkMat);
+      bol.position.set(pierEdgeX - 1.3, pierY + 0.36, bz); worldGroup.add(bol);
+    }
+    // Concrete Support Pilings beneath Pier over Harbor Basin
+    for (let px = 3808; px <= 3844; px += 12) {
+      for (let pz = -42; pz <= 42; pz += 14) {
+        const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.75, 9.5, 8), concMat);
+        pil.position.set(px, pierY - 4.8, pz); worldGroup.add(pil);
+      }
+    }
+
+    // 2. Two Towering 24m Blue-and-Yellow Port Container Gantry Cranes Overhanging the Cargo Ship Berth!
+    [-22, 22].forEach((cz) => {
+      const cx = 3832;
+      [[-5.5, -5.5], [5.5, -5.5], [-5.5, 5.5], [5.5, 5.5]].forEach(([lx, lz]) => {
+        addBox(cx + lx, pierY, cz + lz, 0.85, 19.5, 0.85, craneBlu, true);
+      });
+      // Upper Bridge Girder + Long Boom Arm Extending Out Over Docked Cargo Ship (x: 3818..3866)!
+      addBox(cx + 8, pierY + 19.5, cz, 48, 1.6, 4.2, craneBlu, false);
+      addBox(cx + 8, pierY + 21.2, cz, 46, 0.5, 0.8, craneYel, false);
+      addBox(cx + 12, pierY + 17.6, cz, 3.8, 2.2, 3.4, craneYel, false); // operator trolley cab
+      // Hanging Spreader Frame & Steel Cables
+      [-1.1, 1.1].forEach((ox) => {
+        const cab = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 9.0, 6), drkMat);
+        cab.position.set(cx + 12 + ox, pierY + 13.0, cz); worldGroup.add(cab);
+      });
+      addBox(cx + 12, pierY + 8.4, cz, 3.4, 0.45, 5.2, craneYel, false);
+      addCeilingLamp(cx + 12, pierY + 17.2, cz, 0xfef3c7);
+    });
+
+    // 3. Large Port Cargo Warehouse (West Side of Terminal) with Interior Crates & Glass Office!
+    const wx = mx - 18, wz = -22;
+    addBox(wx, by + 0.1, wz, 26, 0.25, 18, tileMat, false);
+    addBox(wx, by + 0.1, wz - 8.8, 26, 7.6, 0.55, brickMat, true);
+    addBox(wx - 12.8, by + 0.1, wz, 0.55, 7.6, 18, brickMat, true);
+    addBox(wx + 12.8, by + 0.1, wz, 0.55, 2.2, 18, brickMat, true);
+    addGlassWindow(wx + 12.8, by + 2.4, wz, 13.5, 3.0, true);
+    addBox(wx + 12.8, by + 5.5, wz, 0.55, 2.2, 18, metMat, false);
+    addBox(wx - 7.8, by + 0.1, wz + 8.8, 10.2, 7.6, 0.55, brickMat, true);
+    addBox(wx + 7.8, by + 0.1, wz + 8.8, 10.2, 7.6, 0.55, brickMat, true);
+    addBox(wx, by + 5.2, wz + 8.8, 6.2, 2.5, 0.62, craneBlu, false);
+    addBox(wx, by + 7.7, wz, 27.2, 0.55, 19.2, rustMat, false);
+    addStoreShelf(wx - 10.5, by + 0.35, wz - 1.5, 7.0, true);
+    addDeskMonitor(wx + 8.5, by + 0.35, wz - 6.2, false);
+    addCeilingLamp(wx - 5.5, by + 7.3, wz, 0xfef3c7);
+    addCeilingLamp(wx + 5.5, by + 7.3, wz, 0xbae6fd);
+
+    // 4. Harbor Master Control Tower + Public Recycler + 🟩 Green Keycard Room (Blue Card Inside!)
+    const tx = mx + 22, tz = -34;
+    addBox(tx, by + 0.1, tz, 9.0, 6.4, 8.0, concMat, true);
+    addGlassWindow(tx + 4.45, by + 6.5, tz, 6.6, 2.6, true);
+    addGlassWindow(tx, by + 6.5, tz + 3.95, 7.4, 2.6, false);
+    addBox(tx, by + 9.2, tz, 9.8, 0.45, 8.8, craneBlu, false);
+    const portBeacon = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 8), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
+    portBeacon.position.set(tx, by + 10.4, tz); worldGroup.add(portBeacon);
+
+    addRecycler(mx + 14, by + 0.15, 28);
+    addKeycardRoom(mx - 14, by, 24, 'card_green', '🟩 ЗЕЛЁНАЯ КОМНАТА (ПОРТ)', (rx, ry, rz, arr) => {
+      addDeskMonitor(rx, ry, rz - 2.0, false);
+      arr.push(spawnKeycardPickup(rx + 0.4, ry + 0.90, rz - 1.9, 'card_blue'));
+      arr.push(spawnLootCrate(rx - 1.9, ry, rz - 0.8, true, false, 'safe_rt'));
+      arr.push(spawnLootCrate(rx + 1.9, ry, rz - 0.8, false, false, 'safe_rt'));
+    });
+
+    // Stacked Colorful Port Shipping Containers, Floodlight Poles, Crates & Barrels!
+    addContainer(mx + 18, by + 0.1, 4, 0x991b1b, false);
+    addContainer(mx + 18, by + 3.2, 4, 0x1e40af, false);
+    addContainer(mx + 26, by + 0.1, 14, 0x166534, true);
+    addContainer(mx + 44, pierY, -6, 0xb45309, true);
+    addContainer(mx + 44, pierY, 34, 0x1e3a8a, true);
+    [[-34, 0], [56, -40], [56, 40], [10, -40]].forEach(([lx, lz]) => {
+      addBox(mx + lx, by + 0.1, lz, 0.35, 9.5, 0.35, drkMat, true);
+      addCeilingLamp(mx + lx, by + 9.7, lz, 0xfef3c7);
+    });
+
+    spawnLootCrate(wx - 4, by + 0.35, wz + 2, true, false, 'safe_rt');
+    spawnLootCrate(wx + 6, by + 0.35, wz + 2, false, false, 'safe_rt');
+    spawnLootCrate(3818, pierY, -14, false, false, 'safe_rt');
+    spawnLootCrate(3818, pierY, 18, true, false, 'safe_rt');
+    spawnBarrel(mx + 4, 10, true); spawnBarrel(mx + 6, 11, false);
+    spawnBarrel(3812, -28, true);  spawnBarrel(3814, -27, false);
+
+    const sp = makeSignSprite('⚓ МОРСКОЙ ПОРТ (ПРИЧАЛ ДЛЯ КАРГО • 🟩 ЗЕЛЁНАЯ КОМНАТА)', 'rgba(8,30,48,0.94)', '#38bdf8');
+    sp.scale.set(10.8, 1.4, 1);
+    sp.position.set(3815, pierY + 24.5, 0); worldGroup.add(sp);
+  }
+
   // ==================== SAFE ZONE: 🛡️ ПОЛНОЦЕННЫЙ АВАНПОСТ (OUTPOST — 5 ПОЛНОЦЕННЫХ ЗДАНИЙ С ИНТЕРЬЕРАМИ!) ====================
   const outpostVendors = [];
   {
@@ -2728,7 +2848,7 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     worldGroup.add(mesh);
     boats.push({ id: 'boat_' + idx, x: bx, z: bz, yaw: -ang + Math.PI / 2, speed: 0, mesh });
   });
-  // Boat moored right at the Oil Rig west Boat Dock!
+  // Boat moored right at the Oil Rig west Boat Dock + 2 RHIB Boats Moored at Harbor South Dock!
   {
     const bx = OIL_RIG_ZONE.x - 30.2, bz = OIL_RIG_ZONE.z + 12;
     const mesh = createBoatMesh();
@@ -2737,6 +2857,13 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     worldGroup.add(mesh);
     boats.push({ id: 'boat_oilrig', x: bx, z: bz, yaw: Math.PI * 0.75, speed: 0, mesh });
   }
+  [[3820, 52, Math.PI], [3836, 52, Math.PI]].forEach(([bx, bz, byaw], idx) => {
+    const mesh = createBoatMesh();
+    mesh.position.set(bx, WATER_Y + 0.05, bz);
+    mesh.rotation.y = byaw;
+    worldGroup.add(mesh);
+    boats.push({ id: 'boat_harbor_' + idx, x: bx, z: bz, yaw: byaw, speed: 0, mesh });
+  });
 
   // ==================== PAVED ASPHALT HIGHWAY RIBBONS (RING ROAD + CROSS HIGHWAYS WITH DASHED YELLOW LINES!) ====================
   {
@@ -4913,6 +5040,19 @@ export function createCargoShipMesh(texLib) {
     lad.position.set(lx, 0.1, lz);
     g.add(lad);
   });
+
+  // 2.5. Retractable Steel Harbor Gangway Boarding Bridges (lowered on Port side -X when Cargo Ship docks at Harbor!)
+  const gangways = new THREE.Group();
+  [-12, 12].forEach((gz) => {
+    const ramp = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.22, 4.4), deckM);
+    ramp.position.set(-10.8, 4.05, gz); ramp.rotation.z = 0.28; ramp.castShadow = true; ramp.receiveShadow = true;
+    const rL = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.95, 0.14), yelM); rL.position.set(-10.8, 4.58, gz - 2.1); rL.rotation.z = 0.28;
+    const rR = rL.clone(); rR.position.z = gz + 2.1;
+    gangways.add(ramp, rL, rR);
+  });
+  gangways.visible = false;
+  g.add(gangways);
+  g.userData.gangways = gangways;
 
   // 3. Stacked Colorful 3D Shipping Containers Creating Tactical Combat Lanes on Deck!
   const contLayout = [
