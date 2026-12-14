@@ -2,10 +2,10 @@
 // 6 Detailed Glass-Windowed Interior Radtowns, Visible 3D Armor & Rust Survivalist 3D Preview
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE } from './items.js?v=10';
+import { MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE } from './items.js?v=11';
 
-export const ISLAND_SIZE = 2000; // -1000 .. +1000m (Giant 4.0 km² Rust Island!)
-export const RING_ROAD_R = 560;
+export const ISLAND_SIZE = 2800; // -1400 .. +1400m (Massive 7.84 km² Rust Island!)
+export const RING_ROAD_R = 780;
 export const WATER_Y = 0.0;
 
 // ==================== PROCEDURAL SCULPTED CRAGGY GRANITE ROCK GEOMETRY ====================
@@ -78,45 +78,45 @@ export function mulberry32(seed) {
 }
 
 export function getBiomeAt(x, z) {
-  const n = Math.sin(x * 0.005) * 58;
-  if (z + n < -410) return 'snow';
-  if (z + n > 350)  return 'desert';
+  const n = Math.sin(x * 0.0036) * 82;
+  if (z + n < -560) return 'snow';
+  if (z + n > 490)  return 'desert';
   return 'forest';
 }
 
 export function getTerrainHeight(x, z) {
   const dist = Math.hypot(x, z);
   const angle = Math.atan2(z, x);
-  // Vast organic coastline ~810..905m radius on 2000x2000m island!
-  const coastR = 855 + Math.sin(angle * 3 + 0.6) * 44 + Math.cos(angle * 5 - 0.4) * 28 + Math.sin(angle * 7 + 1.2) * 14;
-  if (dist > coastR + 65) return -6.5;
+  // Massive organic coastline ~1140..1260m radius on 2800x2800m island!
+  const coastR = 1200 + Math.sin(angle * 3 + 0.6) * 58 + Math.cos(angle * 5 - 0.4) * 38 + Math.sin(angle * 7 + 1.2) * 20;
+  if (dist > coastR + 85) return -7.0;
 
-  const coastFactor = Math.max(0, Math.min(1, (coastR - dist) / 88));
+  const coastFactor = Math.max(0, Math.min(1, (coastR - dist) / 112));
   const smoothCoast = coastFactor * coastFactor * (3 - 2 * coastFactor);
 
-  let h = -5.5 + smoothCoast * 8.4;
-  const n1 = Math.sin(x * 0.0062 + 0.5) * Math.cos(z * 0.0058 - 0.3) * 14.0;
-  const n2 = Math.sin(x * 0.017 - z * 0.015) * 4.6;
-  const n3 = Math.sin(x * 0.048 + z * 0.044) * 1.05;
-  const centerMountain = Math.max(0, 1 - dist / 680) * 12.0;
-  const northPeaks = Math.max(0, (-z - 360) / 420) * (10.5 + Math.sin(x * 0.014) * 4.5);
+  let h = -5.8 + smoothCoast * 8.8;
+  const n1 = Math.sin(x * 0.0046 + 0.5) * Math.cos(z * 0.0044 - 0.3) * 16.5;
+  const n2 = Math.sin(x * 0.013 - z * 0.012) * 5.2;
+  const n3 = Math.sin(x * 0.042 + z * 0.039) * 1.15;
+  const centerMountain = Math.max(0, 1 - dist / 920) * 13.5;
+  const northPeaks = Math.max(0, (-z - 480) / 560) * (12.0 + Math.sin(x * 0.011) * 5.5);
   h += (n1 + n2 + n3 + centerMountain + northPeaks) * smoothCoast;
 
-  // Smooth flat pads under each of the 6 Radtowns + Outpost Safe Zone!
+  // Smooth flat pads under all 7 Radtowns + Outpost Safe Zone!
   for (const mon of MONUMENTS) {
     const dm = Math.hypot(x - mon.x, z - mon.z);
-    if (dm < mon.r + 26) {
-      const targetH = mon.id === 'lighthouse' ? 4.4 : (mon.id === 'dome' ? 13.5 : 6.2);
-      const blend = Math.max(0, Math.min(1, (mon.r + 26 - dm) / 26));
+    if (dm < mon.r + 30) {
+      const targetH = mon.id === 'lighthouse' ? 4.4 : (mon.id === 'dome' ? 14.2 : (mon.id === 'powerplant' ? 7.6 : 6.4));
+      const blend = Math.max(0, Math.min(1, (mon.r + 30 - dm) / 30));
       const s = blend * blend * (3 - 2 * blend);
       h = h * (1 - s) + targetH * s;
     }
   }
   const dOut = Math.hypot(x - OUTPOST_ZONE.x, z - OUTPOST_ZONE.z);
-  if (dOut < OUTPOST_ZONE.r + 22) {
-    const blend = Math.max(0, Math.min(1, (OUTPOST_ZONE.r + 22 - dOut) / 22));
+  if (dOut < OUTPOST_ZONE.r + 26) {
+    const blend = Math.max(0, Math.min(1, (OUTPOST_ZONE.r + 26 - dOut) / 26));
     const s = blend * blend * (3 - 2 * blend);
-    h = h * (1 - s) + 6.4 * s;
+    h = h * (1 - s) + 6.5 * s;
   }
   return h;
 }
@@ -469,6 +469,40 @@ export function createTextureLibrary(renderer) {
         g.fillStyle = p < 0.33 ? 'rgba(24,26,28,0.48)' : (p < 0.66 ? 'rgba(228,232,235,0.42)' : 'rgba(130,122,110,0.38)');
         g.fillRect(rand() * S, rand() * S, 1.5 + rand() * 2.5, 1.5 + rand() * 2.5);
       }
+    } else if (kind === 'crate_food') {
+      // Roadside Rusty-Car Food & Scrap Provision Crate!
+      g.fillStyle = '#8f6234'; g.fillRect(0, 0, S, S);
+      for (let y = 0; y < S; y += 64) {
+        g.fillStyle = 'rgba(34,18,6,0.68)'; g.fillRect(0, y, S, 4);
+        g.fillStyle = 'rgba(255,228,178,0.16)'; g.fillRect(0, y + 4, S, 3);
+      }
+      g.strokeStyle = '#5c3818'; g.lineWidth = 30; g.strokeRect(15, 15, S - 30, S - 30);
+      g.fillStyle = '#dc2626'; g.fillRect(46, 178, S - 92, 130);
+      g.strokeStyle = '#fef3c7'; g.lineWidth = 6; g.strokeRect(54, 186, S - 108, 114);
+      g.fillStyle = '#fef08a'; g.font = '900 40px Consolas, monospace'; g.textAlign = 'center';
+      g.fillText('FOOD & SCRAP', S / 2, 240);
+      g.fillStyle = '#ffffff'; g.font = '900 26px Consolas, monospace';
+      g.fillText('ROADSIDE SUPPLY', S / 2, 278);
+      fineNoise(1400, 2, 0.14);
+    } else if (kind === 'car_rust') {
+      // Heavily Weathered Flaking Painted Car Metal with Deep Rust Blotches & Rivets!
+      g.fillStyle = '#8b4225'; g.fillRect(0, 0, S, S);
+      for (let i = 0; i < 85; i++) {
+        const w = 22 + rand() * 90, hh = 14 + rand() * 68;
+        g.fillStyle = i % 3 === 0 ? 'rgba(182,78,30,0.52)' : (i % 3 === 1 ? 'rgba(64,46,38,0.48)' : 'rgba(130,136,142,0.34)');
+        g.fillRect(rand() * S, rand() * S, w, hh);
+      }
+      // Rust streak drips running vertically down car doors
+      for (let i = 0; i < 60; i++) {
+        const dx = rand() * S, dy = rand() * S;
+        g.fillStyle = 'rgba(104,34,12,0.46)';
+        g.fillRect(dx, dy, 3 + rand() * 5, 28 + rand() * 95);
+      }
+      // Scratches & panel seams
+      g.strokeStyle = 'rgba(20,16,14,0.62)'; g.lineWidth = 3;
+      g.strokeRect(6, 6, S - 12, S - 12);
+      g.beginPath(); g.moveTo(0, S * 0.5); g.lineTo(S, S * 0.5); g.stroke();
+      fineNoise(2600, 2, 0.18);
     } else if (kind === 'water_norm') {
       g.fillStyle = '#808080'; g.fillRect(0, 0, S, S);
       for (let y = 0; y < S; y += 8) {
@@ -487,7 +521,7 @@ export function createTextureLibrary(renderer) {
     }
 
     const t = configureTex(new THREE.CanvasTexture(c), true);
-    normCache[kind] = makeNormal(c, kind === 'granite' ? 4.4 : (kind === 'terrain' ? 2.4 : 3.4));
+    normCache[kind] = makeNormal(c, kind === 'granite' ? 4.8 : (kind === 'terrain' ? 2.9 : (kind === 'car_rust' || kind === 'rust_metal' ? 4.2 : 3.8)));
     texCache[kind] = t;
     return t;
   }
@@ -500,49 +534,54 @@ export function createTextureLibrary(renderer) {
 export function createSkyEnvironment(renderer) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene();
-  const skyGeo = new THREE.SphereGeometry(60, 24, 16);
+  const skyGeo = new THREE.SphereGeometry(60, 32, 20);
   const pos = skyGeo.attributes.position;
   const cols = new Float32Array(pos.count * 3);
-  const cTop = new THREE.Color(0x2d6bc4);
-  const cHor = new THREE.Color(0xdbeeff);
-  const cGnd = new THREE.Color(0x4b5d3b);
+  const cTop = new THREE.Color(0x1f5bb8);
+  const cMid = new THREE.Color(0x70b2eb);
+  const cHor = new THREE.Color(0xffe9cc);
+  const cGnd = new THREE.Color(0x3a462c);
   const tmp = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     const ny = pos.getY(i) / 60;
-    if (ny >= 0) tmp.copy(cHor).lerp(cTop, Math.pow(ny, 0.65));
-    else tmp.copy(cHor).lerp(cGnd, Math.min(1, -ny * 2.4));
+    if (ny >= 0.25) tmp.copy(cMid).lerp(cTop, Math.pow((ny - 0.25) / 0.75, 0.75));
+    else if (ny >= 0) tmp.copy(cHor).lerp(cMid, ny / 0.25);
+    else tmp.copy(cHor).lerp(cGnd, Math.min(1, -ny * 2.8));
     cols[i * 3] = tmp.r; cols[i * 3 + 1] = tmp.g; cols[i * 3 + 2] = tmp.b;
   }
   skyGeo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
   envScene.add(new THREE.Mesh(skyGeo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
-  const sunOrb = new THREE.Mesh(new THREE.SphereGeometry(6, 12, 10), new THREE.MeshBasicMaterial({ color: 0xfff4c2 }));
-  sunOrb.position.set(35, 36, 20);
-  envScene.add(sunOrb);
-  const envRT = pmrem.fromScene(envScene, 0.03);
+  const sunOrb = new THREE.Mesh(new THREE.SphereGeometry(7.5, 16, 12), new THREE.MeshBasicMaterial({ color: 0xfff8dc }));
+  sunOrb.position.set(36, 36, 20);
+  const sunGlow = new THREE.Mesh(new THREE.SphereGeometry(14, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffd28a, transparent: true, opacity: 0.45 }));
+  sunGlow.position.copy(sunOrb.position);
+  envScene.add(sunOrb, sunGlow);
+  const envRT = pmrem.fromScene(envScene, 0.025);
   pmrem.dispose();
   return envRT.texture;
 }
 
 export function createSkyDome() {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
   const g = c.getContext('2d');
-  const grad = g.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0.0, '#1e5099');
-  grad.addColorStop(0.42, '#5c9cd9');
-  grad.addColorStop(0.54, '#c7dff2');
-  grad.addColorStop(1.0, '#3a556a');
-  g.fillStyle = grad; g.fillRect(0, 0, 512, 256);
-  // Crisp painterly high-altitude cloud bands!
+  const grad = g.createLinearGradient(0, 0, 0, 512);
+  grad.addColorStop(0.0, '#123a7a');
+  grad.addColorStop(0.28, '#387cc7');
+  grad.addColorStop(0.47, '#9cc9ed');
+  grad.addColorStop(0.53, '#e2ebf2');
+  grad.addColorStop(1.0, '#2a4152');
+  g.fillStyle = grad; g.fillRect(0, 0, 1024, 512);
+  // Crisp high-altitude painterly cloud bands & subtle cirrus streaks!
   const rand = mulberry32(88421);
-  for (let i = 0; i < 48; i++) {
-    const cx = rand() * 512, cy = 42 + rand() * 76, rx = 18 + rand() * 44, ry = 4 + rand() * 10;
-    g.fillStyle = `rgba(255,255,255,${0.12 + rand() * 0.22})`;
-    g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); g.fill();
+  for (let i = 0; i < 86; i++) {
+    const cx = rand() * 1024, cy = 78 + rand() * 165, rx = 30 + rand() * 88, ry = 5 + rand() * 16;
+    g.fillStyle = `rgba(255,255,255,${0.10 + rand() * 0.22})`;
+    g.beginPath(); g.ellipse(cx, cy, rx, ry, (rand() - 0.5) * 0.14, 0, Math.PI * 2); g.fill();
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   const dome = new THREE.Mesh(
-    new THREE.SphereGeometry(480, 24, 16),
+    new THREE.SphereGeometry(1350, 32, 20),
     new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false, depthWrite: false })
   );
   return dome;
@@ -566,19 +605,19 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     return sp;
   }
 
-  // 1. Giant 220x220 Sculpted 3-Biome Island Terrain (2000x2000m: Snow North / Forest Center / Desert South + Roads!)
-  const segs = 220;
+  // 1. Giant 256x256 Sculpted 3-Biome Island Terrain (2800x2800m: Snow North / Forest Center / Desert South + Roads!)
+  const segs = 256;
   const tGeo = new THREE.PlaneGeometry(ISLAND_SIZE, ISLAND_SIZE, segs, segs);
   tGeo.rotateX(-Math.PI / 2);
   const pos = tGeo.attributes.position;
   const cols = new Float32Array(pos.count * 3);
   const cSand   = new THREE.Color(0xe6cf9a);
   const cDesert = new THREE.Color(0xd9b26f);
-  const cGrass  = new THREE.Color(0x4b7f32);
-  const cLush   = new THREE.Color(0x345e24);
-  const cSnow   = new THREE.Color(0xe8f1fa);
-  const cRock   = new THREE.Color(0x747b82);
-  const cRoad   = new THREE.Color(0x8c7355);
+  const cGrass  = new THREE.Color(0x467b2f);
+  const cLush   = new THREE.Color(0x2f5a21);
+  const cSnow   = new THREE.Color(0xeaf2fb);
+  const cRock   = new THREE.Color(0x70777f);
+  const cRoad   = new THREE.Color(0x524c46);
   const tmpC    = new THREE.Color();
 
   for (let i = 0; i < pos.count; i++) {
@@ -587,16 +626,16 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     pos.setY(i, vy);
     const d = Math.hypot(vx, vz);
     const biome = getBiomeAt(vx, vz);
-    const onRingRoad = Math.abs(d - RING_ROAD_R) < 8.5 && vy > 1.5;
-    const onCrossRoad = (Math.abs(vx) < 7.0 || Math.abs(vz) < 7.0) && d < RING_ROAD_R + 8 && vy > 1.5;
-    const microVar = (Math.sin(vx * 0.06) * Math.cos(vz * 0.07)) * 0.05;
+    const onRingRoad = Math.abs(d - RING_ROAD_R) < 9.5 && vy > 1.5;
+    const onCrossRoad = (Math.abs(vx) < 7.5 || Math.abs(vz) < 7.5) && d < RING_ROAD_R + 10 && vy > 1.5;
+    const microVar = (Math.sin(vx * 0.05) * Math.cos(vz * 0.06)) * 0.055;
 
     if (vy < 1.8) tmpC.copy(cSand);
     else if (onRingRoad || onCrossRoad) tmpC.copy(cRoad);
-    else if (vy > 22.5) tmpC.copy(biome === 'snow' ? cSnow : cRock);
-    else if (biome === 'snow') tmpC.copy(cSnow).lerp(cRock, Math.max(0, Math.min(0.4, (vy - 14) / 16)));
+    else if (vy > 24.5) tmpC.copy(biome === 'snow' ? cSnow : cRock);
+    else if (biome === 'snow') tmpC.copy(cSnow).lerp(cRock, Math.max(0, Math.min(0.4, (vy - 15) / 16)));
     else if (biome === 'desert') tmpC.copy(cDesert).lerp(cSand, 0.25);
-    else if (vy > 13.0) tmpC.copy(cLush);
+    else if (vy > 13.5) tmpC.copy(cLush);
     else tmpC.copy(cGrass).lerp(cSand, Math.max(0, 1 - (vy - 1.8) / 2.6));
 
     tmpC.offsetHSL(0, 0, microVar);
@@ -605,25 +644,25 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
   tGeo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
   tGeo.computeVertexNormals();
 
-  const tTex = getTex('terrain').clone(); tTex.needsUpdate = true; tTex.repeat.set(340, 340); tTex.anisotropy = texLib.maxAniso;
-  const tNorm = getNorm('terrain').clone(); tNorm.needsUpdate = true; tNorm.repeat.set(340, 340); tNorm.anisotropy = texLib.maxAniso;
+  const tTex = getTex('terrain').clone(); tTex.needsUpdate = true; tTex.repeat.set(480, 480); tTex.anisotropy = texLib.maxAniso;
+  const tNorm = getNorm('terrain').clone(); tNorm.needsUpdate = true; tNorm.repeat.set(480, 480); tNorm.anisotropy = texLib.maxAniso;
   const terrain = new THREE.Mesh(
     tGeo,
     new THREE.MeshStandardMaterial({
       vertexColors: true, map: tTex, normalMap: tNorm,
-      normalScale: new THREE.Vector2(1.15, 1.15), roughness: 0.90, metalness: 0.02
+      normalScale: new THREE.Vector2(1.35, 1.35), roughness: 0.92, metalness: 0.02
     })
   );
   terrain.receiveShadow = true;
   worldGroup.add(terrain);
 
-  // 2. Vast Animated Shimmering Ocean + 28 Drifting 3D Sky Clouds for richer atmosphere!
-  const waterNorm = getTex('water_norm').clone(); waterNorm.needsUpdate = true; waterNorm.repeat.set(280, 280);
+  // 2. Vast Animated Shimmering Ocean + 36 Drifting 3D Sky Clouds for richer atmosphere!
+  const waterNorm = getTex('water_norm').clone(); waterNorm.needsUpdate = true; waterNorm.repeat.set(380, 380);
   const oceanMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(5200, 5200, 32, 32),
+    new THREE.PlaneGeometry(7600, 7600, 40, 40),
     new THREE.MeshStandardMaterial({
-      color: 0x0a6282, normalMap: waterNorm, normalScale: new THREE.Vector2(0.95, 0.95),
-      roughness: 0.10, metalness: 0.70, envMapIntensity: 1.55, transparent: true, opacity: 0.93
+      color: 0x075878, normalMap: waterNorm, normalScale: new THREE.Vector2(1.15, 1.15),
+      roughness: 0.07, metalness: 0.78, envMapIntensity: 1.95, transparent: true, opacity: 0.94
     })
   );
   oceanMesh.rotation.x = -Math.PI / 2;
@@ -632,19 +671,19 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
 
   // Volumetric-style Layered 3D Clouds high in the sky!
   const cloudsGroup = new THREE.Group();
-  const cloudMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.95, metalness: 0.0, transparent: true, opacity: 0.86 });
+  const cloudMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.95, metalness: 0.0, transparent: true, opacity: 0.88 });
   const cRand = mulberry32(88421);
-  for (let i = 0; i < 28; i++) {
+  for (let i = 0; i < 36; i++) {
     const cg = new THREE.Group();
     const puffs = 3 + (i % 3);
     for (let p = 0; p < puffs; p++) {
-      const r = 18 + cRand() * 22;
+      const r = 22 + cRand() * 26;
       const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), cloudMat);
-      puff.scale.set(1.5 + cRand() * 0.7, 0.36 + cRand() * 0.16, 1.1 + cRand() * 0.5);
-      puff.position.set((p - puffs / 2) * 20, (cRand() - 0.5) * 4, (cRand() - 0.5) * 14);
+      puff.scale.set(1.55 + cRand() * 0.7, 0.36 + cRand() * 0.16, 1.1 + cRand() * 0.5);
+      puff.position.set((p - puffs / 2) * 24, (cRand() - 0.5) * 4, (cRand() - 0.5) * 16);
       cg.add(puff);
     }
-    cg.position.set((cRand() - 0.5) * 2400, 145 + cRand() * 65, (cRand() - 0.5) * 2400);
+    cg.position.set((cRand() - 0.5) * 3400, 165 + cRand() * 75, (cRand() - 0.5) * 3400);
     cloudsGroup.add(cg);
   }
   worldGroup.add(cloudsGroup);
@@ -754,24 +793,26 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
   };
   const scientistSpawnPoints = [];
 
-  // Detailed 3D Loot Crates
+  // Detailed 3D Loot Crates (Wooden, Military, Elite & Roadside Food/Scrap!)
   const woodCrateMat = new THREE.MeshStandardMaterial({ map: getTex('crate_wood'), normalMap: getNorm('crate_wood'), roughness: 0.78 });
   const milCrateMat  = new THREE.MeshStandardMaterial({ map: getTex('crate_mil'),  normalMap: getNorm('crate_mil'),  roughness: 0.44, metalness: 0.44 });
-
+  const foodCrateMat = new THREE.MeshStandardMaterial({ map: getTex('crate_food'), normalMap: getNorm('crate_food'), roughness: 0.74 });
   const eliteCrateMat = new THREE.MeshStandardMaterial({ map: getTex('hqm_armor'), color: 0x3b4858, roughness: 0.32, metalness: 0.78 });
 
-  const spawnLootCrate = (x, y, z, military = false, elite = false) => {
+  const spawnLootCrate = (x, y, z, military = false, elite = false, zoneType = 'radtown') => {
     const g = new THREE.Group();
-    const isMil = military || elite;
-    const body = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.72, 0.84), elite ? eliteCrateMat : (isMil ? milCrateMat : woodCrateMat));
-    body.position.y = 0.36; body.castShadow = true; body.receiveShadow = true;
-    const lid = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.13, 0.90), isMil ? drkMat : rustMat);
-    lid.position.y = 0.76; lid.castShadow = true;
-    const latchL = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.18, 0.08), metMat);
-    latchL.position.set(-0.32, 0.66, 0.44);
-    const latchR = latchL.clone(); latchR.position.x = 0.32;
-    const glow = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.08, 0.06), new THREE.MeshBasicMaterial({ color: elite ? 0x38bdf8 : (isMil ? 0x4ade80 : 0xfacc15) }));
-    glow.position.set(0, 0.66, 0.44);
+    const isFood = zoneType === 'road_food';
+    const isMil = !isFood && (military || elite);
+    const bodyMat = isFood ? foodCrateMat : (elite ? eliteCrateMat : (isMil ? milCrateMat : woodCrateMat));
+    const body = new THREE.Mesh(new THREE.BoxGeometry(isFood ? 0.96 : 1.18, isFood ? 0.58 : 0.72, isFood ? 0.72 : 0.84), bodyMat);
+    body.position.y = isFood ? 0.29 : 0.36; body.castShadow = true; body.receiveShadow = true;
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(isFood ? 1.02 : 1.24, 0.12, isFood ? 0.78 : 0.90), isMil ? drkMat : (isFood ? redMat : rustMat));
+    lid.position.y = isFood ? 0.62 : 0.76; lid.castShadow = true;
+    const latchL = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.16, 0.08), metMat);
+    latchL.position.set(isFood ? -0.26 : -0.32, isFood ? 0.54 : 0.66, isFood ? 0.38 : 0.44);
+    const latchR = latchL.clone(); latchR.position.x = -latchL.position.x;
+    const glow = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.06), new THREE.MeshBasicMaterial({ color: isFood ? 0xf97316 : (elite ? 0x38bdf8 : (isMil ? 0x4ade80 : 0xfacc15)) }));
+    glow.position.set(0, isFood ? 0.54 : 0.66, isFood ? 0.38 : 0.44);
     g.add(body, lid, latchL, latchR, glow);
     g.position.set(x, y, z);
     nodesGroup.add(g);
@@ -779,9 +820,10 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
       id: 'crate_' + resourceNodes.length,
       kind: isMil ? 'mil_crate' : 'crate',
       elite: Boolean(elite),
-      title: elite ? '💎 Элитный военный ящик (Карта)' : (isMil ? '🎖️ Военный ящик РТ' : '📦 Деревянный ящик РТ'),
+      zoneType,
+      title: isFood ? '🥫 Придорожный ящик (Еда и Скрап)' : (elite ? '💎 Элитный военный ящик (Карта)' : (isMil ? '🎖️ Военный ящик РТ' : '📦 Деревянный ящик РТ')),
       x, y, z, r: 1.0, hp: 1, maxHp: 1, alive: true, respawnT: 0, mesh: g,
-      slots: rollCrateLoot(isMil, elite)
+      slots: rollCrateLoot(isMil, elite, zoneType)
     };
     resourceNodes.push(nodeObj);
     return nodeObj;
@@ -952,6 +994,20 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     addContainer(mx + 17, by + 2.9, mz + 8, 0x1e40af, true);
     addRoadBarrier(mx - 16, by + 0.1, mz - 14, false);
     addRoadBarrier(mx + 14, by + 0.1, mz + 20, false);
+    // Upgraded Dome Industrial Pipes, Oil Tanks & Floodlight Masts!
+    [-19, -15].forEach((tx) => {
+      const tank = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 5.2, 16), rustMat);
+      tank.position.set(mx + tx, by + 2.6, mz - 4); tank.castShadow = true; tank.receiveShadow = true;
+      worldGroup.add(tank);
+      worldColliders.push({ minX: mx + tx - 1.7, maxX: mx + tx + 1.7, minY: by, maxY: by + 5.2, minZ: mz - 5.7, maxZ: mz - 2.3 });
+    });
+    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 14, 10), redMat);
+    pipe.rotation.z = Math.PI / 2; pipe.position.set(mx - 10, by + 4.4, mz - 4); pipe.castShadow = true;
+    worldGroup.add(pipe);
+    [[-21, 21], [21, 21], [-21, -21], [21, -21]].forEach(([px, pz]) => {
+      addBox(mx + px, by + 0.1, mz + pz, 0.35, 9.5, 0.35, drkMat, true);
+      addBox(mx + px, by + 9.4, mz + pz, 1.4, 0.45, 0.55, ledYel, false);
+    });
     scientistSpawnPoints.push({ x: mx + 12, z: mz + 16, homeX: mx, homeZ: mz, mon: 'Сфера' });
     scientistSpawnPoints.push({ x: mx - 16, z: mz - 8, homeX: mx, homeZ: mz, mon: 'Сфера' });
     scientistSpawnPoints.push({ x: mx + 14, z: mz - 6, homeX: mx, homeZ: mz, mon: 'Сфера' });
@@ -1000,10 +1056,19 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
 
     const sp = makeSignSprite('⛽ ЗАПРАВКА OXUM (БЕЗ БОТОВ • 🟩 ЗЕЛЁНАЯ КАРТА)', 'rgba(20,14,10,0.88)', '#86efac');
     sp.position.set(mx, by + 8.0, mz); worldGroup.add(sp);
-    spawnLootCrate(sx + 4.6, by + 0.3, sz - 1.8, true);
-    spawnLootCrate(sx - 2.4, by + 0.3, sz - 5.2, false);
-    spawnLootCrate(sx + 4.6, by + 0.3, sz + 4.2, false);
-    spawnLootCrate(mx - 13, by + 0.1, mz - 9, true);
+    // Upgraded Gas Station Price Pylon, Car Lift & Garage Tires!
+    addBox(mx - 17, by + 0.1, mz + 13, 0.55, 8.2, 0.55, drkMat, true);
+    addBox(mx - 17, by + 6.4, mz + 13, 3.6, 2.2, 0.45, redMat, false);
+    addBox(mx - 17, by + 6.8, mz + 13.26, 2.8, 0.5, 0.06, ledYel, false);
+    addBox(mx - 17, by + 6.0, mz + 13.26, 2.8, 0.4, 0.06, ledGrn, false);
+    // Two-post hydraulic car lift inside garage!
+    addBox(sx + 2.4, by + 0.3, sz + 1.8, 0.32, 3.2, 0.32, redMat, true);
+    addBox(sx + 5.2, by + 0.3, sz + 1.8, 0.32, 3.2, 0.32, redMat, true);
+    addBox(sx + 3.8, by + 3.3, sz + 1.8, 3.1, 0.25, 0.32, redMat, false);
+    spawnLootCrate(sx + 4.6, by + 0.3, sz - 1.8, true, false, 'safe_rt');
+    spawnLootCrate(sx - 2.4, by + 0.3, sz - 5.2, false, false, 'safe_rt');
+    spawnLootCrate(sx + 4.6, by + 0.3, sz + 4.2, false, false, 'safe_rt');
+    spawnLootCrate(mx - 13, by + 0.1, mz - 9, true, false, 'safe_rt');
     spawnKeycardPickup(sx - 4.2, by + 1.15, sz - 5.0, 'card_green');
     spawnBarrel(mx - 16, mz + 10, true); spawnBarrel(mx - 14, mz + 11, false); spawnBarrel(mx + 17, mz + 10, false);
     addContainer(mx - 14, by + 0.1, mz - 11, 0x166534, false);
@@ -1044,10 +1109,18 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
 
     const sp = makeSignSprite('🛒 СУПЕРМАРКЕТ (БЕЗ БОТОВ • 🟩 ЗЕЛЁНАЯ КАРТА)', 'rgba(20,14,10,0.88)', '#fde047');
     sp.position.set(mx, by + 8.8, mz); worldGroup.add(sp);
-    spawnLootCrate(mx + 8.0, by + 0.3, mz - 4.0, true);
-    spawnLootCrate(mx - 4.8, by + 0.3, mz - 6.8, true);
-    spawnLootCrate(mx, by + 0.3, mz - 0.5, false);
-    spawnLootCrate(mx + 8.2, by + 0.3, mz + 5.5, false);
+    // Upgraded Supermarket Rooftop HVAC Units, Back Loading Dock & Parking Lamps!
+    addBox(mx - 5, by + 5.4, mz - 3, 2.6, 1.3, 2.2, metMat, false);
+    addBox(mx + 4, by + 5.4, mz + 1, 2.8, 1.2, 2.4, rustMat, false);
+    addBox(mx - 4, by + 0.1, mz - 11.4, 10, 0.9, 4.4, concMat, true);
+    [[-16, 13], [16, 13]].forEach(([lx, lz]) => {
+      addBox(mx + lx, by + 0.1, mz + lz, 0.3, 6.2, 0.3, drkMat, true);
+      addCeilingLamp(mx + lx, by + 6.3, mz + lz, 0xfef3c7);
+    });
+    spawnLootCrate(mx + 8.0, by + 0.3, mz - 4.0, true, false, 'safe_rt');
+    spawnLootCrate(mx - 4.8, by + 0.3, mz - 6.8, true, false, 'safe_rt');
+    spawnLootCrate(mx, by + 0.3, mz - 0.5, false, false, 'safe_rt');
+    spawnLootCrate(mx + 8.2, by + 0.3, mz + 5.5, false, false, 'safe_rt');
     spawnKeycardPickup(mx + 8.2, by + 1.15, mz - 6.1, 'card_green');
     spawnBarrel(mx - 15, mz + 12, false); spawnBarrel(mx + 15, mz + 12, true);
     addContainer(mx - 15, by + 0.1, mz - 10, 0x1d4ed8, true);
@@ -1106,6 +1179,12 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     spawnBarrel(mx - 4, mz + 16, true); spawnBarrel(mx + 4, mz + 16, false);
     addContainer(mx + 17, by + 0.1, mz - 4, 0x9a3412, true);
     addRoadBarrier(mx - 16, by + 0.1, mz + 14, false);
+    // Upgraded Satellite Radio Mast, Diesel Generator & Security Fence Posts!
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 1.4, 24, 4, 4, true), new THREE.MeshBasicMaterial({ color: 0xef4444, wireframe: true }));
+    mast.position.set(mx - 19, by + 12, mz - 15); worldGroup.add(mast);
+    const mastLed = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 8), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+    mastLed.position.set(mx - 19, by + 24.3, mz - 15); worldGroup.add(mastLed);
+    addBox(mx + 4, by + 0.1, mz + 15, 3.2, 1.9, 1.8, new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.45, metalness: 0.55 }), true);
     scientistSpawnPoints.push({ x: mx + 14, z: mz - 4, homeX: mx, homeZ: mz, mon: 'Спутники' });
     scientistSpawnPoints.push({ x: mx - 14, z: mz + 4, homeX: mx, homeZ: mz, mon: 'Спутники' });
   }
@@ -1182,12 +1261,40 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     addContainer(mx + 4, by + 0.1, mz + 11, 0x1e40af, false);
     addRoadBarrier(mx + 14, by + 0.1, mz + 15, false);
     addRoadBarrier(mx - 14, by + 0.1, mz + 15, false);
+    // Upgraded Airfield: SECOND Hangar + Crashed Cargo Plane Fuselage on Runway + Tower Radar Dish!
+    const h2x = mx - 10, h2z = mz - 24;
+    const hangar2 = new THREE.Mesh(
+      new THREE.CylinderGeometry(8.2, 8.2, 18, 22, 1, true, 0, Math.PI),
+      new THREE.MeshStandardMaterial({ map: getTex('rust_metal'), normalMap: getNorm('rust_metal'), roughness: 0.52, metalness: 0.65, side: THREE.DoubleSide })
+    );
+    hangar2.rotation.z = Math.PI / 2; hangar2.position.set(h2x, by + 0.1, h2z);
+    hangar2.castShadow = true; hangar2.receiveShadow = true; worldGroup.add(hangar2);
+    addBox(h2x, by + 0.1, h2z - 8.0, 18, 4.0, 0.55, rustMat, true);
+    addBox(h2x, by + 0.1, h2z + 8.0, 18, 4.0, 0.55, rustMat, true);
+    spawnLootCrate(h2x - 4, by + 0.1, h2z, true, false, 'radtown');
+    // Crashed weathered transport plane on runway!
+    const planeGrp = new THREE.Group();
+    const fuse = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.3, 14, 14), metMat);
+    fuse.rotation.z = Math.PI / 2; fuse.position.y = 1.6; fuse.castShadow = true; fuse.receiveShadow = true;
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.28, 13.5), rustMat);
+    wing.position.set(0.8, 1.8, 0); wing.rotation.x = 0.08; wing.castShadow = true;
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(2.4, 3.6, 0.32), redMat);
+    tail.position.set(-6.0, 3.4, 0); tail.castShadow = true;
+    planeGrp.add(fuse, wing, tail);
+    planeGrp.position.set(mx + 2, by + 0.1, mz + 16); planeGrp.rotation.y = 0.22; planeGrp.rotation.z = -0.07;
+    worldGroup.add(planeGrp);
+    worldColliders.push({ minX: mx - 5, maxX: mx + 9, minY: by, maxY: by + 3.5, minZ: mz + 14.2, maxZ: mz + 17.8 });
+    // Rotating radar dish atop Airfield Control Tower!
+    const towerRadar = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.1, 0.28), whtMat);
+    towerRadar.position.set(tx, by + 16.4, tz); towerRadar.castShadow = true;
+    addBox(tx, by + 15.3, tz, 0.5, 1.1, 0.5, drkMat, false);
+    worldGroup.add(towerRadar);
     scientistSpawnPoints.push({ x: mx - 6, z: mz + 13, homeX: mx, homeZ: mz, mon: 'Аэродром' });
     scientistSpawnPoints.push({ x: mx + 11, z: mz + 8, homeX: mx, homeZ: mz, mon: 'Аэродром' });
     scientistSpawnPoints.push({ x: mx - 18, z: mz - 6, homeX: mx, homeZ: mz, mon: 'Аэродром' });
   }
 
-  // ==================== MONUMENT 6: ⚓ МАЯК — TOWER + GLASS KEEPER'S COTTAGE + PIER ====================
+  // ==================== MONUMENT 6: ⚓ МАЯК — TOWER + GLASS KEEPER'S COTTAGE + WOODEN SEA PIER ====================
   let lighthouseBeam = null;
   {
     const { x: mx, z: mz } = monPos('lighthouse'); const by = getTerrainHeight(mx, mz);
@@ -1223,14 +1330,122 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     addDeskMonitor(cx + 2.2, by + 0.3, cz - 2.2, false);
     addRecycler(cx - 2.4, by + 0.3, cz - 2.3);
     addCeilingLamp(cx, by + 3.5, cz, 0xfde68a);
+    // Upgraded Wooden Coastal Pier extending west + lamp posts!
+    addBox(mx - 12, by - 0.1, mz + 1, 14, 0.35, 3.8, woodMat, false);
+    [-6, -11, -16].forEach((px) => {
+      addBox(mx + px, by - 4.5, mz - 0.6, 0.32, 5.2, 0.32, woodMat, false);
+      addBox(mx + px, by - 4.5, mz + 2.6, 0.32, 5.2, 0.32, woodMat, false);
+    });
 
     const sp = makeSignSprite('⚓ МАЯК (БЕЗ БОТОВ • 🟩 ЗЕЛЁНАЯ КАРТА)', 'rgba(20,14,10,0.88)', '#fef08a');
     sp.position.set(mx, by + 31.0, mz); worldGroup.add(sp);
-    spawnLootCrate(cx - 2.0, by + 0.3, cz + 0.8, true);
-    spawnLootCrate(cx + 2.6, by + 0.3, cz + 1.4, false);
-    spawnLootCrate(mx + 4.8, by + 0.1, mz - 4.5, false);
+    spawnLootCrate(cx - 2.0, by + 0.3, cz + 0.8, true, false, 'safe_rt');
+    spawnLootCrate(cx + 2.6, by + 0.3, cz + 1.4, false, false, 'safe_rt');
+    spawnLootCrate(mx + 4.8, by + 0.1, mz - 4.5, false, false, 'safe_rt');
     spawnKeycardPickup(cx + 2.2, by + 1.15, cz - 2.0, 'card_green');
     spawnBarrel(mx + 6, mz + 9, false);
+    spawnBarrel(mx - 15, mz + 1, true, by + 0.25);
+  }
+
+  // ==================== MONUMENT 7 (NEW!): ⚡ ЭЛЕКТРОСТАНЦИЯ (POWER PLANT) — 2 COOLING TOWERS + TURBINE HALL + BLUE ROOM ====================
+  {
+    const { x: mx, z: mz } = monPos('powerplant'); const by = getTerrainHeight(mx, mz);
+    // Large Concrete Industrial Yard
+    addBox(mx, by - 0.45, mz, 72, 0.55, 62, concMat, false);
+    addBox(mx, by + 0.12, mz + 20, 62, 0.08, 12, asphMat, false);
+
+    // 2 Iconic Giant Hyperbolic Concrete Cooling Towers (32m tall — visible across the island!)
+    const towerPts = [
+      new THREE.Vector2(9.2, 0), new THREE.Vector2(8.0, 5.5), new THREE.Vector2(6.6, 13.5),
+      new THREE.Vector2(5.7, 21.5), new THREE.Vector2(6.1, 27.5), new THREE.Vector2(6.9, 32.0)
+    ];
+    const coolingGeo = new THREE.LatheGeometry(towerPts, 24);
+    const coolMat = new THREE.MeshStandardMaterial({ map: getTex('concrete'), normalMap: getNorm('concrete'), normalScale: new THREE.Vector2(1.4, 1.4), color: 0xc2c8ce, roughness: 0.86, side: THREE.DoubleSide });
+    const steamMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.96, transparent: true, opacity: 0.52 });
+    [[-18, -14], [12, -14]].forEach(([tx, tz]) => {
+      const tower = new THREE.Mesh(coolingGeo, coolMat);
+      tower.position.set(mx + tx, by + 0.1, mz + tz);
+      tower.castShadow = true; tower.receiveShadow = true;
+      worldGroup.add(tower);
+      // Red/White aviation warning stripe near top!
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(6.55, 6.2, 2.2, 24, 1, true), redMat);
+      band.position.set(mx + tx, by + 29.0, mz + tz); worldGroup.add(band);
+      // Rising steam puffs above cooling tower
+      for (let s = 0; s < 3; s++) {
+        const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(4.4 + s * 1.3, 1), steamMat);
+        puff.position.set(mx + tx + s * 1.4, by + 34.5 + s * 4.2, mz + tz - s * 1.0);
+        puff.scale.set(1.2, 0.72, 1.15); worldGroup.add(puff);
+      }
+      worldColliders.push({ minX: mx + tx - 8.2, maxX: mx + tx + 8.2, minY: by, maxY: by + 32, minZ: mz + tz - 8.2, maxZ: mz + tz + 8.2 });
+    });
+
+    // Main Walkable Glass-Windowed Turbine Hall (26x15m) with Giant Steam Turbines & Recycler!
+    const hx = mx - 8, hz = mz + 10;
+    addBox(hx, by + 0.1, hz, 26, 0.25, 15, tileMat, false);
+    addBox(hx, by + 0.1, hz - 7.3, 26, 7.6, 0.5, concMat, true);     // back wall
+    addBox(hx - 12.8, by + 0.1, hz, 0.5, 7.6, 15, brickMat, true);   // left wall
+    addBox(hx + 12.8, by + 0.1, hz, 0.5, 7.6, 15, brickMat, true);   // right wall
+    // Front wall with wide double industrial doorway + huge panoramic glass bays!
+    addBox(hx - 8.2, by + 0.1, hz + 7.3, 9.2, 1.4, 0.5, brickMat, true);
+    addGlassWindow(hx - 8.2, by + 1.5, hz + 7.3, 8.6, 4.6, false);
+    addBox(hx + 8.2, by + 0.1, hz + 7.3, 9.2, 1.4, 0.5, brickMat, true);
+    addGlassWindow(hx + 8.2, by + 1.5, hz + 7.3, 8.6, 4.6, false);
+    addBox(hx, by + 5.8, hz + 7.3, 7.6, 1.9, 0.5, rustMat, false);
+    addBox(hx, by + 7.7, hz, 26.8, 0.55, 15.8, rustMat, false);      // roof
+    // 2 Giant 3D Industrial Steam Turbines + Yellow Overhead Gantry Crane!
+    [-5.5, 5.5].forEach((ox) => {
+      const turb = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 5.6, 16), grnMat);
+      turb.rotation.z = Math.PI / 2; turb.position.set(hx + ox, by + 2.1, hz - 1.4); turb.castShadow = true; turb.receiveShadow = true;
+      const gen = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.4, 2.8), metMat);
+      gen.position.set(hx + ox + 3.2, by + 1.4, hz - 1.4); gen.castShadow = true;
+      worldGroup.add(turb, gen);
+      worldColliders.push({ minX: hx + ox - 3.0, maxX: hx + ox + 4.3, minY: by, maxY: by + 3.4, minZ: hz - 3.0, maxZ: hz + 0.2 });
+    });
+    const craneMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.45, metalness: 0.45 });
+    addBox(hx, by + 6.4, hz - 1.2, 24.4, 0.55, 0.85, craneMat, false);
+    addDeskMonitor(hx - 9.2, by + 0.35, hz - 5.6, false);
+    addServerRack(hx + 10.6, by + 0.35, hz - 5.6);
+    addRecycler(hx - 10.2, by + 0.35, hz + 4.2);
+    addCeilingLamp(hx - 6.5, by + 7.4, hz, 0xfef3c7);
+    addCeilingLamp(hx + 6.5, by + 7.4, hz, 0xbae6fd);
+
+    // High-Voltage Transformer Substation & Steel Power Pylon!
+    const tx = mx + 22, tz = mz + 6;
+    [[-3, -2], [3, -2], [0, 3]].forEach(([ox, oz]) => {
+      addBox(tx + ox, by + 0.1, tz + oz, 2.8, 2.6, 2.2, metMat, true);
+      [-0.7, 0.7].forEach((ix) => {
+        const ins = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 1.4, 8), whtMat);
+        ins.position.set(tx + ox + ix, by + 3.4, tz + oz); worldGroup.add(ins);
+      });
+    });
+    const pylon = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 2.6, 22, 4, 5, true), new THREE.MeshBasicMaterial({ color: 0x64748b, wireframe: true }));
+    pylon.position.set(tx + 6, by + 11, tz - 12); worldGroup.add(pylon);
+    addBox(tx + 6, by + 16.5, tz - 12, 9.5, 0.45, 0.45, metMat, false);
+    addBox(tx + 6, by + 20.0, tz - 12, 6.8, 0.45, 0.45, metMat, false);
+
+    // 🟦 BLUE KEYCARD ROOM AT POWER PLANT -> CONTAINS RED KEYCARD & ELITE CRATES!
+    addKeycardRoom(mx + 22, by, mz + 18, 'card_blue', '🟦 СИНЯЯ КОМНАТА (ЭЛЕКТРОСТАНЦИЯ)', (rx, ry, rz, arr) => {
+      addDeskMonitor(rx, ry, rz - 2.0, false);
+      arr.push(spawnKeycardPickup(rx + 0.4, ry + 0.90, rz - 1.9, 'card_red'));
+      arr.push(spawnLootCrate(rx - 2.0, ry, rz - 1.0, true, true, 'radtown'));
+      arr.push(spawnLootCrate(rx + 2.0, ry, rz - 1.0, true, true, 'radtown'));
+    });
+
+    const sp = makeSignSprite('⚡ ЭЛЕКТРОСТАНЦИЯ (☢️ РАДИАЦИЯ • 🟦 СИНЯЯ КОМНАТА)', 'rgba(12,18,28,0.92)', '#38bdf8');
+    sp.position.set(mx, by + 36.5, mz - 12); worldGroup.add(sp);
+    spawnLootCrate(hx - 4.0, by + 0.35, hz + 3.8, true, false, 'radtown');
+    spawnLootCrate(hx + 8.5, by + 0.35, hz + 3.2, true, false, 'radtown');
+    spawnLootCrate(tx - 4.0, by + 0.1, tz - 6.0, false, false, 'radtown');
+    spawnLootCrate(mx - 24, by + 0.1, mz + 16, true, false, 'radtown');
+    spawnBarrel(mx - 28, mz + 20, true); spawnBarrel(mx - 26, mz + 21, false);
+    spawnBarrel(mx + 12, mz + 24, true); spawnBarrel(mx + 14, mz + 23, false);
+    addContainer(mx - 26, by + 0.1, mz + 8, 0x991b1b, true);
+    addContainer(mx + 12, by + 0.1, mz + 14, 0x166534, false);
+    addRoadBarrier(mx - 6, by + 0.1, mz + 25, false);
+    addRoadBarrier(mx + 6, by + 0.1, mz + 25, false);
+    scientistSpawnPoints.push({ x: mx - 14, z: mz + 21, homeX: mx, homeZ: mz + 6, mon: 'Электростанция' });
+    scientistSpawnPoints.push({ x: mx + 12, z: mz + 20, homeX: mx, homeZ: mz + 6, mon: 'Электростанция' });
+    scientistSpawnPoints.push({ x: mx - 2,  z: mz - 2,  homeX: mx, homeZ: mz - 4, mon: 'Электростанция' });
   }
 
   // ==================== SAFE ZONE: 🛡️ МИРНЫЙ ГОРОД (OUTPOST — 15, 215) ====================
@@ -1344,13 +1559,13 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
   const rockSideGeos = [101, 131, 163, 197].map((s) => createSculptedRockGeo(s, 0.56, 2));
   const veinChunkGeo = createSculptedRockGeo(313, 0.28, 1);
 
-  // 720 Harvestable Biome-Adapted Trees across the Giant 2000m Island!
-  for (let i = 0; i < 720; i++) {
+  // 1050 Harvestable Biome-Adapted Trees across the Massive 2800m Island!
+  for (let i = 0; i < 1050; i++) {
     const ang = rand() * Math.PI * 2;
-    const dist = 48 + rand() * 755;
+    const dist = 52 + rand() * 1065;
     const tx = Math.cos(ang) * dist, tz = Math.sin(ang) * dist;
     const ty = getTerrainHeight(tx, tz);
-    if (ty < 2.2 || nearMonument(tx, tz, 8) || Math.abs(dist - RING_ROAD_R) < 11) continue;
+    if (ty < 2.2 || nearMonument(tx, tz, 10) || Math.abs(dist - RING_ROAD_R) < 15) continue;
     const biome = getBiomeAt(tx, tz);
     const sc = 0.85 + rand() * 0.65;
     const g = new THREE.Group();
@@ -1383,13 +1598,13 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     });
   }
 
-  // 360 Realistic Multi-Boulder Ore Rock Formations (Stone / Iron Ore / Sulfur Ore / Rare HQM Ore!)
-  for (let i = 0; i < 360; i++) {
+  // 520 Realistic Multi-Boulder Ore Rock Formations (Stone / Iron Ore / Sulfur Ore / Rare HQM Ore!)
+  for (let i = 0; i < 520; i++) {
     const ang = rand() * Math.PI * 2;
-    const dist = 44 + rand() * 760;
+    const dist = 48 + rand() * 1070;
     const rx = Math.cos(ang) * dist, rz = Math.sin(ang) * dist;
     const ry = getTerrainHeight(rx, rz);
-    if (ry < 1.5 || nearMonument(rx, rz, 6) || Math.abs(dist - RING_ROAD_R) < 10) continue;
+    if (ry < 1.5 || nearMonument(rx, rz, 8) || Math.abs(dist - RING_ROAD_R) < 14) continue;
     const biome = getBiomeAt(rx, rz);
     let sub;
     if (i % 10 === 9 || (biome === 'snow' && i % 5 === 4)) sub = 'hqm_ore';
@@ -1446,12 +1661,12 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     });
   }
 
-  // 220 Collectible Hemp Bushes
-  for (let i = 0; i < 220; i++) {
-    const ang = rand() * Math.PI * 2, dist = 42 + rand() * 745;
+  // 320 Collectible Hemp Bushes
+  for (let i = 0; i < 320; i++) {
+    const ang = rand() * Math.PI * 2, dist = 45 + rand() * 1050;
     const hx = Math.cos(ang) * dist, hz = Math.sin(ang) * dist;
     const hy = getTerrainHeight(hx, hz);
-    if (hy < 1.8 || nearMonument(hx, hz, 4)) continue;
+    if (hy < 1.8 || nearMonument(hx, hz, 6)) continue;
     const g = new THREE.Group();
     for (let k = 0; k < 4; k++) {
       const lf = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.0, 5), hempMat);
@@ -1466,34 +1681,155 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     });
   }
 
-  // 115 Road Barrels along the 560m Ring Road + Cross Roads (with Red Low-Grade Fuel Oil Barrels!)
-  for (let i = 0; i < 96; i++) {
-    const ang = (i / 96) * Math.PI * 2 + 0.05;
-    const dist = RING_ROAD_R + (i % 2 === 0 ? 13 : -13);
-    const bx = Math.cos(ang) * dist, bz = Math.sin(ang) * dist;
-    if (!nearMonument(bx, bz, 5)) spawnBarrel(bx, bz, i % 3 === 0);
+  // ==================== OLD RUSTY ABANDONED CARS ALONG ROADS + BARRELS & FOOD/SCRAP CRATES! ====================
+  const carRustColors = [0x9a4228, 0x5c6d75, 0x627350, 0x9c7b38, 0x7a4e42, 0x5d5752];
+  const carBodyMats = carRustColors.map((col) => new THREE.MeshStandardMaterial({
+    map: getTex('car_rust'), normalMap: getNorm('car_rust'), normalScale: new THREE.Vector2(1.4, 1.4),
+    color: col, roughness: 0.72, metalness: 0.42
+  }));
+  const tireMat = new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.92, metalness: 0.06 });
+  const rimRustMat = new THREE.MeshStandardMaterial({ map: getTex('rust_metal'), color: 0x824c32, roughness: 0.65, metalness: 0.58 });
+  const carGlassMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.22, metalness: 0.45, transparent: true, opacity: 0.42 });
+
+  const spawnRustyRoadCar = (cx, cz, yaw, variant = 0) => {
+    const cy = getTerrainHeight(cx, cz);
+    if (cy < 1.8 || nearMonument(cx, cz, 14)) return false;
+    const g = new THREE.Group();
+    const bMat = carBodyMats[variant % carBodyMats.length];
+    const kind = variant % 3; // 0 = Sedan, 1 = Pickup Truck, 2 = Van
+
+    // Lower chassis & bumpers
+    const chassisLen = kind === 2 ? 4.8 : (kind === 1 ? 4.9 : 4.4);
+    const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.66, chassisLen), bMat);
+    chassis.position.set(0, 0.64, 0); chassis.castShadow = true; chassis.receiveShadow = true;
+    g.add(chassis);
+
+    const bumpF = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.22, 0.22), rimRustMat);
+    bumpF.position.set(0, 0.42, chassisLen / 2 + 0.06); bumpF.castShadow = true;
+    const bumpR = bumpF.clone(); bumpR.position.z = -chassisLen / 2 - 0.06;
+    g.add(bumpF, bumpR);
+
+    // Cabin roof + window pillars + cracked glass
+    if (kind === 0) {
+      // Rusty Sedan
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.62, 2.05), bMat);
+      cab.position.set(0, 1.24, -0.15); cab.castShadow = true; cab.receiveShadow = true;
+      const win = new THREE.Mesh(new THREE.BoxGeometry(1.70, 0.44, 1.65), carGlassMat);
+      win.position.set(0, 1.24, -0.15);
+      // Slightly popped rusty hood with dark engine block underneath!
+      const hood = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.09, 1.25), bMat);
+      hood.position.set(0, 1.06, 1.45); hood.rotation.x = -0.16; hood.castShadow = true;
+      const eng = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.42, 0.85), drkMat);
+      eng.position.set(0, 0.82, 1.42);
+      g.add(cab, win, hood, eng);
+    } else if (kind === 1) {
+      // Rusty Pickup Truck (cab + open cargo bed)
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.72, 1.55), bMat);
+      cab.position.set(0, 1.30, 0.42); cab.castShadow = true; cab.receiveShadow = true;
+      const win = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.46, 1.12), carGlassMat);
+      win.position.set(0, 1.30, 0.42);
+      const bedL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.46, 1.95), bMat);
+      bedL.position.set(-0.88, 1.14, -1.35); bedL.castShadow = true;
+      const bedR = bedL.clone(); bedR.position.x = 0.88;
+      const bedB = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.44, 0.14), bMat);
+      bedB.position.set(0, 1.12, -2.32); bedB.castShadow = true;
+      g.add(cab, win, bedL, bedR, bedB);
+    } else {
+      // Abandoned Rusty Cargo Van
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.86, 1.02, 3.65), bMat);
+      body.position.set(0, 1.42, -0.35); body.castShadow = true; body.receiveShadow = true;
+      const wF = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.56, 0.12), carGlassMat);
+      wF.position.set(0, 1.38, 1.46); wF.rotation.x = -0.18;
+      g.add(body, wF);
+    }
+
+    // Broken headlights & taillights
+    [-0.64, 0.64].forEach((lx) => {
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.08), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.3 }));
+      hl.position.set(lx, 0.72, chassisLen / 2 + 0.01);
+      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.16, 0.08), redMat);
+      tl.position.set(lx, 0.72, -chassisLen / 2 - 0.01);
+      g.add(hl, tl);
+    });
+
+    // 4 Weathered Wheels (one slightly tilted like a wrecked suspension)
+    [[-0.96, 1.32], [0.96, 1.32], [-0.96, -1.36], [0.96, -1.36]].forEach(([wx, wz], wi) => {
+      const wGrp = new THREE.Group();
+      const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.28, 14), tireMat);
+      tire.rotation.z = Math.PI / 2; tire.castShadow = true; tire.receiveShadow = true;
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.30, 10), rimRustMat);
+      rim.rotation.z = Math.PI / 2;
+      wGrp.add(tire, rim);
+      wGrp.position.set(wx, 0.34, wz);
+      if (wi === 1) wGrp.rotation.z = 0.18;
+      g.add(wGrp);
+    });
+
+    g.position.set(cx, cy - 0.04, cz);
+    g.rotation.set((rand() - 0.5) * 0.05, yaw, (rand() - 0.5) * 0.06);
+    worldGroup.add(g);
+    worldColliders.push({ minX: cx - 1.55, maxX: cx + 1.55, minY: cy, maxY: cy + 2.0, minZ: cz - 1.55, maxZ: cz + 1.55 });
+
+    // Spawn Roadside Loot Cluster right beside EVERY Rusty Car: Barrels + Food & Scrap Crate!
+    const sideX = Math.cos(yaw), sideZ = -Math.sin(yaw);
+    const fwdX = Math.sin(yaw), fwdZ = Math.cos(yaw);
+    // 1. Roadside Food & Scrap Crate next to the car
+    const crx = cx + sideX * 2.4 + fwdX * 0.7;
+    const crz = cz + sideZ * 2.4 + fwdZ * 0.7;
+    const cry = getTerrainHeight(crx, crz);
+    if (cry > 1.2) spawnLootCrate(crx, cry, crz, false, false, 'road_food');
+    // 2. Scrap Barrel + Red Fuel Barrel near rear/front of the car!
+    spawnBarrel(cx - sideX * 2.2 - fwdX * 1.1, cz - sideZ * 2.2 - fwdZ * 1.1, false);
+    if (variant % 2 === 0) {
+      spawnBarrel(cx + sideX * 2.0 - fwdX * 2.1, cz + sideZ * 2.0 - fwdZ * 2.1, true);
+    }
+    return true;
+  };
+
+  // 34 Rusty Cars along the 780m Ring Road + 12 Rusty Cars along the Cross Roads!
+  for (let i = 0; i < 34; i++) {
+    const ang = (i / 34) * Math.PI * 2 + 0.04;
+    const side = (i % 2 === 0 ? 7.8 : -7.8);
+    const dist = RING_ROAD_R + side;
+    const cx = Math.cos(ang) * dist, cz = Math.sin(ang) * dist;
+    const roadYaw = -ang + (i % 2 === 0 ? 0 : Math.PI) + (rand() - 0.5) * 0.42;
+    spawnRustyRoadCar(cx, cz, roadYaw, i);
   }
-  for (let i = -8; i <= 8; i++) {
+  for (let i = -5; i <= 5; i++) {
     if (Math.abs(i) < 2) continue;
-    const d = i * 62;
-    if (!nearMonument(d, 11, 6)) spawnBarrel(d, 11, i % 2 === 0);
-    if (!nearMonument(11, d, 6)) spawnBarrel(11, d, i % 2 !== 0);
+    const d = i * 126;
+    spawnRustyRoadCar(d, i % 2 === 0 ? 6.8 : -6.8, Math.PI / 2 + (rand() - 0.5) * 0.35, Math.abs(i) + 2);
+    spawnRustyRoadCar(i % 2 === 0 ? -6.8 : 6.8, d, (rand() - 0.5) * 0.35, Math.abs(i) + 4);
   }
 
-  // 5. 5,400 Instanced 3D Grass Tufts + 760 Sculpted Granite Boulders + 85 Giant Cliff Outcrops!
-  const grassGeo = new THREE.ConeGeometry(0.20, 0.56, 4);
-  grassGeo.translate(0, 0.26, 0);
-  const grassMat = new THREE.MeshStandardMaterial({ color: 0x528838, roughness: 0.88, flatShading: true });
-  const grassInst = new THREE.InstancedMesh(grassGeo, grassMat, 5400);
+  // Extra Standalone Road Barrels along the 780m Ring Road + Cross Roads (with Red Low-Grade Fuel Oil Barrels!)
+  for (let i = 0; i < 110; i++) {
+    const ang = (i / 110) * Math.PI * 2 + 0.02;
+    const dist = RING_ROAD_R + (i % 2 === 0 ? 13.5 : -13.5);
+    const bx = Math.cos(ang) * dist, bz = Math.sin(ang) * dist;
+    if (!nearMonument(bx, bz, 6)) spawnBarrel(bx, bz, i % 3 === 0);
+  }
+  for (let i = -9; i <= 9; i++) {
+    if (Math.abs(i) < 2) continue;
+    const d = i * 78;
+    if (!nearMonument(d, 11.5, 6)) spawnBarrel(d, 11.5, i % 2 === 0);
+    if (!nearMonument(11.5, d, 6)) spawnBarrel(11.5, d, i % 2 !== 0);
+  }
+
+  // 5. 7,200 Instanced 3D Grass Tufts + 1,050 Sculpted Granite Boulders + 125 Giant Cliff Outcrops!
+  const grassGeo = new THREE.ConeGeometry(0.20, 0.58, 4);
+  grassGeo.translate(0, 0.27, 0);
+  const grassMat = new THREE.MeshStandardMaterial({ color: 0x4f8435, roughness: 0.88, flatShading: true });
+  const grassInst = new THREE.InstancedMesh(grassGeo, grassMat, 7200);
   const dummy = new THREE.Object3D();
   const gCol = new THREE.Color();
   let gi = 0;
-  for (let tries = 0; tries < 9500 && gi < 5400; tries++) {
-    const ang = rand() * Math.PI * 2, dist = 35 + rand() * 765;
+  for (let tries = 0; tries < 13000 && gi < 7200; tries++) {
+    const ang = rand() * Math.PI * 2, dist = 38 + rand() * 1085;
     const gx = Math.cos(ang) * dist, gz = Math.sin(ang) * dist;
     const gy = getTerrainHeight(gx, gz);
     const biome = getBiomeAt(gx, gz);
-    if (gy < 2.2 || gy > 21.0 || biome === 'snow' || nearMonument(gx, gz, 4) || Math.abs(dist - RING_ROAD_R) < 9.5) continue;
+    if (gy < 2.2 || gy > 22.0 || biome === 'snow' || nearMonument(gx, gz, 5) || Math.abs(dist - RING_ROAD_R) < 11) continue;
     dummy.position.set(gx, gy - 0.04, gz);
     dummy.rotation.set((rand() - 0.5) * 0.25, rand() * Math.PI * 2, (rand() - 0.5) * 0.25);
     const s = 0.8 + rand() * 1.25;
@@ -1508,15 +1844,15 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
   grassInst.count = gi; grassInst.receiveShadow = true;
   worldGroup.add(grassInst);
 
-  // Realistic Sculpted Scenic Granite Boulders across the whole island (no ugly dodecahedrons!)
+  // Realistic Sculpted Scenic Granite Boulders across the whole 2800m island!
   const rockInstGeo = createSculptedRockGeo(909, 0.72, 2);
-  const rockInst = new THREE.InstancedMesh(rockInstGeo, graniteMat, 760);
+  const rockInst = new THREE.InstancedMesh(rockInstGeo, graniteMat, 1050);
   let ri = 0;
-  for (let tries = 0; tries < 1600 && ri < 760; tries++) {
-    const ang = rand() * Math.PI * 2, dist = 32 + rand() * 795;
+  for (let tries = 0; tries < 2200 && ri < 1050; tries++) {
+    const ang = rand() * Math.PI * 2, dist = 36 + rand() * 1110;
     const rx = Math.cos(ang) * dist, rz = Math.sin(ang) * dist;
     const ry = getTerrainHeight(rx, rz);
-    if (ry < 0.3 || nearMonument(rx, rz, 5) || Math.abs(dist - RING_ROAD_R) < 10) continue;
+    if (ry < 0.3 || nearMonument(rx, rz, 6) || Math.abs(dist - RING_ROAD_R) < 12) continue;
     dummy.position.set(rx, ry + 0.04, rz);
     dummy.rotation.set((rand() - 0.5) * 0.35, rand() * Math.PI * 2, (rand() - 0.5) * 0.35);
     const s = 0.7 + rand() * 2.2;
@@ -1528,15 +1864,15 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
   rockInst.count = ri; rockInst.castShadow = true; rockInst.receiveShadow = true;
   worldGroup.add(rockInst);
 
-  // 85 Giant Monumental Rust Cliff Rock Formations (mountains & coastlines!)
+  // 125 Giant Monumental Rust Cliff Rock Formations (mountains & coastlines!)
   const cliffGeo = createSculptedRockGeo(444, 3.8, 3);
-  const cliffInst = new THREE.InstancedMesh(cliffGeo, graniteMat, 85);
+  const cliffInst = new THREE.InstancedMesh(cliffGeo, graniteMat, 125);
   let ci = 0;
-  for (let tries = 0; tries < 240 && ci < 85; tries++) {
-    const ang = rand() * Math.PI * 2, dist = 75 + rand() * 735;
+  for (let tries = 0; tries < 360 && ci < 125; tries++) {
+    const ang = rand() * Math.PI * 2, dist = 85 + rand() * 1020;
     const cx = Math.cos(ang) * dist, cz = Math.sin(ang) * dist;
     const cy = getTerrainHeight(cx, cz);
-    if (cy < 4.0 || nearMonument(cx, cz, 18) || Math.abs(dist - RING_ROAD_R) < 22) continue;
+    if (cy < 4.0 || nearMonument(cx, cz, 20) || Math.abs(dist - RING_ROAD_R) < 25) continue;
     dummy.position.set(cx, cy + 0.8, cz);
     dummy.rotation.set((rand() - 0.5) * 0.2, rand() * Math.PI * 2, (rand() - 0.5) * 0.2);
     const s = 0.9 + rand() * 1.5;
@@ -1567,16 +1903,16 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     }
   };
 
-  // ==================== OFFSHORE MONUMENT: 🛢️ НЕФТЯНАЯ ВЫШКА (OIL RIG — RED CARD + 5-MIN LOCKED CRATE!) ====================
+  // ==================== OFFSHORE MONUMENT: 🛢️ НЕФТЯНАЯ ВЫШКА (FIXED OPEN-SKY EXTERNAL STAIRS — ZERO CEILING BLOCKING!) ====================
   let oilRigLockedCrate = null;
   let oilRigBeacon = null;
   {
     const ox = OIL_RIG_ZONE.x, oz = OIL_RIG_ZONE.z;
     const dockY = 0.85, lowY = 4.6, mainY = 9.2, heliY = 13.6;
-    const rigSteelMat = new THREE.MeshStandardMaterial({ map: getTex('hqm_armor'), color: 0x475569, roughness: 0.42, metalness: 0.72 });
-    const rigDeckMat  = new THREE.MeshStandardMaterial({ map: getTex('metal'), normalMap: getNorm('metal'), color: 0x334155, roughness: 0.52, metalness: 0.62 });
-    const rigYelMat   = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.44, metalness: 0.25 });
-    const rigPipeMat  = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.38, metalness: 0.55 });
+    const rigSteelMat = new THREE.MeshStandardMaterial({ map: getTex('hqm_armor'), color: 0x475569, roughness: 0.40, metalness: 0.74 });
+    const rigDeckMat  = new THREE.MeshStandardMaterial({ map: getTex('metal'), normalMap: getNorm('metal'), color: 0x334155, roughness: 0.50, metalness: 0.64 });
+    const rigYelMat   = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.42, metalness: 0.25 });
+    const rigPipeMat  = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.36, metalness: 0.55 });
 
     // 4 Giant Offshore Steel Support Caissons anchored deep in the ocean!
     [[-15, -13], [15, -13], [-15, 13], [15, 13]].forEach(([lx, lz]) => {
@@ -1588,65 +1924,68 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
       worldColliders.push({ minX: ox + lx - 2.3, maxX: ox + lx + 2.3, minY: -8, maxY: mainY, minZ: oz + lz - 2.3, maxZ: oz + lz + 2.3 });
     });
 
-    // Boat Dock Platform (SW corner facing the island!) + Stairs up to Lower Deck!
-    addWalkDeck(ox - 20, dockY, oz + 12, 11, 0.8, 12, rigDeckMat);
-    addBox(ox - 25.2, dockY - 0.1, oz + 8, 0.5, 0.8, 1.2, drkMat, false);
-    addBox(ox - 25.2, dockY - 0.1, oz + 16, 0.5, 0.8, 1.2, drkMat, false);
-    addWalkStairs(ox - 16, dockY, oz + 14, ox - 16, lowY, oz + 4, 3.6, 12, rigSteelMat);
+    // 1. BOAT DOCK PLATFORM (west exterior, X: ox-28..ox-19, Z: oz+6..oz+18) + OPEN-SKY EXTERNAL STAIR #1 -> LOWER DECK!
+    addWalkDeck(ox - 23.5, dockY, oz + 12, 9.0, 0.8, 12.0, rigDeckMat);
+    addBox(ox - 27.6, dockY - 0.1, oz + 8, 0.5, 0.8, 1.2, drkMat, false);
+    addBox(ox - 27.6, dockY - 0.1, oz + 16, 0.5, 0.8, 1.2, drkMat, false);
+    // Stair #1 sits COMPLETELY WEST of Lower Deck (x = ox-21.2, outside ox-19) -> ZERO ceiling above!
+    addWalkStairs(ox - 21.2, dockY, oz + 8.5, ox - 21.2, lowY, oz - 2.5, 3.6, 14, rigSteelMat);
+    addWalkDeck(ox - 21.0, lowY, oz - 5.2, 4.6, 0.45, 5.6, rigSteelMat); // Open landing flush with Lower Deck west edge!
 
-    // Lower Industrial Deck (38x34m at y=4.6m) + Safety Railings + Containers + Oil Barrels!
+    // 2. LOWER INDUSTRIAL DECK (38x34m at y=4.6m, X: ox-19..ox+19, Z: oz-17..oz+17)
     addWalkDeck(ox, lowY, oz, 38, 0.55, 34, rigDeckMat);
-    [[-18.8, 0, 0.3, 1.1, 34], [18.8, 0, 0.3, 1.1, 34], [0, -16.8, 38, 1.1, 0.3], [6, 16.8, 26, 1.1, 0.3]].forEach(([rx, rz, rw, rh, rd]) => {
+    // Safety railings with wide OPEN passage at West landing (Z: oz-8..oz-2.4)
+    [[-18.8, -12.5, 0.3, 1.1, 9.0], [-18.8, 7.2, 0.3, 1.1, 19.6], [18.8, 0, 0.3, 1.1, 34], [0, -16.8, 38, 1.1, 0.3], [0, 16.8, 38, 1.1, 0.3]].forEach(([rx, rz, rw, rh, rd]) => {
       addBox(ox + rx, lowY, oz + rz, rw, rh, rd, rigYelMat, false);
     });
     addContainer(ox - 9, lowY, oz - 10, 0x991b1b, false);
-    addContainer(ox + 10, lowY, oz + 9, 0x1e40af, false);
+    addContainer(ox + 11, lowY, oz + 3, 0x1e40af, false);
     addContainer(ox + 10, lowY, oz - 10, 0x166534, true);
-    // Oil storage tanks & industrial red pipelines on lower deck
     [-4, 2].forEach((tx) => {
       const tank = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.0, 4.2, 16), rigPipeMat);
       tank.position.set(ox + tx, lowY + 2.1, oz - 11); tank.castShadow = true;
       worldGroup.add(tank);
       worldColliders.push({ minX: ox + tx - 2.0, maxX: ox + tx + 2.0, minY: lowY, maxY: lowY + 4.2, minZ: oz - 13, maxZ: oz - 9 });
     });
-    spawnBarrel(ox - 4, oz + 10, true, lowY); spawnBarrel(ox - 2, oz + 11, true, lowY);
-    spawnLootCrate(ox + 10, lowY, oz + 4, true);
-    spawnLootCrate(ox - 11, lowY, oz - 3, true);
+    spawnBarrel(ox - 13, oz + 12, true, lowY); spawnBarrel(ox - 11, oz + 10, true, lowY);
+    spawnLootCrate(ox + 10, lowY, oz - 3, true, false, 'oilrig');
+    spawnLootCrate(ox - 11, lowY, oz - 2, true, false, 'oilrig');
 
-    // Wide Steel Staircase from Lower Deck (4.6m) -> Main Operations Deck (9.2m)
-    addWalkStairs(ox - 11, lowY, oz + 12, ox + 1, mainY, oz + 12, 3.8, 13, rigSteelMat);
+    // 3. OPEN-SKY STAIR #2 (Lower Deck 4.6m -> Main Deck 9.2m) in the OPEN SOUTH TERRACE (z = oz+12.8, completely outside Main Deck's oz+9.0 edge!)
+    addWalkStairs(ox - 11, lowY, oz + 12.8, ox + 3, mainY, oz + 12.8, 3.8, 15, rigSteelMat);
+    addWalkDeck(ox + 5.6, mainY, oz + 11.4, 5.6, 0.45, 5.6, rigSteelMat); // Wide balcony landing flush with Main Deck south edge!
 
-    // Main Operations Deck (34x30m at y=9.2m)
-    addWalkDeck(ox, mainY, oz, 34, 0.55, 30, rigDeckMat);
-    [[-16.8, 0, 0.3, 1.1, 30], [16.8, 0, 0.3, 1.1, 30], [0, -14.8, 34, 1.1, 0.3]].forEach(([rx, rz, rw, rh, rd]) => {
+    // 4. MAIN OPERATIONS DECK (34x25m at y=9.2m, X: ox-17..ox+17, Z: oz-16..oz+9 -> leaves 8m open south strip for Stair #2!)
+    addWalkDeck(ox, mainY, oz - 3.5, 34, 0.55, 25, rigDeckMat);
+    // Railings with OPEN gateway at South landing (X: ox+2.8..ox+8.4)
+    [[-16.8, -3.5, 0.3, 1.1, 25], [16.8, -3.5, 0.3, 1.1, 25], [0, -15.8, 34, 1.1, 0.3], [-7.2, 8.8, 19.6, 1.1, 0.3], [12.8, 8.8, 8.4, 1.1, 0.3]].forEach(([rx, rz, rw, rh, rd]) => {
       addBox(ox + rx, mainY, oz + rz, rw, rh, rd, rigYelMat, false);
     });
     // Giant Lattice Drilling Derrick Tower + Flashing Red Aviation Beacon!
-    const derrick = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 4.2, 22, 4, 4, true), new THREE.MeshBasicMaterial({ color: 0xc2410c, wireframe: true }));
-    derrick.position.set(ox - 10, mainY + 11, oz - 8);
+    const derrick = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 3.8, 22, 4, 4, true), new THREE.MeshBasicMaterial({ color: 0xc2410c, wireframe: true }));
+    derrick.position.set(ox - 1.5, mainY + 11, oz - 11.5);
     worldGroup.add(derrick);
     oilRigBeacon = new THREE.Mesh(new THREE.SphereGeometry(0.65, 10, 8), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
-    oilRigBeacon.position.set(ox - 10, mainY + 22.6, oz - 8);
+    oilRigBeacon.position.set(ox - 1.5, mainY + 22.6, oz - 11.5);
     const beaconLight = new THREE.PointLight(0xef4444, 2.2, 45);
     beaconLight.position.copy(oilRigBeacon.position);
     worldGroup.add(oilRigBeacon, beaconLight);
 
-    // Glass-Walled Control Room on Main Deck
-    const cbx = ox - 9, cbz = oz + 4;
-    addBox(cbx, mainY, cbz, 9.0, 0.2, 7.0, tileMat, false);
-    addBox(cbx, mainY, cbz - 3.3, 9.0, 3.6, 0.38, concMat, true);
-    addBox(cbx - 4.3, mainY, cbz, 0.38, 3.6, 7.0, concMat, true);
-    addBox(cbx + 4.3, mainY, cbz, 0.38, 1.0, 7.0, concMat, true);
-    addGlassWindow(cbx + 4.3, mainY + 1.1, cbz, 6.2, 2.2, true);
-    addBox(cbx, mainY + 3.6, cbz, 9.6, 0.38, 7.6, rustMat, false);
-    addDeskMonitor(cbx - 2.4, mainY + 0.2, cbz - 2.1, false);
-    addRecycler(cbx + 2.0, mainY + 0.2, cbz - 2.1);
+    // Glass-Walled Control Room on West side of Main Deck
+    const cbx = ox - 10.5, cbz = oz + 2.5;
+    addBox(cbx, mainY, cbz, 8.6, 0.2, 6.6, tileMat, false);
+    addBox(cbx, mainY, cbz - 3.1, 8.6, 3.6, 0.38, concMat, true);
+    addBox(cbx - 4.1, mainY, cbz, 0.38, 3.6, 6.6, concMat, true);
+    addBox(cbx + 4.1, mainY, cbz, 0.38, 1.0, 6.6, concMat, true);
+    addGlassWindow(cbx + 4.1, mainY + 1.1, cbz, 5.8, 2.2, true);
+    addBox(cbx, mainY + 3.6, cbz, 9.2, 0.38, 7.2, rustMat, false);
+    addDeskMonitor(cbx - 2.2, mainY + 0.2, cbz - 2.0, false);
+    addRecycler(cbx + 1.8, mainY + 0.2, cbz - 2.0);
     addCeilingLamp(cbx, mainY + 3.4, cbz, 0xbae6fd);
-    spawnLootCrate(cbx - 2.2, mainY + 0.2, cbz + 1.4, true);
+    spawnLootCrate(cbx - 2.0, mainY + 0.2, cbz + 1.2, true, false, 'oilrig');
 
-    // 🟥 RED KEYCARD VAULT ROOM ON OIL RIG -> HOUSES THE 5-MINUTE LOCKED CHINOOK CRATE (ONLY SOURCE OF MILITARY GUNS!)
-    addKeycardRoom(ox + 9, mainY, oz - 5, 'card_red', '🟥 КРАСНАЯ КОМНАТА НЕФТЯНКИ (ЯЩИК 5 МИН)', (rx, ry, rz) => {
-      // Build detailed armored Chinook Locked Crate (5-minute timer!)
+    // 🟥 RED KEYCARD VAULT ROOM ON NW MAIN DECK -> HOUSES THE 5-MINUTE LOCKED CHINOOK CRATE (ONLY SOURCE OF MILITARY GUNS!)
+    addKeycardRoom(ox - 10.5, mainY, oz - 10.0, 'card_red', '🟥 КРАСНАЯ КОМНАТА НЕФТЯНКИ (ЯЩИК 5 МИН)', (rx, ry, rz) => {
       const cg = new THREE.Group();
       const cBody = new THREE.Mesh(
         new THREE.BoxGeometry(1.55, 0.92, 1.05),
@@ -1679,15 +2018,19 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
       resourceNodes.push(oilRigLockedCrate);
     });
 
-    // Upper Helipad Deck (14x14m at y=13.6m) with Painted Yellow 'H' & Landing Lights!
-    addWalkStairs(ox + 9, mainY, oz + 12, ox + 9, heliY, oz + 5, 3.2, 11, rigSteelMat);
-    addWalkDeck(ox + 9, heliY, oz + 7, 14, 0.45, 14, asphMat);
+    // 5. OPEN-SKY STAIR #3 (Main Deck 9.2m -> Helipad 13.6m) completely SOUTH of Helipad (z = oz+4.8, outside oz+2.0 edge!)
+    addWalkStairs(ox - 2.0, mainY, oz + 4.8, ox + 9.5, heliY, oz + 4.8, 3.4, 14, rigSteelMat);
+    addWalkDeck(ox + 11.8, heliY, oz + 3.8, 4.8, 0.45, 4.2, rigSteelMat); // Open landing flush with Helipad south edge!
+
+    // 6. UPPER HELIPAD DECK (14x14m at y=13.6m, X: ox+3.5..ox+17.5, Z: oz-12..oz+2) with Painted Yellow 'H'!
+    addWalkDeck(ox + 10.5, heliY, oz - 5.0, 14, 0.45, 14, asphMat);
     const hRing = new THREE.Mesh(new THREE.RingGeometry(4.4, 5.1, 24), new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide }));
-    hRing.rotation.x = -Math.PI / 2; hRing.position.set(ox + 9, heliY + 0.05, oz + 7);
+    hRing.rotation.x = -Math.PI / 2; hRing.position.set(ox + 10.5, heliY + 0.05, oz - 5.0);
     worldGroup.add(hRing);
-    addBox(ox + 7.2, heliY + 0.04, oz + 7, 0.65, 0.04, 4.6, rigYelMat, false);
-    addBox(ox + 10.8, heliY + 0.04, oz + 7, 0.65, 0.04, 4.6, rigYelMat, false);
-    addBox(ox + 9.0, heliY + 0.04, oz + 7, 3.6, 0.04, 0.65, rigYelMat, false);
+    addBox(ox + 8.7, heliY + 0.04, oz - 5.0, 0.65, 0.04, 4.6, rigYelMat, false);
+    addBox(ox + 12.3, heliY + 0.04, oz - 5.0, 0.65, 0.04, 4.6, rigYelMat, false);
+    addBox(ox + 10.5, heliY + 0.04, oz - 5.0, 3.6, 0.04, 0.65, rigYelMat, false);
+    spawnLootCrate(ox + 14.8, heliY, oz - 9.5, true, false, 'oilrig');
 
     const spRig = makeSignSprite('🛢️ НЕФТЯНКА (🟥 КРАСНАЯ КАРТА • ЯЩИК 5:00 • ВОЕННЫЕ ГАНЫ)', 'rgba(18,10,10,0.92)', '#f87171');
     spRig.scale.set(9.2, 1.45, 1);
@@ -1696,9 +2039,9 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     // 5 Heavy Cobalt Blue Hazmat Scientists guarding Oil Rig Decks!
     scientistSpawnPoints.push({ x: ox - 6, z: oz + 6,  homeX: ox, homeZ: oz, mon: 'Нефтянка', deckY: lowY,  patrolR: 9 });
     scientistSpawnPoints.push({ x: ox + 6, z: oz - 4,  homeX: ox, homeZ: oz, mon: 'Нефтянка', deckY: lowY,  patrolR: 9 });
-    scientistSpawnPoints.push({ x: ox - 2, z: oz - 6,  homeX: ox, homeZ: oz, mon: 'Нефтянка', deckY: mainY, patrolR: 8 });
-    scientistSpawnPoints.push({ x: ox + 4, z: oz + 6,  homeX: ox, homeZ: oz, mon: 'Нефтянка', deckY: mainY, patrolR: 8 });
-    scientistSpawnPoints.push({ x: ox + 9, z: oz + 7,  homeX: ox + 9, homeZ: oz + 7, mon: 'Нефтянка', deckY: heliY, patrolR: 4 });
+    scientistSpawnPoints.push({ x: ox - 1, z: oz - 3,  homeX: ox - 1, homeZ: oz - 2, mon: 'Нефтянка', deckY: mainY, patrolR: 5 });
+    scientistSpawnPoints.push({ x: ox + 5, z: oz + 1,  homeX: ox + 3, homeZ: oz - 2, mon: 'Нефтянка', deckY: mainY, patrolR: 5 });
+    scientistSpawnPoints.push({ x: ox + 10.5, z: oz - 5.0, homeX: ox + 10.5, homeZ: oz - 5.0, mon: 'Нефтянка', deckY: heliY, patrolR: 4 });
   }
 
   // ==================== 7 DETAILED 3D COASTAL MOTORBOATS (FUEL-POWERED TO REACH OIL RIG!) ====================
@@ -1742,12 +2085,11 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     return g;
   };
 
-  // Spawn 6 boats around the island beaches (2 facing the Oil Rig in the NE!) + 1 docked at Oil Rig!
-  const boatAngles = [-0.62, -0.95, 0.45, 1.55, 2.65, -2.15];
+  // Spawn 8 boats around the expanded 2800m island beaches (3 facing Oil Rig!) + 1 moored at Oil Rig dock!
+  const boatAngles = [-0.55, -0.78, -1.05, 0.35, 1.15, 2.05, 2.85, -2.20];
   boatAngles.forEach((ang, idx) => {
-    // Walk outward from island center until water edge (~WATER_Y)
-    let br = 815;
-    for (let r = 740; r <= 940; r += 8) {
+    let br = 1165;
+    for (let r = 1040; r <= 1340; r += 8) {
       if (getTerrainHeight(Math.cos(ang) * r, Math.sin(ang) * r) <= -0.45) { br = r + 8; break; }
     }
     const bx = Math.cos(ang) * br, bz = Math.sin(ang) * br;
@@ -1757,9 +2099,9 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     worldGroup.add(mesh);
     boats.push({ id: 'boat_' + idx, x: bx, z: bz, yaw: -ang + Math.PI / 2, speed: 0, mesh });
   });
-  // 7th Boat moored right at the Oil Rig dock so players can always return!
+  // Boat moored right at the redesigned Oil Rig west Boat Dock!
   {
-    const bx = OIL_RIG_ZONE.x - 27, bz = OIL_RIG_ZONE.z + 12;
+    const bx = OIL_RIG_ZONE.x - 30.2, bz = OIL_RIG_ZONE.z + 12;
     const mesh = createBoatMesh();
     mesh.position.set(bx, WATER_Y + 0.05, bz);
     mesh.rotation.y = Math.PI * 0.75;
@@ -1945,18 +2287,27 @@ export function mountArmorOnCharacter(modelRoot, armorSlots, texLib) {
   modelRoot.getWorldQuaternion(rootQuat);
 
   const metTex = texLib ? texLib.getTex('metal') : null;
+  const metNorm = texLib ? texLib.getNorm('metal') : null;
+  const hqmTex = texLib ? texLib.getTex('hqm_armor') : null;
+  const hqmNorm = texLib ? texLib.getNorm('hqm_armor') : null;
   const wdTex  = texLib ? texLib.getTex('wood') : null;
+  const wdNorm = texLib ? texLib.getNorm('wood') : null;
   const hazTex = texLib ? texLib.getTex('hazmat_suit') : null;
 
-  const matWood    = new THREE.MeshStandardMaterial({ map: wdTex, color: 0xb0753c, roughness: 0.80 });
-  const matBurlap  = new THREE.MeshStandardMaterial({ color: 0xd6c096, roughness: 0.92 });
-  const matLeather = new THREE.MeshStandardMaterial({ color: 0x5c341a, roughness: 0.72 });
-  const matSteel   = new THREE.MeshStandardMaterial({ map: metTex, color: 0x94a3b8, roughness: 0.28, metalness: 0.84 });
-  const matDark    = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.42, metalness: 0.55 });
-  const matYellow  = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.36, metalness: 0.16 });
-  const matRed     = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.40, metalness: 0.30 });
+  const matWood    = new THREE.MeshStandardMaterial({ map: wdTex, normalMap: wdNorm, normalScale: new THREE.Vector2(1.2, 1.2), color: 0xb67b40, roughness: 0.78 });
+  const matBurlap  = new THREE.MeshStandardMaterial({ color: 0xd9c39a, roughness: 0.92 });
+  const matLeather = new THREE.MeshStandardMaterial({ color: 0x542e16, roughness: 0.64, metalness: 0.08 });
+  const matSteel   = new THREE.MeshStandardMaterial({ map: hqmTex || metTex, normalMap: hqmNorm || metNorm, normalScale: new THREE.Vector2(1.1, 1.1), color: 0xaab7c4, roughness: 0.24, metalness: 0.88, envMapIntensity: 1.55 });
+  const matDark    = new THREE.MeshStandardMaterial({ color: 0x1a2230, roughness: 0.42, metalness: 0.58, envMapIntensity: 1.15 });
+  const matYellow  = new THREE.MeshStandardMaterial({ map: metTex, color: 0xfacc15, roughness: 0.34, metalness: 0.32, envMapIntensity: 1.25 });
+  const matRed     = new THREE.MeshStandardMaterial({ map: metTex, color: 0xdc2626, roughness: 0.36, metalness: 0.36, envMapIntensity: 1.2 });
+  const matBrass   = new THREE.MeshStandardMaterial({ color: 0xd99b26, roughness: 0.28, metalness: 0.88, envMapIntensity: 1.4 });
   const matHaz     = new THREE.MeshStandardMaterial({ map: hazTex, color: 0xfacc15, roughness: 0.36, metalness: 0.10 });
-  const matVisor   = new THREE.MeshStandardMaterial({ color: 0x0b1526, roughness: 0.08, metalness: 0.88 });
+  const matVisor   = new THREE.MeshStandardMaterial({ color: 0x07101f, roughness: 0.06, metalness: 0.92, envMapIntensity: 1.8 });
+
+  const enableArmorShadows = (rootObj) => {
+    rootObj.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  };
 
   const bHead   = findRigBone(modelRoot, ['head']);
   const bChest  = findRigBone(modelRoot, ['spine_03', 'chest', 'spine_02', 'spine']);
@@ -1975,6 +2326,7 @@ export function mountArmorOnCharacter(modelRoot, armorSlots, texLib) {
   const bHandR  = findRigBone(modelRoot, ['hand_r', 'hand.r']);
 
   const attachUpright = (bone, obj, fallbackPos = [0, 0, 0]) => {
+    enableArmorShadows(obj);
     const wrap = new THREE.Group();
     wrap.userData.isArmorMount = true;
     wrap.add(obj);
@@ -1989,6 +2341,7 @@ export function mountArmorOnCharacter(modelRoot, armorSlots, texLib) {
     }
   };
   const attachLimb = (bone, obj, fallbackPos = [0, 0, 0]) => {
+    enableArmorShadows(obj);
     obj.userData.isArmorMount = true;
     if (bone) bone.add(obj);
     else { obj.position.set(fallbackPos[0], fallbackPos[1], fallbackPos[2]); modelRoot.add(obj); }
@@ -2048,17 +2401,29 @@ export function mountArmorOnCharacter(modelRoot, armorSlots, texLib) {
     attachUpright(bHead, hd, [0, 1.56, 0]);
   } else if (headId === 'metal_facemask') {
     const hd = new THREE.Group();
-    const shield = new THREE.Mesh(new THREE.CylinderGeometry(0.168, 0.154, 0.23, 18, 1, true, -1.15, 2.3), matSteel);
-    shield.position.set(0, 0.13, 0.016);
-    const browRidge = new THREE.Mesh(new THREE.TorusGeometry(0.170, 0.020, 8, 18, 2.2), matDark);
-    browRidge.rotation.x = Math.PI / 2; browRidge.rotation.z = Math.PI / 2 - 1.1; browRidge.position.set(0, 0.22, 0.016);
-    const crownCap = new THREE.Mesh(new THREE.SphereGeometry(0.166, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), matLeather);
-    crownCap.position.set(0, 0.15, 0);
-    const eyeSlit = new THREE.Mesh(new THREE.CylinderGeometry(0.173, 0.173, 0.042, 14, 1, true, -0.72, 1.44), matVisor);
-    eyeSlit.position.set(0, 0.155, 0.018);
-    const strap = new THREE.Mesh(new THREE.TorusGeometry(0.164, 0.016, 6, 18), matLeather);
+    // Forged Steel Rust Metal Facemask: sculpted face shield + brow plate + cheek guards + brass rivets + leather harness!
+    const shield = new THREE.Mesh(new THREE.CylinderGeometry(0.172, 0.152, 0.25, 22, 1, true, -1.18, 2.36), matSteel);
+    shield.position.set(0, 0.13, 0.018);
+    const chinGuard = new THREE.Mesh(new THREE.CylinderGeometry(0.152, 0.118, 0.065, 18, 1, true, -0.88, 1.76), matDark);
+    chinGuard.position.set(0, -0.015, 0.018);
+    const browRidge = new THREE.Mesh(new THREE.TorusGeometry(0.174, 0.022, 8, 20, 2.2), matDark);
+    browRidge.rotation.x = Math.PI / 2; browRidge.rotation.z = Math.PI / 2 - 1.1; browRidge.position.set(0, 0.23, 0.020);
+    const crownCap = new THREE.Mesh(new THREE.SphereGeometry(0.168, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), matLeather);
+    crownCap.position.set(0, 0.155, 0);
+    const backPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.164, 0.154, 0.18, 16, 1, true, Math.PI - 0.9, 1.8), matDark);
+    backPlate.position.set(0, 0.13, -0.008);
+    const eyeSlit = new THREE.Mesh(new THREE.CylinderGeometry(0.176, 0.176, 0.044, 16, 1, true, -0.74, 1.48), matVisor);
+    eyeSlit.position.set(0, 0.155, 0.020);
+    const noseBridge = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.075, 0.032), matSteel);
+    noseBridge.position.set(0, 0.150, 0.184);
+    const strap = new THREE.Mesh(new THREE.TorusGeometry(0.166, 0.018, 6, 20), matLeather);
     strap.rotation.x = Math.PI / 2; strap.position.set(0, 0.13, 0);
-    hd.add(shield, browRidge, crownCap, eyeSlit, strap);
+    // Brass rivets on temples & jaw!
+    [[-0.125, 0.20, 0.12], [0.125, 0.20, 0.12], [-0.115, 0.06, 0.12], [0.115, 0.06, 0.12]].forEach(([rx, ry, rz]) => {
+      const rv = new THREE.Mesh(new THREE.SphereGeometry(0.013, 8, 6), matBrass);
+      rv.position.set(rx, ry, rz); hd.add(rv);
+    });
+    hd.add(shield, chinGuard, browRidge, crownCap, backPlate, eyeSlit, noseBridge, strap);
     attachUpright(bHead, hd, [0, 1.56, 0]);
   }
 
@@ -2092,57 +2457,96 @@ export function mountArmorOnCharacter(modelRoot, armorSlots, texLib) {
     attachUpright(bChest, ch, [0, 1.24, 0]);
   } else if (chestId === 'roadsign_jacket') {
     const ch = new THREE.Group();
-    const vest = new THREE.Mesh(new THREE.CylinderGeometry(0.250, 0.236, 0.48, 20), matDark);
-    vest.scale.set(1.06, 1, 0.86); vest.position.set(0, -0.02, 0.01);
-    const fPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.232, 0.220, 0.30, 18, 1, true, -0.82, 1.64), matYellow);
-    fPlate.scale.set(1.16, 1, 0.98); fPlate.position.set(0, 0.02, 0.022);
-    const fTrimTop = new THREE.Mesh(new THREE.CylinderGeometry(0.236, 0.234, 0.032, 18, 1, true, -0.82, 1.64), matDark);
-    fTrimTop.scale.set(1.16, 1, 0.98); fTrimTop.position.set(0, 0.16, 0.022);
-    const fTrimBot = fTrimTop.clone(); fTrimBot.position.y = -0.12;
-    const bPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.232, 0.220, 0.30, 18, 1, true, Math.PI - 0.82, 1.64), matRed);
-    bPlate.scale.set(1.16, 1, 0.98); bPlate.position.set(0, 0.02, -0.015);
-    ch.add(vest, fPlate, fTrimTop, fTrimBot, bPlate);
+    const vest = new THREE.Mesh(new THREE.CylinderGeometry(0.254, 0.238, 0.50, 22), matDark);
+    vest.scale.set(1.07, 1, 0.87); vest.position.set(0, -0.02, 0.01);
+    const fPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.238, 0.224, 0.32, 20, 1, true, -0.84, 1.68), matYellow);
+    fPlate.scale.set(1.16, 1, 0.99); fPlate.position.set(0, 0.03, 0.025);
+    const fTrimTop = new THREE.Mesh(new THREE.CylinderGeometry(0.242, 0.240, 0.034, 20, 1, true, -0.84, 1.68), matDark);
+    fTrimTop.scale.set(1.16, 1, 0.99); fTrimTop.position.set(0, 0.175, 0.025);
+    const fTrimBot = fTrimTop.clone(); fTrimBot.position.y = -0.115;
+    // Center warning diamond emblem & leather shoulder straps!
+    const emblem = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.025), matDark);
+    emblem.rotation.z = Math.PI / 4; emblem.position.set(0, 0.03, 0.255);
+    const bPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.238, 0.224, 0.32, 20, 1, true, Math.PI - 0.84, 1.68), matRed);
+    bPlate.scale.set(1.16, 1, 0.99); bPlate.position.set(0, 0.03, -0.015);
+    const belt = new THREE.Mesh(new THREE.TorusGeometry(0.248, 0.026, 8, 22), matLeather);
+    belt.rotation.x = Math.PI / 2; belt.scale.set(1.08, 0.88, 1); belt.position.set(0, -0.20, 0.01);
+    ch.add(vest, fPlate, fTrimTop, fTrimBot, emblem, bPlate, belt);
     attachUpright(bChest, ch, [0, 1.24, 0]);
+    // Roadsign shoulder plates!
+    [bClavL, bClavR].forEach((bCl, idx) => {
+      const pGrp = new THREE.Group();
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.045, 0.18), idx === 0 ? matYellow : matRed);
+      pad.position.set(idx === 0 ? 0.16 : -0.16, 0.08, 0);
+      pad.rotation.z = idx === 0 ? -0.32 : 0.32;
+      pGrp.add(pad);
+      attachUpright(bCl || bChest, pGrp, [idx === 0 ? 0.25 : -0.25, 1.40, 0]);
+    });
   } else if (chestId === 'metal_chest') {
     const ch = new THREE.Group();
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.254, 0.238, 0.50, 20), matDark);
-    base.scale.set(1.07, 1, 0.86); base.position.set(0, -0.02, 0.01);
-    const frontArc = new THREE.Mesh(new THREE.CylinderGeometry(0.238, 0.222, 0.38, 20, 1, true, -1.02, 2.04), matSteel);
-    frontArc.scale.set(1.15, 1, 0.98); frontArc.position.set(0, 0.02, 0.025);
-    const backArc = new THREE.Mesh(new THREE.CylinderGeometry(0.238, 0.222, 0.38, 20, 1, true, Math.PI - 1.02, 2.04), matSteel);
-    backArc.scale.set(1.15, 1, 0.98); backArc.position.set(0, 0.02, -0.015);
-    const gorget = new THREE.Mesh(new THREE.TorusGeometry(0.172, 0.028, 8, 18), matSteel);
-    gorget.rotation.x = Math.PI / 2; gorget.scale.set(1.12, 0.88, 1); gorget.position.set(0, 0.22, 0.01);
-    ch.add(base, frontArc, backArc, gorget);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.258, 0.240, 0.52, 22), matDark);
+    base.scale.set(1.08, 1, 0.88); base.position.set(0, -0.02, 0.01);
+    const frontArc = new THREE.Mesh(new THREE.CylinderGeometry(0.246, 0.226, 0.40, 22, 1, true, -1.04, 2.08), matSteel);
+    frontArc.scale.set(1.15, 1, 0.99); frontArc.position.set(0, 0.02, 0.028);
+    const pecPlate = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.16, 0.055), matSteel);
+    pecPlate.position.set(0, 0.10, 0.242);
+    const backArc = new THREE.Mesh(new THREE.CylinderGeometry(0.246, 0.226, 0.40, 22, 1, true, Math.PI - 1.04, 2.08), matSteel);
+    backArc.scale.set(1.15, 1, 0.99); backArc.position.set(0, 0.02, -0.018);
+    const gorget = new THREE.Mesh(new THREE.TorusGeometry(0.178, 0.032, 10, 20), matSteel);
+    gorget.rotation.x = Math.PI / 2; gorget.scale.set(1.14, 0.90, 1); gorget.position.set(0, 0.23, 0.01);
+    // Tactical ammo pouches & buckled belt at waist!
+    const belt = new THREE.Mesh(new THREE.TorusGeometry(0.252, 0.028, 8, 22), matLeather);
+    belt.rotation.x = Math.PI / 2; belt.scale.set(1.08, 0.90, 1); belt.position.set(0, -0.20, 0.01);
+    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.04), matBrass);
+    buckle.position.set(0, -0.20, 0.248);
+    [-0.14, 0.14].forEach((px) => {
+      const pouch = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.11, 0.065), matDark);
+      pouch.position.set(px, -0.17, 0.235); ch.add(pouch);
+    });
+    ch.add(base, frontArc, pecPlate, backArc, gorget, belt, buckle);
     attachUpright(bChest, ch, [0, 1.24, 0]);
 
     [bClavL, bClavR].forEach((bCl, idx) => {
       const pGrp = new THREE.Group();
-      const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.135, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), matSteel);
-      pauldron.scale.set(1.1, 1.05, 1.05);
-      pauldron.position.set(idx === 0 ? 0.16 : -0.16, 0.04, 0);
+      const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.148, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.58), matSteel);
+      pauldron.scale.set(1.14, 1.08, 1.08);
+      pauldron.position.set(idx === 0 ? 0.17 : -0.17, 0.05, 0);
       pauldron.rotation.z = idx === 0 ? -0.35 : 0.35;
-      pGrp.add(pauldron);
-      attachUpright(bCl || bChest, pGrp, [idx === 0 ? 0.26 : -0.26, 1.40, 0]);
+      const trim = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.016, 6, 18), matDark);
+      trim.rotation.x = Math.PI / 2; trim.position.copy(pauldron.position); trim.position.y -= 0.01;
+      pGrp.add(pauldron, trim);
+      attachUpright(bCl || bChest, pGrp, [idx === 0 ? 0.27 : -0.27, 1.40, 0]);
     });
   }
 
-  // ==================== 3. LEGS / ROADSIGN KILT & BURLAP PANTS ====================
+  // ==================== 3. LEGS / ROADSIGN KILT (+ KNEE PADS!) & BURLAP PANTS ====================
   const legsId = s.legs?.id;
   if (legsId === 'roadsign_kilt') {
     const kl = new THREE.Group();
-    const belt = new THREE.Mesh(new THREE.TorusGeometry(0.242, 0.028, 8, 22), matLeather);
-    belt.rotation.x = Math.PI / 2; belt.scale.set(1.08, 0.86, 1); belt.position.set(0, 0.04, 0.01);
-    kl.add(belt);
+    const belt = new THREE.Mesh(new THREE.TorusGeometry(0.246, 0.030, 8, 22), matLeather);
+    belt.rotation.x = Math.PI / 2; belt.scale.set(1.08, 0.88, 1); belt.position.set(0, 0.05, 0.01);
+    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.055, 0.04), matBrass);
+    buckle.position.set(0, 0.05, 0.235);
+    kl.add(belt, buckle);
     const tassetMats = [matYellow, matRed, matSteel, matYellow, matSteel, matRed];
     for (let i = 0; i < 6; i++) {
       const ang = (i / 6) * Math.PI * 2;
-      const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.252, 0.278, 0.32, 10, 1, true, ang - 0.38, 0.76), tassetMats[i]);
-      plate.scale.set(1.08, 1, 0.88);
+      const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.256, 0.285, 0.34, 12, 1, true, ang - 0.39, 0.78), tassetMats[i]);
+      plate.scale.set(1.09, 1, 0.89);
       plate.position.set(0, -0.14, 0.01);
       kl.add(plate);
     }
     attachUpright(bPelvis, kl, [0, 0.90, 0]);
+    // Armored Steel Knee Pads on both Shins!
+    [bShinL, bShinR].forEach((bSh, i) => {
+      const kp = new THREE.Group();
+      const pad = new THREE.Mesh(new THREE.SphereGeometry(0.088, 12, 10, 0, Math.PI), matSteel);
+      pad.scale.set(1.0, 1.15, 0.65); pad.position.set(0, 0.04, 0.075);
+      const strap = new THREE.Mesh(new THREE.TorusGeometry(0.092, 0.014, 6, 14), matDark);
+      strap.rotation.x = Math.PI / 2; strap.position.set(0, 0.04, 0);
+      kp.add(pad, strap);
+      attachLimb(bSh, kp, [i === 0 ? 0.11 : -0.11, 0.48, 0.06]);
+    });
   } else if (legsId === 'burlap_pants') {
     const waist = new THREE.Mesh(new THREE.CylinderGeometry(0.236, 0.242, 0.22, 18), matBurlap);
     waist.scale.set(1.06, 1, 0.86); waist.position.set(0, -0.02, 0.01);
@@ -2334,8 +2738,10 @@ export function createCharPreview3D(texLib) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(W, H);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.22;
+  renderer.toneMappingExposure = 1.24;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.domElement.style.width = '100%';
   renderer.domElement.style.height = '100%';
@@ -2343,20 +2749,22 @@ export function createCharPreview3D(texLib) {
   renderer.domElement.style.cursor = 'grab';
 
   const scene = new THREE.Scene();
+  scene.environment = createSkyEnvironment(renderer);
   const camera = new THREE.PerspectiveCamera(34, W / H, 0.1, 20);
-  camera.position.set(0, 1.04, 3.45);
-  camera.lookAt(0, 0.94, 0);
+  camera.position.set(0, 1.02, 3.18);
+  camera.lookAt(0, 0.95, 0);
 
-  const key = new THREE.DirectionalLight(0xfff5e0, 2.3); key.position.set(2.5, 3.8, 3.0);
-  const rim = new THREE.DirectionalLight(0x60a5fa, 1.3); rim.position.set(-2.5, 2.5, -2.5);
-  const fill = new THREE.HemisphereLight(0xdbeafe, 0x262932, 0.95);
+  const key = new THREE.DirectionalLight(0xfff4dc, 2.75); key.position.set(2.4, 3.8, 3.2);
+  key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0005;
+  const rim = new THREE.DirectionalLight(0x7dd3fc, 1.55); rim.position.set(-2.6, 2.6, -2.5);
+  const fill = new THREE.HemisphereLight(0xdbeafe, 0x262932, 0.78);
   scene.add(key, rim, fill);
 
   const ped = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.72, 0.80, 0.08, 24),
-    new THREE.MeshStandardMaterial({ color: 0x1e2530, roughness: 0.45, metalness: 0.65 })
+    new THREE.CylinderGeometry(0.74, 0.82, 0.08, 28),
+    new THREE.MeshStandardMaterial({ color: 0x1e2530, roughness: 0.38, metalness: 0.72 })
   );
-  ped.position.y = -0.04;
+  ped.position.y = -0.04; ped.receiveShadow = true;
   scene.add(ped);
 
   const charRoot = new THREE.Group();

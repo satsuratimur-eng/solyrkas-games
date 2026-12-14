@@ -6,13 +6,13 @@ import {
   SURVIVOR_SKINS, ARMOR_SLOT_DEFS, ITEMS, CRAFT_TABS, CRAFT_LIST, DOOR_DEFS, WINDOW_DEFS,
   BUILD_PIECES, BUILD_TIERS, MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE, OUTPOST_SHOPS, OUTPOST_SELL_OFFERS,
   rollCrateLoot, rollOilRigCrateLoot, rollScientistLoot, getRecycleYield, getItemSvg, getArmorSlotPlaceholderSvg
-} from './items.js?v=10';
+} from './items.js?v=11';
 import {
   ISLAND_SIZE, RING_ROAD_R, WATER_Y, getTerrainHeight, getBiomeAt,
   createTextureLibrary, createSkyEnvironment, createSkyDome, buildIslandWorld,
   createSunHaloSprite, createAmbientParticles,
   mountArmorOnCharacter, styleHazmatRig, styleScientistModel, buildFirstPersonHands, buildFirstPersonItemMesh, createCharPreview3D
-} from './graphics.js?v=10';
+} from './graphics.js?v=11';
 
 (function () {
   // ==================== CONSTANTS & SINGLE GLOBAL SERVER (MAX 15 REAL PLAYERS, ZERO BOTS!) ====================
@@ -30,9 +30,10 @@ import {
   const IS_TOUCH_HW = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
   const IS_MOBILE_HW = IS_TOUCH_HW && Math.min(window.screen.width || window.innerWidth, window.screen.height || window.innerHeight) < 960;
   const GFX_PRESETS = {
-    high:   { id: 'high',   name: 'Высокая', dpr: 2.0,  shadow: 2048, far: 560 },
-    medium: { id: 'medium', name: 'Средняя', dpr: 1.35, shadow: 1024, far: 430 },
-    low:    { id: 'low',    name: 'Низкая',  dpr: 1.0,  shadow: 512,  far: 320 }
+    ultra:  { id: 'ultra',  name: 'Ультра HD', dpr: 2.0,  shadow: 4096, far: 920, span: 84 },
+    high:   { id: 'high',   name: 'Высокая',   dpr: 1.75, shadow: 2048, far: 720, span: 72 },
+    medium: { id: 'medium', name: 'Средняя',   dpr: 1.35, shadow: 1024, far: 540, span: 62 },
+    low:    { id: 'low',    name: 'Низкая',    dpr: 1.0,  shadow: 512,  far: 380, span: 50 }
   };
 
   // ==================== AUDIO ENGINE ====================
@@ -228,7 +229,7 @@ import {
   let save = {
     name: 'Survivor_' + Math.floor(100 + Math.random() * 899),
     skin: 'rust_survivor',
-    gfx: IS_MOBILE_HW ? 'medium' : 'high',
+    gfx: IS_MOBILE_HW ? 'medium' : 'ultra',
     touch: 'auto',
     blueprints: {}
   };
@@ -236,7 +237,7 @@ import {
   if (!save.blueprints || typeof save.blueprints !== 'object') save.blueprints = {};
   if (!SURVIVOR_SKINS.some((s) => s.id === save.skin)) save.skin = 'rust_survivor';
   function persistSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
-  let activeGfx = GFX_PRESETS[save.gfx] || (IS_MOBILE_HW ? GFX_PRESETS.medium : GFX_PRESETS.high);
+  let activeGfx = GFX_PRESETS[save.gfx] || (IS_MOBILE_HW ? GFX_PRESETS.medium : GFX_PRESETS.ultra);
   function isTouchOn() { return save.touch === 'on' || (save.touch !== 'off' && IS_TOUCH_HW); }
 
   const viewport = document.getElementById('viewport');
@@ -246,7 +247,7 @@ import {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = IS_MOBILE_HW ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.18;
+  renderer.toneMappingExposure = 1.20;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   viewport.appendChild(renderer.domElement);
 
@@ -256,32 +257,51 @@ import {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x6da9e4);
   scene.environment = createSkyEnvironment(renderer);
-  scene.fog = new THREE.FogExp2(0x9bc4e6, 0.00060);
+  scene.fog = new THREE.FogExp2(0x9bc4e6, 0.00044);
   const skyDome = createSkyDome();
   scene.add(skyDome);
 
-  const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.03, Math.max(activeGfx.far, 1500));
+  const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.03, Math.max(activeGfx.far, 1800));
   scene.add(camera);
 
-  // High-Contrast Crisp Soft Shadows + Sunlit Golden Hour Lighting + Ambient Atmosphere!
-  const hemiLight = new THREE.HemisphereLight(0xcde6ff, 0x3b4d2a, 0.50);
-  const sunLight = new THREE.DirectionalLight(0xfff4d6, 2.45);
-  sunLight.position.set(110, 145, 75);
+  // ULTRA-REALISTIC LIGHTING & 4K TEXEL-SNAPPED SOFT SHADOWS + DYNAMIC MOONLIGHT!
+  const maxTexSz = renderer.capabilities.maxTextureSize || 2048;
+  const initShadowSz = Math.min(activeGfx.shadow, maxTexSz);
+  const hemiLight = new THREE.HemisphereLight(0x8ec5ff, 0x3b3528, 0.44);
+  const sunLight = new THREE.DirectionalLight(0xfff2d2, 2.95);
+  sunLight.position.set(125, 165, 85);
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(activeGfx.shadow, activeGfx.shadow);
-  sunLight.shadow.radius = 2.4;
-  sunLight.shadow.camera.near = 10;
-  sunLight.shadow.camera.far = 320;
-  const SHADOW_SPAN = 72;
-  sunLight.shadow.camera.left = -SHADOW_SPAN;
-  sunLight.shadow.camera.right = SHADOW_SPAN;
-  sunLight.shadow.camera.top = SHADOW_SPAN;
-  sunLight.shadow.camera.bottom = -SHADOW_SPAN;
-  sunLight.shadow.bias = -0.00025;
-  sunLight.shadow.normalBias = 0.025;
-  const fillLight = new THREE.DirectionalLight(0x7db7f8, 0.36);
-  fillLight.position.set(-90, 60, -80);
+  sunLight.shadow.mapSize.set(initShadowSz, initShadowSz);
+  sunLight.shadow.radius = 2.0;
+  sunLight.shadow.camera.near = 6;
+  sunLight.shadow.camera.far = 390;
+  let shadowSpan = activeGfx.span || 84;
+  sunLight.shadow.camera.left = -shadowSpan;
+  sunLight.shadow.camera.right = shadowSpan;
+  sunLight.shadow.camera.top = shadowSpan;
+  sunLight.shadow.camera.bottom = -shadowSpan;
+  sunLight.shadow.bias = -0.00018;
+  sunLight.shadow.normalBias = 0.032;
+  const fillLight = new THREE.DirectionalLight(0x7ab4f5, 0.30);
+  fillLight.position.set(-100, 65, -90);
   scene.add(hemiLight, sunLight, sunLight.target, fillLight);
+
+  function applyGfxPreset() {
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, activeGfx.dpr));
+    camera.far = Math.max(activeGfx.far, 1800);
+    camera.updateProjectionMatrix();
+    const shSz = Math.min(activeGfx.shadow, maxTexSz);
+    shadowSpan = activeGfx.span || 72;
+    sunLight.shadow.camera.left = -shadowSpan;
+    sunLight.shadow.camera.right = shadowSpan;
+    sunLight.shadow.camera.top = shadowSpan;
+    sunLight.shadow.camera.bottom = -shadowSpan;
+    sunLight.shadow.camera.updateProjectionMatrix();
+    if (sunLight.shadow.mapSize.width !== shSz) {
+      sunLight.shadow.mapSize.set(shSz, shSz);
+      if (sunLight.shadow.map) { sunLight.shadow.map.dispose(); sunLight.shadow.map = null; }
+    }
+  }
 
   const torchLight = new THREE.PointLight(0xff8c2b, 0, 16);
   torchLight.position.set(0.2, -0.1, -0.6);
@@ -1276,12 +1296,13 @@ import {
     } else if (it.usable === 'mil_kit') {
       const milPool = ['m4', 'mp5_mil', 'm249', 'l96'];
       const gunId = milPool[Math.floor(Math.random() * milPool.length)];
+      const ammoId = ITEMS[gunId]?.ammoType || 'ammo_rifle';
       addItem(gunId, 1, true);
-      addItem('ammo', 60, false);
+      addItem(ammoId, 60, false);
       addItem('syringe', 2, false);
       addItem('hqm', 15, false);
       sfx.research();
-      addToast(`🎖️ Набор открыт: ${ITEMS[gunId].name} + 60 патр. + 15 МВК + 2 шприца!`, 'green', gunId);
+      addToast(`🎖️ Набор открыт: ${ITEMS[gunId].name} + 60 ${ITEMS[ammoId]?.name || 'патр.'} + 15 МВК!`, 'green', gunId);
     }
     s.qty--;
     if (s.qty <= 0) setSlotAt(ref, null);
@@ -1563,7 +1584,7 @@ import {
 
     const preferHb = it.cat === 'tool' || it.cat === 'build' || it.cat === 'weapon' || it.cat === 'deploy';
     addItem(itemId, qty, preferHb);
-    if (it.mag && it.id !== 'bow') addItem('ammo', it.mag, false);
+    if (it.mag && it.id !== 'bow') addItem(it.ammoType || 'ammo_pistol', it.mag, false);
     addToast(`Скрафчено: ${it.name}${qty > 1 ? ' ×' + qty : ''}`, 'green', itemId);
     rebuildViewmodel();
     updateHUD();
@@ -1608,6 +1629,7 @@ import {
       const isEquipped = state.selectedRef.area === 'armor';
       const statBadges = [];
       if (selIt.dmg) statBadges.push(`⚔️ Урон ${selIt.dmg}`);
+      if (selIt.ammoType && ITEMS[selIt.ammoType]) statBadges.push(`🔹 ${ITEMS[selIt.ammoType].name}`);
       if (selIt.prot) statBadges.push(`🛡️ Пули +${selIt.prot.bullet}% • ☢️ Рад +${selIt.prot.rad}%`);
       if (selObj.qty > 1) statBadges.push(`📦 Кол-во: ${selObj.qty}`);
       inspectorHtml = `
@@ -2219,7 +2241,7 @@ import {
               b.slots = new Array(12).fill(null);
               let bi = 0;
               Object.entries(b.res || {}).forEach(([k, v]) => { if (v > 0 && ITEMS[k] && bi < 12) b.slots[bi++] = { id: k, qty: v }; });
-              if (b.ammo > 0 && bi < 12) b.slots[bi++] = { id: 'ammo', qty: b.ammo };
+              if (b.ammo > 0 && bi < 12) b.slots[bi++] = { id: 'ammo_pistol', qty: b.ammo };
             }
             if (!lootBags[subId]) {
               const m = new THREE.Mesh(
@@ -2306,7 +2328,7 @@ import {
   window.addEventListener('beforeunload', () => { if (mqttClient && mqttClient.connected) pub(`presence/${myId}`, '', true); });
 
   // ==================== INTERACTIVE ISLAND MAP (M / G) ====================
-  const MAP_SPAN = 2350; // Covers entire 2000m Island + Offshore Oil Rig in the NE ocean!
+  const MAP_SPAN = 3350; // Covers entire expanded 2800m Island + Offshore Oil Rig in the NE ocean!
   function drawIslandMapCanvas() {
     const cvs = document.getElementById('island-map-canvas');
     if (!cvs) return;
@@ -2730,10 +2752,15 @@ import {
       return;
     }
 
-    // 3. WEAPONS, BOW, TOOLS & C4 RAIDING
+    // 3. WEAPONS, BOW, TOOLS & C4 RAIDING (3 SEPARATE AMMO CALIBERS: 9mm / 12 GA / 5.56mm!)
     if (item.mag && item.id !== 'bow') {
-      if (countItem('ammo') <= 0) { addToast('Нет патронов! Скрафтите в Tab или найдите в ящиках РТ', 'red', 'ammo'); state.fireCd = 0.35; return; }
-      consumeItem('ammo', 1);
+      const ammoId = item.ammoType || 'ammo_pistol';
+      if (countItem(ammoId) <= 0) {
+        addToast(`Нет патронов (${ITEMS[ammoId]?.name || ammoId})! Скрафтите в Tab или найдите на РТ`, 'red', ammoId);
+        state.fireCd = 0.35;
+        return;
+      }
+      consumeItem(ammoId, 1);
     }
     state.fireCd = item.rate || 0.5;
     if (item.melee) state.swingT = 1.0;
@@ -2927,7 +2954,8 @@ import {
         const gr = Math.random() < 0.65 ? (1 + Math.floor(Math.random() * 2)) : 0;
         const sp = Math.random() < 0.42 ? 1 : 0;
         const lg = Math.random() < 0.35 ? (5 + Math.floor(Math.random() * 8)) : 0;
-        addItem('scrap', sc); addItem('metal', mt); addItem('cloth', cl); addItem('ammo', 6);
+        const barrelAmmo = Math.random() < 0.55 ? 'ammo_pistol' : (Math.random() < 0.72 ? 'ammo_buckshot' : 'ammo_rifle');
+        addItem('scrap', sc); addItem('metal', mt); addItem('cloth', cl); addItem(barrelAmmo, 5);
         if (gr > 0) addItem('gears', gr);
         if (sp > 0) addItem('spring', sp);
         if (lg > 0) addItem('lowgrade', lg);
@@ -2982,9 +3010,9 @@ import {
       const b = state.activeBoat;
       b.speed = 0;
       state.activeBoat = null;
-      if (Math.hypot(b.x - OIL_RIG_ZONE.x, b.z - OIL_RIG_ZONE.z) < 36) {
-        // Step directly onto the Oil Rig Boat Dock!
-        state.pos.set(OIL_RIG_ZONE.x - 19, 1.15, OIL_RIG_ZONE.z + 12);
+      if (Math.hypot(b.x - OIL_RIG_ZONE.x, b.z - OIL_RIG_ZONE.z) < 44) {
+        // Step directly onto the redesigned West Oil Rig Boat Dock!
+        state.pos.set(OIL_RIG_ZONE.x - 23.0, 1.15, OIL_RIG_ZONE.z + 12);
       } else {
         const dx = b.x + Math.cos(b.yaw) * 2.4, dz = b.z - Math.sin(b.yaw) * 2.4;
         state.pos.set(dx, Math.max(WATER_Y + 0.6, getGroundAt(dx, dz, 2.0) + 0.3), dz);
@@ -3041,7 +3069,7 @@ import {
         updateHUD();
       } else if (nd.kind === 'crate' || nd.kind === 'mil_crate') {
         // OPEN CRATE CONTAINER UI — NO INSTANT AUTO-LOOT!
-        if (!Array.isArray(nd.slots)) nd.slots = rollCrateLoot(nd.kind === 'mil_crate', Boolean(nd.elite));
+        if (!Array.isArray(nd.slots)) nd.slots = rollCrateLoot(nd.kind === 'mil_crate', Boolean(nd.elite), nd.zoneType || 'radtown');
         sfx.door();
         openInventoryModal({ type: 'node', obj: nd, title: nd.title || '📦 Ящик с лутом', slots: nd.slots });
       }
@@ -3055,7 +3083,7 @@ import {
         sfx.geiger();
         const whereHint = kd.cardId === 'card_green'
           ? 'Заправке Oxum, Супермаркете или Маяке'
-          : (kd.cardId === 'card_blue' ? 'Зелёной комнате на Спутниках или Аэродроме' : 'Синей комнате на Аэродроме');
+          : (kd.cardId === 'card_blue' ? 'Зелёной комнате на Спутниках или Аэродроме' : 'Синей комнате на Аэродроме или Электростанции');
         addToast(`🔒 Нужна ${ITEMS[kd.cardId]?.name || 'Карта'}! Ищите на ${whereHint}!`, 'red', kd.cardId);
         return;
       }
@@ -3069,7 +3097,7 @@ import {
       (kd.insideNodes || []).forEach((n) => {
         n.alive = true; n.respawnT = 0;
         if (n.mesh) n.mesh.visible = true;
-        if (n.kind === 'crate' || n.kind === 'mil_crate') n.slots = rollCrateLoot(n.kind === 'mil_crate', Boolean(n.elite));
+        if (n.kind === 'crate' || n.kind === 'mil_crate') n.slots = rollCrateLoot(n.kind === 'mil_crate', Boolean(n.elite), n.zoneType || 'radtown');
       });
       sfx.buy(); sfx.door();
       addToast(`🔓 ${kd.title} ОТКРЫТА на 2 минуты! Забирайте элитный лут!`, 'green', kd.cardId);
@@ -3175,7 +3203,7 @@ import {
       state.pos.set(bagPiece.x, bagPiece.y + 0.5, bagPiece.z);
     } else {
       const ang = Math.random() * Math.PI * 2;
-      const r = 785;
+      const r = 1090;
       const sx = Math.cos(ang) * r, sz = Math.sin(ang) * r;
       state.pos.set(sx, Math.max(1.2, getTerrainHeight(sx, sz) + 0.4), sz);
       state.yaw = Math.atan2(sx, sz);
@@ -3213,7 +3241,7 @@ import {
     for (let i = 0; i < worldColliders.length; i++) {
       const c = worldColliders[i];
       if (!c.walkTop) continue;
-      if (x >= c.minX - 0.3 && x <= c.maxX + 0.3 && z >= c.minZ - 0.3 && z <= c.maxZ + 0.3 && curY >= c.maxY - 0.72) {
+      if (x >= c.minX - 0.32 && x <= c.maxX + 0.32 && z >= c.minZ - 0.32 && z <= c.maxZ + 0.32 && curY >= c.maxY - 0.90) {
         gY = Math.max(gY, c.maxY);
       }
     }
@@ -3250,7 +3278,7 @@ import {
     };
     worldColliders.forEach(testBox);
     Object.values(worldPieces).forEach((p) => (p.colliders || []).forEach(testBox));
-    const maxR = 1550, dd = Math.hypot(pos.x, pos.z);
+    const maxR = 2150, dd = Math.hypot(pos.x, pos.z);
     if (dd > maxR) { pos.x = (pos.x / dd) * maxR; pos.z = (pos.z / dd) * maxR; }
   }
 
@@ -3558,7 +3586,7 @@ import {
     const list = Object.values(ITEMS).filter((it) => {
       if (q && !it.name.toLowerCase().includes(q) && !it.id.toLowerCase().includes(q)) return false;
       if (filterCat === 'all') return true;
-      if (filterCat === 'build') return it.cat === 'build' || it.cat === 'deploy' || it.cat === 'door' || it.cat === 'tool';
+      if (filterCat === 'build') return it.cat === 'build' || it.cat === 'deploy' || it.cat === 'door' || it.cat === 'window_item' || it.cat === 'tool';
       if (filterCat === 'med') return it.cat === 'med' || it.cat === 'ammo';
       return it.cat === filterCat;
     });
@@ -3573,6 +3601,7 @@ import {
         <button type="button" class="btn green sm" id="adm-bp">🔓 Изучить все чертежи</button>
         <button type="button" class="btn sec sm" id="adm-heal">❤️ Фулл ХП/Еда</button>
         <button type="button" class="btn sec sm" id="adm-tp-rig">🛢️ ТП Нефтянка</button>
+        <button type="button" class="btn sec sm" id="adm-tp-power">⚡ ТП Электростанция</button>
         <button type="button" class="btn sec sm" id="adm-tp-boat">🚤 ТП к лодке</button>
         <button type="button" class="btn sec sm" id="adm-tp-dome">🌐 ТП Сфера</button>
         <button type="button" class="btn sec sm" id="adm-tp-out">🛡️ ТП Мирный город</button>
@@ -3614,7 +3643,8 @@ import {
       addToast(`⚡ Телепорт: ${label}`, 'green');
       if (state.phase === 'playing') closeModal();
     };
-    document.getElementById('adm-tp-rig').onclick  = () => tpTo(OIL_RIG_ZONE.x - 16, 5.2, OIL_RIG_ZONE.z + 6, 'Нефтяная вышка');
+    document.getElementById('adm-tp-rig').onclick  = () => tpTo(OIL_RIG_ZONE.x - 14, 5.1, OIL_RIG_ZONE.z + 8, 'Нефтяная вышка');
+    document.getElementById('adm-tp-power').onclick = () => { const pp = MONUMENTS.find((m) => m.id === 'powerplant'); if (pp) tpTo(pp.x, getTerrainHeight(pp.x, pp.z + 24) + 1.0, pp.z + 24, 'Электростанция'); };
     document.getElementById('adm-tp-boat').onclick = () => { const b = boats[0]; if (b) tpTo(b.x, 1.5, b.z, 'Лодка на берегу'); };
     document.getElementById('adm-tp-dome').onclick = () => tpTo(0, getTerrainHeight(0, -55) + 1.0, -55, 'Сфера (Dome)');
     document.getElementById('adm-tp-out').onclick  = () => tpTo(OUTPOST_ZONE.x, getTerrainHeight(OUTPOST_ZONE.x, OUTPOST_ZONE.z) + 1.0, OUTPOST_ZONE.z + 18, 'Мирный город');
@@ -3649,8 +3679,8 @@ import {
     showModal(`
       <div class="m-head">
         <div>
-          <div class="logo">RUST ISLAND 3D <span style="font-size:12.5px;vertical-align:middle;padding:2px 8px;border-radius:6px;background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;-webkit-text-fill-color:#fde68a;">v9.0 • 🚧 В РАЗРАБОТКЕ</span></div>
-          <div style="font-size:12px;color:#cbd5e1;font-weight:750;">Переработчик ♻️ • Окна и решётки • Нефтянка и лодки • 9 уникальных 3D-пушек • Карты доступа • Мягкие тени HD</div>
+          <div class="logo">RUST ISLAND 3D <span style="font-size:12.5px;vertical-align:middle;padding:2px 8px;border-radius:6px;background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;-webkit-text-fill-color:#fde68a;">v10.0 • 🚧 В РАЗРАБОТКЕ</span></div>
+          <div style="font-size:12px;color:#cbd5e1;font-weight:750;">3 калибра патронов • 7 РТ (+Электростанция) • Ржавые машины на дорогах • Исправленная Нефтянка • Ультра-свет и 4K-тени</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button type="button" class="btn sec sm" id="m-admin">🔐 Админ</button>
@@ -3692,11 +3722,10 @@ import {
     updateLobbyServerStatus();
     document.getElementById('m-admin').onclick = () => openAdminCodeModal();
     document.getElementById('m-gfx').onclick = () => {
-      const order = ['high', 'medium', 'low'];
+      const order = ['ultra', 'high', 'medium', 'low'];
       save.gfx = order[(order.indexOf(activeGfx.id) + 1) % order.length];
       activeGfx = GFX_PRESETS[save.gfx]; persistSave();
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, activeGfx.dpr));
-      camera.far = activeGfx.far; camera.updateProjectionMatrix();
+      applyGfxPreset();
       showMainMenu();
     };
     document.getElementById('m-touch').onclick = () => {
@@ -3781,11 +3810,10 @@ import {
     document.getElementById('v-wt').style.width = `${Math.max(0, state.water)}%`;
     document.getElementById('v-wt-t').textContent = Math.round(state.water);
 
-    const totalAmmo = countItem('ammo');
     const hbHtml = state.hotbar.map((slotObj, i) => {
       const it = slotObj ? ITEMS[slotObj.id] : null;
       const badge = it && it.mag && it.id !== 'bow'
-        ? `<span class="hb-ammo">${totalAmmo}</span>`
+        ? `<span class="hb-ammo">${countItem(it.ammoType || 'ammo_pistol')}</span>`
         : (slotObj && slotObj.qty > 1 ? `<span class="hb-ammo">×${slotObj.qty}</span>` : '');
       return `
         <button type="button" class="hb-slot ${state.curSlot === i ? 'active' : ''}" data-hb="${i}">
@@ -4029,30 +4057,45 @@ import {
     const dt = Math.min(0.05, (now - lastTs) / 1000);
     lastTs = now;
 
-    // 1. Synchronized Global Day/Night Cycle + High-Contrast Player-Following Crisp Soft Shadows!
+    // 1. Synchronized Global Day/Night Cycle + ULTRA-REALISTIC 4K TEXEL-SNAPPED SUN & MOON SHADOWS!
     const dayPhase = ((Date.now() / 1000) % 720) / 720;
     const sunAng = dayPhase * Math.PI * 2;
     const sunEl = Math.sin(sunAng);
-    const sx = Math.cos(sunAng) * 105, sy = Math.max(28, sunEl * 130), sz = 52;
-    const anchorX = Math.round(state.pos.x / 2) * 2;
+    const isNight = sunEl < -0.06;
+    const activeAng = isNight ? (sunAng + Math.PI) : sunAng;
+    const activeEl = Math.max(0.24, Math.abs(sunEl));
+    const sx = Math.cos(activeAng) * 140, sy = Math.max(38, activeEl * 165), sz = 68;
+    // Texel-snapped shadow camera target prevents shadow shimmer while walking!
+    const snapStep = (shadowSpan * 2) / 512;
+    const anchorX = Math.round(state.pos.x / snapStep) * snapStep;
     const anchorY = Math.max(0, Math.round(state.pos.y));
-    const anchorZ = Math.round(state.pos.z / 2) * 2;
+    const anchorZ = Math.round(state.pos.z / snapStep) * snapStep;
     sunLight.target.position.set(anchorX, anchorY, anchorZ);
     sunLight.target.updateMatrixWorld();
     sunLight.position.set(anchorX + sx, anchorY + sy, anchorZ + sz);
-    sunDisc.position.set(camera.position.x + Math.cos(sunAng) * 420, Math.max(-40, sunEl * 360), camera.position.z + 185);
+    sunDisc.position.set(camera.position.x + Math.cos(sunAng) * 680, Math.max(-60, sunEl * 580), camera.position.z + 280);
     sunDisc.visible = sunEl > -0.15;
 
-    const dayFactor = Math.max(0, Math.min(1, (sunEl + 0.18) / 0.52));
-    const sunsetFactor = Math.max(0, 1 - Math.abs(sunEl - 0.10) / 0.25);
-    sunLight.intensity = 0.24 + dayFactor * 2.30;
-    sunLight.color.setRGB(1.0, 0.72 + dayFactor * 0.24 - sunsetFactor * 0.16, 0.52 + dayFactor * 0.36 - sunsetFactor * 0.24);
-    hemiLight.intensity = 0.22 + dayFactor * 0.36;
-    const skyCol = new THREE.Color(0x091122).lerp(new THREE.Color(0x63a6e6), dayFactor).lerp(new THREE.Color(0xe07842), sunsetFactor * 0.52);
+    const dayFactor = Math.max(0, Math.min(1, (sunEl + 0.14) / 0.46));
+    const sunsetFactor = Math.max(0, 1 - Math.abs(sunEl - 0.08) / 0.24);
+    if (isNight) {
+      // Atmospheric cool silver-blue moonlight casting soft realistic night shadows!
+      sunLight.intensity = 0.56;
+      sunLight.color.setHex(0x88b4f0);
+      hemiLight.intensity = 0.24;
+      fillLight.intensity = 0.12;
+    } else {
+      // Crisp high-contrast warm sunlight + cool blue sky fill -> deep realistic shadows!
+      sunLight.intensity = 0.72 + dayFactor * 2.45;
+      sunLight.color.setRGB(1.0, 0.74 + dayFactor * 0.22 - sunsetFactor * 0.20, 0.46 + dayFactor * 0.40 - sunsetFactor * 0.30);
+      hemiLight.intensity = 0.22 + dayFactor * 0.26;
+      fillLight.intensity = 0.16 + dayFactor * 0.18;
+    }
+    const skyCol = new THREE.Color(0x070e1d).lerp(new THREE.Color(0x5da2e6), dayFactor).lerp(new THREE.Color(0xe67a3e), sunsetFactor * 0.56);
     scene.background.copy(skyCol);
     scene.fog.color.copy(skyCol);
     skyDome.position.set(camera.position.x, 0, camera.position.z);
-    skyDome.material.color.setRGB(0.14 + dayFactor * 0.86, 0.16 + dayFactor * 0.84 - sunsetFactor * 0.14, 0.24 + dayFactor * 0.76 - sunsetFactor * 0.25);
+    skyDome.material.color.setRGB(0.12 + dayFactor * 0.88, 0.14 + dayFactor * 0.86 - sunsetFactor * 0.16, 0.22 + dayFactor * 0.78 - sunsetFactor * 0.28);
 
     // Soft drifting ambient dust / falling snow particles around player!
     if (ambientParticles) {
@@ -4077,7 +4120,7 @@ import {
         nd.respawnT -= dt;
         if (nd.respawnT <= 0) {
           nd.alive = true; nd.hp = nd.maxHp;
-          if (nd.kind === 'crate' || nd.kind === 'mil_crate') nd.slots = rollCrateLoot(nd.kind === 'mil_crate');
+          if (nd.kind === 'crate' || nd.kind === 'mil_crate') nd.slots = rollCrateLoot(nd.kind === 'mil_crate', Boolean(nd.elite), nd.zoneType || 'radtown');
           if (nd.mesh) nd.mesh.visible = true;
         }
       }
@@ -4187,7 +4230,7 @@ import {
           const nx = b.x - Math.sin(b.yaw) * b.speed * dt;
           const nz = b.z - Math.cos(b.yaw) * b.speed * dt;
           const dRig = Math.hypot(nx - OIL_RIG_ZONE.x, nz - OIL_RIG_ZONE.z);
-          if (getTerrainHeight(nx, nz) < 0.25 && Math.hypot(nx, nz) < 1520 && dRig > 22) {
+          if (getTerrainHeight(nx, nz) < 0.25 && Math.hypot(nx, nz) < 2080 && dRig > 24) {
             b.x = nx; b.z = nz;
           } else {
             b.speed *= -0.25;
@@ -4560,7 +4603,7 @@ import {
       }
       const src = rec.slots[srcIdx];
       const yld = getRecycleYield(src.id);
-      const batch = src.id === 'ammo' ? Math.min(10, src.qty) : 1;
+      const batch = (src.id === 'ammo_pistol' || src.id === 'ammo_buckshot' || src.id === 'ammo_rifle') ? Math.min(10, src.qty) : 1;
       src.qty -= batch;
       if (src.qty <= 0) rec.slots[srcIdx] = null;
       const outView = rec.slots.slice(6, 12);
