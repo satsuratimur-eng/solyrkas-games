@@ -552,17 +552,37 @@ export function createTextureLibrary(renderer) {
       }
       fineNoise(2000, 2, 0.14);
     } else if (kind === 'water_norm') {
-      g.fillStyle = '#808080'; g.fillRect(0, 0, S, S);
-      for (let y = 0; y < S; y += 4) {
-        for (let x = 0; x < S; x += 4) {
-          const w1 = Math.sin(x * 0.049 + Math.sin(y * 0.036) * 2.1);
-          const w2 = Math.cos(y * 0.073 - x * 0.024);
-          const w3 = Math.sin((x + y) * 0.115) * 0.45;
-          const v = Math.floor(128 + (w1 + w2 + w3) * 44);
-          g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x, y, 4, 4);
+      // Smooth Per-Pixel Seamlessly Tileable Analytical Ocean Wave Normals (ZERO stair-stepping or moire!)
+      const N = 256;
+      const wc = document.createElement('canvas'); wc.width = N; wc.height = N;
+      const wg = wc.getContext('2d');
+      const img = wg.createImageData(N, N);
+      const tau = Math.PI * 2;
+      for (let y = 0; y < N; y++) {
+        const v = (y / N) * tau;
+        for (let x = 0; x < N; x++) {
+          const u = (x / N) * tau;
+          // Exact analytical derivatives of seamless multi-octave periodic swells & ripples
+          const dx = 0.22 * 2 * Math.cos(2 * u + v)
+                   - 0.14 * 3 * Math.sin(3 * u - 2 * v)
+                   + 0.08 * 5 * Math.cos(5 * u + 4 * v)
+                   - 0.04 * 8 * Math.sin(8 * u - 5 * v);
+          const dy = 0.22 * 1 * Math.cos(2 * u + v)
+                   + 0.14 * 2 * Math.sin(3 * u - 2 * v)
+                   + 0.08 * 4 * Math.cos(5 * u + 4 * v)
+                   + 0.04 * 5 * Math.sin(8 * u - 5 * v);
+          const str = 0.28;
+          const nx = -dx * str, ny = -dy * str, nz = 1.0;
+          const inv = 1 / Math.sqrt(nx * nx + ny * ny + nz * nz);
+          const idx = (y * N + x) * 4;
+          img.data[idx]     = Math.round((nx * inv * 0.5 + 0.5) * 255);
+          img.data[idx + 1] = Math.round((ny * inv * 0.5 + 0.5) * 255);
+          img.data[idx + 2] = Math.round((nz * inv * 0.5 + 0.5) * 255);
+          img.data[idx + 3] = 255;
         }
       }
-      const wn = makeNormal(c, 4.4);
+      wg.putImageData(img, 0, 0);
+      const wn = configureTex(new THREE.CanvasTexture(wc), false);
       texCache[kind] = wn; normCache[kind] = wn;
       return wn;
     } else {
@@ -740,12 +760,12 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
   }
 
   // 2. Vast Animated Shimmering Ocean + 36 Drifting 3D Sky Clouds for richer atmosphere!
-  const waterNorm = getTex('water_norm').clone(); waterNorm.needsUpdate = true; waterNorm.repeat.set(460, 460);
+  const waterNorm = getTex('water_norm').clone(); waterNorm.needsUpdate = true; waterNorm.repeat.set(240, 240);
   const oceanMesh = new THREE.Mesh(
     new THREE.PlaneGeometry(7600, 7600, 40, 40),
     new THREE.MeshStandardMaterial({
-      color: 0x065475, normalMap: waterNorm, normalScale: new THREE.Vector2(1.48, 1.48),
-      roughness: 0.05, metalness: 0.84, envMapIntensity: 2.35, transparent: true, opacity: 0.94
+      color: 0x074b69, normalMap: waterNorm, normalScale: new THREE.Vector2(0.75, 0.75),
+      roughness: 0.10, metalness: 0.72, envMapIntensity: 1.85, transparent: true, opacity: 0.94
     })
   );
   oceanMesh.rotation.x = -Math.PI / 2;
@@ -3248,14 +3268,16 @@ export function buildFirstPersonHands(armorSlots, texLib = null) {
     ? new THREE.MeshStandardMaterial({ color: s.hands?.id === 'kevlar_gloves' ? 0x9b875d : (s.suit?.id === 'hazmat' ? 0x1e293b : 0x26313f), roughness: 0.58 })
     : skinMat;
 
-  const rSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.056, 0.36, 10), sleeveMat);
+  const rSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.056, 0.36, 12), sleeveMat);
   rSleeve.rotation.set(1.22, 0, -0.26); rSleeve.position.set(0.32, -0.34, -0.20);
-  const rHand = new THREE.Mesh(new THREE.BoxGeometry(0.074, 0.074, 0.10), handMat);
+  const rHand = new THREE.Mesh(new THREE.CapsuleGeometry(0.038, 0.055, 6, 10), handMat);
+  rHand.rotation.x = Math.PI / 2; rHand.scale.set(1.05, 1.0, 0.85);
   rHand.position.set(0.20, -0.24, -0.36);
 
-  const lSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.054, 0.38, 10), sleeveMat);
+  const lSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.054, 0.38, 12), sleeveMat);
   lSleeve.rotation.set(1.18, 0.12, 0.38); lSleeve.position.set(-0.08, -0.34, -0.28);
-  const lHand = new THREE.Mesh(new THREE.BoxGeometry(0.074, 0.072, 0.10), handMat);
+  const lHand = new THREE.Mesh(new THREE.CapsuleGeometry(0.038, 0.055, 6, 10), handMat);
+  lHand.rotation.x = Math.PI / 2; lHand.scale.set(1.05, 1.0, 0.85);
   lHand.position.set(0.08, -0.24, -0.49);
 
   g.add(rSleeve, rHand, lSleeve, lHand);

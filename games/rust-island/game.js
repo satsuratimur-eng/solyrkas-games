@@ -14,7 +14,7 @@ import {
   createDetailedC4Mesh, createDynamiteBundleMesh, createFlyingRocketMesh,
   createBoarModel, createBearModel,
   mountArmorOnCharacter, styleHazmatRig, styleScientistModel, buildFirstPersonHands, buildFirstPersonItemMesh, createCharPreview3D
-} from './graphics.js?v=15';
+} from './graphics.js?v=16';
 
 (function () {
   // ==================== CONSTANTS & SINGLE GLOBAL SERVER (MAX 15 REAL PLAYERS, ZERO BOTS!) ====================
