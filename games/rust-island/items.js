@@ -64,6 +64,15 @@ export const ITEMS = {
   wb1:      { id: 'wb1',      name: 'Верстак Ур. 1',   cat: 'deploy', stack: 1, placeKind: 'wb1',   wbTier: 0, bpCost: 0, cost: { wood: 300, stone: 100, scrap: 50 }, desc: 'Открывает изучение и крафт предметов 1-го уровня (E — дерево изучения).' },
   wb2:      { id: 'wb2',      name: 'Верстак Ур. 2',   cat: 'deploy', stack: 1, placeKind: 'wb2',   wbTier: 1, bpCost: 0, cost: { metal: 250, hqm: 20, gears: 4, scrap: 200 }, desc: 'Открывает изучение и крафт 2-го уровня (нужны МВК и Шестерни!).' },
   wb3:      { id: 'wb3',      name: 'Верстак Ур. 3',   cat: 'deploy', stack: 1, placeKind: 'wb3',   wbTier: 2, bpCost: 0, cost: { metal: 450, hqm: 55, gears: 10, spring: 4, scrap: 450 }, desc: 'Топовый верстак 3-го уровня: АК-47, Болтовка, C4 и Металл-броня (нужны МВК, Шестерни и Пружины)!' },
+  eng_wb:   { id: 'eng_wb',   name: 'Инженерный верстак', cat: 'elec', stack: 1, placeKind: 'eng_wb', wbTier: 0, bpCost: 0, cost: { wood: 250, metal: 150, hqm: 10, scrap: 75 }, desc: '⚡ Специальный верстак электрика! Нажмите [E] для изучения Ветряков, Аккумуляторов, Проводов, Разветвителей и Ламп за Скрап.' },
+
+  // ==================== ELECTRICITY (ALL RESEARCHED & CRAFTED ON ENGINEERING WORKBENCH!) ====================
+  wire_tool:     { id: 'wire_tool',     name: 'Провода (Wire Tool)', cat: 'elec', stack: 1, engBench: true, bpCost: 25,  cost: { metal: 50, hqm: 2 }, desc: '⚡ Инструмент электрика! ЛКМ по ВЫХОДУ (Ветряк/Батарея) → ЛКМ по ВХОДУ (Батарея/Выключатель/Лампа) тянет 3D-провод. ПКМ — срезать провода.' },
+  windmill:      { id: 'windmill',      name: 'Ветряк',              cat: 'elec', stack: 2, placeKind: 'windmill',      engBench: true, bpCost: 125, cost: { wood: 500, metal: 250, hqm: 15, gears: 4 }, desc: '⚡ Ветрогенератор (55–115 rW в зависимости от высоты и ветра)! Ставьте выше на базе и тяните провод к Аккумулятору.' },
+  battery:       { id: 'battery',       name: 'Аккумулятор',         cat: 'elec', stack: 2, placeKind: 'battery',       engBench: true, bpCost: 75,  cost: { metal: 200, hqm: 10, gears: 2 }, desc: '🔋 Большой аккумулятор (до 100 rW выход, 4000 rWm ёмкость, КПД 80%). Заряжается от Ветряка и питает базу!' },
+  splitter:      { id: 'splitter',      name: 'Разветвитель',        cat: 'elec', stack: 4, placeKind: 'splitter',      engBench: true, bpCost: 40,  cost: { metal: 80, hqm: 2 }, desc: '🔀 Делит 1 входной провод поровну до 3 выходов для питания нескольких веток базы.' },
+  elec_switch:   { id: 'elec_switch',   name: 'Выключатель',         cat: 'elec', stack: 4, placeKind: 'elec_switch',   engBench: true, bpCost: 30,  cost: { metal: 60 }, desc: '🔘 Рубильник цепи: [E] включает/выключает подачу тока к лампам (экономит заряд аккумулятора!).' },
+  ceiling_light: { id: 'ceiling_light', name: 'Лампа',               cat: 'elec', stack: 6, placeKind: 'ceiling_light', engBench: true, bpCost: 35,  cost: { metal: 60, lowgrade: 10 }, desc: '💡 Электрическая лампа (2 rW) со сквозным выходом! Ярко освещает базу; лампы можно соединять цепочкой друг за другом.' },
 
   // ==================== WEAPONS & RAIDING (9 UNIQUE 3D MODELS + 3 AMMO CALIBERS + MILITARY GUNS EXCLUSIVELY ON OIL RIG!) ====================
   bow:      { id: 'bow',      name: 'Охотничий лук', cat: 'weapon', stack: 1, wbTier: 0, bpCost: 0,   dmg: 44, rate: 0.82, range: 90,  mag: 1,  auto: false, spread: 0.012, cost: { wood: 200, cloth: 45 }, desc: 'Тихий и смертоносный лук (не тратит патроны).' },
@@ -99,6 +108,13 @@ export const ITEMS = {
   tact_gloves:     { id: 'tact_gloves',     name: 'Такт. перчатки',     cat: 'armor', stack: 1, wbTier: 1, bpCost: 60,  slot: 'hands', prot: { bullet: 10, melee: 14, rad: 8 },  cost: { cloth: 40, metal: 40, scrap: 20 }, desc: 'Армейские перчатки — видны от 1-го лица (Верстак Ур.1)!' },
   hazmat:          { id: 'hazmat',          name: 'Антирад-костюм',     cat: 'armor', stack: 1, wbTier: 2, bpCost: 175, slot: 'suit',  prot: { bullet: 30, melee: 28, rad: 95 }, cost: { cloth: 90, hqm: 12, gears: 2, metal: 120, scrap: 85 }, desc: 'Костюм химзащиты Hazmat: 95% защита от радиации (Верстак Ур.2 + МВК + Шестерни)!' },
 
+  // RARE UNCRAFTABLE KEVLAR ARMOR SET — DROPS EXCLUSIVELY ON OIL RIG & AIRDROP!
+  kevlar_helmet:   { id: 'kevlar_helmet',   name: 'Кевларовый шлем',       cat: 'armor', stack: 1, uncraftable: true, slot: 'head',  prot: { bullet: 56, melee: 52, rad: 20 }, desc: '🖤 ЭЛИТНЫЙ КЕВЛАРОВЫЙ СЕТ (НЕ КРАФТИТСЯ)! Топовая защита головы. Выбивается ТОЛЬКО на Нефтянке и с Аирдропа!' },
+  kevlar_vest:     { id: 'kevlar_vest',     name: 'Кевларовый бронежилет', cat: 'armor', stack: 1, uncraftable: true, slot: 'chest', prot: { bullet: 60, melee: 55, rad: 22 }, desc: '🖤 ЭЛИТНЫЙ КЕВЛАРОВЫЙ СЕТ (НЕ КРАФТИТСЯ)! Тактический плитник. Выбивается ТОЛЬКО на Нефтянке и с Аирдропа!' },
+  kevlar_pants:    { id: 'kevlar_pants',    name: 'Кевларовые поножи',     cat: 'armor', stack: 1, uncraftable: true, slot: 'legs',  prot: { bullet: 34, melee: 34, rad: 16 }, desc: '🖤 ЭЛИТНЫЙ КЕВЛАРОВЫЙ СЕТ (НЕ КРАФТИТСЯ)! Баллистическая защита ног. Выбивается ТОЛЬКО на Нефтянке и с Аирдропа!' },
+  kevlar_boots:    { id: 'kevlar_boots',    name: 'Кевларовые ботинки',    cat: 'armor', stack: 1, uncraftable: true, slot: 'feet',  prot: { bullet: 18, melee: 22, rad: 12 }, desc: '🖤 ЭЛИТНЫЙ КЕВЛАРОВЫЙ СЕТ (НЕ КРАФТИТСЯ)! Армейские тактические берцы. Выбивается ТОЛЬКО на Нефтянке и с Аирдропа!' },
+  kevlar_gloves:   { id: 'kevlar_gloves',   name: 'Кевларовые перчатки',   cat: 'armor', stack: 1, uncraftable: true, slot: 'hands', prot: { bullet: 15, melee: 18, rad: 10 }, desc: '🖤 ЭЛИТНЫЙ КЕВЛАРОВЫЙ СЕТ (НЕ КРАФТИТСЯ)! Карбоновые перчатки (видны от 1-го лица). ТОЛЬКО Нефтянка и Аирдроп!' },
+
   // ==================== MEDICAL & FOOD ====================
   bandage:      { id: 'bandage',      name: 'Бинт',           cat: 'med', stack: 10, wbTier: 0, bpCost: 0,  usable: 'heal30', cost: { cloth: 15 }, desc: 'Восстанавливает +30 HP (ПКМ в инвентаре или ЛКМ в руке).' },
   syringe:      { id: 'syringe',      name: 'Мед. шприц',     cat: 'med', stack: 6,  wbTier: 1, bpCost: 75, usable: 'heal65', cost: { cloth: 30, metal: 20 }, desc: '+65 HP и мгновенно выводит всю радиацию (Верстак Ур.1)!' },
@@ -110,6 +126,7 @@ export const CRAFT_TABS = [
   { id: 'all',    name: 'Все' },
   { id: 'tool',   name: 'Инструм.' },
   { id: 'build',  name: 'База' },
+  { id: 'elec',   name: '⚡ Электрика' },
   { id: 'weapon', name: 'Оружие' },
   { id: 'armor',  name: 'Броня' },
   { id: 'med',    name: 'Мед/Патр.' }
@@ -121,6 +138,7 @@ export const CRAFT_LIST = [
   'win_wood', 'win_metal', 'win_glass', 'win_hqm',
   'codelock',
   'tc', 'bag', 'campfire', 'furnace', 'crate', 'wb1', 'wb2', 'wb3',
+  'eng_wb', 'wire_tool', 'windmill', 'battery', 'splitter', 'elec_switch', 'ceiling_light',
   'gunpowder', 'ammo_pistol', 'ammo_buckshot', 'ammo_rifle',
   'bow', 'revolver', 'shotgun', 'smg', 'ak47', 'bolt', 'c4raid',
   'burlap_headwrap', 'wood_helmet', 'coffee_helmet', 'metal_facemask',
@@ -155,6 +173,11 @@ export function getRecycleYield(itemId) {
     m249:          { hqm: 40, spring: 4, gears: 3, scrap: 90 },
     l96:           { hqm: 32, spring: 3, gears: 2, scrap: 75 },
     mil_rifle_kit: { hqm: 25, gears: 3, spring: 3, scrap: 80 },
+    kevlar_helmet: { hqm: 18, cloth: 30, scrap: 45 },
+    kevlar_vest:   { hqm: 24, cloth: 40, gears: 2, scrap: 60 },
+    kevlar_pants:  { hqm: 14, cloth: 30, scrap: 35 },
+    kevlar_boots:  { hqm: 10, cloth: 20, scrap: 25 },
+    kevlar_gloves: { hqm: 8,  cloth: 20, scrap: 22 },
     food_can:      { metal: 8 },
     water_bottle:  { cloth: 6 },
     ammo_pistol:   { metal: 1, gunpowder: 1 },
@@ -345,10 +368,11 @@ export function rollCrateLoot(isMilitary = false, isElite = false, zoneType = 'r
     if (Math.random() < 0.55) push(pick(['ammo_pistol', 'ammo_buckshot', 'ammo_rifle']), rInt(8, 18));
     const r = Math.random();
     if (zoneType === 'oilrig') {
-      // Oil Rig deck military crates have a small chance to drop a military weapon too!
+      // Oil Rig deck military crates have a small chance to drop military weapons or Kevlar!
       if (r < 0.08) push(pick(['m4', 'mp5_mil']), 1);
-      else if (r < 0.12) push('ak47', 1);
-      else if (r < 0.45) push(pick(['metal_facemask', 'roadsign_jacket', 'hazmat', 'syringe']), 1);
+      else if (r < 0.16) push(pick(['kevlar_helmet', 'kevlar_vest', 'kevlar_pants', 'kevlar_boots', 'kevlar_gloves']), 1);
+      else if (r < 0.20) push('ak47', 1);
+      else if (r < 0.48) push(pick(['metal_facemask', 'roadsign_jacket', 'hazmat', 'syringe']), 1);
     } else {
       // Mainland Scientist Radtown: ZERO military guns, AK-47 is ultra-rare (1.5%)!
       if (r < 0.015) push('ak47', 1);
@@ -367,28 +391,58 @@ export function rollCrateLoot(isMilitary = false, isElite = false, zoneType = 'r
   return slots;
 }
 
-// OIL RIG 5-MINUTE LOCKED HACKABLE CRATE — THE EXCLUSIVE MAIN SOURCE OF UNCRAFTABLE MILITARY WEAPONS!
+// OIL RIG 5-MINUTE LOCKED HACKABLE CRATE — EXCLUSIVE SOURCE OF MILITARY WEAPONS & KEVLAR SET!
 export function rollOilRigCrateLoot() {
   const slots = new Array(12).fill(null);
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const rInt = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  const kevlarPool = ['kevlar_helmet', 'kevlar_vest', 'kevlar_pants', 'kevlar_boots', 'kevlar_gloves'];
   let idx = 0;
   const push = (id, qty = 1) => { if (idx < 12) slots[idx++] = { id, qty }; };
 
   // Guaranteed Oil Rig Military Weapon or Military Rifle Kit!
   if (Math.random() < 0.42) push('mil_rifle_kit', 1);
   else push(pick(['m4', 'mp5_mil', 'm249', 'l96']), 1);
-  // Bonus 35% chance for a second military weapon!
-  if (Math.random() < 0.35) push(pick(['m4', 'mp5_mil', 'm249', 'l96']), 1);
+  // Guaranteed Kevlar Set Piece (+ 45% chance for a second Kevlar piece!)
+  push(pick(kevlarPool), 1);
+  if (Math.random() < 0.45) push(pick(kevlarPool), 1);
+  // Bonus 30% chance for a second military weapon!
+  if (Math.random() < 0.30) push(pick(['m4', 'mp5_mil', 'm249', 'l96']), 1);
   push('ammo_rifle', rInt(40, 80));
   push('ammo_pistol', rInt(24, 48));
   push('hqm', rInt(25, 50));
   push('scrap', rInt(90, 160));
   push('gears', rInt(3, 6));
   push('spring', rInt(3, 5));
-  push(pick(['metal_facemask', 'metal_chest', 'hazmat', 'door_hqm']), 1);
   if (Math.random() < 0.65) push('c4raid', rInt(1, 2));
   push('syringe', rInt(2, 4));
+  return slots;
+}
+
+// AIRDROP SUPPLY CRATE (DROPPED BY CARGO PLANE!) — KEVLAR SET + MILITARY GUNS + HIGH-TIER LOOT!
+export function rollAirdropLoot() {
+  const slots = new Array(12).fill(null);
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const rInt = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  const kevlarPool = ['kevlar_helmet', 'kevlar_vest', 'kevlar_pants', 'kevlar_boots', 'kevlar_gloves'];
+  let idx = 0;
+  const push = (id, qty = 1) => { if (idx < 12) slots[idx++] = { id, qty }; };
+
+  // Guaranteed 1-2 Kevlar Set pieces!
+  push(pick(kevlarPool), 1);
+  if (Math.random() < 0.55) push(pick(kevlarPool), 1);
+  // High chance (75%) for an uncraftable Military Weapon or Military Kit!
+  const wr = Math.random();
+  if (wr < 0.32) push('mil_rifle_kit', 1);
+  else if (wr < 0.78) push(pick(['m4', 'mp5_mil', 'm249', 'l96']), 1);
+  else push(pick(['ak47', 'bolt', 'c4raid']), 1);
+  push('ammo_rifle', rInt(30, 64));
+  push('ammo_pistol', rInt(20, 40));
+  push('hqm', rInt(18, 38));
+  push('scrap', rInt(70, 130));
+  push(Math.random() < 0.5 ? 'gears' : 'spring', rInt(2, 4));
+  if (Math.random() < 0.55) push('c4raid', 1);
+  push('syringe', rInt(2, 3));
   return slots;
 }
 
@@ -962,6 +1016,104 @@ const ITEM_SHAPES = {
       <path d="M24 15 H40 L45 25 V52 C45 55 42 56 32 56 C22 56 19 55 19 52 V25 Z" fill="#38bdf8" stroke="#0c4a6e" stroke-width="2.4" stroke-linejoin="round"/>
       <path d="M21 31 H43 V47 H21 Z" fill="#0ea5e9" opacity="0.65"/>
       <path d="M24 26 V48" stroke="#e0f2fe" stroke-width="2.5" stroke-linecap="round" opacity="0.7"/>
+    </g>`,
+  // ==================== KEVLAR SET ARTWORK ====================
+  kevlar_helmet: `
+    <g>
+      <path d="M13 42 C11 18 20 10 32 10 C44 10 53 18 51 42 L45 48 H19 Z" fill="#1e293b" stroke="#020617" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M16 26 H48 V36 C48 40 42 42 32 42 C22 42 16 40 16 36 Z" fill="#0f172a" stroke="#38bdf8" stroke-width="1.8"/>
+      <rect x="25" y="13" width="14" height="7" rx="1.5" fill="#475569" stroke="#020617" stroke-width="1.6"/>
+      <circle cx="32" cy="16.5" r="2.2" fill="#38bdf8"/>
+      <path d="M20 31 H44" stroke="#7dd3fc" stroke-width="1.4" opacity="0.7"/>
+    </g>`,
+  kevlar_vest: `
+    <g>
+      <path d="M14 14 L24 10 H40 L50 14 L53 26 L46 30 L45 54 H19 L18 30 L11 26 Z" fill="#1e293b" stroke="#020617" stroke-width="2.6" stroke-linejoin="round"/>
+      <rect x="22" y="19" width="20" height="14" rx="2" fill="#334155" stroke="#020617" stroke-width="1.8"/>
+      <path d="M23 24 H41 M23 29 H41" stroke="#0f172a" stroke-width="2"/>
+      <rect x="21" y="36" width="6" height="12" rx="1" fill="#475569" stroke="#020617" stroke-width="1.6"/>
+      <rect x="29" y="36" width="6" height="12" rx="1" fill="#475569" stroke="#020617" stroke-width="1.6"/>
+      <rect x="37" y="36" width="6" height="12" rx="1" fill="#475569" stroke="#020617" stroke-width="1.6"/>
+      <circle cx="32" cy="14" r="2" fill="#38bdf8"/>
+    </g>`,
+  kevlar_pants: `
+    <g>
+      <path d="M17 11 H47 L49 54 H36 L32 30 L28 54 H15 Z" fill="#1e293b" stroke="#020617" stroke-width="2.6" stroke-linejoin="round"/>
+      <rect x="17" y="11" width="30" height="6" fill="#0f172a"/>
+      <rect x="28" y="11.5" width="8" height="5" rx="1" fill="#38bdf8"/>
+      <rect x="17" y="31" width="11" height="11" rx="2" fill="#334155" stroke="#020617" stroke-width="1.8"/>
+      <rect x="36" y="31" width="11" height="11" rx="2" fill="#334155" stroke="#020617" stroke-width="1.8"/>
+    </g>`,
+  kevlar_boots: `
+    <g>
+      <path d="M11 16 H26 V40 H36 V49 H11 Z" fill="#1e293b" stroke="#020617" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M32 21 H47 V42 H55 V51 H32 Z" fill="#334155" stroke="#020617" stroke-width="2.5" stroke-linejoin="round"/>
+      <rect x="11" y="45" width="25" height="4.5" fill="#020617"/>
+      <rect x="32" y="47" width="23" height="4.5" fill="#020617"/>
+      <path d="M16 24 H23 M16 30 H23 M37 29 H44 M37 35 H44" stroke="#38bdf8" stroke-width="1.8"/>
+    </g>`,
+  kevlar_gloves: `
+    <g>
+      <path d="M16 49 V24 C16 20 21 20 21 24 V30 V16 C21 12 27 12 27 16 V28 V14 C27 10 33 10 33 14 V28 V17 C33 13 39 13 39 17 V30 L44 26 C48 24 51 28 47 33 L40 49 Z" fill="#1e293b" stroke="#020617" stroke-width="2.4" stroke-linejoin="round"/>
+      <rect x="18" y="31" width="21" height="6" rx="2" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5"/>
+    </g>`,
+  // ==================== ENGINEERING WORKBENCH & ELECTRICITY ARTWORK ====================
+  eng_wb: `
+    <g>
+      <rect x="8" y="26" width="48" height="8" rx="2" fill="#0284c7" stroke="#082f49" stroke-width="2.4"/>
+      <rect x="12" y="34" width="6" height="20" fill="#334155" stroke="#0f172a" stroke-width="2"/>
+      <rect x="46" y="34" width="6" height="20" fill="#334155" stroke="#0f172a" stroke-width="2"/>
+      <rect x="14" y="44" width="36" height="5" fill="#475569" stroke="#0f172a" stroke-width="1.8"/>
+      <rect x="16" y="12" width="18" height="14" rx="2" fill="#1e293b" stroke="#0f172a" stroke-width="2"/>
+      <path d="M19 20 L23 16 L26 22 L31 15" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round"/>
+      <path d="M45 10 L40 19 H45 L42 26 L50 17 H45 Z" fill="#facc15" stroke="#713f12" stroke-width="1.4"/>
+    </g>`,
+  wire_tool: `
+    <g>
+      <path d="M10 48 C14 26 28 46 36 28 C41 16 50 16 54 22" fill="none" stroke="#facc15" stroke-width="4.5" stroke-linecap="round"/>
+      <path d="M10 48 C14 26 28 46 36 28 C41 16 50 16 54 22" fill="none" stroke="#422006" stroke-width="1.5" stroke-dasharray="3 3"/>
+      <rect x="18" y="38" width="16" height="12" rx="3" transform="rotate(-28 26 44)" fill="#dc2626" stroke="#450a0a" stroke-width="2.2"/>
+      <circle cx="52" cy="20" r="5" fill="#38bdf8" stroke="#0f172a" stroke-width="2"/>
+    </g>`,
+  windmill: `
+    <g>
+      <polygon points="29,56 31,26 33,26 35,56" fill="#64748b" stroke="#0f172a" stroke-width="2"/>
+      <line x1="22" y1="56" x2="42" y2="56" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round"/>
+      <path d="M32 24 L29 6 L35 6 Z" fill="#e2e8f0" stroke="#0f172a" stroke-width="1.8"/>
+      <path d="M32 24 L49 34 L45 39 Z" fill="#e2e8f0" stroke="#0f172a" stroke-width="1.8"/>
+      <path d="M32 24 L15 34 L19 39 Z" fill="#e2e8f0" stroke="#0f172a" stroke-width="1.8"/>
+      <circle cx="32" cy="24" r="4.5" fill="#f59e0b" stroke="#0f172a" stroke-width="2"/>
+    </g>`,
+  battery: `
+    <g>
+      <rect x="12" y="18" width="40" height="36" rx="4" fill="#eab308" stroke="#422006" stroke-width="2.6"/>
+      <rect x="12" y="18" width="40" height="10" rx="2" fill="#1e293b" stroke="#020617" stroke-width="2"/>
+      <rect x="18" y="12" width="7" height="6" rx="1" fill="#dc2626" stroke="#020617" stroke-width="1.8"/>
+      <rect x="39" y="12" width="7" height="6" rx="1" fill="#38bdf8" stroke="#020617" stroke-width="1.8"/>
+      <path d="M35 30 L27 41 H33 L29 50 L39 38 H33 Z" fill="#1e293b" stroke="#fef08a" stroke-width="1.2"/>
+    </g>`,
+  splitter: `
+    <g>
+      <rect x="14" y="16" width="36" height="32" rx="4" fill="#475569" stroke="#0f172a" stroke-width="2.5"/>
+      <circle cx="32" cy="14" r="4" fill="#38bdf8" stroke="#0f172a" stroke-width="2"/>
+      <circle cx="20" cy="50" r="4" fill="#4ade80" stroke="#0f172a" stroke-width="2"/>
+      <circle cx="32" cy="50" r="4" fill="#4ade80" stroke="#0f172a" stroke-width="2"/>
+      <circle cx="44" cy="50" r="4" fill="#4ade80" stroke="#0f172a" stroke-width="2"/>
+      <path d="M32 18 V30 M20 46 V32 H44 V46 M32 30 V46" fill="none" stroke="#facc15" stroke-width="2.6"/>
+    </g>`,
+  elec_switch: `
+    <g>
+      <rect x="16" y="12" width="32" height="40" rx="4" fill="#334155" stroke="#0f172a" stroke-width="2.5"/>
+      <circle cx="32" cy="21" r="4" fill="#4ade80" stroke="#052e16" stroke-width="1.8"/>
+      <rect x="26" y="29" width="12" height="17" rx="2" fill="#0f172a"/>
+      <rect x="28" y="31" width="8" height="7" rx="1.5" fill="#dc2626"/>
+    </g>`,
+  ceiling_light: `
+    <g>
+      <rect x="26" y="8" width="12" height="8" rx="2" fill="#475569" stroke="#0f172a" stroke-width="2"/>
+      <path d="M14 28 Q32 14 50 28 Z" fill="#64748b" stroke="#0f172a" stroke-width="2.4" stroke-linejoin="round"/>
+      <circle cx="32" cy="36" r="11" fill="#fef08a" stroke="#ca8a04" stroke-width="2.4"/>
+      <path d="M12 40 L6 44 M52 40 L58 44 M32 51 V58 M19 48 L15 54 M45 48 L49 54" stroke="#facc15" stroke-width="2.6" stroke-linecap="round"/>
     </g>`
 };
 

@@ -5,14 +5,14 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import {
   SURVIVOR_SKINS, ARMOR_SLOT_DEFS, ITEMS, CRAFT_TABS, CRAFT_LIST, DOOR_DEFS, WINDOW_DEFS,
   BUILD_PIECES, BUILD_TIERS, MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE, OUTPOST_SHOPS, OUTPOST_SELL_OFFERS,
-  rollCrateLoot, rollOilRigCrateLoot, rollScientistLoot, getRecycleYield, getItemSvg, getArmorSlotPlaceholderSvg
-} from './items.js?v=11';
+  rollCrateLoot, rollOilRigCrateLoot, rollAirdropLoot, rollScientistLoot, getRecycleYield, getItemSvg, getArmorSlotPlaceholderSvg
+} from './items.js?v=12';
 import {
   ISLAND_SIZE, RING_ROAD_R, WATER_Y, getTerrainHeight, getBiomeAt,
   createTextureLibrary, createSkyEnvironment, createSkyDome, buildIslandWorld,
-  createSunHaloSprite, createAmbientParticles,
+  createSunHaloSprite, createAmbientParticles, createCargoPlaneMesh, createAirdropSupplyMesh,
   mountArmorOnCharacter, styleHazmatRig, styleScientistModel, buildFirstPersonHands, buildFirstPersonItemMesh, createCharPreview3D
-} from './graphics.js?v=11';
+} from './graphics.js?v=12';
 
 (function () {
   // ==================== CONSTANTS & SINGLE GLOBAL SERVER (MAX 15 REAL PLAYERS, ZERO BOTS!) ====================
@@ -26,6 +26,7 @@ import {
   const GRID_STEP = 3.2;
   const TC_RADIUS = 26;
   const STRUCTURAL_KINDS = new Set(['foundation', 'tri_foundation', 'wall', 'doorway', 'window', 'floor', 'tri_floor', 'stairs']);
+  const ELECTRIC_KINDS = new Set(['windmill', 'battery', 'splitter', 'elec_switch', 'ceiling_light']);
 
   const IS_TOUCH_HW = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
   const IS_MOBILE_HW = IS_TOUCH_HW && Math.min(window.screen.width || window.innerWidth, window.screen.height || window.innerHeight) < 960;
@@ -315,6 +316,8 @@ import {
   const worldGroup = new THREE.Group(); scene.add(worldGroup);
   const nodesGroup = new THREE.Group(); scene.add(nodesGroup);
   const buildsGroup = new THREE.Group(); scene.add(buildsGroup);
+  const wiresGroup = new THREE.Group(); scene.add(wiresGroup);
+  const airdropGroup = new THREE.Group(); scene.add(airdropGroup);
   const playersGroup = new THREE.Group(); scene.add(playersGroup);
   const fxGroup = new THREE.Group(); scene.add(fxGroup);
 
@@ -896,6 +899,103 @@ import {
       badge.position.set(0.68, 1.16, 0.45);
       if (!isGhost) { top.castShadow = true; top.receiveShadow = true; }
       g.add(top, shelf, vise, badge);
+    } else if (kind === 'eng_wb') {
+      // 🛠️ ENGINEERING WORKBENCH (Blue industrial top + Oscilloscope + Circuit Board + Wire Spool!)
+      const topM = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ map: getTex('metal'), color: 0x0284c7, roughness: 0.36, metalness: 0.62 });
+      const legM = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.65 });
+      const top = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.16, 1.08), topM); top.position.y = 0.96;
+      const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.10, 0.92), legM); shelf.position.y = 0.32;
+      [[-0.94, -0.44], [0.94, -0.44], [-0.94, 0.44], [0.94, 0.44]].forEach(([lx, lz]) => {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.96, 0.14), legM);
+        leg.position.set(lx, 0.48, lz); if (!isGhost) leg.castShadow = true; g.add(leg);
+      });
+      const osc = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.48, 0.42), legM); osc.position.set(-0.55, 1.28, -0.18);
+      const scr = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.28, 0.04), new THREE.MeshBasicMaterial({ color: 0x4ade80 })); scr.position.set(-0.55, 1.30, 0.04);
+      const spool = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.18, 12), isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.45 }));
+      spool.rotation.z = Math.PI / 2; spool.position.set(0.58, 1.20, -0.12);
+      const led = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.20, 0.06), new THREE.MeshBasicMaterial({ color: 0x38bdf8 })); led.position.set(0.65, 1.14, 0.46);
+      if (!isGhost) { top.castShadow = true; top.receiveShadow = true; osc.castShadow = true; }
+      g.add(top, shelf, osc, scr, spool, led);
+    } else if (kind === 'windmill') {
+      // ⚡ RUST WIND TURBINE (Tall steel tower + nacelle + 3 spinning turbine blades!)
+      const mMat = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ map: getTex('metal'), normalMap: getNorm('metal'), color: 0x64748b, roughness: 0.42, metalness: 0.70 });
+      const bMat = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.35, metalness: 0.28 });
+      const aMat = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.38, metalness: 0.45 });
+      const base = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.28, 1.5), mMat); base.position.y = 0.14;
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.34, 7.6, 12), mMat); pole.position.y = 3.95;
+      const nac = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.62, 1.45), aMat); nac.position.set(0, 7.75, 0.15);
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.95, 1.15), aMat); tail.position.set(0, 7.85, -1.05);
+      const rotor = new THREE.Group(); rotor.position.set(0, 7.75, 0.95);
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.36, 12), mMat); hub.rotation.x = Math.PI / 2;
+      rotor.add(hub);
+      for (let i = 0; i < 3; i++) {
+        const arm = new THREE.Group(); arm.rotation.z = (i * Math.PI * 2) / 3;
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.32, 3.4, 0.08), bMat);
+        blade.position.y = 1.8; blade.rotation.y = 0.22;
+        if (!isGhost) blade.castShadow = true;
+        arm.add(blade); rotor.add(arm);
+      }
+      const portOut = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), new THREE.MeshBasicMaterial({ color: 0x4ade80 }));
+      portOut.position.set(0, 1.15, 0.36);
+      if (!isGhost) { base.castShadow = true; base.receiveShadow = true; pole.castShadow = true; nac.castShadow = true; }
+      g.add(base, pole, nac, tail, rotor, portOut);
+      g.userData.rotor = rotor;
+    } else if (kind === 'battery') {
+      // 🔋 RUST LARGE RECHARGEABLE BATTERY (Yellow-black industrial pack + charge LED + IN/OUT terminals!)
+      const yelM = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ map: getTex('metal'), color: 0xeab308, roughness: 0.42, metalness: 0.40 });
+      const blkM = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.48, metalness: 0.65 });
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.92, 0.72), yelM); body.position.y = 0.46;
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.16, 0.78), blkM); lid.position.y = 0.96;
+      const pIn = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.16, 10), new THREE.MeshBasicMaterial({ color: 0x38bdf8 })); pIn.position.set(-0.34, 1.10, 0);
+      const pOut = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.16, 10), new THREE.MeshBasicMaterial({ color: 0x4ade80 })); pOut.position.set(0.34, 1.10, 0);
+      const batLedMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b });
+      const screen = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.22, 0.05), batLedMat); screen.position.set(0, 0.56, 0.37);
+      if (!isGhost) { body.castShadow = true; body.receiveShadow = true; }
+      g.add(body, lid, pIn, pOut, screen);
+      g.userData.batLedMat = batLedMat;
+    } else if (kind === 'splitter') {
+      // 🔀 RUST ELECTRICAL SPLITTER (1 Input -> 3 Equal Outputs!)
+      const mMat = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.42, metalness: 0.68 });
+      const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.10, 1.05, 8), mMat); stand.position.y = 0.52;
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.46, 0.24), mMat); box.position.y = 1.15;
+      const pIn = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), new THREE.MeshBasicMaterial({ color: 0x38bdf8 })); pIn.position.set(0, 1.40, 0);
+      [-0.18, 0, 0.18].forEach((ox) => {
+        const po = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), new THREE.MeshBasicMaterial({ color: 0x4ade80 }));
+        po.position.set(ox, 0.90, 0.08); g.add(po);
+      });
+      const splLedMat = new THREE.MeshBasicMaterial({ color: 0x64748b });
+      const led = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.10, 0.04), splLedMat); led.position.set(0, 1.18, 0.13);
+      if (!isGhost) { stand.castShadow = true; box.castShadow = true; }
+      g.add(stand, box, pIn, led);
+      g.userData.splLedMat = splLedMat;
+    } else if (kind === 'elec_switch') {
+      // 🔘 RUST ELECTRIC SWITCH (Toggles circuit ON/OFF with [E]!)
+      const mMat = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.44, metalness: 0.65 });
+      const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.09, 1.05, 8), mMat); stand.position.y = 0.52;
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.54, 0.20), mMat); box.position.y = 1.18;
+      const swLedMat = new THREE.MeshBasicMaterial({ color: 0x4ade80 });
+      const led = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), swLedMat); led.position.set(0, 1.34, 0.11);
+      const lever = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.22, 0.09), new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4 }));
+      lever.position.set(0, 1.12, 0.13);
+      if (!isGhost) { stand.castShadow = true; box.castShadow = true; }
+      g.add(stand, box, led, lever);
+      g.userData.swLedMat = swLedMat; g.userData.lever = lever;
+    } else if (kind === 'ceiling_light') {
+      // 💡 RUST ELECTRIC CEILING / FLOOR LAMP (2 rW + Passthrough + Real Warm 3D PointLight!)
+      const mMat = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.40, metalness: 0.72 });
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.08, 2.35, 8), mMat); pole.position.y = 1.175;
+      const shade = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.24, 14), mMat); shade.position.y = 2.40;
+      const bulbMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, emissive: 0x000000, emissiveIntensity: 0, roughness: 0.2 });
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), bulbMat); bulb.position.y = 2.24;
+      if (!isGhost) {
+        pole.castShadow = true; shade.castShadow = true;
+        const pt = new THREE.PointLight(0xfff0c2, 0, 24, 1.4);
+        pt.position.set(0, 2.05, 0);
+        g.add(pt);
+        g.userData.lampLight = pt;
+      }
+      g.add(pole, shade, bulb);
+      g.userData.bulbMat = bulbMat;
     }
     g.userData.doorPivot = doorPivot;
     return g;
@@ -918,8 +1018,8 @@ import {
       cols.push({ minX: wx - hx, maxX: wx + hx, minY: p.y, maxY: p.y + H, minZ: wz - hz, maxZ: wz + hz });
     } else if (p.kind === 'stairs') {
       cols.push({ minX: p.x - S / 2, maxX: p.x + S / 2, minY: p.y, maxY: p.y + H, minZ: p.z - S / 2, maxZ: p.z + S / 2, isStairs: true, rot: p.rot || 0 });
-    } else if (p.kind === 'tc' || p.kind === 'furnace' || p.kind === 'box' || p.kind === 'wb1' || p.kind === 'wb2' || p.kind === 'wb3') {
-      const rx = (p.kind === 'wb1' || p.kind === 'wb2' || p.kind === 'wb3') ? 1.05 : 0.65;
+    } else if (p.kind === 'tc' || p.kind === 'furnace' || p.kind === 'box' || p.kind === 'wb1' || p.kind === 'wb2' || p.kind === 'wb3' || p.kind === 'eng_wb' || p.kind === 'battery' || p.kind === 'windmill') {
+      const rx = (p.kind === 'wb1' || p.kind === 'wb2' || p.kind === 'wb3' || p.kind === 'eng_wb') ? 1.05 : 0.65;
       cols.push({ minX: p.x - rx, maxX: p.x + rx, minY: p.y, maxY: p.y + 1.4, minZ: p.z - 0.65, maxZ: p.z + 0.65 });
     }
     return cols;
@@ -945,8 +1045,12 @@ import {
       if (mesh.userData.fireLight) mesh.userData.fireLight.visible = Boolean(rec.lit);
       if (mesh.userData.fireMesh) mesh.userData.fireMesh.visible = Boolean(rec.lit);
     }
+    if (rec.kind === 'battery' && rec.charge === undefined) rec.charge = 400; // Starts with 10% factory charge (400 / 4000 rWm)
+    if (rec.kind === 'elec_switch' && rec.on === undefined) rec.on = true;
+    if (ELECTRIC_KINDS.has(rec.kind)) { rec.powerIn = rec.powerIn || 0; rec.powerOut = rec.powerOut || 0; }
     rec.colliders = computePieceColliders(rec);
     worldPieces[data.id] = rec;
+    rebuildAllWireMeshes();
     // Refresh open container if we are viewing this piece!
     if (state.invOpen && state.activeContainer && state.activeContainer.type === 'piece' && state.activeContainer.obj.id === data.id) {
       state.activeContainer.obj = rec;
@@ -960,6 +1064,210 @@ import {
     if (!p) return;
     buildsGroup.remove(p.mesh);
     delete worldPieces[id];
+    // Clean any electric wires connected to the destroyed device!
+    Object.values(worldWires).forEach((w) => {
+      if (w.fromId === id || w.toId === id) { removeWorldWire(w.id); pub(`wire/${w.id}`, '', true); }
+    });
+  }
+
+  // ==================== AUTHENTIC RUST ELECTRICITY SYSTEM (WIRES, WINDMILLS, BATTERIES, SPLITTERS, SWITCHES, LAMPS!) ====================
+  const worldWires = {};
+  let wireDraftFromId = null;
+  const wireDraftGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+  const wireDraftLine = new THREE.Line(wireDraftGeo, new THREE.LineBasicMaterial({ color: 0xfacc15 }));
+  wireDraftLine.visible = false;
+  wiresGroup.add(wireDraftLine);
+
+  function getElecPortPos(p, isOutput = true) {
+    if (!p) return new THREE.Vector3();
+    if (p.kind === 'windmill') return new THREE.Vector3(p.x, p.y + 1.15, p.z);
+    if (p.kind === 'battery')  return new THREE.Vector3(p.x + (isOutput ? 0.34 : -0.34), p.y + 1.12, p.z);
+    if (p.kind === 'splitter') return new THREE.Vector3(p.x, p.y + (isOutput ? 0.90 : 1.40), p.z);
+    if (p.kind === 'elec_switch') return new THREE.Vector3(p.x, p.y + (isOutput ? 0.96 : 1.42), p.z);
+    if (p.kind === 'ceiling_light') return new THREE.Vector3(p.x, p.y + 2.38, p.z);
+    return new THREE.Vector3(p.x, p.y + 1.0, p.z);
+  }
+
+  function getMaxOutputs(kind) {
+    if (kind === 'splitter') return 3;
+    if (kind === 'windmill' || kind === 'battery' || kind === 'elec_switch' || kind === 'ceiling_light') return 1;
+    return 0;
+  }
+  function canAcceptInput(kind) {
+    return kind === 'battery' || kind === 'splitter' || kind === 'elec_switch' || kind === 'ceiling_light';
+  }
+
+  function buildWireMesh(w) {
+    if (w.mesh) { wiresGroup.remove(w.mesh); w.mesh.geometry.dispose(); w.mesh = null; }
+    const a = worldPieces[w.fromId], b = worldPieces[w.toId];
+    if (!a || !b) return;
+    const p0 = getElecPortPos(a, true);
+    const p1 = getElecPortPos(b, false);
+    const mid = p0.clone().add(p1).multiplyScalar(0.5);
+    const dist = p0.distanceTo(p1);
+    mid.y -= Math.min(1.4, dist * 0.14); // Natural Rust cable sag!
+    const curve = new THREE.QuadraticBezierCurve3(p0, mid, p1);
+    const geo = new THREE.TubeGeometry(curve, 16, 0.026, 6, false);
+    const mat = new THREE.MeshBasicMaterial({ color: w.powered ? 0xfacc15 : 0x475569 });
+    const mesh = new THREE.Mesh(geo, mat);
+    wiresGroup.add(mesh);
+    w.mesh = mesh; w.mat = mat;
+  }
+
+  function upsertWorldWire(data) {
+    if (!data || !data.id || !data.fromId || !data.toId) return;
+    if (worldWires[data.id]) {
+      if (worldWires[data.id].mesh) wiresGroup.remove(worldWires[data.id].mesh);
+    }
+    const w = { id: data.id, fromId: data.fromId, toId: data.toId, powered: false, mesh: null, mat: null };
+    worldWires[data.id] = w;
+    buildWireMesh(w);
+  }
+
+  function removeWorldWire(id) {
+    const w = worldWires[id];
+    if (!w) return;
+    if (w.mesh) { wiresGroup.remove(w.mesh); w.mesh.geometry.dispose(); }
+    delete worldWires[id];
+  }
+
+  function rebuildAllWireMeshes() {
+    Object.values(worldWires).forEach((w) => buildWireMesh(w));
+  }
+
+  function getAimedElectricPiece(maxDist = 9.0) {
+    const o = camera.position;
+    const d = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+    let best = null, bestD = maxDist;
+    Object.values(worldPieces).forEach((p) => {
+      if (!ELECTRIC_KINDS.has(p.kind)) return;
+      const cy = p.kind === 'ceiling_light' ? p.y + 2.1 : (p.kind === 'windmill' ? p.y + 1.5 : p.y + 0.9);
+      const vx = p.x - o.x, vy = cy - o.y, vz = p.z - o.z;
+      const proj = vx * d.x + vy * d.y + vz * d.z;
+      if (proj < 0.25 || proj > bestD) return;
+      const perp = Math.hypot(vx - d.x * proj, vy - d.y * proj, vz - d.z * proj);
+      const rad = p.kind === 'windmill' ? 1.5 : 1.05;
+      if (perp < rad) { bestD = proj; best = p; }
+    });
+    return best;
+  }
+
+  let elecTickAcc = 0;
+  function simulateElectricity(dt, now) {
+    // Smoothly spin all Windmill 3D rotors every frame!
+    const windGust = 0.85 + Math.sin(now * 0.00055) * 0.20 + Math.cos(now * 0.0013) * 0.08;
+    Object.values(worldPieces).forEach((p) => {
+      if (p.kind === 'windmill' && p.mesh?.userData?.rotor) {
+        const hBonus = Math.min(1.5, Math.max(0.7, 0.75 + p.y * 0.04));
+        p.mesh.userData.rotor.rotation.z -= dt * 2.4 * windGust * hBonus;
+      }
+    });
+
+    elecTickAcc += dt;
+    if (elecTickAcc < 0.25) return;
+    const stepDt = elecTickAcc;
+    elecTickAcc = 0;
+
+    const pieces = Object.values(worldPieces).filter((p) => ELECTRIC_KINDS.has(p.kind));
+    if (!pieces.length) return;
+    const wires = Object.values(worldWires).filter((w) => worldPieces[w.fromId] && worldPieces[w.toId]);
+    const outMap = {};
+    wires.forEach((w) => {
+      w.powered = false;
+      if (!outMap[w.fromId]) outMap[w.fromId] = [];
+      outMap[w.fromId].push(w);
+    });
+
+    pieces.forEach((p) => {
+      p.powerIn = 0;
+      p.powerOut = 0;
+      if (p.kind === 'windmill') {
+        p.powerOut = Math.round((54 + Math.min(48, Math.max(0, p.y) * 2.4)) * windGust);
+      }
+    });
+
+    // Helper: BFS power propagation from a set of source nodes!
+    const propagateFrom = (sources, depthLimit = 12) => {
+      const q = [...sources];
+      let steps = 0;
+      while (q.length && steps++ < 96) {
+        const src = q.shift();
+        const outs = outMap[src.id] || [];
+        if (!outs.length) continue;
+        let emit = 0;
+        if (src.kind === 'windmill') emit = src.powerOut;
+        else if (src.kind === 'battery') emit = src.powerOut;
+        else if (src.kind === 'splitter') emit = src.powerIn;
+        else if (src.kind === 'elec_switch') emit = (src.on !== false && src.powerIn >= 1) ? (src.powerIn - 1) : 0;
+        else if (src.kind === 'ceiling_light') emit = src.powerIn >= 2 ? (src.powerIn - 2) : 0;
+        if (emit <= 0) continue;
+
+        const share = src.kind === 'splitter' ? Math.floor(emit / outs.length) : emit;
+        if (share <= 0) continue;
+        outs.forEach((w) => {
+          const dst = worldPieces[w.toId];
+          if (!dst) return;
+          w.powered = true;
+          if (dst.kind === 'battery') {
+            dst.powerIn += share;
+          } else {
+            const prev = dst.powerIn;
+            dst.powerIn = Math.max(dst.powerIn, share);
+            if (dst.powerIn > prev && depthLimit > 0) q.push(dst);
+          }
+        });
+      }
+    };
+
+    // Pass 1: Propagate live Windmill energy into Batteries & directly connected devices
+    const windmills = pieces.filter((p) => p.kind === 'windmill');
+    propagateFrom(windmills);
+
+    // Pass 2: Charge Batteries (80% efficiency like original Rust!) & emit stored power up to 100 rW!
+    const batteries = pieces.filter((p) => p.kind === 'battery');
+    batteries.forEach((bat) => {
+      if (bat.charge === undefined) bat.charge = 400;
+      const maxCharge = 4000; // 4000 rWm
+      if (bat.powerIn > 0) {
+        bat.charge = Math.min(maxCharge, bat.charge + bat.powerIn * 0.80 * (stepDt / 60) * 6); // brisk readable Rust charge rate!
+      }
+      const hasOut = (outMap[bat.id] || []).length > 0;
+      if (hasOut && bat.charge > 0.5) {
+        bat.powerOut = Math.min(100, Math.max(10, Math.round(bat.charge)));
+        // Drain battery only when downstream output is connected
+        bat.charge = Math.max(0, bat.charge - (stepDt / 60) * 18);
+      } else {
+        bat.powerOut = 0;
+      }
+    });
+    propagateFrom(batteries);
+
+    // Apply visual state to every electric device & wire!
+    pieces.forEach((p) => {
+      const ud = p.mesh?.userData || {};
+      if (p.kind === 'ceiling_light') {
+        const lit = p.powerIn >= 2;
+        p.lit = lit;
+        if (ud.lampLight) ud.lampLight.intensity = lit ? 3.2 : 0;
+        if (ud.bulbMat) {
+          ud.bulbMat.color.setHex(lit ? 0xfff8dc : 0x94a3b8);
+          ud.bulbMat.emissive.setHex(lit ? 0xffd56b : 0x000000);
+          ud.bulbMat.emissiveIntensity = lit ? 1.8 : 0;
+        }
+      } else if (p.kind === 'elec_switch') {
+        const on = p.on !== false;
+        if (ud.swLedMat) ud.swLedMat.color.setHex(on ? (p.powerIn > 0 ? 0x4ade80 : 0xfacc15) : 0xef4444);
+        if (ud.lever) ud.lever.rotation.x = on ? -0.35 : 0.35;
+      } else if (p.kind === 'splitter') {
+        if (ud.splLedMat) ud.splLedMat.color.setHex(p.powerIn > 0 ? 0x4ade80 : 0x64748b);
+      } else if (p.kind === 'battery') {
+        const pct = Math.round(((p.charge || 0) / 4000) * 100);
+        if (ud.batLedMat) ud.batLedMat.color.setHex(pct > 25 ? 0x4ade80 : (pct > 5 ? 0xf59e0b : 0xef4444));
+      }
+    });
+    wires.forEach((w) => {
+      if (w.mat) w.mat.color.setHex(w.powered ? 0x4ade80 : 0x475569);
+    });
   }
 
   function canAccessPiece(p) {
@@ -975,6 +1283,8 @@ import {
     const out = { id: p.id, kind: p.kind, x: p.x, y: p.y, z: p.z, rot: p.rot, tier: p.tier, hp: p.hp, maxHp: p.maxHp, ownerId: p.ownerId, teamId: p.teamId, open: p.open };
     if (p.slots) out.slots = p.slots;
     if (p.lit !== undefined) out.lit = p.lit;
+    if (p.on !== undefined) out.on = p.on;
+    if (p.charge !== undefined) out.charge = Math.round(p.charge);
     if (p.codeLock) { out.codeLock = true; out.pin = p.pin || null; out.auth = p.auth || []; }
     if (p.doorTier !== undefined) { out.doorTier = p.doorTier; out.doorHp = p.doorHp || 0; out.doorMaxHp = p.doorMaxHp || 0; }
     if (p.winTier !== undefined) { out.winTier = p.winTier; out.winHp = p.winHp || 0; out.winMaxHp = p.winMaxHp || 0; }
@@ -1047,7 +1357,7 @@ import {
     ghostSnap = null;
     const item = getCurItem();
     const buildBar = document.getElementById('build-bar');
-    if (!item || (item.id !== 'plan' && item.cat !== 'deploy' && item.cat !== 'door' && item.cat !== 'window_item') || state.phase !== 'playing') {
+    if (!item || (item.id !== 'plan' && !item.placeKind && item.cat !== 'door' && item.cat !== 'window_item') || state.phase !== 'playing') {
       buildBar.classList.add('hidden');
       return;
     }
@@ -1385,15 +1695,28 @@ import {
     return maxT;
   }
 
-  function tryResearch(itemId, fromWbTier = null) {
+  function isNearEngineeringBench() {
+    const nearLocal = Object.values(worldPieces).some((p) => p.kind === 'eng_wb' && Math.hypot(p.x - state.pos.x, p.z - state.pos.z) <= 7.5 && Math.abs(p.y - state.pos.y) < 3.5);
+    if (nearLocal) return true;
+    return (outpostVendors || []).some((v) => v.kind === 'eng_workbench' && Math.hypot(v.x - state.pos.x, v.z - state.pos.z) <= 7.5);
+  }
+
+  function tryResearch(itemId, fromWbTier = null, fromEngBench = false) {
     const it = ITEMS[itemId];
     if (!it || !it.bpCost) return false;
     if (hasBlueprint(itemId)) { addToast('Этот чертёж уже изучен!', ''); return true; }
-    const reqTier = it.wbTier || 1;
-    const availTier = fromWbTier !== null ? fromWbTier : getNearbyWorkbenchTier();
-    if (availTier < reqTier) {
-      addToast(`Для изучения нужен Верстак Ур. ${reqTier}! Подойдите к верстаку.`, 'red', 'wb' + reqTier);
-      return false;
+    if (it.engBench) {
+      if (!fromEngBench && !isNearEngineeringBench()) {
+        addToast('⚡ Электричество изучается ТОЛЬКО на Инженерном верстаке!', 'red', 'eng_wb');
+        return false;
+      }
+    } else {
+      const reqTier = it.wbTier || 1;
+      const availTier = fromWbTier !== null ? fromWbTier : getNearbyWorkbenchTier();
+      if (availTier < reqTier) {
+        addToast(`Для изучения нужен Верстак Ур. ${reqTier}! Подойдите к верстаку.`, 'red', 'wb' + reqTier);
+        return false;
+      }
     }
     if (countItem('scrap') < it.bpCost) {
       addToast(`Не хватает Скрапа! Нужно ${it.bpCost} 🔩`, 'red', 'scrap');
@@ -1408,12 +1731,58 @@ import {
     return true;
   }
 
+  function openEngineeringTechTreeModal() {
+    state.modalOpen = true; state.invOpen = false; state.mapOpen = false;
+    if (document.pointerLockElement) document.exitPointerLock();
+    const myScrap = countItem('scrap');
+    const elecItems = CRAFT_LIST.filter((id) => ITEMS[id]?.engBench && (ITEMS[id]?.bpCost || 0) > 0);
+    const cardsHtml = elecItems.map((id) => {
+      const it = ITEMS[id];
+      const known = hasBlueprint(id);
+      const canBuy = !known && myScrap >= it.bpCost;
+      return `
+        <div class="shop-card ${known || canBuy ? 'can' : ''}">
+          <div class="craft-art">${getItemSvg(id)}</div>
+          <div class="craft-mid">
+            <div class="craft-nm">${escapeHtml(it.name)}</div>
+            <div style="font-size:10.5px;color:#cbd5e1;margin-top:2px;">${escapeHtml(it.desc || '')}</div>
+            <div style="font-size:10.5px;color:#94a3b8;margin-top:3px;">${known ? '<span style="color:#4ade80;font-weight:850;">✓ Чертёж изучен</span>' : `Изучить за: <b style="color:#fde047;">${it.bpCost} 🔩 Скрапа</b>`}</div>
+          </div>
+          ${known
+            ? `<span style="font-size:11px;font-weight:900;color:#4ade80;">Изучено</span>`
+            : `<button type="button" class="btn ${canBuy ? 'green' : 'sec'} sm" data-eng-res="${id}" ${canBuy ? '' : 'disabled'}>⚡ Изучить</button>`}
+        </div>
+      `;
+    }).join('');
+
+    showModal(`
+      <div class="m-head">
+        <div>
+          <div class="logo" style="font-size:21px;">⚡ ИНЖЕНЕРНЫЙ ВЕРСТАК • ЭЛЕКТРИЧЕСТВО</div>
+          <div style="font-size:12px;color:#7dd3fc;">Всё электричество изучается и крафтится здесь! Схема Rust: <b>Ветряк → Аккумулятор → Выключатель → Разветвитель → Лампы</b></div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <span class="res-pill"><span class="res-ico">${getItemSvg('scrap')}</span><span>${myScrap}</span></span>
+          <button type="button" class="btn sec sm" id="close-eng">✕ Закрыть</button>
+        </div>
+      </div>
+      <div class="shop-grid">${cardsHtml}</div>
+      <div style="font-size:11px;color:#94a3b8;margin-top:10px;">
+        Подсказка: возьмите в руки <b>Провода (Wire Tool)</b> → нажмите <b>ЛКМ</b> по источнику (Ветряк/Батарея), затем <b>ЛКМ</b> по цели (Батарея/Выключатель/Лампа). <b>ПКМ</b> — срезать провода!
+      </div>
+    `);
+    document.getElementById('close-eng').onclick = () => closeModal();
+    modalBox.querySelectorAll('[data-eng-res]').forEach((b) => {
+      b.onclick = () => { if (tryResearch(b.dataset.engRes, null, true)) openEngineeringTechTreeModal(); };
+    });
+  }
+
   function openTechTreeModal(wbTier = 1, viewTier = null) {
     state.modalOpen = true; state.invOpen = false; state.mapOpen = false;
     if (document.pointerLockElement) document.exitPointerLock();
     const selT = viewTier || wbTier;
     const myScrap = countItem('scrap');
-    const itemsInTier = CRAFT_LIST.filter((id) => (ITEMS[id]?.wbTier || 0) === selT && (ITEMS[id]?.bpCost || 0) > 0);
+    const itemsInTier = CRAFT_LIST.filter((id) => !ITEMS[id]?.engBench && (ITEMS[id]?.wbTier || 0) === selT && (ITEMS[id]?.bpCost || 0) > 0);
     const tabsHtml = [1, 2, 3].map((t) => `
       <button type="button" class="ctab ${selT === t ? 'active' : ''}" data-tt="${t}">
         Верстак Ур. ${t} ${t <= wbTier ? '✓' : '🔒'}
@@ -1567,7 +1936,12 @@ import {
       if (tryResearch(itemId)) { if (state.invOpen) renderInventoryUI(); }
       return;
     }
-    if (reqTier > 0 && nearWb < reqTier) {
+    if (it.engBench) {
+      if (!isNearEngineeringBench()) {
+        addToast('⚡ Для крафта электрики нужен Инженерный верстак рядом!', 'red', 'eng_wb');
+        return;
+      }
+    } else if (reqTier > 0 && nearWb < reqTier) {
       addToast(`Для крафта нужен Верстак Ур. ${reqTier} рядом!`, 'red', 'wb' + reqTier);
       return;
     }
@@ -1582,7 +1956,7 @@ import {
     for (const [rk, rv] of Object.entries(it.cost)) consumeItem(rk, rv);
     sfx.craft();
 
-    const preferHb = it.cat === 'tool' || it.cat === 'build' || it.cat === 'weapon' || it.cat === 'deploy';
+    const preferHb = it.cat === 'tool' || it.cat === 'build' || it.cat === 'weapon' || it.cat === 'deploy' || it.cat === 'elec';
     addItem(itemId, qty, preferHb);
     if (it.mag && it.id !== 'bow') addItem(it.ammoType || 'ammo_pistol', it.mag, false);
     addToast(`Скрафчено: ${it.name}${qty > 1 ? ' ×' + qty : ''}`, 'green', itemId);
@@ -1723,13 +2097,16 @@ import {
       });
 
       const nearWb = getNearbyWorkbenchTier();
+      const nearEng = isNearEngineeringBench();
       const myScrap = countItem('scrap');
       const listHtml = filtered.map((id) => {
         const it = ITEMS[id];
         const reqT = it.wbTier || 0;
         const known = hasBlueprint(id);
-        const wbOk = reqT === 0 || nearWb >= reqT;
-        const tierTag = reqT > 0 ? `<span class="tier-badge t${reqT}">Ур.${reqT}</span>` : '';
+        const wbOk = it.engBench ? nearEng : (reqT === 0 || nearWb >= reqT);
+        const tierTag = it.engBench
+          ? `<span class="tier-badge t2">⚡ Инж.</span>`
+          : (reqT > 0 ? `<span class="tier-badge t${reqT}">Ур.${reqT}</span>` : '');
         if (!known) {
           const canRes = wbOk && myScrap >= it.bpCost;
           return `
@@ -1739,7 +2116,7 @@ import {
                 <div class="craft-nm">🔒 ${escapeHtml(it.name)}${tierTag}</div>
                 <div class="craft-costs">
                   <span class="cost-chip ${myScrap >= it.bpCost ? 'ok' : 'no'}">${getItemSvg('scrap')}<span>Изучить: ${myScrap}/${it.bpCost}</span></span>
-                  ${!wbOk ? `<span class="cost-chip no">🛠️ Верстак Ур.${reqT}</span>` : ''}
+                  ${!wbOk ? `<span class="cost-chip no">${it.engBench ? '⚡ Инж. верстак' : `🛠️ Верстак Ур.${reqT}`}</span>` : ''}
                 </div>
               </div>
               <button type="button" class="btn ${canRes ? 'green' : 'sec'} sm craft-go" data-craft="${id}" ${canRes ? '' : 'disabled'}>Изучить</button>
@@ -1752,7 +2129,7 @@ import {
           const have = countItem(k);
           const ok = have >= v;
           return `<span class="cost-chip ${ok ? 'ok' : 'no'}" title="${ITEMS[k]?.name || k}">${getItemSvg(k)}<span>${have}/${v}</span></span>`;
-        }).join('') + (!wbOk ? `<span class="cost-chip no">🛠️ Ур.${reqT}</span>` : '');
+        }).join('') + (!wbOk ? `<span class="cost-chip no">${it.engBench ? '⚡ Инж. верстак' : `🛠️ Ур.${reqT}`}</span>` : '');
         return `
           <div class="craft-row ${can ? 'can' : 'cant'}">
             <div class="craft-art">${getItemSvg(id)}</div>
@@ -1950,7 +2327,13 @@ import {
   function closeActiveContainerCleanup() {
     const c = state.activeContainer;
     if (!c) return;
-    if (c.type === 'node') {
+    if (c.type === 'airdrop') {
+      const hasAny = c.slots.some(Boolean);
+      if (!hasAny) {
+        c.obj.alive = false;
+        if (c.obj.mesh) airdropGroup.remove(c.obj.mesh);
+      }
+    } else if (c.type === 'node') {
       const hasAny = c.slots.some(Boolean);
       if (!hasAny) {
         if (c.obj.kind === 'locked_crate') {
@@ -2183,7 +2566,7 @@ import {
 
     mqttClient.on('connect', () => {
       netConnected = true;
-      ['presence/+','pos','shoot','hit','build/+','door','team/+','invite','bag/+','chat'].forEach((s) => mqttClient.subscribe(`${SERVER_TOPIC}/${s}`));
+      ['presence/+','pos','shoot','hit','build/+','wire/+','door','team/+','invite','bag/+','chat'].forEach((s) => mqttClient.subscribe(`${SERVER_TOPIC}/${s}`));
       if (state.phase === 'menu') updateLobbyServerStatus();
     });
     mqttClient.on('error', () => { brokerIdx++; });
@@ -2212,6 +2595,11 @@ import {
       if (ch === 'build') {
         if (!raw) { removeWorldPiece(subId); return; }
         try { upsertWorldPiece(JSON.parse(raw)); } catch (e) {}
+        return;
+      }
+      if (ch === 'wire') {
+        if (!raw) { removeWorldWire(subId); return; }
+        try { upsertWorldWire(JSON.parse(raw)); } catch (e) {}
         return;
       }
       if (ch === 'team') {
@@ -2411,6 +2799,30 @@ import {
       const bx = toX(bt.x), by = toY(bt.z);
       g.fillStyle = '#38bdf8'; g.beginPath(); g.arc(bx, by, 4.5, 0, Math.PI * 2); g.fill();
       g.strokeStyle = '#0f172a'; g.lineWidth = 1.4; g.stroke();
+    });
+
+    // Live Cargo Plane & Airdrop Supply Drop markers on the Island Map (M)!
+    if (airdropPlane.active) {
+      const px = toX(airdropPlane.x), py = toY(airdropPlane.z);
+      g.save(); g.translate(px, py);
+      g.fillStyle = '#fef08a'; g.strokeStyle = '#0f172a'; g.lineWidth = 2;
+      g.beginPath(); g.arc(0, 0, 7.5, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.font = 'bold 12px Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = '#0f172a'; g.fillText('✈️ САМОЛЁТ', 1, -13);
+      g.fillStyle = '#fef08a'; g.fillText('✈️ САМОЛЁТ', 0, -14);
+      g.restore();
+    }
+    airdropCrates.forEach((ad) => {
+      if (!ad.alive) return;
+      const ax = toX(ad.x), ay = toY(ad.z);
+      const pulse = 13 + Math.sin(performance.now() * 0.006) * 3.5;
+      g.fillStyle = 'rgba(249, 115, 22, 0.34)';
+      g.beginPath(); g.arc(ax, ay, pulse, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#f97316'; g.lineWidth = 2.6; g.stroke();
+      g.font = 'bold 11.5px Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      const lbl = ad.landed ? '🪂 АИРДРОП (ЛУТ)' : '🪂 АИРДРОП (ПАДАЕТ)';
+      g.fillStyle = '#0f172a'; g.fillText(lbl, ax + 1, ay + 1);
+      g.fillStyle = '#fed7aa'; g.fillText(lbl, ax, ay);
     });
 
     Object.values(worldPieces).forEach((p) => {
@@ -2683,7 +3095,51 @@ import {
       state.fireCd = 0.35; updateHUD();
       return;
     }
-    if (item.id === 'plan' || item.cat === 'deploy') {
+    if (item.id === 'wire_tool') {
+      state.fireCd = 0.25;
+      const tgt = getAimedElectricPiece(9.5);
+      if (!tgt) {
+        if (wireDraftFromId) {
+          wireDraftFromId = null; wireDraftLine.visible = false;
+          addToast('⚡ Протяжка провода отменена', '');
+        } else {
+          addToast('⚡ Наведите на электроприбор (Ветряк / Аккумулятор / Выключатель / Лампу) и нажмите ЛКМ!', '', 'wire_tool');
+        }
+        return;
+      }
+      if (!wireDraftFromId) {
+        if (getMaxOutputs(tgt.kind) <= 0) { addToast('У этого прибора нет выхода!', 'red'); return; }
+        const curOuts = Object.values(worldWires).filter((w) => w.fromId === tgt.id).length;
+        if (curOuts >= getMaxOutputs(tgt.kind)) {
+          addToast(`У ${ITEMS[tgt.kind]?.name || tgt.kind} все выходы заняты (${curOuts}/${getMaxOutputs(tgt.kind)})! ПКМ — срезать провода.`, 'red');
+          return;
+        }
+        wireDraftFromId = tgt.id;
+        sfx.equip();
+        addToast(`⚡ Провод от [${ITEMS[tgt.kind]?.name || tgt.kind}] → наведите на цель и нажмите ЛКМ (ПКМ — отмена)`, 'green', 'wire_tool');
+      } else {
+        const src = worldPieces[wireDraftFromId];
+        if (!src || src.id === tgt.id) {
+          wireDraftFromId = null; wireDraftLine.visible = false;
+          addToast('⚡ Протяжка провода отменена', '');
+          return;
+        }
+        if (!canAcceptInput(tgt.kind)) { addToast(`${ITEMS[tgt.kind]?.name || tgt.kind} не принимает входящий ток!`, 'red'); return; }
+        const dup = Object.values(worldWires).some((w) => (w.fromId === src.id && w.toId === tgt.id) || (w.fromId === tgt.id && w.toId === src.id));
+        if (dup) { addToast('Эти приборы уже соединены проводом!', 'red'); wireDraftFromId = null; wireDraftLine.visible = false; return; }
+        const curIns = Object.values(worldWires).filter((w) => w.toId === tgt.id).length;
+        if (curIns >= 1) { addToast(`Вход у ${ITEMS[tgt.kind]?.name || tgt.kind} уже занят! ПКМ — срезать старый провод.`, 'red'); return; }
+        const wid = 'w_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
+        const wData = { id: wid, fromId: src.id, toId: tgt.id };
+        upsertWorldWire(wData);
+        pub(`wire/${wid}`, wData, true);
+        wireDraftFromId = null; wireDraftLine.visible = false;
+        sfx.buy();
+        addToast(`⚡ Провод подключён: ${ITEMS[src.kind]?.name} → ${ITEMS[tgt.kind]?.name}!`, 'green', 'wire_tool');
+      }
+      return;
+    }
+    if (item.id === 'plan' || item.placeKind) {
       if (!ghostSnap) return;
       if (ghostSnap.blocked) { addToast('❌ Нельзя строить прямо внутри РТшки!', 'red'); return; }
       if (item.id === 'plan') {
@@ -2710,6 +3166,8 @@ import {
         if (item.placeKind === 'tc') data.slots = new Array(12).fill(null);
         if (item.placeKind === 'furnace') { data.slots = new Array(9).fill(null); data.lit = true; }
         if (item.placeKind === 'campfire') { data.slots = new Array(6).fill(null); data.lit = true; }
+        if (item.placeKind === 'battery') { data.charge = 400; }
+        if (item.placeKind === 'elec_switch') { data.on = true; }
         upsertWorldPiece(data); pub(`build/${pid}`, data, true);
         slotObj.qty--;
         if (slotObj.qty <= 0) state.hotbar[state.curSlot] = null;
@@ -2989,9 +3447,14 @@ import {
       if (d < bestD) { bestD = d; best = { type: 'bag', obj: b }; }
     });
     Object.values(worldPieces).forEach((p) => {
-      if (!['doorway','furnace','campfire','box','tc','wb1','wb2','wb3'].includes(p.kind)) return;
+      if (!['doorway','furnace','campfire','box','tc','wb1','wb2','wb3','eng_wb','elec_switch'].includes(p.kind)) return;
       const d = Math.hypot(p.x - state.pos.x, p.z - state.pos.z);
       if (d < 4.1 && Math.abs(p.y - state.pos.y) < 2.8) { bestD = d; best = { type: 'piece', obj: p }; }
+    });
+    airdropCrates.forEach((ad) => {
+      if (!ad.alive || !ad.landed) return;
+      const d = Math.hypot(ad.x - state.pos.x, ad.z - state.pos.z);
+      if (d < 4.4 && Math.abs(ad.y - state.pos.y) < 3.5) { bestD = d; best = { type: 'airdrop', obj: ad }; }
     });
     (outpostVendors || []).forEach((v) => {
       const d = Math.hypot(v.x - state.pos.x, v.z - state.pos.z);
@@ -3110,13 +3573,31 @@ import {
       const rc = it.obj;
       sfx.door();
       openInventoryModal({ type: 'recycler', obj: rc, title: '♻️ ПЕРЕРАБОТЧИК (RECYCLER)', slots: rc.slots });
+    } else if (it.type === 'airdrop') {
+      const ad = it.obj;
+      if (!Array.isArray(ad.slots)) ad.slots = rollAirdropLoot();
+      sfx.door();
+      openInventoryModal({ type: 'airdrop', obj: ad, title: '🪂 АИРДРОП (Кевлар-сет и Военные ганы!)', slots: ad.slots });
     } else if (it.type === 'vendor') {
       const v = it.obj;
       sfx.loot();
       if (v.kind === 'shop') openOutpostShopModal(v.shopKey);
+      else if (v.kind === 'eng_workbench') openEngineeringTechTreeModal();
       else if (v.kind === 'workbench') openTechTreeModal(v.tier || 1);
     } else if (it.type === 'piece') {
       const p = it.obj;
+      if (p.kind === 'eng_wb') {
+        sfx.loot();
+        openEngineeringTechTreeModal();
+        return;
+      }
+      if (p.kind === 'elec_switch') {
+        p.on = !(p.on !== false);
+        pub(`build/${p.id}`, cleanPieceForNet(p), true);
+        sfx.equip();
+        addToast(`🔘 Выключатель: ${p.on ? 'ВКЛЮЧЕН 🟢' : 'ВЫКЛЮЧЕН 🔴'}`, p.on ? 'green' : '', 'elec_switch');
+        return;
+      }
       if (p.kind === 'wb1' || p.kind === 'wb2' || p.kind === 'wb3') {
         sfx.loot();
         openTechTreeModal(p.kind === 'wb3' ? 3 : (p.kind === 'wb2' ? 2 : 1));
@@ -3579,8 +4060,8 @@ import {
     state.modalOpen = true; state.invOpen = false; state.mapOpen = false;
     if (document.pointerLockElement) document.exitPointerLock();
     const cats = [
-      { id: 'all', n: 'Все' }, { id: 'weapon', n: 'Оружие' }, { id: 'armor', n: 'Броня' },
-      { id: 'res', n: 'Ресурсы/Карты' }, { id: 'build', n: 'Двери/База' }, { id: 'med', n: 'Мед/Патроны' }
+      { id: 'all', n: 'Все' }, { id: 'weapon', n: 'Оружие' }, { id: 'armor', n: 'Броня/Кевлар' },
+      { id: 'elec', n: '⚡ Электрика' }, { id: 'res', n: 'Ресурсы/Карты' }, { id: 'build', n: 'Двери/База' }, { id: 'med', n: 'Мед/Патроны' }
     ];
     const q = query.trim().toLowerCase();
     const list = Object.values(ITEMS).filter((it) => {
@@ -3606,6 +4087,8 @@ import {
         <button type="button" class="btn sec sm" id="adm-tp-dome">🌐 ТП Сфера</button>
         <button type="button" class="btn sec sm" id="adm-tp-out">🛡️ ТП Мирный город</button>
         <button type="button" class="btn sec sm" id="adm-unlock-rig">🔓 Разблокать ящик Нефтянки</button>
+        <button type="button" class="btn green sm" id="adm-airdrop">✈️ Вызвать Аирдроп</button>
+        <button type="button" class="btn sec sm" id="adm-tp-airdrop">🪂 ТП к Аирдропу</button>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;align-items:center;">
         ${cats.map((c) => `<button type="button" class="ctab ${filterCat === c.id ? 'active' : ''}" data-acat="${c.id}">${c.n}</button>`).join('')}
@@ -3657,6 +4140,15 @@ import {
         sfx.buy(); addToast('🔓 Ящик Нефтянки мгновенно разблокирован!', 'green', 'mil_rifle_kit');
       }
     };
+    document.getElementById('adm-airdrop').onclick = () => {
+      spawnAirdropEvent(state.pos.x + (Math.random() - 0.5) * 90, state.pos.z + (Math.random() - 0.5) * 90);
+      if (state.phase === 'playing') closeModal();
+    };
+    document.getElementById('adm-tp-airdrop').onclick = () => {
+      const ad = airdropCrates.find((a) => a.alive);
+      if (ad) tpTo(ad.x + 3, Math.max(ad.y, getTerrainHeight(ad.x + 3, ad.z)) + 1.0, ad.z, 'Аирдроп');
+      else addToast('Активного Аирдропа пока нет — нажмите «✈️ Вызвать Аирдроп»!', '');
+    };
     modalBox.querySelectorAll('[data-acat]').forEach((b) => { b.onclick = () => openAdminPanel(b.dataset.acat, query); });
     const srch = document.getElementById('adm-search');
     if (srch) srch.oninput = () => openAdminPanel(filterCat, srch.value);
@@ -3679,8 +4171,8 @@ import {
     showModal(`
       <div class="m-head">
         <div>
-          <div class="logo">RUST ISLAND 3D <span style="font-size:12.5px;vertical-align:middle;padding:2px 8px;border-radius:6px;background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;-webkit-text-fill-color:#fde68a;">v10.0 • 🚧 В РАЗРАБОТКЕ</span></div>
-          <div style="font-size:12px;color:#cbd5e1;font-weight:750;">3 калибра патронов • 7 РТ (+Электростанция) • Ржавые машины на дорогах • Исправленная Нефтянка • Ультра-свет и 4K-тени</div>
+          <div class="logo">RUST ISLAND 3D <span style="font-size:12.5px;vertical-align:middle;padding:2px 8px;border-radius:6px;background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;-webkit-text-fill-color:#fde68a;">v11.0 • 🚧 В РАЗРАБОТКЕ</span></div>
+          <div style="font-size:12px;color:#cbd5e1;font-weight:750;">✈️ Аирдроп с самолётом • 🖤 Кевлар-сет • ⚡ Электричество (Ветряк/Батарея/Провода/Лампы) • 🛠️ Инженерный верстак • 4K-тени</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button type="button" class="btn sec sm" id="m-admin">🔐 Админ</button>
@@ -3885,6 +4377,21 @@ import {
         } else {
           addToast('Наведите киянку на стену/фундамент и зажмите ПКМ!', '', 'hammer');
         }
+      } else if (it && it.id === 'wire_tool') {
+        if (wireDraftFromId) {
+          wireDraftFromId = null; wireDraftLine.visible = false;
+          addToast('⚡ Протяжка провода отменена', '');
+        } else {
+          const tgt = getAimedElectricPiece(9.5);
+          if (tgt) {
+            let cut = 0;
+            Object.values(worldWires).forEach((w) => {
+              if (w.fromId === tgt.id || w.toId === tgt.id) { removeWorldWire(w.id); pub(`wire/${w.id}`, '', true); cut++; }
+            });
+            if (cut > 0) { sfx.equip(); addToast(`✂️ Срезано проводов: ${cut}`, 'green', 'wire_tool'); }
+            else addToast('К этому прибору не подключены провода', '');
+          }
+        }
       } else if (it && it.id === 'plan') {
         state.buildIdx = (state.buildIdx + 1) % BUILD_PIECES.length; sfx.buildPlace();
       } else if (it && !it.melee && it.cat === 'weapon' && !state.thirdPerson) {
@@ -4048,6 +4555,129 @@ import {
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
+
+  // ==================== VISIBLE C-130 CARGO PLANE & PARACHUTE AIRDROP EVENT SYSTEM ====================
+  const cargoPlaneMesh = createCargoPlaneMesh();
+  cargoPlaneMesh.visible = false;
+  airdropGroup.add(cargoPlaneMesh);
+
+  const airdropPlane = {
+    active: false, x: 0, y: 148, z: 0,
+    startX: 0, startZ: 0, endX: 0, endZ: 0,
+    dropX: 0, dropZ: 0, t: 0, duration: 38, dropped: false
+  };
+  const airdropCrates = [];
+  let nextAirdropCountdown = 45; // First Airdrop arrives 45s after entering so players can see the plane & race for Kevlar!
+
+  function pickAirdropLandingPoint(preferX = null, preferZ = null) {
+    if (preferX !== null && preferZ !== null) {
+      const h = getTerrainHeight(preferX, preferZ);
+      if (h > 1.8) return { x: preferX, z: preferZ };
+    }
+    for (let tries = 0; tries < 40; tries++) {
+      const ang = Math.random() * Math.PI * 2;
+      const dist = 140 + Math.random() * 820;
+      const x = Math.cos(ang) * dist, z = Math.sin(ang) * dist;
+      const h = getTerrainHeight(x, z);
+      const nearOutpost = Math.hypot(x - OUTPOST_ZONE.x, z - OUTPOST_ZONE.z) < OUTPOST_ZONE.r + 35;
+      if (h > 2.2 && !nearOutpost) return { x, z };
+    }
+    return { x: 220, z: 180 };
+  }
+
+  function spawnAirdropEvent(preferX = null, preferZ = null) {
+    const pt = pickAirdropLandingPoint(preferX, preferZ);
+    const flyAng = Math.random() * Math.PI * 2;
+    const span = 1650;
+    airdropPlane.active = true;
+    airdropPlane.dropX = pt.x; airdropPlane.dropZ = pt.z;
+    airdropPlane.startX = pt.x - Math.cos(flyAng) * span;
+    airdropPlane.startZ = pt.z - Math.sin(flyAng) * span;
+    airdropPlane.endX   = pt.x + Math.cos(flyAng) * span;
+    airdropPlane.endZ   = pt.z + Math.sin(flyAng) * span;
+    airdropPlane.x = airdropPlane.startX;
+    airdropPlane.z = airdropPlane.startZ;
+    airdropPlane.y = 148;
+    airdropPlane.t = 0;
+    airdropPlane.duration = 36;
+    airdropPlane.dropped = false;
+    cargoPlaneMesh.visible = true;
+    cargoPlaneMesh.position.set(airdropPlane.x, airdropPlane.y, airdropPlane.z);
+    cargoPlaneMesh.lookAt(airdropPlane.endX, airdropPlane.y, airdropPlane.endZ);
+    cargoPlaneMesh.rotateY(Math.PI); // Plane nose points -Z in local mesh
+    sfx.research();
+    addToast('✈️ ТРАНСПОРТНЫЙ САМОЛЁТ ЛЕТИТ НАД ОСТРОВОМ! Сброс Аирдропа — смотрите небо и карту [M]!', 'green', 'kevlar_vest');
+    pushChat('АИРДРОП', '✈️ Самолёт C-130 заходит на сброс Аирдропа (Кевлар-сет и военные ганы)! Смотрите карту [M]!', false);
+  }
+
+  function updateAirdrops(dt, now) {
+    if (state.phase === 'playing') {
+      nextAirdropCountdown -= dt;
+      if (nextAirdropCountdown <= 0 && !airdropPlane.active) {
+        nextAirdropCountdown = 330; // Next airdrop every 5.5 minutes
+        spawnAirdropEvent();
+      }
+    }
+    if (airdropPlane.active) {
+      airdropPlane.t += dt;
+      const frac = Math.min(1, airdropPlane.t / airdropPlane.duration);
+      airdropPlane.x = airdropPlane.startX + (airdropPlane.endX - airdropPlane.startX) * frac;
+      airdropPlane.z = airdropPlane.startZ + (airdropPlane.endZ - airdropPlane.startZ) * frac;
+      cargoPlaneMesh.position.set(airdropPlane.x, airdropPlane.y, airdropPlane.z);
+      (cargoPlaneMesh.userData.props || []).forEach((pr) => { pr.rotation.z += dt * 28; });
+      if (cargoPlaneMesh.userData.strobe) cargoPlaneMesh.userData.strobe.visible = Math.floor(now / 350) % 2 === 0;
+      // Drop supply crate right at midpoint over target drop zone!
+      if (!airdropPlane.dropped && frac >= 0.5) {
+        airdropPlane.dropped = true;
+        // Keep max 3 active airdrop crates on island at once
+        while (airdropCrates.length >= 3) {
+          const old = airdropCrates.shift();
+          if (old.mesh) airdropGroup.remove(old.mesh);
+        }
+        const m = createAirdropSupplyMesh(texLib);
+        m.position.set(airdropPlane.dropX, airdropPlane.y - 4, airdropPlane.dropZ);
+        airdropGroup.add(m);
+        airdropCrates.push({
+          id: 'ad_' + Date.now().toString(36),
+          x: airdropPlane.dropX, y: airdropPlane.y - 4, z: airdropPlane.dropZ,
+          groundY: Math.max(WATER_Y + 0.2, getTerrainHeight(airdropPlane.dropX, airdropPlane.dropZ)),
+          landed: false, alive: true, mesh: m, slots: rollAirdropLoot()
+        });
+        addToast('🪂 АИРДРОП СБРОШЕН НА ПАРАШЮТЕ! Отмечен на карте [M]!', 'green', 'kevlar_helmet');
+      }
+      if (frac >= 1) {
+        airdropPlane.active = false;
+        cargoPlaneMesh.visible = false;
+      }
+    }
+    airdropCrates.forEach((ad) => {
+      if (!ad.alive) return;
+      if (!ad.landed) {
+        ad.y -= dt * 6.8;
+        if (ad.y <= ad.groundY) {
+          ad.y = ad.groundY;
+          ad.landed = true;
+          if (ad.mesh.userData.chute) ad.mesh.userData.chute.visible = false;
+          if (ad.mesh.userData.smoke) ad.mesh.userData.smoke.visible = true;
+          ad.mesh.rotation.set(0, 0, 0);
+          addToast('🪂 АИРДРОП ПРИЗЕМЛИЛСЯ! Ищите красный сигнальный дым и метку на карте [M]!', 'green', 'kevlar_vest');
+        } else {
+          ad.mesh.rotation.z = Math.sin(now * 0.0022) * 0.14;
+          ad.mesh.rotation.x = Math.cos(now * 0.0018) * 0.09;
+        }
+        ad.mesh.position.set(ad.x, ad.y, ad.z);
+      } else {
+        // Animate red signal smoke drift & flashing orange beacon!
+        if (ad.mesh.userData.smoke) {
+          ad.mesh.userData.smoke.rotation.y += dt * 0.45;
+          ad.mesh.userData.smoke.position.y = Math.sin(now * 0.003) * 0.35;
+        }
+        if (ad.mesh.userData.beaconMat) {
+          ad.mesh.userData.beaconMat.color.setHex(Math.floor(now / 320) % 2 === 0 ? 0xf97316 : 0x7c2d12);
+        }
+      }
+    });
+  }
 
   // ==================== MAIN GAME LOOP ====================
   let lastTs = performance.now();
@@ -4353,8 +4983,16 @@ import {
           ipEl.textContent = `[E] Открыть рюкзак игрока ${inter.obj.ownerName}`;
         } else if (inter.type === 'recycler') {
           ipEl.textContent = `[E] Открыть ♻️ ПЕРЕРАБОТЧИК (${inter.obj.on ? '🟢 РАБОТАЕТ' : 'положить вещи → Скрап/МВК'})`;
+        } else if (inter.type === 'airdrop') {
+          ipEl.textContent = '[E] 🪂 Открыть АИРДРОП (Кевлар-сет и Военные ганы!)';
         } else if (inter.type === 'vendor') {
-          ipEl.textContent = inter.obj.kind === 'shop' ? `[E] Открыть ${inter.obj.label}` : `[E] ${inter.obj.label} — Изучение чертежей`;
+          ipEl.textContent = inter.obj.kind === 'shop'
+            ? `[E] Открыть ${inter.obj.label}`
+            : (inter.obj.kind === 'eng_workbench' ? `[E] ${inter.obj.label} — Изучить Электричество` : `[E] ${inter.obj.label} — Изучение чертежей`);
+        } else if (inter.obj.kind === 'eng_wb') {
+          ipEl.textContent = '[E] ⚡ Инженерный верстак — Изучать Электричество за Скрап';
+        } else if (inter.obj.kind === 'elec_switch') {
+          ipEl.textContent = `[E] 🔘 ${inter.obj.on !== false ? 'Выключить' : 'Включить'} выключатель (сейчас: ${inter.obj.on !== false ? '🟢 ВКЛ' : '🔴 ВЫКЛ'})`;
         } else if (inter.obj.kind === 'wb1' || inter.obj.kind === 'wb2' || inter.obj.kind === 'wb3') {
           const lv = inter.obj.kind === 'wb3' ? 3 : (inter.obj.kind === 'wb2' ? 2 : 1);
           ipEl.textContent = `[E] Верстак Ур. ${lv} — Изучать чертежи за Скрап`;
@@ -4379,9 +5017,41 @@ import {
         ipEl.classList.remove('hidden');
       } else ipEl.classList.add('hidden');
 
-      // Hammer Inspector HUD (shows HP, Material Tier & Base Decay status when aiming at building pieces!)
+      // Live 3D Wire Drag Preview Line + Electric Device Inspector HUD!
+      if (item && item.id === 'wire_tool' && wireDraftFromId && worldPieces[wireDraftFromId] && !state.modalOpen) {
+        const p0 = getElecPortPos(worldPieces[wireDraftFromId], true);
+        const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+        const aimedE = getAimedElectricPiece(9.5);
+        const p1 = (aimedE && aimedE.id !== wireDraftFromId) ? getElecPortPos(aimedE, false) : camera.position.clone().addScaledVector(fwd, 3.6);
+        wireDraftGeo.setFromPoints([p0, p1]);
+        wireDraftLine.visible = true;
+      } else {
+        wireDraftLine.visible = false;
+        if (!item || item.id !== 'wire_tool') wireDraftFromId = null;
+      }
+
+      // Hammer & Electrician Inspector HUD!
       const hiEl = document.getElementById('hammer-info');
-      if (item && item.id === 'hammer' && !state.modalOpen && !radialState.open) {
+      if (item && item.id === 'wire_tool' && !state.modalOpen) {
+        const tgtE = getAimedElectricPiece(9.5);
+        if (tgtE) {
+          const nm = ITEMS[tgtE.kind]?.name || tgtE.kind;
+          let stats = `⚡ Вход: <b>${tgtE.powerIn || 0} rW</b>`;
+          if (tgtE.kind === 'windmill') stats = `🌬️ Выработка: <b style="color:#4ade80;">${tgtE.powerOut || 0} rW</b>`;
+          else if (tgtE.kind === 'battery') stats = `🔋 Заряд: <b style="color:#fde047;">${Math.round(((tgtE.charge || 0) / 4000) * 100)}%</b> • Вход: +${tgtE.powerIn || 0} rW • Выход: ${tgtE.powerOut || 0}/100 rW`;
+          else if (tgtE.kind === 'elec_switch') stats = `🔘 Состояние: ${tgtE.on !== false ? '<b style="color:#4ade80;">ВКЛ</b>' : '<b style="color:#f87171;">ВЫКЛ</b>'} • Вход: ${tgtE.powerIn || 0} rW`;
+          else if (tgtE.kind === 'ceiling_light') stats = `💡 ${tgtE.lit ? '<b style="color:#fde047;">ГОРИТ (2 rW)</b>' : '<b style="color:#94a3b8;">НЕТ ТОКА</b>'} • Вход: ${tgtE.powerIn || 0} rW`;
+          hiEl.innerHTML = `
+            <div style="font-weight:900;color:#38bdf8;">⚡ ${nm}</div>
+            <div style="font-size:11.5px;color:#e2e8f0;margin:2px 0;">${stats}</div>
+            <div style="font-size:10px;color:#fde68a;">${wireDraftFromId ? 'Нажмите <b>ЛКМ</b> чтобы подключить провод • <b>ПКМ</b> — отмена' : '<b>ЛКМ</b> — тянуть провод от прибора • <b>ПКМ</b> — срезать провода'}</div>
+          `;
+          hiEl.classList.remove('hidden');
+        } else if (wireDraftFromId && worldPieces[wireDraftFromId]) {
+          hiEl.innerHTML = `<div style="font-weight:850;color:#facc15;">⚡ Провод от: ${ITEMS[worldPieces[wireDraftFromId].kind]?.name || 'Прибор'}</div><div style="font-size:10.5px;color:#cbd5e1;">Наведите на цель (Батарея / Выключатель / Разветвитель / Лампа) и нажмите <b>ЛКМ</b> • <b>ПКМ</b> — отмена</div>`;
+          hiEl.classList.remove('hidden');
+        } else hiEl.classList.add('hidden');
+      } else if (item && item.id === 'hammer' && !state.modalOpen && !radialState.open) {
         const tgt = getAimedPiece(5.8);
         if (tgt && STRUCTURAL_KINDS.has(tgt.kind)) {
           const t = BUILD_TIERS[tgt.tier || 0] || BUILD_TIERS[0];
@@ -4423,8 +5093,10 @@ import {
         document.getElementById('srv-online-pill').textContent = `🟢 ${getOnlineCount()}/${MAX_PLAYERS}`;
         document.getElementById('safezone-pill').classList.toggle('hidden', !isInSafeZone(state.pos.x, state.pos.z));
         const wbLvl = getNearbyWorkbenchTier();
+        const nearEngWb = isNearEngineeringBench();
         const wbPill = document.getElementById('wb-pill');
-        if (wbLvl > 0) { wbPill.textContent = `🛠️ Верстак Ур. ${wbLvl} (крафт и изучение доступны)`; wbPill.classList.remove('hidden'); }
+        if (nearEngWb) { wbPill.textContent = '⚡ Инженерный верстак (изучение и крафт электрики)'; wbPill.classList.remove('hidden'); }
+        else if (wbLvl > 0) { wbPill.textContent = `🛠️ Верстак Ур. ${wbLvl} (крафт и изучение доступны)`; wbPill.classList.remove('hidden'); }
         else wbPill.classList.add('hidden');
         const boatPill = document.getElementById('boat-pill');
         if (boatPill) {
@@ -4434,13 +5106,20 @@ import {
           } else boatPill.classList.add('hidden');
         }
         const rigPill = document.getElementById('rig-crate-pill');
-        if (rigPill && oilRigLockedCrate) {
-          if (oilRigLockedCrate.state === 'hacking') {
+        if (rigPill) {
+          const activeAd = airdropCrates.find((a) => a.alive);
+          if (oilRigLockedCrate && oilRigLockedCrate.state === 'hacking') {
             const m = Math.floor(oilRigLockedCrate.timer / 60), s = Math.floor(oilRigLockedCrate.timer % 60);
             rigPill.textContent = `🛢️ ВЗЛОМ ЯЩИКА НЕФТЯНКИ: ${m}:${String(s).padStart(2, '0')}`;
             rigPill.classList.remove('hidden');
-          } else if (oilRigLockedCrate.state === 'unlocked') {
+          } else if (oilRigLockedCrate && oilRigLockedCrate.state === 'unlocked') {
             rigPill.textContent = '🔓 ЯЩИК НЕФТЯНКИ РАЗБЛОКИРОВАН!';
+            rigPill.classList.remove('hidden');
+          } else if (airdropPlane.active) {
+            rigPill.textContent = '✈️ САМОЛЁТ СБРАСЫВАЕТ АИРДРОП — СМОТРИТЕ НЕБО И КАРТУ [M]!';
+            rigPill.classList.remove('hidden');
+          } else if (activeAd) {
+            rigPill.textContent = activeAd.landed ? '🪂 АИРДРОП НА ОСТРОВЕ — ОТМЕЧЕН НА КАРТЕ [M]!' : '🪂 АИРДРОП СПУСКАЕТСЯ НА ПАРАШЮТЕ — КАРТА [M]!';
             rigPill.classList.remove('hidden');
           } else rigPill.classList.add('hidden');
         }
@@ -4583,6 +5262,8 @@ import {
     }
     if (cloudsGroup) cloudsGroup.rotation.y += dt * 0.0025;
     if (oilRigBeacon) oilRigBeacon.visible = Math.floor(now / 600) % 2 === 0;
+    simulateElectricity(dt, now);
+    updateAirdrops(dt, now);
 
     // Active Interactive Recycler Processing Tick (every 2.0s: grinds input[0..5] -> output[6..11]!)
     (recyclers || []).forEach((rec) => {

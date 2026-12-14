@@ -2,7 +2,7 @@
 // 6 Detailed Glass-Windowed Interior Radtowns, Visible 3D Armor & Rust Survivalist 3D Preview
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE } from './items.js?v=11';
+import { MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE } from './items.js?v=12';
 
 export const ISLAND_SIZE = 2800; // -1400 .. +1400m (Massive 7.84 km² Rust Island!)
 export const RING_ROAD_R = 780;
@@ -1515,6 +1515,18 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     worldGroup.add(wbSp);
     outpostVendors.push({ kind: 'workbench', tier: 1, label: '🛠️ Общий Верстак Ур. 1 (Outpost)', x: wbx, y: by + 0.1, z: wbz });
 
+    // Public Engineering Workbench in Outpost (for researching Electricity blueprints!)
+    const ex = ox - 12, ez = oz + 14;
+    const engMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.42, metalness: 0.55 });
+    addBox(ex, by + 0.1, ez, 2.2, 1.05, 1.1, drkMat, true);
+    addBox(ex, by + 1.15, ez, 2.3, 0.14, 1.2, engMat, false);
+    addBox(ex - 0.5, by + 1.29, ez - 0.15, 0.55, 0.42, 0.36, drkMat, false);
+    addBox(ex - 0.5, by + 1.38, ez + 0.04, 0.42, 0.24, 0.04, ledGrn, false);
+    const engSp = makeSignSprite('⚡ ИНЖЕНЕРНЫЙ ВЕРСТАК (ЭЛЕКТРИКА) [E]', 'rgba(8,26,42,0.94)', '#38bdf8');
+    engSp.scale.set(4.8, 0.72, 1); engSp.position.set(ex, by + 2.45, ez);
+    worldGroup.add(engSp);
+    outpostVendors.push({ kind: 'eng_workbench', label: '⚡ Инженерный верстак (Outpost)', x: ex, y: by + 0.1, z: ez });
+
     addRecycler(ox + 12, by + 0.1, oz + 8);
     const spMain = makeSignSprite('🛡️ МИРНЫЙ ГОРОД (OUTPOST • БЕЗ PvP)', 'rgba(6,38,20,0.92)', '#4ade80');
     spMain.position.set(ox, by + 12.5, oz); worldGroup.add(spMain);
@@ -2141,6 +2153,124 @@ export function createAmbientParticles(count = 240) {
   return new THREE.Points(geo, mat);
 }
 
+// ==================== VISIBLE 3D C-130 CARGO PLANE & PARACHUTE AIRDROP SUPPLY CRATE ====================
+export function createCargoPlaneMesh() {
+  const g = new THREE.Group();
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x526152, roughness: 0.52, metalness: 0.45 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.65 });
+  const stripeM = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.4 });
+  const glassM  = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.1, metalness: 0.9 });
+
+  // Main tubular C-130 fuselage (pointing toward -Z!)
+  const fuse = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.1, 24, 14), bodyMat);
+  fuse.rotation.x = Math.PI / 2; fuse.castShadow = true;
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(2.3, 14, 10), bodyMat);
+  nose.scale.set(1, 0.95, 1.55); nose.position.set(0, -0.1, -12.0);
+  const cockpit = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.1, 2.2), glassM);
+  cockpit.position.set(0, 1.0, -11.4);
+  const tailCone = new THREE.Mesh(new THREE.ConeGeometry(2.1, 7.5, 12), bodyMat);
+  tailCone.rotation.x = Math.PI / 2; tailCone.position.set(0, 0.35, 15.6);
+
+  // High-mounted broad transport wings + yellow wing stripes
+  const wings = new THREE.Mesh(new THREE.BoxGeometry(36, 0.65, 5.2), bodyMat);
+  wings.position.set(0, 1.7, -1.5); wings.castShadow = true;
+  const stripeL = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.72, 5.3), stripeM);
+  stripeL.position.set(-13, 1.7, -1.5);
+  const stripeR = stripeL.clone(); stripeR.position.x = 13;
+
+  // Tail fin & horizontal stabilizers
+  const vTail = new THREE.Mesh(new THREE.BoxGeometry(0.55, 7.4, 4.6), bodyMat);
+  vTail.position.set(0, 4.2, 14.2); vTail.rotation.x = -0.22;
+  const hTail = new THREE.Mesh(new THREE.BoxGeometry(13.5, 0.45, 3.0), bodyMat);
+  hTail.position.set(0, 1.6, 15.0);
+
+  // 4 Wing-mounted turboprop engines + spinning propeller hubs!
+  const props = [];
+  [-11.0, -5.8, 5.8, 11.0].forEach((ex) => {
+    const nac = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.85, 3.8, 10), darkMat);
+    nac.rotation.x = Math.PI / 2; nac.position.set(ex, 0.95, -3.5);
+    const propGrp = new THREE.Group();
+    propGrp.position.set(ex, 0.95, -5.55);
+    const b1 = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.28, 0.10), darkMat);
+    const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.28, 3.4, 0.10), darkMat);
+    propGrp.add(b1, b2);
+    props.push(propGrp);
+    g.add(nac, propGrp);
+  });
+
+  // Navigation wingtip lights (Red left, Green right, White strobe belly)
+  const navL = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+  navL.position.set(-18.0, 1.7, -1.5);
+  const navR = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
+  navR.position.set(18.0, 1.7, -1.5);
+  const bellyStrobe = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+  bellyStrobe.position.set(0, -2.5, 0);
+
+  g.add(fuse, nose, cockpit, tailCone, wings, stripeL, stripeR, vTail, hTail, navL, navR, bellyStrobe);
+  g.userData.props = props;
+  g.userData.strobe = bellyStrobe;
+  return g;
+}
+
+export function createAirdropSupplyMesh(texLib) {
+  const g = new THREE.Group();
+  const milMat = new THREE.MeshStandardMaterial({
+    map: texLib.getTex('crate_mil'), normalMap: texLib.getNorm('crate_mil'),
+    color: 0x5c7238, roughness: 0.42, metalness: 0.52
+  });
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.72 });
+  const bandMat  = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.35 });
+
+  // Heavy military airdrop supply pallet
+  const pallet = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.18, 1.55), frameMat);
+  pallet.position.y = 0.09; pallet.castShadow = true; pallet.receiveShadow = true;
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.58, 1.18, 1.36), milMat);
+  body.position.y = 0.76; body.castShadow = true; body.receiveShadow = true;
+  const strap1 = new THREE.Mesh(new THREE.BoxGeometry(1.64, 0.14, 1.42), bandMat);
+  strap1.position.y = 0.76;
+  const beaconMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), beaconMat);
+  beacon.position.set(0, 1.46, 0);
+
+  // Large Deployed Parachute Canopy + 4 Suspension Ropes (hidden once landed!)
+  const chuteGrp = new THREE.Group();
+  const canopy = new THREE.Mesh(
+    new THREE.SphereGeometry(4.2, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.52),
+    new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.75, side: THREE.DoubleSide })
+  );
+  canopy.position.y = 6.6;
+  const canopyBand = new THREE.Mesh(
+    new THREE.SphereGeometry(4.24, 18, 8, 0, Math.PI * 2, Math.PI * 0.18, Math.PI * 0.16),
+    new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.75, side: THREE.DoubleSide })
+  );
+  canopyBand.position.y = 6.6;
+  chuteGrp.add(canopy, canopyBand);
+  const ropeMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0 });
+  [[-1.8, -1.8], [1.8, -1.8], [-1.8, 1.8], [1.8, 1.8]].forEach(([rx, rz]) => {
+    const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 6.2, 5), ropeMat);
+    rope.position.set(rx * 0.55, 4.1, rz * 0.55);
+    rope.rotation.z = rx > 0 ? -0.32 : 0.32;
+    rope.rotation.x = rz > 0 ? 0.32 : -0.32;
+    chuteGrp.add(rope);
+  });
+
+  // Tall Red/Orange Signal Smoke Column (visible from far across the island once landed!)
+  const smokeGrp = new THREE.Group();
+  const smokeMat = new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.42, depthWrite: false });
+  for (let i = 0; i < 9; i++) {
+    const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(0.65 + i * 0.34, 1), smokeMat);
+    puff.position.set(Math.sin(i * 1.1) * (0.3 + i * 0.18), 2.2 + i * 2.8, Math.cos(i * 0.9) * (0.3 + i * 0.15));
+    smokeGrp.add(puff);
+  }
+  smokeGrp.visible = false;
+
+  g.add(pallet, body, strap1, beacon, chuteGrp, smokeGrp);
+  g.userData.chute = chuteGrp;
+  g.userData.smoke = smokeGrp;
+  g.userData.beaconMat = beaconMat;
+  return g;
+}
+
 // ==================== REAL HAZMAT SUIT MODEL STYLING (BLUE NPC SCIENTISTS & YELLOW PLAYER HAZMAT!) ====================
 function findBoneLike(root, subNames) {
   let found = null;
@@ -2302,6 +2432,9 @@ export function mountArmorOnCharacter(modelRoot, armorSlots, texLib) {
   const matYellow  = new THREE.MeshStandardMaterial({ map: metTex, color: 0xfacc15, roughness: 0.34, metalness: 0.32, envMapIntensity: 1.25 });
   const matRed     = new THREE.MeshStandardMaterial({ map: metTex, color: 0xdc2626, roughness: 0.36, metalness: 0.36, envMapIntensity: 1.2 });
   const matBrass   = new THREE.MeshStandardMaterial({ color: 0xd99b26, roughness: 0.28, metalness: 0.88, envMapIntensity: 1.4 });
+  const matKevlar  = new THREE.MeshStandardMaterial({ map: hqmTex || metTex, normalMap: hqmNorm || metNorm, normalScale: new THREE.Vector2(1.2, 1.2), color: 0x1e2530, roughness: 0.38, metalness: 0.46, envMapIntensity: 1.45 });
+  const matKevTrim = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.32, metalness: 0.72, envMapIntensity: 1.5 });
+  const matKevCyan = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0369a1, emissiveIntensity: 0.55, roughness: 0.2, metalness: 0.5 });
   const matHaz     = new THREE.MeshStandardMaterial({ map: hazTex, color: 0xfacc15, roughness: 0.36, metalness: 0.10 });
   const matVisor   = new THREE.MeshStandardMaterial({ color: 0x07101f, roughness: 0.06, metalness: 0.92, envMapIntensity: 1.8 });
 
@@ -2425,6 +2558,25 @@ export function mountArmorOnCharacter(modelRoot, armorSlots, texLib) {
     });
     hd.add(shield, chinGuard, browRidge, crownCap, backPlate, eyeSlit, noseBridge, strap);
     attachUpright(bHead, hd, [0, 1.56, 0]);
+  } else if (headId === 'kevlar_helmet') {
+    // ELITE BLACK TACTICAL KEVLAR HELMET + BALLISTIC VISOR + NVG MOUNT!
+    const hd = new THREE.Group();
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.178, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.62), matKevlar);
+    dome.position.set(0, 0.145, 0);
+    const earGuard = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.172, 0.10, 20, 1, true, 0.7, Math.PI * 1.55), matKevTrim);
+    earGuard.position.set(0, 0.085, -0.005);
+    const visor = new THREE.Mesh(new THREE.CylinderGeometry(0.179, 0.174, 0.072, 18, 1, true, -0.92, 1.84), matVisor);
+    visor.position.set(0, 0.135, 0.015);
+    const visorRim = new THREE.Mesh(new THREE.TorusGeometry(0.178, 0.012, 8, 20, 1.85), matKevCyan);
+    visorRim.rotation.x = Math.PI / 2; visorRim.rotation.z = Math.PI / 2 - 0.92; visorRim.position.set(0, 0.172, 0.015);
+    const nvgMount = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.052, 0.048), matKevTrim);
+    nvgMount.position.set(0, 0.215, 0.155);
+    const nvgLens = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.025, 10), matKevCyan);
+    nvgLens.rotation.x = Math.PI / 2; nvgLens.position.set(0, 0.215, 0.182);
+    const chinStrap = new THREE.Mesh(new THREE.TorusGeometry(0.152, 0.014, 6, 18), matKevTrim);
+    chinStrap.rotation.x = Math.PI / 2; chinStrap.position.set(0, 0.02, 0.01);
+    hd.add(dome, earGuard, visor, visorRim, nvgMount, nvgLens, chinStrap);
+    attachUpright(bHead, hd, [0, 1.56, 0]);
   }
 
   // ==================== 2. CHEST ARMOR & SHIRTS ====================
@@ -2517,6 +2669,39 @@ export function mountArmorOnCharacter(modelRoot, armorSlots, texLib) {
       pGrp.add(pauldron, trim);
       attachUpright(bCl || bChest, pGrp, [idx === 0 ? 0.27 : -0.27, 1.40, 0]);
     });
+  } else if (chestId === 'kevlar_vest') {
+    // ELITE BLACK TACTICAL KEVLAR PLATE CARRIER + MOLLE POUCHES + COLLAR + CARBON SHOULDER PADS!
+    const ch = new THREE.Group();
+    const carrier = new THREE.Mesh(new THREE.CylinderGeometry(0.262, 0.244, 0.52, 22), matKevlar);
+    carrier.scale.set(1.08, 1, 0.89); carrier.position.set(0, -0.02, 0.01);
+    const frontPlate = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.34, 0.065), matKevTrim);
+    frontPlate.position.set(0, 0.05, 0.236);
+    const backPlate = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.36, 0.065), matKevTrim);
+    backPlate.position.set(0, 0.05, -0.215);
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.182, 0.036, 10, 20), matKevlar);
+    collar.rotation.x = Math.PI / 2; collar.scale.set(1.15, 0.92, 1); collar.position.set(0, 0.235, 0.01);
+    const badge = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.032, 0.02), matKevCyan);
+    badge.position.set(0, 0.16, 0.270);
+    // 3 Front Tactical Mag Pouches + Duty Belt!
+    [-0.105, 0, 0.105].forEach((px) => {
+      const magP = new THREE.Mesh(new THREE.BoxGeometry(0.082, 0.14, 0.072), matKevlar);
+      magP.position.set(px, -0.10, 0.258); ch.add(magP);
+    });
+    const belt = new THREE.Mesh(new THREE.TorusGeometry(0.256, 0.030, 8, 22), matKevTrim);
+    belt.rotation.x = Math.PI / 2; belt.scale.set(1.09, 0.91, 1); belt.position.set(0, -0.21, 0.01);
+    ch.add(carrier, frontPlate, backPlate, collar, badge, belt);
+    attachUpright(bChest, ch, [0, 1.24, 0]);
+    [bClavL, bClavR].forEach((bCl, idx) => {
+      const pGrp = new THREE.Group();
+      const pad = new THREE.Mesh(new THREE.SphereGeometry(0.150, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.58), matKevlar);
+      pad.scale.set(1.15, 1.08, 1.08);
+      pad.position.set(idx === 0 ? 0.175 : -0.175, 0.05, 0);
+      pad.rotation.z = idx === 0 ? -0.35 : 0.35;
+      const stripe = new THREE.Mesh(new THREE.TorusGeometry(0.146, 0.014, 6, 18), matKevCyan);
+      stripe.rotation.x = Math.PI / 2; stripe.position.copy(pad.position); stripe.position.y -= 0.012;
+      pGrp.add(pad, stripe);
+      attachUpright(bCl || bChest, pGrp, [idx === 0 ? 0.27 : -0.27, 1.40, 0]);
+    });
   }
 
   // ==================== 3. LEGS / ROADSIGN KILT (+ KNEE PADS!) & BURLAP PANTS ====================
@@ -2564,30 +2749,65 @@ export function mountArmorOnCharacter(modelRoot, armorSlots, texLib) {
       slv.position.set(0, 0.17, 0);
       attachLimb(bSh, slv, [i === 0 ? 0.11 : -0.11, 0.32, 0]);
     });
+  } else if (legsId === 'kevlar_pants') {
+    // ELITE KEVLAR BALLISTIC PANTS + THIGH PLATES + CARBON KNEE GUARDS!
+    const waist = new THREE.Mesh(new THREE.CylinderGeometry(0.244, 0.248, 0.24, 20), matKevlar);
+    waist.scale.set(1.08, 1, 0.88); waist.position.set(0, -0.02, 0.01);
+    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.04), matKevCyan);
+    buckle.position.set(0, 0.05, 0.23);
+    const wg = new THREE.Group(); wg.add(waist, buckle);
+    attachUpright(bPelvis, wg, [0, 0.90, 0]);
+    [bThighL, bThighR].forEach((bTh, i) => {
+      const grp = new THREE.Group();
+      const slv = new THREE.Mesh(new THREE.CylinderGeometry(0.132, 0.110, 0.39, 14), matKevlar);
+      slv.position.set(0, 0.18, 0);
+      const thighPad = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.20, 0.14), matKevTrim);
+      thighPad.position.set(i === 0 ? 0.115 : -0.115, 0.19, 0.02);
+      grp.add(slv, thighPad);
+      attachLimb(bTh, grp, [i === 0 ? 0.11 : -0.11, 0.66, 0]);
+    });
+    [bShinL, bShinR].forEach((bSh, i) => {
+      const grp = new THREE.Group();
+      const slv = new THREE.Mesh(new THREE.CylinderGeometry(0.106, 0.090, 0.35, 14), matKevlar);
+      slv.position.set(0, 0.17, 0);
+      const knee = new THREE.Mesh(new THREE.SphereGeometry(0.092, 12, 10, 0, Math.PI), matKevTrim);
+      knee.scale.set(1.02, 1.18, 0.68); knee.position.set(0, 0.05, 0.078);
+      grp.add(slv, knee);
+      attachLimb(bSh, grp, [i === 0 ? 0.11 : -0.11, 0.32, 0]);
+    });
   }
 
-  // ==================== 4. LEATHER BOOTS (UPRIGHT FLOOR-FLAT ALIGNMENT!) ====================
-  if (s.feet?.id === 'boots') {
+  // ==================== 4. BOOTS (LEATHER & KEVLAR COMBAT BOOTS!) ====================
+  if (s.feet?.id === 'boots' || s.feet?.id === 'kevlar_boots') {
+    const isKev = s.feet.id === 'kevlar_boots';
+    const bMat = isKev ? matKevlar : matLeather;
+    const sMat = isKev ? matKevTrim : matDark;
     [bFootL, bFootR].forEach((bFt, i) => {
       const bt = new THREE.Group();
-      const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.084, 0.080, 0.18, 14), matLeather);
+      const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.082, 0.20, 14), bMat);
       cuff.position.set(0, 0.06, -0.01);
-      const vamp = new THREE.Mesh(new THREE.CapsuleGeometry(0.070, 0.14, 6, 12), matLeather);
-      vamp.rotation.x = Math.PI / 2; vamp.scale.set(1.06, 1, 0.80); vamp.position.set(0, -0.025, 0.06);
-      const sole = new THREE.Mesh(new THREE.CapsuleGeometry(0.074, 0.15, 4, 10), matDark);
-      sole.rotation.x = Math.PI / 2; sole.scale.set(1.08, 1, 0.34); sole.position.set(0, -0.068, 0.06);
+      const vamp = new THREE.Mesh(new THREE.CapsuleGeometry(0.072, 0.145, 6, 12), bMat);
+      vamp.rotation.x = Math.PI / 2; vamp.scale.set(1.06, 1, 0.82); vamp.position.set(0, -0.025, 0.06);
+      const sole = new THREE.Mesh(new THREE.CapsuleGeometry(0.076, 0.155, 4, 10), sMat);
+      sole.rotation.x = Math.PI / 2; sole.scale.set(1.08, 1, 0.36); sole.position.set(0, -0.068, 0.06);
       bt.add(cuff, vamp, sole);
+      if (isKev) {
+        const toeCap = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 8), matKevTrim);
+        toeCap.scale.set(1.05, 0.72, 0.9); toeCap.position.set(0, -0.03, 0.145);
+        bt.add(toeCap);
+      }
       attachUpright(bFt, bt, [i === 0 ? 0.12 : -0.12, 0.10, 0]);
     });
   }
 
-  // ==================== 5. TACTICAL GLOVES ====================
-  if (s.hands?.id === 'tact_gloves') {
+  // ==================== 5. TACTICAL & KEVLAR GLOVES ====================
+  if (s.hands?.id === 'tact_gloves' || s.hands?.id === 'kevlar_gloves') {
+    const isKev = s.hands.id === 'kevlar_gloves';
     [bHandL, bHandR].forEach((bHd, i) => {
       const gl = new THREE.Group();
-      const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.058, 0.12, 12), matDark);
+      const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.060, 0.13, 12), isKev ? matKevlar : matDark);
       cuff.position.set(0, 0.02, 0);
-      const knuckle = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 10), matSteel);
+      const knuckle = new THREE.Mesh(new THREE.SphereGeometry(0.070, 12, 10), isKev ? matKevTrim : matSteel);
       knuckle.scale.set(1.12, 0.78, 0.95); knuckle.position.set(0, 0.085, 0.01);
       gl.add(cuff, knuckle);
       attachLimb(bHd, gl, [i === 0 ? 0.32 : -0.32, 0.92, 0]);
@@ -2608,15 +2828,16 @@ export function buildFirstPersonHands(armorSlots) {
   const skinMat = new THREE.MeshStandardMaterial({ color: 0xdca882, roughness: 0.72 });
   let sleeveCol = 0xdca882, hasSleeve = false;
   if (s.suit?.id === 'hazmat') { sleeveCol = 0xeab308; hasSleeve = true; }
+  else if (s.chest?.id === 'kevlar_vest') { sleeveCol = 0x1e293b; hasSleeve = true; }
   else if (s.chest?.id === 'metal_chest') { sleeveCol = 0x64748b; hasSleeve = true; }
   else if (s.chest?.id === 'roadsign_jacket') { sleeveCol = 0x334155; hasSleeve = true; }
   else if (s.chest?.id === 'wood_chest') { sleeveCol = 0x8b5a2b; hasSleeve = true; }
   else if (s.chest?.id === 'burlap_shirt') { sleeveCol = 0xc9b38c; hasSleeve = true; }
   const sleeveMat = hasSleeve
-    ? new THREE.MeshStandardMaterial({ color: sleeveCol, roughness: 0.72, metalness: s.chest?.id === 'metal_chest' ? 0.55 : 0.08 })
+    ? new THREE.MeshStandardMaterial({ color: sleeveCol, roughness: 0.72, metalness: (s.chest?.id === 'metal_chest' || s.chest?.id === 'kevlar_vest') ? 0.55 : 0.08 })
     : skinMat;
-  const handMat = (s.hands?.id === 'tact_gloves' || s.suit?.id === 'hazmat')
-    ? new THREE.MeshStandardMaterial({ color: s.suit?.id === 'hazmat' ? 0x1e293b : 0x26313f, roughness: 0.65 })
+  const handMat = (s.hands?.id === 'tact_gloves' || s.hands?.id === 'kevlar_gloves' || s.suit?.id === 'hazmat')
+    ? new THREE.MeshStandardMaterial({ color: s.hands?.id === 'kevlar_gloves' ? 0x0f172a : (s.suit?.id === 'hazmat' ? 0x1e293b : 0x26313f), roughness: 0.55 })
     : skinMat;
 
   const rSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.056, 0.36, 10), sleeveMat);
@@ -2640,15 +2861,16 @@ export function buildFirstPersonItemMesh(id, armorSlots, texLib) {
   let sleeveCol = 0xdca882; // Bare Rust survivor arms when no chest armor is worn!
   let hasSleeve = false;
   if (s.suit?.id === 'hazmat') { sleeveCol = 0xeab308; hasSleeve = true; }
+  else if (s.chest?.id === 'kevlar_vest') { sleeveCol = 0x1e293b; hasSleeve = true; }
   else if (s.chest?.id === 'metal_chest') { sleeveCol = 0x64748b; hasSleeve = true; }
   else if (s.chest?.id === 'roadsign_jacket') { sleeveCol = 0x334155; hasSleeve = true; }
   else if (s.chest?.id === 'wood_chest') { sleeveCol = 0x8b5a2b; hasSleeve = true; }
   else if (s.chest?.id === 'burlap_shirt') { sleeveCol = 0xc9b38c; hasSleeve = true; }
   const sleeveMat = hasSleeve
-    ? new THREE.MeshStandardMaterial({ color: sleeveCol, roughness: 0.75, metalness: s.chest?.id === 'metal_chest' ? 0.55 : 0.08 })
+    ? new THREE.MeshStandardMaterial({ color: sleeveCol, roughness: 0.75, metalness: (s.chest?.id === 'metal_chest' || s.chest?.id === 'kevlar_vest') ? 0.55 : 0.08 })
     : skinMat;
-  const handMat = (s.hands?.id === 'tact_gloves' || s.suit?.id === 'hazmat')
-    ? new THREE.MeshStandardMaterial({ color: s.suit?.id === 'hazmat' ? 0x1e293b : 0x26313f, roughness: 0.65 })
+  const handMat = (s.hands?.id === 'tact_gloves' || s.hands?.id === 'kevlar_gloves' || s.suit?.id === 'hazmat')
+    ? new THREE.MeshStandardMaterial({ color: s.hands?.id === 'kevlar_gloves' ? 0x0f172a : (s.suit?.id === 'hazmat' ? 0x1e293b : 0x26313f), roughness: 0.55 })
     : skinMat;
 
   const rArm = new THREE.Group();
@@ -2716,6 +2938,15 @@ export function buildFirstPersonItemMesh(id, armorSlots, texLib) {
     const arrow = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.58, 6), wd);
     arrow.rotation.x = Math.PI / 2; arrow.position.set(0.12, -0.12, -0.56);
     g.add(arc, arrow);
+  } else if (id === 'wire_tool') {
+    // 1st-person Electrician's Wire Tool (red grip + spool of yellow wire + glowing cyan probe tip!)
+    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.14, 0.14), new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.5 }));
+    grip.position.set(0.26, -0.18, -0.48);
+    const spool = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.08, 12), new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 }));
+    spool.rotation.z = Math.PI / 2; spool.position.set(0.26, -0.10, -0.52);
+    const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.018, 0.16, 8), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+    tip.rotation.x = Math.PI / 2; tip.position.set(0.26, -0.14, -0.60);
+    g.add(grip, spool, tip);
   } else if (id === 'c4raid') {
     const c4 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.16), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 }));
     c4.position.set(0.08, -0.18, -0.48);
