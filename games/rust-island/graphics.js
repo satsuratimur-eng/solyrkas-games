@@ -2,7 +2,7 @@
 // 6 Detailed Glass-Windowed Interior Radtowns, Visible 3D Armor & Rust Survivalist 3D Preview
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE, HARBOR_DOCK } from './items.js?v=30';
+import { MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE, HARBOR_DOCK } from './items.js?v=31';
 
 export const ISLAND_SIZE = 8800; // -4400 .. +4400m (10x Larger — Massive 77.4 km² Rust Island!)
 export const RING_ROAD_R = 2450;
@@ -2581,7 +2581,7 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     if (!nearMonument(12.0, d, 8)) spawnBarrel(12.0, d, i % 2 !== 0);
   }
 
-  // 5. SPATIALLY CHUNKED RICH LUSH VEGETATION (24,000 GRASS TUFTS + 4,500 BUSHES/FERNS + 2,800 WILDFLOWERS + BOULDERS + CLIFFS!)
+  // 5. SPATIALLY CHUNKED DENSE LUSH VEGETATION (48,000 GRASS + 14,000 BUSHES/FERNS + 12,000 FOREST GROVE TREES + 8,000 WILDFLOWERS!)
   const foliageGroup = new THREE.Group();
   const foliageChunks = [];
   const fBuckets = new Map();
@@ -2591,7 +2591,7 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     const key = ix + ',' + iz;
     let b = fBuckets.get(key);
     if (!b) {
-      b = { cx: -halfIsland + (ix + 0.5) * CHUNK_SZ, cz: -halfIsland + (iz + 0.5) * CHUNK_SZ, grass: [], bushes: [], flowers: [], rocks: [], cliffs: [] };
+      b = { cx: -halfIsland + (ix + 0.5) * CHUNK_SZ, cz: -halfIsland + (iz + 0.5) * CHUNK_SZ, grass: [], bushes: [], flowers: [], groveTrunks: [], groveCrowns: [], rocks: [], cliffs: [] };
       fBuckets.set(key, b);
     }
     return b;
@@ -2600,54 +2600,75 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
   const gCol = new THREE.Color();
 
   let gi = 0;
-  for (let tries = 0; tries < 42000 && gi < 24000; tries++) {
-    const ang = rand() * Math.PI * 2, dist = 90 + rand() * 3520;
+  for (let tries = 0; tries < 75000 && gi < 48000; tries++) {
+    const ang = rand() * Math.PI * 2, dist = 85 + Math.sqrt(rand()) * 3560;
     const gx = Math.cos(ang) * dist, gz = Math.sin(ang) * dist;
     const gy = getTerrainHeight(gx, gz);
     const biome = getBiomeAt(gx, gz);
-    if (gy < 2.0 || gy > 24.5 || biome === 'snow' || nearMonument(gx, gz, 8) || Math.abs(dist - RING_ROAD_R) < 14) continue;
+    if (gy < 1.8 || gy > 26.0 || biome === 'snow' || nearMonument(gx, gz, 8) || Math.abs(dist - RING_ROAD_R) < 14) continue;
     dummy.position.set(gx, gy - 0.04, gz);
     dummy.rotation.set((rand() - 0.5) * 0.25, rand() * Math.PI * 2, (rand() - 0.5) * 0.25);
-    const s = 0.85 + rand() * 1.45;
-    dummy.scale.set(s, s * (0.75 + rand() * 0.72), s);
+    const s = 0.95 + rand() * 1.55;
+    dummy.scale.set(s, s * (0.85 + rand() * 0.78), s);
     dummy.updateMatrix();
     if (biome === 'desert') gCol.setHSL(0.13 + rand() * 0.05, 0.44, 0.40 + rand() * 0.14);
-    else gCol.setHSL(0.25 + (rand() - 0.5) * 0.06, 0.48, 0.28 + rand() * 0.16);
+    else gCol.setHSL(0.25 + (rand() - 0.5) * 0.06, 0.50, 0.28 + rand() * 0.16);
     getFBucket(gx, gz).grass.push({ m: dummy.matrix.clone(), c: gCol.clone() });
     gi++;
   }
 
-  // 4,500 Dense Forest Shrubs, Ferns & Desert Sagebrush Bushes!
+  // 14,000 Dense Forest Shrubs, Ferns & Desert Sagebrush Bushes (uniformly covering the huge 8800m island!)
   let bi = 0;
-  for (let tries = 0; tries < 9500 && bi < 4500; tries++) {
-    const ang = rand() * Math.PI * 2, dist = 100 + rand() * 3480;
+  for (let tries = 0; tries < 24000 && bi < 14000; tries++) {
+    const ang = rand() * Math.PI * 2, dist = 90 + Math.sqrt(rand()) * 3540;
     const bx = Math.cos(ang) * dist, bz = Math.sin(ang) * dist;
     const by = getTerrainHeight(bx, bz);
     const biome = getBiomeAt(bx, bz);
-    if (by < 2.1 || by > 24.0 || nearMonument(bx, bz, 10) || Math.abs(dist - RING_ROAD_R) < 15) continue;
+    if (by < 1.9 || by > 25.5 || nearMonument(bx, bz, 10) || Math.abs(dist - RING_ROAD_R) < 15) continue;
     dummy.position.set(bx, by + 0.12, bz);
     dummy.rotation.set((rand() - 0.5) * 0.18, rand() * Math.PI * 2, (rand() - 0.5) * 0.18);
-    const s = 0.75 + rand() * 1.15;
-    dummy.scale.set(s * (1.15 + rand() * 0.35), s * (0.68 + rand() * 0.36), s * (1.05 + rand() * 0.35));
+    const s = 0.85 + rand() * 1.35;
+    dummy.scale.set(s * (1.18 + rand() * 0.35), s * (0.72 + rand() * 0.38), s * (1.08 + rand() * 0.35));
     dummy.updateMatrix();
     if (biome === 'snow') gCol.setHSL(0.54, 0.22, 0.74 + rand() * 0.12);
     else if (biome === 'desert') gCol.setHSL(0.18 + rand() * 0.05, 0.34, 0.36 + rand() * 0.10);
-    else gCol.setHSL(0.27 + (rand() - 0.5) * 0.08, 0.52, 0.22 + rand() * 0.16);
+    else gCol.setHSL(0.27 + (rand() - 0.5) * 0.08, 0.54, 0.22 + rand() * 0.16);
     getFBucket(bx, bz).bushes.push({ m: dummy.matrix.clone(), c: gCol.clone() });
     bi++;
   }
 
-  // 2,800 Colorful Forest Meadow Wildflower Clusters!
+  // 12,000 Instanced Scenic Forest Grove Pines & Woodland Saplings (massive lush horizon & dense Rust forest feel at 60 FPS!)
+  let ti = 0;
+  for (let tries = 0; tries < 24000 && ti < 12000; tries++) {
+    const ang = rand() * Math.PI * 2, dist = 105 + Math.sqrt(rand()) * 3480;
+    const tx = Math.cos(ang) * dist, tz = Math.sin(ang) * dist;
+    const ty = getTerrainHeight(tx, tz);
+    const biome = getBiomeAt(tx, tz);
+    if (ty < 2.2 || ty > 25.5 || biome === 'desert' || nearMonument(tx, tz, 16) || Math.abs(dist - RING_ROAD_R) < 18) continue;
+    const s = 0.75 + rand() * 1.15;
+    dummy.position.set(tx, ty - 0.10, tz);
+    dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+    dummy.scale.set(s, s, s);
+    dummy.updateMatrix();
+    const b = getFBucket(tx, tz);
+    b.groveTrunks.push(dummy.matrix.clone());
+    if (biome === 'snow') gCol.setHSL(0.55, 0.24, 0.80 + rand() * 0.10);
+    else gCol.setHSL(0.28 + (rand() - 0.5) * 0.06, 0.46, 0.24 + rand() * 0.14);
+    b.groveCrowns.push({ m: dummy.matrix.clone(), c: gCol.clone() });
+    ti++;
+  }
+
+  // 8,000 Colorful Forest Meadow Wildflower Clusters!
   const flowerHues = [0.14, 0.08, 0.78, 0.94, 0.56];
   let fi = 0;
-  for (let tries = 0; tries < 7000 && fi < 2800; tries++) {
-    const ang = rand() * Math.PI * 2, dist = 110 + rand() * 3440;
+  for (let tries = 0; tries < 18000 && fi < 8000; tries++) {
+    const ang = rand() * Math.PI * 2, dist = 100 + Math.sqrt(rand()) * 3480;
     const fx = Math.cos(ang) * dist, fz = Math.sin(ang) * dist;
     const fy = getTerrainHeight(fx, fz);
-    if (fy < 2.3 || fy > 22.0 || getBiomeAt(fx, fz) !== 'forest' || nearMonument(fx, fz, 10) || Math.abs(dist - RING_ROAD_R) < 15) continue;
+    if (fy < 2.1 || fy > 23.0 || getBiomeAt(fx, fz) !== 'forest' || nearMonument(fx, fz, 10) || Math.abs(dist - RING_ROAD_R) < 15) continue;
     dummy.position.set(fx, fy + 0.14, fz);
     dummy.rotation.set(0, rand() * Math.PI * 2, 0);
-    const s = 0.7 + rand() * 0.85;
+    const s = 0.75 + rand() * 0.95;
     dummy.scale.set(s, s, s);
     dummy.updateMatrix();
     gCol.setHSL(flowerHues[fi % flowerHues.length] + (rand() - 0.5) * 0.04, 0.82, 0.62 + rand() * 0.14);
@@ -2699,6 +2720,11 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
   const flowerGeo = new THREE.OctahedronGeometry(0.19, 0);
   flowerGeo.translate(0, 0.18, 0);
   const flowerMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.65, flatShading: true });
+  const groveTrunkGeo = new THREE.CylinderGeometry(0.18, 0.34, 4.4, 7);
+  groveTrunkGeo.translate(0, 2.2, 0);
+  const groveCrownGeo = new THREE.ConeGeometry(2.35, 6.2, 8);
+  groveCrownGeo.translate(0, 5.4, 0);
+  const groveCrownMat = new THREE.MeshStandardMaterial({ map: getTex('pine_needles'), color: 0xffffff, roughness: 0.86, flatShading: true });
   const rockInstGeo = createSculptedRockGeo(909, 0.72, 2);
   const cliffGeo = createSculptedRockGeo(444, 3.8, 3);
 
@@ -2713,6 +2739,18 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
       const im = new THREE.InstancedMesh(bushGeo, bushMat, b.bushes.length);
       for (let i = 0; i < b.bushes.length; i++) { im.setMatrixAt(i, b.bushes[i].m); im.setColorAt(i, b.bushes[i].c); }
       im.castShadow = true; im.receiveShadow = true; grp.add(im);
+    }
+    if (b.groveTrunks.length) {
+      const trIm = new THREE.InstancedMesh(groveTrunkGeo, barkMat, b.groveTrunks.length);
+      const crIm = new THREE.InstancedMesh(groveCrownGeo, groveCrownMat, b.groveCrowns.length);
+      for (let i = 0; i < b.groveTrunks.length; i++) {
+        trIm.setMatrixAt(i, b.groveTrunks[i]);
+        crIm.setMatrixAt(i, b.groveCrowns[i].m);
+        crIm.setColorAt(i, b.groveCrowns[i].c);
+      }
+      trIm.castShadow = true; trIm.receiveShadow = true;
+      crIm.castShadow = true; crIm.receiveShadow = true;
+      grp.add(trIm, crIm);
     }
     if (b.flowers.length) {
       const im = new THREE.InstancedMesh(flowerGeo, flowerMat, b.flowers.length);
