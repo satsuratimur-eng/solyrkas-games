@@ -6136,8 +6136,8 @@ import {
   };
 
   function isPlayerHostileToHeli() {
-    // Patrol Helicopter is ALWAYS hostile to all players outside the Outpost Safe Zone!
-    return state.phase === 'playing' && !state.dead && !state.godMode && !isInSafeZone(state.pos.x, state.pos.z);
+    // Hostile EVERYWHERE on the island (including Oil Rig, beaches, monuments), peaceful ONLY inside Outpost (Мирный город)!
+    return state.phase === 'playing' && !state.dead && !isInSafeZone(state.pos.x, state.pos.z);
   }
 
   function spawnPatrolHelicopter(nearX = null, nearZ = null) {
@@ -6308,19 +6308,28 @@ import {
       return;
     }
 
-    const hostile = (distP < 280 || patrolHeli.aggroT > 0) && isPlayerHostileToHeli();
+    const hostile = isPlayerHostileToHeli();
     let targetX, targetZ, desiredY;
     if (hostile) {
-      if (!patrolHeli.announcedAggro) {
+      if (!patrolHeli.announcedAggro && distP < 260) {
         patrolHeli.announcedAggro = true;
         sfx.heliAlarm();
-        addToast('⚠️ ПАТРУЛЬНЫЙ ВЕРТОЛЁТ ОБНАРУЖИЛ ВАС И ОТКРЫЛ ОГОНЬ! В укрытие или бейте по винтам!', 'red');
+        addToast('⚠️ ПАТРУЛЬНЫЙ ВЕРТОЛЁТ ОБНАРУЖИЛ ВАС И ОТКРЫЛ ОГОНЬ! Бегите в Мирный город или сбейте его!', 'red');
       }
-      const orbitAng = now * 0.00062;
-      targetX = state.pos.x + Math.cos(orbitAng) * 54;
-      targetZ = state.pos.z + Math.sin(orbitAng) * 54;
-      desiredY = Math.max(getTerrainHeight(patrolHeli.x, patrolHeli.z) + 38, 48);
+      if (distP > 85) {
+        // Actively fly straight toward player anywhere outside Outpost!
+        targetX = state.pos.x;
+        targetZ = state.pos.z;
+      } else {
+        const orbitAng = now * 0.00062;
+        targetX = state.pos.x + Math.cos(orbitAng) * 54;
+        targetZ = state.pos.z + Math.sin(orbitAng) * 54;
+      }
+      desiredY = Math.max(getTerrainHeight(patrolHeli.x, patrolHeli.z) + 36, 46);
     } else {
+      if (patrolHeli.announcedAggro && isInSafeZone(state.pos.x, state.pos.z)) {
+        addToast('🛡️ Вы в Мирном городе — Патрульный вертолёт прекратил атаку!', 'green');
+      }
       patrolHeli.announcedAggro = false;
       const wp = MONUMENTS[patrolHeli.wpIdx % MONUMENTS.length] || { x: 0, z: 0 };
       targetX = wp.x; targetZ = wp.z;
@@ -6332,7 +6341,7 @@ import {
 
     const dx = targetX - patrolHeli.x, dz = targetZ - patrolHeli.z;
     const dl = Math.hypot(dx, dz) || 1;
-    const spd = hostile ? 29 : 32;
+    const spd = hostile ? (distP > 140 ? 42 : 29) : 32;
     patrolHeli.x += (dx / dl) * spd * dt;
     patrolHeli.z += (dz / dl) * spd * dt;
     patrolHeli.y += (desiredY - patrolHeli.y) * Math.min(1, dt * 1.6);
