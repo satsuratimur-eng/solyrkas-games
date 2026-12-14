@@ -6,7 +6,7 @@ import {
   SURVIVOR_SKINS, ARMOR_SLOT_DEFS, CAR_ENGINE_SLOTS, ITEMS, CRAFT_TABS, CRAFT_LIST, DOOR_DEFS, WINDOW_DEFS,
   BUILD_PIECES, BUILD_TIERS, MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE, HARBOR_DOCK, OUTPOST_SHOPS, OUTPOST_SELL_OFFERS,
   rollCrateLoot, rollOilRigCrateLoot, rollAirdropLoot, rollHeliCrateLoot, rollScientistLoot, getRecycleYield, getItemSvg, getArmorSlotPlaceholderSvg
-} from './items.js?v=27';
+} from './items.js?v=28';
 import {
   ISLAND_SIZE, RING_ROAD_R, WATER_Y, getTerrainHeight, getBiomeAt,
   createTextureLibrary, createSkyEnvironment, createSkyDome, buildIslandWorld,
@@ -15,7 +15,7 @@ import {
   createBoarModel, createBearModel, createTreeXMarkerMesh, createOreSparkMarkerMesh,
   createPatrolHeliMesh, createHeliCrashCrateMesh, createDetailedHeliWreckMesh, createCargoShipMesh,
   mountArmorOnCharacter, styleHazmatRig, styleScientistModel, buildFirstPersonHands, buildFirstPersonItemMesh, createCharPreview3D
-} from './graphics.js?v=27';
+} from './graphics.js?v=28';
 
 (function () {
   // ==================== CONSTANTS & SINGLE GLOBAL SERVER (MAX 15 REAL PLAYERS, ZERO BOTS!) ====================
@@ -418,11 +418,12 @@ import {
 
   // ==================== SPATIAL HASH COLLIDERS & LOCAL CHUNK STREAMING ENGINE (ONLY RENDERS PLAYER'S AREA!) ====================
   const COL_CELL = 64;
+  const COL_PAD = 1.4; // Pad cell registration so entities never miss a collider across a 64m grid boundary!
   const colliderGrid = new Map();
   for (let i = 0; i < worldColliders.length; i++) {
     const c = worldColliders[i];
-    const x0 = Math.floor(c.minX / COL_CELL), x1 = Math.floor(c.maxX / COL_CELL);
-    const z0 = Math.floor(c.minZ / COL_CELL), z1 = Math.floor(c.maxZ / COL_CELL);
+    const x0 = Math.floor((c.minX - COL_PAD) / COL_CELL), x1 = Math.floor((c.maxX + COL_PAD) / COL_CELL);
+    const z0 = Math.floor((c.minZ - COL_PAD) / COL_CELL), z1 = Math.floor((c.maxZ + COL_PAD) / COL_CELL);
     for (let ix = x0; ix <= x1; ix++) {
       for (let iz = z0; iz <= z1; iz++) {
         const k = ix + ',' + iz;
@@ -508,6 +509,20 @@ import {
           const c = cols[j];
           if (c.isStairs) continue;
           if (segmentIntersectsAABB(x0, y0, z0, dx, dy, dz, c)) return false;
+        }
+      }
+    }
+
+    // 2.5. Check Cargo Ship local-space solid containers, bridge & cranes!
+    if (typeof cargoShip !== 'undefined' && cargoShip.active && cargoShipMesh && cargoShipMesh.userData.localColliders) {
+      if (maxX >= cargoShip.x - 52 && minX <= cargoShip.x + 52 && maxZ >= cargoShip.z - 52 && minZ <= cargoShip.z + 52) {
+        const l0 = worldToCargoLocal(x0, z0), l1 = worldToCargoLocal(x1, z1);
+        const ldx = l1.lx - l0.lx, ldz = l1.lz - l0.lz;
+        const cCols = cargoShipMesh.userData.localColliders;
+        for (let i = 0; i < cCols.length; i++) {
+          const b = cCols[i];
+          if (b.maxY - b.minY < 1.25) continue; // Low railings allow shooting over them!
+          if (segmentIntersectsAABB(l0.lx, y0, l0.lz, ldx, dy, ldz, b)) return false;
         }
       }
     }
@@ -5943,7 +5958,7 @@ import {
     document.getElementById('resp-beach').onclick = () => spawnAtIsland(null);
   }
 
-  // ==================== PHYSICS & SPATIAL-HASH COLLISIONS ====================
+  // ==================== PHYSICS & BULLETPROOF SPATIAL-HASH COLLISIONS ====================
   function getGroundAt(x, z, curY) {
     let gY = getTerrainHeight(x, z);
     if (typeof cargoShip !== 'undefined' && cargoShip.active) {
@@ -5951,16 +5966,30 @@ import {
         // Walkable steel gangway bridge straight from Harbor Pier (3.15m) onto Docked Cargo Ship Deck (4.75m)!
         const frac = Math.max(0, Math.min(1, (x - (HARBOR_DOCK.pierEdgeX - 1)) / 6.0));
         gY = Math.max(gY, HARBOR_DOCK.pierY + frac * (4.75 - HARBOR_DOCK.pierY));
-      } else if (curY >= 3.2) {
+      } else if (curY >= 3.2 && Math.abs(x - cargoShip.x) < 52 && Math.abs(z - cargoShip.z) < 52) {
         const loc = worldToCargoLocal(x, z);
-        if (Math.abs(loc.lx) <= 9.2 && loc.lz >= -33.5 && loc.lz <= 37.5) gY = Math.max(gY, 4.75);
+        if (Math.abs(loc.lx) <= 9.2 && loc.lz >= -33.5 && loc.lz <= 37.5) {
+          gY = Math.max(gY, 4.75);
+          // Allow walking cleanly on top of Cargo Ship containers, bow forecastle, crates & bridge tiers!
+          const cCols = cargoShipMesh && cargoShipMesh.userData.localColliders;
+          if (cCols) {
+            for (let i = 0; i < cCols.length; i++) {
+              const c = cCols[i];
+              if (!c.solidTop && !c.walkTop) continue;
+              if (loc.lx >= c.minX - 0.30 && loc.lx <= c.maxX + 0.30 && loc.lz >= c.minZ - 0.30 && loc.lz <= c.maxZ + 0.30 && curY >= c.maxY - 0.70) {
+                gY = Math.max(gY, c.maxY);
+              }
+            }
+          }
+        }
       }
     }
     const localCols = getNearbyColliders(x, z);
     for (let i = 0; i < localCols.length; i++) {
       const c = localCols[i];
-      if (!c.walkTop) continue;
-      if (x >= c.minX - 0.32 && x <= c.maxX + 0.32 && z >= c.minZ - 0.32 && z <= c.maxZ + 0.32 && curY >= c.maxY - 0.90) {
+      if (!c.walkTop && !c.solidTop) continue;
+      const tol = c.walkTop ? 0.90 : 0.65;
+      if (x >= c.minX - 0.30 && x <= c.maxX + 0.30 && z >= c.minZ - 0.30 && z <= c.maxZ + 0.30 && curY >= c.maxY - tol) {
         gY = Math.max(gY, c.maxY);
       }
     }
@@ -5968,7 +5997,7 @@ import {
       if (Math.abs(p.x - x) > 8 || Math.abs(p.z - z) > 8) return;
       (p.colliders || []).forEach((c) => {
         if (x < c.minX - 0.25 || x > c.maxX + 0.25 || z < c.minZ - 0.25 || z > c.maxZ + 0.25) return;
-        if (c.walkTop && curY >= c.maxY - 0.65) gY = Math.max(gY, c.maxY);
+        if ((c.walkTop || c.solidTop) && curY >= c.maxY - 0.65) gY = Math.max(gY, c.maxY);
         else if (c.isStairs) {
           const lx = x - p.x, lz = z - p.z;
           const ry = (c.rot || 0) * (Math.PI / 2);
@@ -5982,26 +6011,80 @@ import {
     return gY;
   }
 
-  function resolveWorldCollisions(pos, radius = 0.44) {
-    const testBox = (b) => {
-      if (b.walkTop || b.isStairs) return;
-      if (pos.y >= b.maxY - 0.15 || pos.y + 1.75 <= b.minY) return;
-      const cx = Math.max(b.minX, Math.min(pos.x, b.maxX));
-      const cz = Math.max(b.minZ, Math.min(pos.z, b.maxZ));
-      const dx = pos.x - cx, dz = pos.z - cz;
-      const dSq = dx * dx + dz * dz;
-      if (dSq < radius * radius) {
-        const d = Math.sqrt(dSq);
-        if (d > 0.0001) { pos.x += (dx / d) * (radius - d); pos.z += (dz / d) * (radius - d); }
-        else pos.x += radius;
+  function pushOutOfAABB(pt, b, radius) {
+    if (b.walkTop || b.isStairs) return;
+    if (pt.y >= b.maxY - 0.16 || pt.y + 1.75 <= b.minY) return;
+    const cx = Math.max(b.minX, Math.min(pt.x, b.maxX));
+    const cz = Math.max(b.minZ, Math.min(pt.z, b.maxZ));
+    const dx = pt.x - cx, dz = pt.z - cz;
+    const dSq = dx * dx + dz * dz;
+    if (dSq < radius * radius) {
+      const d = Math.sqrt(dSq);
+      if (d > 0.0001) {
+        pt.x += (dx / d) * (radius - d);
+        pt.z += (dz / d) * (radius - d);
+      } else {
+        // Point is deep inside the AABB — cleanly eject across the MINIMUM penetration face!
+        const penL = pt.x - b.minX;
+        const penR = b.maxX - pt.x;
+        const penB = pt.z - b.minZ;
+        const penF = b.maxZ - pt.z;
+        const minPen = Math.min(penL, penR, penB, penF);
+        if (minPen === penL)      pt.x = b.minX - radius;
+        else if (minPen === penR) pt.x = b.maxX + radius;
+        else if (minPen === penB) pt.z = b.minZ - radius;
+        else                      pt.z = b.maxZ + radius;
       }
-    };
-    const localCols = getNearbyColliders(pos.x, pos.z);
-    for (let i = 0; i < localCols.length; i++) testBox(localCols[i]);
-    Object.values(worldPieces).forEach((p) => {
-      if (Math.abs(p.x - pos.x) > 8 || Math.abs(p.z - pos.z) > 8) return;
-      (p.colliders || []).forEach(testBox);
-    });
+    }
+  }
+
+  function resolveWorldCollisions(pos, radius = 0.52) {
+    const testBox = (b) => pushOutOfAABB(pos, b, radius);
+    // Run 2 iterations so corner contacts between adjacent containers/walls NEVER let entities squeeze inside!
+    for (let pass = 0; pass < 2; pass++) {
+      const localCols = getNearbyColliders(pos.x, pos.z);
+      for (let i = 0; i < localCols.length; i++) testBox(localCols[i]);
+      Object.values(worldPieces).forEach((p) => {
+        if (Math.abs(p.x - pos.x) > 8 || Math.abs(p.z - pos.z) > 8) return;
+        (p.colliders || []).forEach(testBox);
+      });
+      // Solid Cargo Ship Local-Space Colliders (Corrugated Containers, Bridge Superstructure, Cranes, Crates & Railings!)
+      if (typeof cargoShip !== 'undefined' && cargoShip.active && cargoShipMesh && cargoShipMesh.userData.localColliders) {
+        if (Math.abs(pos.x - cargoShip.x) < 55 && Math.abs(pos.z - cargoShip.z) < 55) {
+          const loc = worldToCargoLocal(pos.x, pos.z);
+          if (Math.abs(loc.lx) < 12.5 && loc.lz > -38 && loc.lz < 42) {
+            const pt = { x: loc.lx, y: pos.y, z: loc.lz };
+            const cCols = cargoShipMesh.userData.localColliders;
+            for (let i = 0; i < cCols.length; i++) pushOutOfAABB(pt, cCols[i], radius);
+            if (pt.x !== loc.lx || pt.z !== loc.lz) {
+              const wp = cargoLocalToWorld(pt.x, pos.y, pt.z);
+              pos.x = wp.x; pos.z = wp.z;
+            }
+          }
+        }
+      }
+    }
+    // Solid Resource Nodes (Ore Boulders, Tree Trunks, Loot Crates & Barrels — prevents clipping inside rocks/props!)
+    const nearNodes = getNearbyResourceNodes(pos.x, pos.z, 6);
+    for (let i = 0; i < nearNodes.length; i++) {
+      const nd = nearNodes[i];
+      if (!nd || !nd.alive) continue;
+      let nr = 0, nh = 2.0;
+      if (nd.kind === 'tree') { nr = Math.min(0.46, (nd.r || 0.8) * 0.45); nh = 6.0; }
+      else if (nd.kind === 'stone_ore' || nd.kind === 'metal_ore' || nd.kind === 'sulfur_ore' || nd.kind === 'hqm_ore') { nr = (nd.r || 1.3) * 0.72; nh = 1.65; }
+      else if (nd.kind === 'crate' || nd.kind === 'mil_crate' || nd.kind === 'locked_crate') { nr = 0.62; nh = 0.95; }
+      else if (nd.kind === 'barrel' || nd.kind === 'oil_barrel') { nr = 0.46; nh = 1.32; }
+      else continue;
+      if (pos.y >= nd.y + nh - 0.12 || pos.y + 1.75 <= nd.y) continue;
+      const dx = pos.x - nd.x, dz = pos.z - nd.z;
+      const minD = nr + radius;
+      const dSq = dx * dx + dz * dz;
+      if (dSq < minD * minD) {
+        const d = Math.sqrt(dSq);
+        if (d > 0.0001) { pos.x += (dx / d) * (minD - d); pos.z += (dz / d) * (minD - d); }
+        else pos.x += minD;
+      }
+    }
     const maxR = 6500, dd = Math.hypot(pos.x, pos.z);
     if (dd > maxR) { pos.x = (pos.x / dd) * maxR; pos.z = (pos.z / dd) * maxR; }
   }
@@ -6452,7 +6535,7 @@ import {
     showModal(`
       <div class="m-head">
         <div>
-          <div class="logo">RUST ISLAND 3D <span style="font-size:12.5px;vertical-align:middle;padding:2px 8px;border-radius:6px;background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;-webkit-text-fill-color:#fde68a;">v20.2 • 🚧 В РАЗРАБОТКЕ</span></div>
+          <div class="logo">RUST ISLAND 3D <span style="font-size:12.5px;vertical-align:middle;padding:2px 8px;border-radius:6px;background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;-webkit-text-fill-color:#fde68a;">v20.3 • 🚧 В РАЗРАБОТКЕ</span></div>
           <div style="font-size:12px;color:#cbd5e1;font-weight:750;">⚓ Морской Порт (причал для КАРГО с трапами!) • 🗺️ Карта ×10 • 🌾 Фермерство + 💧 Шланг • 🚀 Космодром и 🚂 Ж/Д Депо</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -7846,7 +7929,7 @@ import {
         const gY = getGroundAt(state.pos.x, state.pos.z, state.pos.y);
         const minFloor = Math.max(gY, WATER_Y - 0.55);
         if (state.pos.y <= minFloor) { state.pos.y = minFloor; state.vel.y = 0; state.onGround = true; }
-        resolveWorldCollisions(state.pos, 0.44);
+        resolveWorldCollisions(state.pos, 0.52);
 
         if (vl > 0.6 && state.onGround) {
           state.stepAcc += dt;

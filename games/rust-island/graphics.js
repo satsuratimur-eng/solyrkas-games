@@ -2,7 +2,7 @@
 // 6 Detailed Glass-Windowed Interior Radtowns, Visible 3D Armor & Rust Survivalist 3D Preview
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE, HARBOR_DOCK } from './items.js?v=27';
+import { MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE, HARBOR_DOCK } from './items.js?v=28';
 
 export const ISLAND_SIZE = 8800; // -4400 .. +4400m (10x Larger — Massive 77.4 km² Rust Island!)
 export const RING_ROAD_R = 2450;
@@ -846,11 +846,11 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     transparent: true, opacity: 0.36, envMapIntensity: 2.2, side: THREE.DoubleSide
   });
 
-  const addBox = (x, y, z, w, h, d, mat, solid = true) => {
+  const addBox = (x, y, z, w, h, d, mat, solid = true, solidTop = true) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
     m.position.set(x, y + h / 2, z); m.castShadow = mat !== glassMat; m.receiveShadow = true;
     worldGroup.add(m);
-    if (solid) worldColliders.push({ minX: x - w / 2, maxX: x + w / 2, minY: y, maxY: y + h, minZ: z - d / 2, maxZ: z + d / 2 });
+    if (solid) worldColliders.push({ minX: x - w / 2, maxX: x + w / 2, minY: y, maxY: y + h, minZ: z - d / 2, maxZ: z + d / 2, solidTop: Boolean(solidTop) });
     return m;
   };
 
@@ -916,12 +916,58 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     pt.position.set(x, y - 0.25, z);
     worldGroup.add(pt);
   };
-  // Detailed Shipping Container (walkable or stacked industrial cover!) & Road Hazard Barricades!
+  // Detailed Corrugated 3D Shipping Container (100% solid walls + walkable roof, corner castings, steel ribs & cargo doors!)
   const addContainer = (x, y, z, colorHex = 0x991b1b, alongZ = false) => {
-    const cMat = new THREE.MeshStandardMaterial({ map: getTex('metal'), normalMap: getNorm('metal'), color: colorHex, roughness: 0.48, metalness: 0.62 });
-    const w = alongZ ? 2.7 : 6.4, d = alongZ ? 6.4 : 2.7;
-    addBox(x, y, z, w, 2.7, d, cMat, true);
-    addBox(x, y + 2.7, z, w + 0.08, 0.10, d + 0.08, drkMat, false);
+    const cMat = new THREE.MeshStandardMaterial({ map: getTex('metal'), normalMap: getNorm('metal'), color: colorHex, roughness: 0.50, metalness: 0.58 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.72 });
+    const w = alongZ ? 2.7 : 6.4, h = 2.75, d = alongZ ? 6.4 : 2.7;
+    const grp = new THREE.Group();
+    const core = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), cMat);
+    core.position.y = h / 2; core.castShadow = true; core.receiveShadow = true;
+    grp.add(core);
+    // Top & bottom structural corner rails
+    const roofCap = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, 0.12, d + 0.08), trimMat);
+    roofCap.position.y = h + 0.04; roofCap.castShadow = true; roofCap.receiveShadow = true;
+    const baseCap = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, 0.12, d + 0.08), trimMat);
+    baseCap.position.y = 0.06;
+    grp.add(roofCap, baseCap);
+    // 4 Vertical Steel Corner Posts
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, h + 0.08, 0.16), trimMat);
+      post.position.set(sx * (w / 2 - 0.04), h / 2, sz * (d / 2 - 0.04));
+      grp.add(post);
+    });
+    // Vertical Corrugated Steel Side Ribs + Double End Cargo Door Locking Bars
+    const longLen = 6.4, ribCount = 8;
+    for (let i = 0; i < ribCount; i++) {
+      const off = -longLen / 2 + 0.55 + (i / (ribCount - 1)) * (longLen - 1.1);
+      if (alongZ) {
+        [-w / 2 - 0.03, w / 2 + 0.03].forEach((rx) => {
+          const rib = new THREE.Mesh(new THREE.BoxGeometry(0.06, h - 0.32, 0.18), cMat);
+          rib.position.set(rx, h / 2, off); grp.add(rib);
+        });
+      } else {
+        [-d / 2 - 0.03, d / 2 + 0.03].forEach((rz) => {
+          const rib = new THREE.Mesh(new THREE.BoxGeometry(0.18, h - 0.32, 0.06), cMat);
+          rib.position.set(off, h / 2, rz); grp.add(rib);
+        });
+      }
+    }
+    // End Double Cargo Door Vertical Steel Locking Rods + Center Seam
+    [-0.42, -0.14, 0.14, 0.42].forEach((bo) => {
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, h - 0.28, 6), metMat);
+      if (alongZ) rod.position.set(bo * 1.4, h / 2, d / 2 + 0.05);
+      else rod.position.set(w / 2 + 0.05, h / 2, bo * 1.4);
+      grp.add(rod);
+    });
+    grp.position.set(x, y, z);
+    worldGroup.add(grp);
+    worldColliders.push({
+      minX: x - w / 2 - 0.04, maxX: x + w / 2 + 0.04,
+      minY: y, maxY: y + h + 0.10,
+      minZ: z - d / 2 - 0.04, maxZ: z + d / 2 + 0.04,
+      solidTop: true
+    });
   };
   const addRoadBarrier = (x, y, z, alongZ = false) => {
     const w = alongZ ? 0.55 : 2.6, d = alongZ ? 2.6 : 0.55;
@@ -1319,6 +1365,7 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     // Upgraded Satellite Radio Mast, Diesel Generator & Security Fence Posts!
     const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 1.4, 24, 4, 4, true), new THREE.MeshBasicMaterial({ color: 0xef4444, wireframe: true }));
     mast.position.set(mx - 19, by + 12, mz - 15); worldGroup.add(mast);
+    worldColliders.push({ minX: mx - 20.4, maxX: mx - 17.6, minY: by, maxY: by + 10, minZ: mz - 16.4, maxZ: mz - 13.6 });
     const mastLed = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 8), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
     mastLed.position.set(mx - 19, by + 24.3, mz - 15); worldGroup.add(mastLed);
     addBox(mx + 4, by + 0.1, mz + 15, 3.2, 1.9, 1.8, new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.45, metalness: 0.55 }), true);
@@ -1467,8 +1514,9 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     addDeskMonitor(cx + 2.2, by + 0.3, cz - 2.2, false);
     addRecycler(cx - 2.4, by + 0.3, cz - 2.3);
     addCeilingLamp(cx, by + 3.5, cz, 0xfde68a);
-    // Upgraded Wooden Coastal Pier extending west + lamp posts!
+    // Upgraded Wooden Coastal Pier extending west + lamp posts (walkable top)!
     addBox(mx - 12, by - 0.1, mz + 1, 14, 0.35, 3.8, woodMat, false);
+    worldColliders.push({ minX: mx - 19, maxX: mx - 5, minY: by - 0.4, maxY: by + 0.25, minZ: mz - 0.9, maxZ: mz + 2.9, walkTop: true });
     [-6, -11, -16].forEach((px) => {
       addBox(mx + px, by - 4.5, mz - 0.6, 0.32, 5.2, 0.32, woodMat, false);
       addBox(mx + px, by - 4.5, mz + 2.6, 0.32, 5.2, 0.32, woodMat, false);
@@ -1557,6 +1605,7 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     });
     const pylon = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 2.6, 22, 4, 5, true), new THREE.MeshBasicMaterial({ color: 0x64748b, wireframe: true }));
     pylon.position.set(tx + 6, by + 11, tz - 12); worldGroup.add(pylon);
+    worldColliders.push({ minX: tx + 3.6, maxX: tx + 8.4, minY: by, maxY: by + 10, minZ: tz - 14.4, maxZ: tz - 9.6 });
     addBox(tx + 6, by + 16.5, tz - 12, 9.5, 0.45, 0.45, metMat, false);
     addBox(tx + 6, by + 20.0, tz - 12, 6.8, 0.45, 0.45, metMat, false);
 
@@ -1606,7 +1655,8 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     noseCone.position.set(lx, by + 29.2, lz); noseCone.castShadow = true; worldGroup.add(noseCone);
     const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.32, 4.2, 8), redMat);
     spire.position.set(lx, by + 34.8, lz); worldGroup.add(spire);
-    // 4 Side Solid Rocket Boosters + Engine Nozzles!
+    // 4 Side Solid Rocket Boosters + Engine Nozzles + Solid Rocket Collider!
+    worldColliders.push({ minX: lx - 4.3, maxX: lx + 4.3, minY: by + 2.2, maxY: by + 35, minZ: lz - 4.3, maxZ: lz + 4.3, solidTop: false });
     [[3.3, 0], [-3.3, 0], [0, 3.3], [0, -3.3]].forEach(([bx, bz]) => {
       const bst = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 1.02, 14.5, 12), whtMat);
       bst.position.set(lx + bx, by + 10.2, lz + bz); bst.castShadow = true; worldGroup.add(bst);
@@ -2118,6 +2168,7 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
       const rx = ox + 32, rz = oz + 8;
       const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 1.55, 22, 4, 6, true), new THREE.MeshBasicMaterial({ color: 0x94a3b8, wireframe: true }));
       mast.position.set(rx, by + 11.1, rz); worldGroup.add(mast);
+      worldColliders.push({ minX: rx - 1.6, maxX: rx + 1.6, minY: by, maxY: by + 12, minZ: rz - 1.6, maxZ: rz + 1.6 });
       const dish = new THREE.Mesh(new THREE.ConeGeometry(1.85, 0.75, 14), whtMat);
       dish.rotation.set(Math.PI / 2 - 0.3, 0.6, 0); dish.position.set(rx - 0.8, by + 17.5, rz - 0.8); worldGroup.add(dish);
       const topLed = new THREE.Mesh(new THREE.SphereGeometry(0.34, 8, 8), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
@@ -2129,6 +2180,8 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
       const wx = ox, wz = oz - 16;
       const well = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.55, 1.05, 12), concMat);
       well.position.set(wx, by + 0.62, wz); well.castShadow = true; worldGroup.add(well);
+      worldColliders.push({ minX: wx - 1.5, maxX: wx + 1.5, minY: by, maxY: by + 1.2, minZ: wz - 1.5, maxZ: wz + 1.5, solidTop: true });
+      worldColliders.push({ minX: ox - 1.1, maxX: ox + 1.1, minY: by, maxY: by + 0.7, minZ: oz - 1.1, maxZ: oz + 1.1, solidTop: false });
       const waterDisk = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 1.18, 0.08, 12), new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.15, metalness: 0.4 }));
       waterDisk.position.set(wx, by + 1.05, wz); worldGroup.add(waterDisk);
       addBox(wx - 1.35, by + 0.1, wz, 0.22, 2.7, 0.22, woodMat, true);
@@ -2451,7 +2504,9 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     g.position.set(cx, cy - 0.04, cz);
     g.rotation.set((rand() - 0.5) * 0.05, yaw, (rand() - 0.5) * 0.06);
     worldGroup.add(g);
-    worldColliders.push({ minX: cx - 1.55, maxX: cx + 1.55, minY: cy, maxY: cy + 2.0, minZ: cz - 1.55, maxZ: cz + 1.55 });
+    const halfX = Math.abs(Math.cos(yaw)) * 1.05 + Math.abs(Math.sin(yaw)) * (chassisLen * 0.52);
+    const halfZ = Math.abs(Math.sin(yaw)) * 1.05 + Math.abs(Math.cos(yaw)) * (chassisLen * 0.52);
+    worldColliders.push({ minX: cx - halfX, maxX: cx + halfX, minY: cy, maxY: cy + 1.85, minZ: cz - halfZ, maxZ: cz + halfZ, solidTop: true });
 
     // Spawn Roadside Loot Cluster right beside EVERY Rusty Car: Barrels + Food & Scrap Crate!
     const sideX = Math.cos(yaw), sideZ = -Math.sin(yaw);
@@ -2547,6 +2602,10 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     dummy.scale.set(s * (1.2 + rand() * 0.4), s * (0.58 + rand() * 0.25), s * (0.95 + rand() * 0.3));
     dummy.updateMatrix();
     getFBucket(rx, rz).rocks.push(dummy.matrix.clone());
+    if (s >= 0.95) {
+      const rRad = 0.64 * s;
+      worldColliders.push({ minX: rx - rRad, maxX: rx + rRad, minY: ry - 0.5, maxY: ry + 0.62 * s, minZ: rz - rRad, maxZ: rz + rRad, solidTop: true });
+    }
     ri++;
   }
 
@@ -2645,7 +2704,7 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     addWalkDeck(ox, lowY, oz, 38, 0.55, 34, rigDeckMat);
     // Safety railings with wide OPEN passage at West landing (Z: oz-8..oz-2.4)
     [[-18.8, -12.5, 0.3, 1.1, 9.0], [-18.8, 7.2, 0.3, 1.1, 19.6], [18.8, 0, 0.3, 1.1, 34], [0, -16.8, 38, 1.1, 0.3], [0, 16.8, 38, 1.1, 0.3]].forEach(([rx, rz, rw, rh, rd]) => {
-      addBox(ox + rx, lowY, oz + rz, rw, rh, rd, rigYelMat, false);
+      addBox(ox + rx, lowY, oz + rz, rw, rh, rd, rigYelMat, true, false);
     });
     addContainer(ox - 9, lowY, oz - 10, 0x991b1b, false);
     addContainer(ox + 11, lowY, oz + 3, 0x1e40af, false);
@@ -2668,12 +2727,13 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     addWalkDeck(ox, mainY, oz - 3.5, 34, 0.55, 25, rigDeckMat);
     // Railings with OPEN gateway at South landing (X: ox+2.8..ox+8.4)
     [[-16.8, -3.5, 0.3, 1.1, 25], [16.8, -3.5, 0.3, 1.1, 25], [0, -15.8, 34, 1.1, 0.3], [-7.2, 8.8, 19.6, 1.1, 0.3], [12.8, 8.8, 8.4, 1.1, 0.3]].forEach(([rx, rz, rw, rh, rd]) => {
-      addBox(ox + rx, mainY, oz + rz, rw, rh, rd, rigYelMat, false);
+      addBox(ox + rx, mainY, oz + rz, rw, rh, rd, rigYelMat, true, false);
     });
     // Giant Lattice Drilling Derrick Tower + Flashing Red Aviation Beacon!
     const derrick = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 3.8, 22, 4, 4, true), new THREE.MeshBasicMaterial({ color: 0xc2410c, wireframe: true }));
     derrick.position.set(ox - 1.5, mainY + 11, oz - 11.5);
     worldGroup.add(derrick);
+    worldColliders.push({ minX: ox - 4.4, maxX: ox + 1.4, minY: mainY, maxY: mainY + 18, minZ: oz - 14.4, maxZ: oz - 8.6 });
     oilRigBeacon = new THREE.Mesh(new THREE.SphereGeometry(0.65, 10, 8), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
     oilRigBeacon.position.set(ox - 1.5, mainY + 22.6, oz - 11.5);
     const beaconLight = new THREE.PointLight(0xef4444, 2.2, 45);
@@ -4995,37 +5055,143 @@ export function createDrivableCarMesh(paintHex = 0x9a3412, texLib = null) {
   return g;
 }
 
-// ==================== MASSIVE 3D RUST CARGO SHIP (78m CONTAINER VESSEL + 4 HACKABLE 3:00 CRATES + BOARDING LADDERS!) ====================
+// ==================== ULTRA-DETAILED 3D RUST CARGO SHIP (78m FREIGHTER + CRANES + 3-TIER BRIDGE + SOLID CORRUGATED CONTAINERS!) ====================
 export function createCargoShipMesh(texLib) {
   const g = new THREE.Group();
-  const redHullM  = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.76, metalness: 0.35 });
-  const darkHullM = new THREE.MeshStandardMaterial({ map: texLib ? texLib.getTex('metal') : null, color: 0x27303f, roughness: 0.62, metalness: 0.56 });
-  const deckM     = new THREE.MeshStandardMaterial({ map: texLib ? texLib.getTex('concrete') : null, color: 0x475569, roughness: 0.80, metalness: 0.35 });
-  const whiteM    = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.46, metalness: 0.20 });
-  const rustM     = new THREE.MeshStandardMaterial({ map: texLib ? texLib.getTex('rust_metal') : null, color: 0x7c4327, roughness: 0.72, metalness: 0.50 });
-  const yelM      = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.42, metalness: 0.35 });
-  const glassM    = new THREE.MeshPhysicalMaterial({ color: 0x0ea5e9, roughness: 0.10, metalness: 0.45, transparent: true, opacity: 0.62 });
-  const contCols  = [0x991b1b, 0x1e40af, 0x166534, 0xb45309, 0x475569];
+  const localColliders = [];
+  const addLocalBox = (cx, yBase, cz, w, h, d, mat, solid = true, solidTop = true) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(cx, yBase + h / 2, cz);
+    m.castShadow = true; m.receiveShadow = true;
+    g.add(m);
+    if (solid) {
+      localColliders.push({
+        minX: cx - w / 2, maxX: cx + w / 2,
+        minY: yBase, maxY: yBase + h,
+        minZ: cz - d / 2, maxZ: cz + d / 2,
+        solidTop: Boolean(solidTop)
+      });
+    }
+    return m;
+  };
 
-  // 1. Massive 78m Steel Hull (Local +Z = Bow / Forward, Deck Top at y = 4.6m)
-  const lowHull = new THREE.Mesh(new THREE.BoxGeometry(17.6, 3.0, 62), redHullM);
-  lowHull.position.set(0, 0.8, -2); lowHull.castShadow = true; lowHull.receiveShadow = true;
-  const upHull = new THREE.Mesh(new THREE.BoxGeometry(18.2, 2.5, 64), darkHullM);
-  upHull.position.set(0, 3.35, -2); upHull.castShadow = true; upHull.receiveShadow = true;
-  // Tapered Armored Bow Section (+Z)
-  const bowLow = new THREE.Mesh(new THREE.ConeGeometry(12.6, 16, 4), redHullM);
-  bowLow.rotation.set(Math.PI / 2, Math.PI / 4, 0); bowLow.scale.set(1.0, 1.0, 0.32);
-  bowLow.position.set(0, 1.4, 37.5);
-  const bowUp = new THREE.Mesh(new THREE.ConeGeometry(13.0, 16.5, 4), darkHullM);
-  bowUp.rotation.set(Math.PI / 2, Math.PI / 4, 0); bowUp.scale.set(1.0, 1.0, 0.24);
-  bowUp.position.set(0, 3.6, 37.5);
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(17.8, 0.30, 65), deckM);
-  deck.position.set(0, 4.60, -1); deck.receiveShadow = true;
-  // Perimeter Steel Deck Railings
-  [-8.7, 8.7].forEach((rx) => {
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.15, 62), yelM);
-    rail.position.set(rx, 5.25, -1); g.add(rail);
+  const redHullM  = new THREE.MeshStandardMaterial({ map: texLib ? texLib.getTex('rust_metal') : null, color: 0x8b1d1d, roughness: 0.72, metalness: 0.36 });
+  const darkHullM = new THREE.MeshStandardMaterial({ map: texLib ? texLib.getTex('metal') : null, normalMap: texLib ? texLib.getNorm('metal') : null, color: 0x1e293b, roughness: 0.56, metalness: 0.62 });
+  const deckM     = new THREE.MeshStandardMaterial({ map: texLib ? texLib.getTex('concrete') : null, color: 0x3b4858, roughness: 0.80, metalness: 0.38 });
+  const hatchM    = new THREE.MeshStandardMaterial({ map: texLib ? texLib.getTex('rust_metal') : null, color: 0x5c3626, roughness: 0.68, metalness: 0.52 });
+  const whiteM    = new THREE.MeshStandardMaterial({ map: texLib ? texLib.getTex('concrete') : null, color: 0xe2e8f0, roughness: 0.48, metalness: 0.22 });
+  const creamM    = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.54, metalness: 0.28 });
+  const rustM     = new THREE.MeshStandardMaterial({ map: texLib ? texLib.getTex('rust_metal') : null, color: 0x7c4327, roughness: 0.72, metalness: 0.50 });
+  const steelM    = new THREE.MeshStandardMaterial({ map: texLib ? texLib.getTex('metal') : null, color: 0x475569, roughness: 0.46, metalness: 0.72 });
+  const darkTrimM = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.55, metalness: 0.70 });
+  const yelM      = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.42, metalness: 0.38 });
+  const lifeboatM = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.38, metalness: 0.25 });
+  const glassM    = new THREE.MeshPhysicalMaterial({ color: 0x0c4a6e, roughness: 0.08, metalness: 0.55, transparent: true, opacity: 0.72 });
+  const redLedM   = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+  const grnLedM   = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+  const lampLedM  = new THREE.MeshBasicMaterial({ color: 0xfef3c7 });
+  const contCols  = [0x991b1b, 0x1d4ed8, 0x15803d, 0xb45309, 0x334155, 0x0f766e];
+
+  // 1. Massive 78m Layered Armored Steel Hull (+Z = Bow / Forward, Main Deck Top = y 4.75m)
+  const lowHull = new THREE.Mesh(new THREE.BoxGeometry(17.6, 2.8, 63), redHullM);
+  lowHull.position.set(0, 0.7, -2); lowHull.castShadow = true; lowHull.receiveShadow = true;
+  const plimsoll = new THREE.Mesh(new THREE.BoxGeometry(18.0, 0.34, 63.6), whiteM);
+  plimsoll.position.set(0, 2.15, -2);
+  const upHull = new THREE.Mesh(new THREE.BoxGeometry(18.2, 2.45, 64), darkHullM);
+  upHull.position.set(0, 3.45, -2); upHull.castShadow = true; upHull.receiveShadow = true;
+  // Exterior Horizontal Steel Rub-Rails & Vertical Hull Frame Ribs
+  [-9.18, 9.18].forEach((sx) => {
+    const rub = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.28, 62), darkTrimM);
+    rub.position.set(sx, 4.45, -2); g.add(rub);
+    for (let hz = -30; hz <= 28; hz += 7.2) {
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.3, 0.28), steelM);
+      rib.position.set(sx, 3.45, hz); g.add(rib);
+    }
   });
+  // Painted Hull Lettering Sign Plates ("CARGO-07") on Both Sides!
+  const hullCvs = document.createElement('canvas'); hullCvs.width = 512; hullCvs.height = 96;
+  const hg = hullCvs.getContext('2d');
+  hg.fillStyle = '#1e293b'; hg.fillRect(0, 0, 512, 96);
+  hg.fillStyle = '#f8fafc'; hg.font = '900 54px Impact, Arial Black, sans-serif'; hg.textAlign = 'center'; hg.textBaseline = 'middle';
+  hg.fillText('COBALT CARGO-07', 256, 52);
+  const hullTex = new THREE.CanvasTexture(hullCvs); hullTex.colorSpace = THREE.SRGBColorSpace;
+  const hullSignM = new THREE.MeshStandardMaterial({ map: hullTex, roughness: 0.65, metalness: 0.35 });
+  [-9.14, 9.14].forEach((sx) => {
+    const hs = new THREE.Mesh(new THREE.PlaneGeometry(13.5, 2.1), hullSignM);
+    hs.position.set(sx, 3.45, 20);
+    hs.rotation.y = sx < 0 ? -Math.PI / 2 : Math.PI / 2;
+    g.add(hs);
+  });
+
+  // Tapered Armored Bow Section (+Z) + Raised Bow Forecastle Deck (y = 5.65m)!
+  const bowLow = new THREE.Mesh(new THREE.ConeGeometry(12.6, 16.5, 4), redHullM);
+  bowLow.rotation.set(Math.PI / 2, Math.PI / 4, 0); bowLow.scale.set(1.0, 1.0, 0.30);
+  bowLow.position.set(0, 1.35, 37.8);
+  const bowUp = new THREE.Mesh(new THREE.ConeGeometry(13.0, 17.0, 4), darkHullM);
+  bowUp.rotation.set(Math.PI / 2, Math.PI / 4, 0); bowUp.scale.set(1.0, 1.0, 0.24);
+  bowUp.position.set(0, 3.60, 37.8);
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(17.9, 0.32, 65), deckM);
+  deck.position.set(0, 4.59, -1); deck.receiveShadow = true;
+
+  // Raised Bow Forecastle Platform + Anchor Winches + Twin Bow Anchors + Hawsepipes + Bow Mast!
+  addLocalBox(0, 4.75, 32.8, 12.6, 0.90, 7.6, darkHullM, true, true);
+  // Forecastle Access Steps (center rear of forecastle)
+  addLocalBox(0, 4.75, 28.5, 2.8, 0.45, 1.0, steelM, true, true);
+  [-3.2, 3.2].forEach((ax) => {
+    // Heavy Yellow Anchor Windlass Winch + Steel Chain Drum
+    addLocalBox(ax, 5.65, 33.4, 1.5, 0.95, 1.3, yelM, true, true);
+    const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 1.8, 10), darkTrimM);
+    drum.rotation.z = Math.PI / 2; drum.position.set(ax, 6.18, 33.4); g.add(drum);
+    // Exterior Hanging Iron Anchor on Hull Bow
+    const anch = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.45, 0.72), darkTrimM);
+    anch.position.set(ax * 2.15, 3.3, 33.5); anch.rotation.z = ax < 0 ? 0.2 : -0.2; g.add(anch);
+    // Bollard Mooring Pair on Forecastle
+    const bol = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.65, 8), darkTrimM);
+    bol.position.set(ax * 1.65, 5.95, 30.8); g.add(bol);
+  });
+
+  // 1.5. Raised Corrugated Cargo Hold Hatch Covers + Yellow Safety Deck Walkway Stripes!
+  [19.0, 5.0, -8.0].forEach((hz) => {
+    addLocalBox(0, 4.75, hz, 12.4, 0.38, 10.6, hatchM, false, false);
+    // Yellow safety border framing around each cargo hold hatch
+    addLocalBox(0, 4.76, hz - 5.45, 12.8, 0.05, 0.22, yelM, false, false);
+    addLocalBox(0, 4.76, hz + 5.45, 12.8, 0.05, 0.22, yelM, false, false);
+  });
+  // Central Main Tactical Corridor Yellow Walkway Lines
+  [-1.9, 1.9].forEach((wx) => {
+    addLocalBox(wx, 4.76, 4.5, 0.14, 0.04, 46, yelM, false, false);
+  });
+
+  // 1.8. Detailed Stanchion Deck Railings (WITH WIDE OPEN GAPS at Harbor Gangways z=±12 & Sea Ladders z=10,-12!)
+  const addRailSegment = (rx, z0, z1, solid = true) => {
+    const len = z1 - z0;
+    const cz = (z0 + z1) * 0.5;
+    // Lower kickplate + Mid bar + Top yellow handrail + vertical stanchion posts!
+    addLocalBox(rx, 4.75, cz, 0.16, 0.32, len, darkHullM, solid, false);
+    const midBar = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.09, len), steelM);
+    midBar.position.set(rx, 5.42, cz); g.add(midBar);
+    const topBar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.11, len), yelM);
+    topBar.position.set(rx, 5.88, cz); g.add(topBar);
+    const posts = Math.max(2, Math.round(len / 3.4));
+    for (let i = 0; i <= posts; i++) {
+      const pz = z0 + (i / posts) * len;
+      const p = new THREE.Mesh(new THREE.BoxGeometry(0.11, 1.15, 0.11), darkTrimM);
+      p.position.set(rx, 5.33, pz); g.add(p);
+    }
+    if (solid) {
+      localColliders.push({ minX: rx - 0.20, maxX: rx + 0.20, minY: 4.75, maxY: 5.95, minZ: z0, maxZ: z1, solidTop: false });
+    }
+  };
+  // Port side (-X, faces Harbor Pier!): leave WIDE open gaps at z=-14.2..-9.8 and z=+9.6..+14.2 for Gangways & Ladders!
+  addRailSegment(-8.85, -31.0, -14.4, true);
+  addRailSegment(-8.85,  -9.6,   8.8, true);
+  addRailSegment(-8.85,  14.4,  29.5, true);
+  // Starboard side (+X): leave open gaps at sea ladders z=-12 and z=+10
+  addRailSegment( 8.85, -31.0, -13.4, true);
+  addRailSegment( 8.85, -10.6,   8.6, true);
+  addRailSegment( 8.85,  11.4,  29.5, true);
+  // Stern railing behind bridge
+  addLocalBox(0, 4.75, -32.8, 17.6, 1.15, 0.22, darkHullM, true, false);
 
   // 2. Port & Starboard Yellow Boarding Ladders Hanging Down to Water (climbable from Boats [E]!)
   [[-9.25, 10], [9.25, 10], [-9.25, -12], [9.25, -12]].forEach(([lx, lz]) => {
@@ -5044,65 +5210,188 @@ export function createCargoShipMesh(texLib) {
   // 2.5. Retractable Steel Harbor Gangway Boarding Bridges (lowered on Port side -X when Cargo Ship docks at Harbor!)
   const gangways = new THREE.Group();
   [-12, 12].forEach((gz) => {
-    const ramp = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.22, 4.4), deckM);
-    ramp.position.set(-10.8, 4.05, gz); ramp.rotation.z = 0.28; ramp.castShadow = true; ramp.receiveShadow = true;
-    const rL = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.95, 0.14), yelM); rL.position.set(-10.8, 4.58, gz - 2.1); rL.rotation.z = 0.28;
+    const ramp = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.24, 4.4), steelM);
+    ramp.position.set(-10.8, 4.02, gz); ramp.rotation.z = 0.28; ramp.castShadow = true; ramp.receiveShadow = true;
+    const rL = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.98, 0.14), yelM); rL.position.set(-10.8, 4.58, gz - 2.1); rL.rotation.z = 0.28;
     const rR = rL.clone(); rR.position.z = gz + 2.1;
+    // Anti-slip deck cleats along gangway
+    for (let k = -2; k <= 2; k++) {
+      const cl = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 4.0), darkTrimM);
+      cl.position.set(-10.8 + k * 1.0, 4.16 + k * 0.28, gz); cl.rotation.z = 0.28;
+      gangways.add(cl);
+    }
     gangways.add(ramp, rL, rR);
   });
   gangways.visible = false;
   g.add(gangways);
   g.userData.gangways = gangways;
 
-  // 3. Stacked Colorful 3D Shipping Containers Creating Tactical Combat Lanes on Deck!
+  // 3. 10 ULTRA-DETAILED SOLID CORRUGATED 3D SHIPPING CONTAINERS (Corner Castings, Side Ribs, Locking Rods & SOLID COLLIDERS!)
+  const addCargoContainer = (cx, yBase, cz, ci) => {
+    const w = 3.2, h = 2.90, d = 9.2;
+    const cm = new THREE.MeshStandardMaterial({ map: texLib ? texLib.getTex('metal') : null, normalMap: texLib ? texLib.getNorm('metal') : null, color: contCols[ci % contCols.length], roughness: 0.50, metalness: 0.52 });
+    const cg = new THREE.Group();
+    const core = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), cm);
+    core.position.y = h / 2; core.castShadow = true; core.receiveShadow = true;
+    cg.add(core);
+    // Heavy Structural Steel Frame Top/Bottom + 4 Corner Castings
+    const topFrame = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, 0.14, d + 0.08), darkTrimM);
+    topFrame.position.y = h - 0.02; topFrame.castShadow = true; topFrame.receiveShadow = true;
+    const botFrame = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, 0.14, d + 0.08), darkTrimM);
+    botFrame.position.y = 0.07;
+    cg.add(topFrame, botFrame);
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.18, h + 0.06, 0.18), darkTrimM);
+      post.position.set(sx * (w / 2 - 0.05), h / 2, sz * (d / 2 - 0.05));
+      cg.add(post);
+    });
+    // Vertical Corrugated Steel Side Panels (both X sides)
+    for (let i = 0; i < 10; i++) {
+      const oz = -d / 2 + 0.65 + (i / 9) * (d - 1.3);
+      [-w / 2 - 0.03, w / 2 + 0.03].forEach((rx) => {
+        const rib = new THREE.Mesh(new THREE.BoxGeometry(0.06, h - 0.34, 0.22), cm);
+        rib.position.set(rx, h / 2, oz); cg.add(rib);
+      });
+    }
+    // White Shipping Identification Stripe + Double End Cargo Door Vertical Locking Rods
+    [-w / 2 - 0.04, w / 2 + 0.04].forEach((rx) => {
+      const st = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.24, 3.2), whiteM);
+      st.position.set(rx, h * 0.72, 1.8); cg.add(st);
+    });
+    [-0.9, -0.35, 0.35, 0.9].forEach((bx) => {
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, h - 0.32, 6), steelM);
+      rod.position.set(bx, h / 2, d / 2 + 0.05); cg.add(rod);
+    });
+    cg.position.set(cx, yBase, cz);
+    g.add(cg);
+    localColliders.push({
+      minX: cx - w / 2 - 0.06, maxX: cx + w / 2 + 0.06,
+      minY: yBase, maxY: yBase + h + 0.06,
+      minZ: cz - d / 2 - 0.06, maxZ: cz + d / 2 + 0.06,
+      solidTop: true
+    });
+  };
   const contLayout = [
     [-5.2, 4.75,  19, 1], [ 5.2, 4.75,  19, 0],
-    [-5.2, 7.65,  19, 2],
+    [-5.2, 7.68,  19, 2],
     [-5.4, 4.75,   5, 3], [ 5.4, 4.75,   5, 1],
-    [ 5.4, 7.65,   5, 4],
+    [ 5.4, 7.68,   5, 4],
     [-5.2, 4.75,  -8, 0], [ 5.2, 4.75,  -8, 2],
-    [-5.2, 7.65,  -8, 3], [ 0.0, 4.75,  -2, 4]
+    [-5.2, 7.68,  -8, 5], [ 0.0, 4.75,  -2, 4]
   ];
-  contLayout.forEach(([cx, cy, cz, ci]) => {
-    const cm = new THREE.MeshStandardMaterial({ map: texLib ? texLib.getTex('metal') : null, color: contCols[ci % contCols.length], roughness: 0.55, metalness: 0.45 });
-    const box = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.85, 9.2), cm);
-    box.position.set(cx, cy + 1.42, cz); box.castShadow = true; box.receiveShadow = true;
-    g.add(box);
+  contLayout.forEach(([cx, cy, cz, ci]) => addCargoContainer(cx, cy, cz, ci));
+
+  // 3.5. TWO TALL YELLOW DECK CARGO CRANES (DERRICKS) WITH GLASS OPERATOR CABS, BOOMS & HOIST HOOKS!
+  [12.0, -14.8].forEach((cz, ci) => {
+    const crx = ci === 0 ? 6.4 : -6.4;
+    const ped = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.35, 6.2, 12), yelM);
+    ped.position.set(crx, 7.85, cz); ped.castShadow = true; ped.receiveShadow = true;
+    const house = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.4, 3.2), yelM);
+    house.position.set(crx, 12.1, cz); house.castShadow = true;
+    const cabWin = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.2, 0.14), glassM);
+    cabWin.position.set(crx, 12.2, cz + 1.64);
+    const boom = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.85, 14.5), yelM);
+    boom.position.set(crx + (ci === 0 ? -1.8 : 1.8), 16.5, cz + 4.8);
+    boom.rotation.set(-0.52, ci === 0 ? -0.25 : 0.25, 0); boom.castShadow = true;
+    const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 8.0, 6), darkTrimM);
+    cable.position.set(crx + (ci === 0 ? -3.4 : 3.4), 16.2, cz + 10.6);
+    const hook = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.65, 0.35), darkTrimM);
+    hook.position.set(crx + (ci === 0 ? -3.4 : 3.4), 12.1, cz + 10.6);
+    g.add(ped, house, cabWin, boom, cable, hook);
+    localColliders.push({ minX: crx - 1.35, maxX: crx + 1.35, minY: 4.75, maxY: 13.5, minZ: cz - 1.35, maxZ: cz + 1.35, solidTop: false });
   });
 
-  // 4. Towering White Stern Bridge Superstructure + Smokestack + Spinning Radar + Red Beacons!
-  const bridge1 = new THREE.Mesh(new THREE.BoxGeometry(14.6, 6.2, 11.5), whiteM);
-  bridge1.position.set(0, 7.8, -24.5); bridge1.castShadow = true; bridge1.receiveShadow = true;
-  const bridge2 = new THREE.Mesh(new THREE.BoxGeometry(11.8, 4.8, 8.6), whiteM);
-  bridge2.position.set(0, 13.3, -24.8); bridge2.castShadow = true;
-  const bridgeWin = new THREE.Mesh(new THREE.BoxGeometry(10.8, 1.9, 0.18), glassM);
-  bridgeWin.position.set(0, 13.8, -20.42);
-  const funnel = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.85, 6.4, 10), redHullM);
-  funnel.position.set(0, 18.6, -27.2); funnel.castShadow = true;
-  const funnelTop = new THREE.Mesh(new THREE.CylinderGeometry(1.42, 1.42, 1.3, 10), darkHullM);
-  funnelTop.position.set(0, 21.8, -27.2);
-  const radarMast = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.30, 5.2, 8), whiteM);
-  radarMast.position.set(0, 18.2, -23.0);
-  const radarBar = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.34, 0.30), yelM);
-  radarBar.position.set(0, 20.6, -23.0);
+  // 4. TOWERING 3-TIER WHITE STERN BRIDGE SUPERSTRUCTURE (Doors, Portholes, Bridge Wings, Lifeboats, Twin Funnels & Radar!)
+  // Tier 1: Crew Deckhouse (y: 4.75..10.25)
+  addLocalBox(0, 4.75, -24.8, 14.8, 5.5, 11.4, whiteM, true, true);
+  // Armored Steel Watertight Bulkhead Doors & Glowing Portholes on Front Face (z = -19.05)
+  [-4.8, 4.8].forEach((dx) => {
+    addLocalBox(dx, 4.85, -19.05, 1.35, 2.35, 0.16, darkHullM, false, false);
+    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.035, 6, 10), yelM);
+    handle.position.set(dx + 0.35, 5.95, -18.92); g.add(handle);
+  });
+  [-5.2, -2.6, 0, 2.6, 5.2].forEach((px) => {
+    const portFrame = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.07, 6, 12), darkTrimM);
+    portFrame.position.set(px, 8.4, -19.04);
+    const portGlass = new THREE.Mesh(new THREE.CircleGeometry(0.34, 10), glassM);
+    portGlass.position.set(px, 8.4, -19.02);
+    g.add(portFrame, portGlass);
+  });
+  // Tier 1 Balcony Catwalk & White Safety Railing around Front
+  addLocalBox(0, 10.25, -18.6, 15.6, 0.24, 1.8, steelM, false, true);
+  addLocalBox(0, 10.49, -17.75, 15.6, 1.0, 0.12, whiteM, false, false);
+
+  // Tier 2: Operations Deck (y: 10.25..14.45) + 2 BRIGHT ORANGE ENCLOSED LIFEBOATS IN DAVIT CRADLES!
+  addLocalBox(0, 10.25, -25.0, 12.4, 4.2, 9.2, creamM, true, true);
+  [-7.4, 7.4].forEach((lx) => {
+    // Steel Davit Arms
+    [-1.4, 1.4].forEach((dz) => {
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.22, 0.22), darkTrimM);
+      arm.position.set(lx * 0.92, 11.4, -24.8 + dz); g.add(arm);
+    });
+    // Enclosed Orange Marine Lifeboat Pod!
+    const lb = new THREE.Mesh(new THREE.CapsuleGeometry(0.82, 3.2, 6, 10), lifeboatM);
+    lb.rotation.x = Math.PI / 2; lb.position.set(lx, 12.1, -24.8); lb.castShadow = true;
+    const lbWin = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.35, 1.4), glassM);
+    lbWin.position.set(lx, 12.65, -24.4);
+    g.add(lb, lbWin);
+  });
+
+  // Tier 3: Panoramic Captain's Bridge + Extended Side Bridge Wings (18.4m wide!) + Framed Tinted Glass!
+  addLocalBox(0, 14.45, -24.2, 18.6, 3.4, 6.4, whiteM, true, true);
+  addLocalBox(0, 17.85, -24.2, 19.2, 0.35, 7.0, darkHullM, false, true);
+  // Panoramic Forward & Side Tinted Bridge Windows with Vertical Steel Mullions!
+  const bridgeWinF = new THREE.Mesh(new THREE.BoxGeometry(17.4, 1.65, 0.18), glassM);
+  bridgeWinF.position.set(0, 16.45, -20.94); g.add(bridgeWinF);
+  for (let mx = -7.5; mx <= 7.5; mx += 2.5) {
+    const mul = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.75, 0.24), darkTrimM);
+    mul.position.set(mx, 16.45, -20.92); g.add(mul);
+  }
+  // Port (Red) & Starboard (Green) Bridge Wing Navigation Lights + Deck Floodlights!
+  const portNav = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), redLedM); portNav.position.set(-9.4, 17.5, -21.2);
+  const stbdNav = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), grnLedM); stbdNav.position.set( 9.4, 17.5, -21.2);
+  [-5.5, 5.5].forEach((fx) => {
+    const fl = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.35, 0.24), lampLedM);
+    fl.position.set(fx, 14.2, -20.95); g.add(fl);
+  });
+
+  // Twin Red-and-Black Exhaust Smokestacks + White Radar Mast + Satellite Radome + Spinning Radar Scanner!
+  [-2.6, 2.6].forEach((fx) => {
+    const funnel = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.45, 5.8, 12), redHullM);
+    funnel.position.set(fx, 20.6, -26.8); funnel.castShadow = true;
+    const fBand = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 1.24, 0.85, 12), yelM);
+    fBand.position.set(fx, 22.1, -26.8);
+    const fTop = new THREE.Mesh(new THREE.CylinderGeometry(1.10, 1.10, 1.25, 12), darkTrimM);
+    fTop.position.set(fx, 23.6, -26.8);
+    g.add(funnel, fBand, fTop);
+  });
+  const radarMast = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.34, 6.2, 8), whiteM);
+  radarMast.position.set(0, 21.1, -23.0);
+  const crossYard = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.22, 0.22), whiteM);
+  crossYard.position.set(0, 22.4, -23.0);
+  const radome = new THREE.Mesh(new THREE.SphereGeometry(0.95, 12, 10), whiteM);
+  radome.position.set(-3.8, 19.0, -23.2);
+  const radarBar = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.38, 0.32), yelM);
+  radarBar.position.set(0, 23.9, -23.0);
   const beaconMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
-  const beacon1 = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 8), beaconMat); beacon1.position.set(0, 21.4, -23.0);
-  const bowMast = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.35, 9.5, 8), whiteM); bowMast.position.set(0, 9.4, 31.0);
-  const beacon2 = new THREE.Mesh(new THREE.SphereGeometry(0.48, 8, 8), beaconMat); beacon2.position.set(0, 14.3, 31.0);
+  const beacon1 = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 8), beaconMat); beacon1.position.set(0, 24.8, -23.0);
+  const bowMast = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.36, 9.8, 8), whiteM); bowMast.position.set(0, 10.4, 34.8);
+  const bowYard = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.18, 0.18), whiteM); bowYard.position.set(0, 13.6, 34.8);
+  const beacon2 = new THREE.Mesh(new THREE.SphereGeometry(0.46, 8, 8), beaconMat); beacon2.position.set(0, 15.5, 34.8);
   const shipSmoke = new THREE.Mesh(
-    new THREE.CylinderGeometry(2.6, 1.1, 24, 8),
-    new THREE.MeshBasicMaterial({ color: 0x1e293b, transparent: true, opacity: 0.36, depthWrite: false })
+    new THREE.CylinderGeometry(3.2, 1.2, 26, 8),
+    new THREE.MeshBasicMaterial({ color: 0x1e293b, transparent: true, opacity: 0.34, depthWrite: false })
   );
-  shipSmoke.position.set(0, 34, -29);
+  shipSmoke.position.set(0, 36.5, -28.5);
   const wake = new THREE.Mesh(
-    new THREE.PlaneGeometry(24, 42),
-    new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false })
+    new THREE.PlaneGeometry(24, 44),
+    new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.26, side: THREE.DoubleSide, depthWrite: false })
   );
-  wake.rotation.x = -Math.PI / 2; wake.position.set(0, 0.14, -46);
+  wake.rotation.x = -Math.PI / 2; wake.position.set(0, 0.14, -47);
 
-  g.add(lowHull, upHull, bowLow, bowUp, deck, bridge1, bridge2, bridgeWin, funnel, funnelTop, radarMast, radarBar, beacon1, bowMast, beacon2, shipSmoke, wake);
+  g.add(lowHull, plimsoll, upHull, bowLow, bowUp, deck, portNav, stbdNav, radarMast, crossYard, radome, radarBar, beacon1, bowMast, bowYard, beacon2, shipSmoke, wake);
 
-  // 5. 4 Locked Chinook Crates Mounted Right on the Cargo Ship Deck (3:00 Hack Timer Each!)
+  // 5. 4 Locked Chinook Crates Mounted Right on the Cargo Ship Deck (3:00 Hack Timer Each + Solid Crate Colliders!)
   const crateDefs = [
     { id: 'cg_bow',  label: 'Нос Карго',        lx:  0.0, ly: 4.75, lz:  26.5 },
     { id: 'cg_port', label: 'Левый борт Карго', lx: -0.2, ly: 4.75, lz:  12.0 },
@@ -5113,15 +5402,23 @@ export function createCargoShipMesh(texLib) {
   crateDefs.forEach((cd) => {
     const cg = new THREE.Group();
     const body = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.25, 1.35), new THREE.MeshStandardMaterial({ map: texLib ? texLib.getTex('hqm_armor') : null, color: 0x334155, roughness: 0.40, metalness: 0.65 }));
-    body.position.y = 0.625; body.castShadow = true;
+    body.position.y = 0.625; body.castShadow = true; body.receiveShadow = true;
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(2.18, 0.14, 1.42), darkTrimM);
+    lid.position.y = 1.28;
     const screenMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
     const scr = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.40, 0.06), screenMat); scr.position.set(0, 0.85, 0.69);
     const topLedMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
-    const led = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), topLedMat); led.position.set(0, 1.46, 0);
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.35, 6), rustM); pole.position.set(0, 1.32, 0);
-    cg.add(body, scr, pole, led);
+    const led = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), topLedMat); led.position.set(0, 1.54, 0);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.35, 6), rustM); pole.position.set(0, 1.38, 0);
+    cg.add(body, lid, scr, pole, led);
     cg.position.set(cd.lx, cd.ly, cd.lz);
     g.add(cg);
+    localColliders.push({
+      minX: cd.lx - 1.08, maxX: cd.lx + 1.08,
+      minY: cd.ly, maxY: cd.ly + 1.35,
+      minZ: cd.lz - 0.72, maxZ: cd.lz + 0.72,
+      solidTop: true
+    });
     crateVisuals.push({ ...cd, mesh: cg, screenMat, topLedMat });
   });
 
@@ -5129,5 +5426,6 @@ export function createCargoShipMesh(texLib) {
   g.userData.beaconMat = beaconMat;
   g.userData.shipSmoke = shipSmoke;
   g.userData.crateVisuals = crateVisuals;
+  g.userData.localColliders = localColliders;
   return g;
 }
