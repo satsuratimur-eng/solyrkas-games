@@ -3,10 +3,10 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import {
-  SURVIVOR_SKINS, ARMOR_SLOT_DEFS, ITEMS, CRAFT_TABS, CRAFT_LIST, DOOR_DEFS, WINDOW_DEFS,
+  SURVIVOR_SKINS, ARMOR_SLOT_DEFS, CAR_ENGINE_SLOTS, ITEMS, CRAFT_TABS, CRAFT_LIST, DOOR_DEFS, WINDOW_DEFS,
   BUILD_PIECES, BUILD_TIERS, MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE, OUTPOST_SHOPS, OUTPOST_SELL_OFFERS,
   rollCrateLoot, rollOilRigCrateLoot, rollAirdropLoot, rollHeliCrateLoot, rollScientistLoot, getRecycleYield, getItemSvg, getArmorSlotPlaceholderSvg
-} from './items.js?v=19';
+} from './items.js?v=22';
 import {
   ISLAND_SIZE, RING_ROAD_R, WATER_Y, getTerrainHeight, getBiomeAt,
   createTextureLibrary, createSkyEnvironment, createSkyDome, buildIslandWorld,
@@ -15,7 +15,7 @@ import {
   createBoarModel, createBearModel, createTreeXMarkerMesh, createOreSparkMarkerMesh,
   createPatrolHeliMesh, createHeliCrashCrateMesh,
   mountArmorOnCharacter, styleHazmatRig, styleScientistModel, buildFirstPersonHands, buildFirstPersonItemMesh, createCharPreview3D
-} from './graphics.js?v=19';
+} from './graphics.js?v=22';
 
 (function () {
   // ==================== CONSTANTS & SINGLE GLOBAL SERVER (MAX 15 REAL PLAYERS, ZERO BOTS!) ====================
@@ -272,6 +272,20 @@ import {
       this.tone(740, 520, 0.28, 'sawtooth', 0.20);
       this.tone(740, 520, 0.28, 'sawtooth', 0.20, 0.34);
     }
+    carStart() {
+      this.tone(90, 145, 0.16, 'sawtooth', 0.16);
+      this.tone(110, 195, 0.22, 'sawtooth', 0.18, 0.14);
+      this.noise(0.18, 'lowpass', 480, 220, 1.6, 0.20, 0.08);
+    }
+    carEngine(rpm = 0.5) {
+      const f = 54 + rpm * 78;
+      this.tone(f, f * 0.94, 0.12, 'sawtooth', 0.085);
+      this.noise(0.10, 'lowpass', 360 + rpm * 420, 180, 1.4, 0.09);
+    }
+    carHorn() {
+      this.tone(392, 392, 0.32, 'sawtooth', 0.20);
+      this.tone(494, 494, 0.32, 'sawtooth', 0.18);
+    }
     step() { this.stepT = !this.stepT; this.play(this.stepT ? 'step1' : 'step2', 0.28, 0.92 + Math.random() * 0.16); }
   }
   const sfx = new RustAudio();
@@ -386,7 +400,7 @@ import {
 
   const {
     oceanMesh, waterNorm, cloudsGroup, lighthouseBeam, outpostVendors, scientistSpawnPoints,
-    keycardDoors, oilRigLockedCrate, oilRigBeacon, boats, recyclers,
+    keycardDoors, oilRigLockedCrate, oilRigBeacon, boats, cars, recyclers,
     terrainChunks, foliageChunks, staticChunks, nodeChunks, nodeChunkMap, nodeCellSize
   } = buildIslandWorld({
     worldGroup, nodesGroup, worldColliders, resourceNodes, texLib, rollCrateLoot
@@ -462,6 +476,11 @@ import {
     if (typeof boats !== 'undefined') {
       for (let i = 0; i < boats.length; i++) {
         if (boats[i].mesh) boats[i].mesh.visible = Math.hypot(boats[i].x - px, boats[i].z - pz) < staticR;
+      }
+    }
+    if (typeof cars !== 'undefined') {
+      for (let i = 0; i < cars.length; i++) {
+        if (cars[i].mesh) cars[i].mesh.visible = (state.activeCar === cars[i]) || Math.hypot(cars[i].x - px, cars[i].z - pz) < staticR;
       }
     }
     if (typeof scientists !== 'undefined') {
@@ -651,6 +670,8 @@ import {
     recoilT: 0,
     activeBoat: null,
     boatFuelAcc: 0,
+    activeCar: null,
+    carSoundAcc: 0,
     adminUnlocked: false,
     godMode: false,
     shakeT: 0,
@@ -2615,7 +2636,9 @@ import {
       const c = state.activeContainer;
       const isBurner = c.type === 'piece' && (c.obj.kind === 'furnace' || c.obj.kind === 'campfire');
       const isRecycler = c.type === 'recycler';
+      const isCar = c.type === 'car';
       const isTurret = c.type === 'piece' && c.obj.kind === 'auto_turret';
+      const carRep = isCar ? getCarEngineReport(c.obj) : null;
       const isTc = c.type === 'piece' && c.obj.kind === 'tc';
       const burnerNote = c.obj.kind === 'furnace'
         ? 'Положите <b>🪵 Дерево</b> + сырую руду (<b>Железную / Серную / МВК-руду</b>) и зажгите — печь плавит руду в <b>Металл / Серу / МВК</b> и производит <b>⬛ Уголь</b>!'
@@ -2652,7 +2675,24 @@ import {
             <button type="button" class="btn ${c.obj.lit ? 'sec' : 'green'} sm" id="btn-toggle-fire">${c.obj.lit ? '🔥 Горит (Потушить)' : '❄️ Потушено (Зажечь)'}</button>
           </div>
         ` : ''}
-        ${isTurret ? `
+        ${isCar && carRep ? `
+          <div class="burner-bar" style="border-color:${carRep.ready ? '#4ade80' : '#f59e0b'};background:${carRep.ready ? 'rgba(6,40,22,0.78)' : 'rgba(42,26,8,0.82)'};">
+            <div style="font-size:11px;color:#e2e8f0;line-height:1.45;">
+              🔧 Детали двигателя: <b style="color:${carRep.installed === 5 ? '#4ade80' : '#fbbf24'};">${carRep.installed}/5</b>
+              ${carRep.installed === 5 ? ` • Качество: <b style="color:#38bdf8;">Ур.${carRep.avgTier.toFixed(1)}</b> • 🏎️ Макс: <b>${Math.round(carRep.maxSpeed * 3.6)} км/ч</b>` : `<br/><span style="color:#fca5a5;">Не хватает: ${carRep.missingNames.join(', ')}</span>`}<br/>
+              ⛽ Топливо (ТНК) в баке: <b style="color:${carRep.fuel > 0 ? '#4ade80' : '#f87171'};">${carRep.fuel}</b>
+            </div>
+            <button type="button" class="btn ${carRep.ready ? 'green' : 'sec'} sm" id="btn-drive-car">🚗 Сесть за руль</button>
+          </div>
+          <div style="font-size:10.5px;font-weight:850;color:#fde68a;margin:6px 0 4px;">⚙️ ОТСЕК ДВИГАТЕЛЯ (5 деталей: Карбюратор, Коленвал, Поршни, Свечи, Клапаны — Ур.1/2/3):</div>
+          <div class="container-grid" style="grid-template-columns:repeat(5,1fr);">
+            ${c.slots.slice(0, 5).map((s, i) => renderSlotHtml(s, 'container', i)).join('')}
+          </div>
+          <div style="font-size:10.5px;font-weight:850;color:#f97316;margin:8px 0 4px;">⛽ БЕНЗОБАК (положите сюда Топливо ТНК):</div>
+          <div class="container-grid" style="grid-template-columns:repeat(1,minmax(0,92px));">
+            ${renderSlotHtml(c.slots[5], 'container', 5)}
+          </div>
+        ` : (isTurret ? `
           <div class="burner-bar" style="border-color:${(c.obj.powerIn || 0) >= 10 ? '#4ade80' : '#ef4444'};background:${(c.obj.powerIn || 0) >= 10 ? 'rgba(6,40,22,0.75)' : 'rgba(48,14,14,0.78)'};">
             <div style="font-size:11px;color:#e2e8f0;">
               ⚡ Питание: <b style="color:${(c.obj.powerIn || 0) >= 10 ? '#4ade80' : '#f87171'};">${c.obj.powerIn || 0} / 10 rW</b> •
@@ -2685,7 +2725,7 @@ import {
           <div class="container-grid">
             ${c.slots.map((s, i) => renderSlotHtml(s, 'container', i)).join('')}
           </div>
-        `)}
+        `))}
       `;
     } else {
       const tabsHtml = CRAFT_TABS.map((t) => `<button type="button" class="ctab ${state.craftCat === t.id ? 'active' : ''}" data-cat="${t.id}">${t.name}</button>`).join('');
@@ -2847,6 +2887,14 @@ import {
         if (rec.ledMat) rec.ledMat.color.setHex(rec.on ? 0x22c55e : 0xf59e0b);
         sfx.equip();
         renderInventoryUI();
+      };
+    }
+    const driveCarBtn = document.getElementById('btn-drive-car');
+    if (driveCarBtn && state.activeContainer?.type === 'car') {
+      driveCarBtn.onclick = () => {
+        const carObj = state.activeContainer.obj;
+        closeModal();
+        enterCar(carObj);
       };
     }
     const authTurretBtn = document.getElementById('btn-auth-turret');
@@ -3591,7 +3639,7 @@ import {
           let r, gr, b;
           if (h <= 0.05) { r = 14; gr = 74; b = 104; }
           else if (h < 1.8) { r = 216; gr = 194; b = 138; }
-          else if (onRoad) { r = 148; gr = 122; b = 88; }
+          else if (onRoad) { r = 64; gr = 70; b = 78; }
           else if (biome === 'snow') { r = 224; gr = 234; b = 244; }
           else if (biome === 'desert') { r = 208; gr = 172; b = 110; }
           else if (h > 18.5) { r = 128; gr = 126; b = 118; }
@@ -3647,11 +3695,16 @@ import {
       g.fillStyle = '#fecaca'; g.fillText('🛢️ НЕФТЯНКА 🟥', rx, ry);
     }
 
-    // Coastal Motorboats markers on the map!
+    // Coastal Motorboats & Asphalt Highway Drivable Cars markers on the map!
     (boats || []).forEach((bt) => {
       const bx = toX(bt.x), by = toY(bt.z);
       g.fillStyle = '#38bdf8'; g.beginPath(); g.arc(bx, by, 4.5, 0, Math.PI * 2); g.fill();
       g.strokeStyle = '#0f172a'; g.lineWidth = 1.4; g.stroke();
+    });
+    (cars || []).forEach((cr) => {
+      const cx = toX(cr.x), cy = toY(cr.z);
+      g.fillStyle = '#f59e0b'; g.fillRect(cx - 4.5, cy - 3.2, 9, 6.4);
+      g.strokeStyle = '#0f172a'; g.lineWidth = 1.5; g.strokeRect(cx - 4.5, cy - 3.2, 9, 6.4);
     });
 
     // Live Cargo Plane & Airdrop Supply Drop markers on the Island Map (M)!
@@ -3783,6 +3836,7 @@ import {
             ☢️ Салатовые круги — Радиация (Сфера, Спутники, Электростанция)<br/>
             🛢️ Красный круг в океане — Нефтянка (🟥 + 5 мин ящик с воен. ганами и бронёй)<br/>
             🔵 Голубые точки у берега — Моторные лодки (на Топливе ТНК)<br/>
+            🟧 Оранжевые квадраты у дорог — Рабочие машины (5 деталей Ур.1–3 + ТНК)<br/>
             🟩/🟦/🟥 — Комнаты с картами доступа (Спутники → Аэродром / Электростанция → Нефтянка)
           </div>
         </div>
@@ -4824,6 +4878,10 @@ import {
       const d = Math.hypot(bt.x - state.pos.x, bt.z - state.pos.z);
       if (d < 5.8 && Math.abs(WATER_Y - state.pos.y) < 3.8) { bestD = d; best = { type: 'boat', obj: bt }; }
     });
+    (cars || []).forEach((cr) => {
+      const d = Math.hypot(cr.x - state.pos.x, cr.z - state.pos.z);
+      if (d < 4.8 && Math.abs(cr.y - state.pos.y) < 3.5) { bestD = d; best = { type: 'car', obj: cr }; }
+    });
     (keycardDoors || []).forEach((kd) => {
       const d = Math.hypot(kd.x - state.pos.x, kd.z - state.pos.z);
       if (d < 3.6 && Math.abs(kd.y - state.pos.y) < 3.0) { bestD = d; best = { type: 'keycard_door', obj: kd }; }
@@ -4858,8 +4916,66 @@ import {
     return best;
   }
 
-  // INTERACT [E] — OPENS CRATES, BOXES, FURNACES, CAMPFIRES & LOOT BAGS AS REAL INSPECTABLE CONTAINERS!
+  // ==================== RUST MODULAR CAR ENGINE DIAGNOSTICS & ENTRY/EXIT ====================
+  function getCarEngineReport(car) {
+    const foundTiers = {};
+    for (let i = 0; i < 5; i++) {
+      const s = car.slots[i];
+      if (!s) continue;
+      const it = ITEMS[s.id];
+      if (it && it.carPart) {
+        foundTiers[it.carPart] = Math.max(foundTiers[it.carPart] || 0, it.carTier || 1);
+      }
+    }
+    let installed = 0, tierSum = 0;
+    const missingNames = [];
+    for (const def of CAR_ENGINE_SLOTS) {
+      if (foundTiers[def.key]) { installed++; tierSum += foundTiers[def.key]; }
+      else missingNames.push(def.label);
+    }
+    const avgTier = installed > 0 ? (tierSum / installed) : 1;
+    const fuel = countSlotItem(car.slots, 'lowgrade');
+    const ready = installed === 5 && fuel > 0;
+    const maxSpeed = 16.5 + (avgTier - 1) * 7.2;
+    const accel = 11.5 + (avgTier - 1) * 4.8;
+    const fuelInterval = 3.2 + (avgTier - 1) * 1.4;
+    return { installed, missingNames, avgTier, fuel, ready, maxSpeed, accel, fuelInterval };
+  }
+
+  function enterCar(car) {
+    if (!car) return;
+    state.activeCar = car;
+    state.activeBoat = null;
+    state.aiming = false;
+    state.yaw = car.yaw + Math.PI;
+    const rep = getCarEngineReport(car);
+    if (rep.ready) {
+      sfx.carStart();
+      addToast(`🚗 Двигатель запущен (Ур.${rep.avgTier.toFixed(1)}, до ${Math.round(rep.maxSpeed * 3.6)} км/ч)! W/A/S/D • F фары/сигнал • E выйти`, 'green');
+    } else {
+      sfx.door();
+      const why = rep.installed < 5 ? `не хватает деталей (${rep.missingNames.join(', ')})` : 'нет Топлива (ТНК) в баке';
+      addToast(`🔧 Машина не заводится: ${why}! Нажмите [R], чтобы открыть капот и вставить детали/ТНК!`, 'red', 'lowgrade');
+    }
+  }
+
+  function exitCar() {
+    const car = state.activeCar;
+    if (!car) return;
+    car.speed *= 0.25;
+    state.activeCar = null;
+    const sideX = car.x - Math.cos(car.yaw) * 2.5;
+    const sideZ = car.z + Math.sin(car.yaw) * 2.5;
+    state.pos.set(sideX, getTerrainHeight(sideX, sideZ) + 0.4, sideZ);
+    state.vel.set(0, 0, 0);
+    if (car.mesh?.userData?.headBeam) car.mesh.userData.headBeam.intensity = 0;
+    sfx.door();
+    addToast('🚶 Вы вышли из машины', '');
+  }
+
+  // INTERACT [E] — OPENS CRATES, BOXES, FURNACES, CAMPFIRES, CARS & LOOT BAGS AS REAL INSPECTABLE CONTAINERS!
   function interactNearest() {
+    if (state.activeCar) { exitCar(); return; }
     if (state.activeBoat) {
       const b = state.activeBoat;
       b.speed = 0;
@@ -4882,6 +4998,10 @@ import {
       state.aiming = false;
       sfx.door();
       addToast('🚤 Вы за рулём лодки! W/S — плыть (нужно Топливо ТНК), A/D — руль, E — выйти', 'green', 'lowgrade');
+      return;
+    }
+    if (it.type === 'car') {
+      enterCar(it.obj);
       return;
     }
     if (it.type === 'node') {
@@ -5474,7 +5594,7 @@ import {
     if (document.pointerLockElement) document.exitPointerLock();
     const cats = [
       { id: 'all', n: 'Все' }, { id: 'weapon', n: 'Оружие' }, { id: 'armor', n: 'Военная броня' },
-      { id: 'elec', n: '⚡ Электрика' }, { id: 'res', n: 'Ресурсы/Карты' }, { id: 'build', n: 'Двери/База' }, { id: 'med', n: 'Мед/Патроны' }
+      { id: 'car', n: '🚗 Авто-детали' }, { id: 'elec', n: '⚡ Электрика' }, { id: 'res', n: 'Ресурсы/Карты' }, { id: 'build', n: 'Двери/База' }, { id: 'med', n: 'Мед/Патроны' }
     ];
     const q = query.trim().toLowerCase();
     const list = Object.values(ITEMS).filter((it) => {
@@ -5497,6 +5617,7 @@ import {
         <button type="button" class="btn sec sm" id="adm-tp-rig">🛢️ ТП Нефтянка</button>
         <button type="button" class="btn sec sm" id="adm-tp-power">⚡ ТП Электростанция</button>
         <button type="button" class="btn sec sm" id="adm-tp-boat">🚤 ТП к лодке</button>
+        <button type="button" class="btn sec sm" id="adm-tp-car">🚗 ТП к машине</button>
         <button type="button" class="btn sec sm" id="adm-tp-dome">🌐 ТП Сфера</button>
         <button type="button" class="btn sec sm" id="adm-tp-out">🛡️ ТП Мирный город</button>
         <button type="button" class="btn sec sm" id="adm-unlock-rig">🔓 Разблокать ящик Нефтянки</button>
@@ -5536,7 +5657,7 @@ import {
       state.hp = 100; state.hunger = 100; state.water = 100; state.rad = 0; updateHUD(); addToast('❤️ Здоровье и сытость 100%!', 'green');
     };
     const tpTo = (x, y, z, label) => {
-      state.activeBoat = null;
+      state.activeBoat = null; state.activeCar = null;
       state.pos.set(x, y, z); state.vel.set(0, 0, 0);
       addToast(`⚡ Телепорт: ${label}`, 'green');
       if (state.phase === 'playing') closeModal();
@@ -5544,6 +5665,7 @@ import {
     document.getElementById('adm-tp-rig').onclick  = () => tpTo(OIL_RIG_ZONE.x - 14, 5.1, OIL_RIG_ZONE.z + 8, 'Нефтяная вышка');
     document.getElementById('adm-tp-power').onclick = () => { const pp = MONUMENTS.find((m) => m.id === 'powerplant'); if (pp) tpTo(pp.x, getTerrainHeight(pp.x, pp.z + 24) + 1.0, pp.z + 24, 'Электростанция'); };
     document.getElementById('adm-tp-boat').onclick = () => { const b = boats[0]; if (b) tpTo(b.x, 1.5, b.z, 'Лодка на берегу'); };
+    document.getElementById('adm-tp-car').onclick  = () => { const c = cars[0]; if (c) tpTo(c.x + 3.2, getTerrainHeight(c.x + 3.2, c.z) + 0.8, c.z, c.name); };
     document.getElementById('adm-tp-dome').onclick = () => tpTo(0, getTerrainHeight(0, -55) + 1.0, -55, 'Сфера (Dome)');
     document.getElementById('adm-tp-out').onclick  = () => tpTo(OUTPOST_ZONE.x, getTerrainHeight(OUTPOST_ZONE.x, OUTPOST_ZONE.z) + 1.0, OUTPOST_ZONE.z + 18, 'Мирный город');
     document.getElementById('adm-unlock-rig').onclick = () => {
@@ -5596,7 +5718,7 @@ import {
     showModal(`
       <div class="m-head">
         <div>
-          <div class="logo">RUST ISLAND 3D <span style="font-size:12.5px;vertical-align:middle;padding:2px 8px;border-radius:6px;background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;-webkit-text-fill-color:#fde68a;">v16.0 • 🚧 В РАЗРАБОТКЕ</span></div>
+          <div class="logo">RUST ISLAND 3D <span style="font-size:12.5px;vertical-align:middle;padding:2px 8px;border-radius:6px;background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;-webkit-text-fill-color:#fde68a;">v17.0 • 🚧 В РАЗРАБОТКЕ</span></div>
           <div style="font-size:12px;color:#cbd5e1;font-weight:750;">🚀 Ракетница и Динамит • 💣 Новый C4 и Разрушаемость • 🚪 Гаражная дверь • 👥 Тима на карте + защита турелей • 🏗️ Умная стройка</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -5908,17 +6030,30 @@ import {
         state.aiming = false; rebuildViewmodel(); updateHUD();
       } else if (e.code === 'KeyE') interactNearest();
       else if (e.code === 'KeyQ') { state.buildRot = (state.buildRot + 1) % 4; }
-      else if (e.code === 'KeyR') {
+      else if (e.code === 'KeyF' && state.activeCar) {
+        sfx.carHorn();
+        state.activeCar.headlightsOn = !state.activeCar.headlightsOn;
+        addToast(state.activeCar.headlightsOn ? '💡 Фары включены • 📯 Бип!' : '💡 Фары выключены • 📯 Бип!', '');
+      } else if (e.code === 'KeyR') {
+        if (state.activeCar) {
+          const car = state.activeCar;
+          sfx.door();
+          openInventoryModal({ type: 'car', obj: car, title: `🚗 ${car.name} — Двигатель и Бензобак`, slots: car.slots });
+          return;
+        }
+        const ni = getNearestInteractable();
+        if (ni && ni.type === 'car') {
+          sfx.door();
+          openInventoryModal({ type: 'car', obj: ni.obj, title: `🚗 ${ni.obj.name} — Двигатель и Бензобак`, slots: ni.obj.slots });
+          return;
+        }
         const it = getCurItem();
         if (it && it.id === 'plan') {
           state.buildIdx = (state.buildIdx + 1) % BUILD_PIECES.length;
         } else if (it && it.ammoType) {
           cycleWeaponAmmoType();
-        } else {
-          const ni = getNearestInteractable();
-          if (ni && ni.type === 'piece' && ni.obj.codeLock && ni.obj.ownerId === myId) {
-            openCodeLockModal(ni.obj, 'set');
-          }
+        } else if (ni && ni.type === 'piece' && ni.obj.codeLock && ni.obj.ownerId === myId) {
+          openCodeLockModal(ni.obj, 'set');
         }
       }
     }
@@ -6128,7 +6263,7 @@ import {
     active: false,
     state: 'idle',
     x: 0, y: 68, z: 0, yaw: 0,
-    hp: 2400, maxHp: 2400,
+    hp: 7500, maxHp: 7500,
     wpIdx: 0, patrolTimer: 0,
     aggroT: 0, burstCd: 1.5, rocketCd: 9.0,
     rotorAcc: 0, smokeAcc: 0, crashVy: 0,
@@ -6554,7 +6689,100 @@ import {
       }
       const sprinting = Boolean(keys['ShiftLeft'] && fwd > 0 && state.hunger > 8);
       let vl = 0;
-      if (state.activeBoat) {
+      if (state.activeCar) {
+        const car = state.activeCar;
+        const rep = getCarEngineReport(car);
+        const braking = Boolean(keys['Space']);
+        if (Math.abs(fwd) > 0.1) {
+          if (rep.ready) {
+            const targetAccel = fwd > 0 ? rep.accel : rep.accel * 0.72;
+            car.speed = Math.max(-9.5, Math.min(rep.maxSpeed, car.speed + fwd * targetAccel * dt));
+            car.fuelAcc += dt;
+            if (car.fuelAcc >= rep.fuelInterval) {
+              car.fuelAcc = 0;
+              consumeSlotItem(car.slots, 'lowgrade', 1);
+            }
+          } else {
+            car.speed *= Math.exp(-dt * 2.5);
+            car.fuelAcc -= dt;
+            if (car.fuelAcc <= 0) {
+              car.fuelAcc = 2.6;
+              const why = rep.installed < 5 ? `нужны все 5 деталей (${rep.installed}/5)` : 'кончилось Топливо ТНК';
+              addToast(`🔧 Машина не едет: ${why}! Нажмите [R] чтобы открыть капот!`, 'red', 'lowgrade');
+            }
+          }
+        } else {
+          car.speed *= Math.exp(-dt * (braking ? 6.5 : 1.9));
+          if (Math.abs(car.speed) < 0.08) car.speed = 0;
+        }
+        if (braking) car.speed *= Math.exp(-dt * 5.2);
+
+        const wantSteer = -str * 0.42;
+        car.steer += (wantSteer - car.steer) * Math.min(1, dt * 8);
+        const turnFactor = Math.min(1, Math.abs(car.speed) / 5.5) * (car.speed >= -0.2 ? 1 : -1);
+        car.yaw += car.steer * 3.1 * turnFactor * dt;
+
+        const nx = car.x + Math.sin(car.yaw) * car.speed * dt;
+        const nz = car.z + Math.cos(car.yaw) * car.speed * dt;
+        const ny = getTerrainHeight(nx, nz);
+        if (ny > 0.35 && Math.hypot(nx, nz) < 1340) {
+          car.x = nx; car.z = nz; car.y = ny + 0.10;
+        } else {
+          car.speed *= -0.35;
+        }
+
+        const fH = getTerrainHeight(car.x + Math.sin(car.yaw) * 1.6, car.z + Math.cos(car.yaw) * 1.6);
+        const bH = getTerrainHeight(car.x - Math.sin(car.yaw) * 1.6, car.z - Math.cos(car.yaw) * 1.6);
+        const lH = getTerrainHeight(car.x + Math.cos(car.yaw) * 0.9, car.z - Math.sin(car.yaw) * 0.9);
+        const rH = getTerrainHeight(car.x - Math.cos(car.yaw) * 0.9, car.z + Math.sin(car.yaw) * 0.9);
+        car.mesh.position.set(car.x, car.y, car.z);
+        car.mesh.rotation.order = 'YXZ';
+        car.mesh.rotation.y = car.yaw;
+        car.mesh.rotation.x = Math.max(-0.42, Math.min(0.42, -Math.atan2(fH - bH, 3.2)));
+        car.mesh.rotation.z = Math.max(-0.35, Math.min(0.35, Math.atan2(lH - rH, 1.8) - car.steer * 0.08));
+
+        const ud = car.mesh.userData;
+        if (ud.wheelPivots) {
+          ud.wheelPivots[0].rotation.y = car.steer;
+          ud.wheelPivots[1].rotation.y = car.steer;
+        }
+        if (ud.wheelMeshes) {
+          const wDelta = (car.speed * dt) / 0.44;
+          for (let i = 0; i < ud.wheelMeshes.length; i++) ud.wheelMeshes[i].rotation.x += wDelta;
+        }
+        const lightsOn = car.headlightsOn || isNight;
+        if (ud.headMat) ud.headMat.color.setHex(lightsOn ? 0xfef08a : 0x94a3b8);
+        if (ud.headBeam) ud.headBeam.intensity = lightsOn ? 4.8 : 0;
+        if (ud.tailMat) ud.tailMat.color.setHex((braking || fwd < -0.1) ? 0xff2222 : 0x991b1b);
+
+        if (rep.ready) {
+          state.carSoundAcc += dt;
+          const rpm = Math.min(1, Math.abs(car.speed) / Math.max(10, rep.maxSpeed));
+          if (state.carSoundAcc >= (0.18 - rpm * 0.09)) {
+            state.carSoundAcc = 0;
+            sfx.carEngine(rpm);
+          }
+        }
+
+        if (Math.abs(car.speed) > 8.0) {
+          for (let i = 0; i < animals.length; i++) {
+            const a = animals[i];
+            if (a.state === 'alive' && Math.hypot(a.x - car.x, a.z - car.z) < 2.4) {
+              damageAnimal(a, Math.round(Math.abs(car.speed) * 14), true);
+            }
+          }
+          for (let i = 0; i < scientists.length; i++) {
+            const sc = scientists[i];
+            if (sc.alive && Math.hypot(sc.x - car.x, sc.z - car.z) < 2.2) {
+              damageScientist(sc, Math.round(Math.abs(car.speed) * 12), true);
+            }
+          }
+        }
+
+        state.pos.set(car.x - Math.cos(car.yaw) * 0.35, car.y + 0.25, car.z + Math.sin(car.yaw) * 0.35);
+        state.vel.set(0, 0, 0);
+        vl = Math.abs(car.speed);
+      } else if (state.activeBoat) {
         const b = state.activeBoat;
         if (keys['Space'] && !state.modalOpen && !state.chatOpen) {
           interactNearest();
@@ -6664,7 +6892,7 @@ import {
         vmRoot.position.set(bobX, bobY, swingArc * 0.07);
         vmRoot.rotation.set(-swingArc * 0.52, 0, swingArc * 0.22);
       }
-      vmRoot.visible = !state.activeBoat;
+      vmRoot.visible = !state.activeBoat && !state.activeCar;
       const hasTorch = item && item.light;
       torchLight.intensity = hasTorch ? (1.85 + Math.sin(now * 0.025) * 0.28) : 0;
       if (vmObj && vmObj.userData.flame) vmObj.userData.flame.scale.setScalar(0.9 + Math.sin(now * 0.03) * 0.18);
@@ -6705,6 +6933,9 @@ import {
       if (inter && !state.modalOpen) {
         if (inter.type === 'boat') {
           ipEl.textContent = `[E] Сесть в моторную лодку (нужно Топливо ТНК • у вас: ${countItem('lowgrade')})`;
+        } else if (inter.type === 'car') {
+          const rep = getCarEngineReport(inter.obj);
+          ipEl.textContent = `🚗 [E] Сесть за руль (${inter.obj.name}) • [R] Капот/Бак (Детали: ${rep.installed}/5 • ⛽ ТНК: ${rep.fuel})`;
         } else if (inter.type === 'node') {
           const k = inter.obj.kind;
           if (k === 'locked_crate') {
@@ -6860,7 +7091,11 @@ import {
         else wbPill.classList.add('hidden');
         const boatPill = document.getElementById('boat-pill');
         if (boatPill) {
-          if (state.activeBoat) {
+          if (state.activeCar) {
+            const rep = getCarEngineReport(state.activeCar);
+            boatPill.textContent = `🚗 ${Math.round(Math.abs(state.activeCar.speed) * 3.6)} км/ч • 🔧 ${rep.installed}/5 (Ур.${rep.avgTier.toFixed(1)}) • ⛽ ТНК: ${rep.fuel} • W/A/S/D • Space тормоз • F фары/сигнал • R капот • E выйти`;
+            boatPill.classList.remove('hidden');
+          } else if (state.activeBoat) {
             boatPill.textContent = `🚤 ЛОДКА • ${Math.round(Math.abs(state.activeBoat.speed) * 3.6)} км/ч • ⛽ ТНК: ${countItem('lowgrade')} • W/A/S/D • E — выйти`;
             boatPill.classList.remove('hidden');
           } else boatPill.classList.add('hidden');

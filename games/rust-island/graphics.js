@@ -2,7 +2,7 @@
 // 6 Detailed Glass-Windowed Interior Radtowns, Visible 3D Armor & Rust Survivalist 3D Preview
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE } from './items.js?v=19';
+import { MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE } from './items.js?v=22';
 
 export const ISLAND_SIZE = 2800; // -1400 .. +1400m (Massive 7.84 km² Rust Island!)
 export const RING_ROAD_R = 780;
@@ -509,6 +509,39 @@ export function createTextureLibrary(renderer) {
       g.strokeRect(6, 6, S - 12, S - 12);
       g.beginPath(); g.moveTo(0, S * 0.5); g.lineTo(S, S * 0.5); g.stroke();
       fineNoise(2600, 2, 0.18);
+    } else if (kind === 'asphalt_road') {
+      // Crisp Paved Tarmac Highway Texture: dark aggregate asphalt, subtle tire wear, white shoulders & dashed yellow centerline!
+      g.fillStyle = '#2a2f36'; g.fillRect(0, 0, S, S);
+      // Asphalt gravel aggregate & micro-speckle
+      for (let i = 0; i < 4500; i++) {
+        const v = 26 + (rand() * 44 | 0);
+        g.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
+        g.fillRect(rand() * S, rand() * S, 2 + rand() * 3, 2 + rand() * 3);
+      }
+      // Subtle darker worn tire tracks in left & right lanes
+      g.fillStyle = 'rgba(12,15,20,0.22)';
+      g.fillRect(S * 0.17, 0, S * 0.10, S);
+      g.fillRect(S * 0.34, 0, S * 0.10, S);
+      g.fillRect(S * 0.56, 0, S * 0.10, S);
+      g.fillRect(S * 0.73, 0, S * 0.10, S);
+      // Weathering tar cracks
+      g.strokeStyle = 'rgba(10,12,15,0.55)'; g.lineWidth = 2;
+      for (let c0 = 0; c0 < 10; c0++) {
+        let cx = rand() * S, cy = rand() * S;
+        g.beginPath(); g.moveTo(cx, cy);
+        for (let s = 0; s < 5; s++) { cx += (rand() - 0.5) * 45; cy += (rand() - 0.5) * 45; g.lineTo(cx, cy); }
+        g.stroke();
+      }
+      // Solid weathered white shoulder lines
+      g.fillStyle = 'rgba(226,232,240,0.78)';
+      g.fillRect(S * 0.045, 0, S * 0.022, S);
+      g.fillRect(S * 0.933, 0, S * 0.022, S);
+      // Iconic Dashed Yellow Highway Centerline!
+      g.fillStyle = 'rgba(250,204,21,0.88)';
+      for (let y = 18; y < S; y += 96) {
+        g.fillRect(S * 0.486, y, S * 0.028, 52);
+      }
+      fineNoise(2200, 2, 0.12);
     } else if (kind === 'desert_camo') {
       // Authentic Desert Camouflage Military Ripstop Fabric (Sand / Coyote Tan / Brown / Sage Olive)!
       g.fillStyle = '#cbb789'; g.fillRect(0, 0, S, S);
@@ -684,7 +717,7 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
   const cLush   = new THREE.Color(0x2f5a21);
   const cSnow   = new THREE.Color(0xeaf2fb);
   const cRock   = new THREE.Color(0x70777f);
-  const cRoad   = new THREE.Color(0x524c46);
+  const cRoad   = new THREE.Color(0x262b32);
   const tmpC    = new THREE.Color();
 
   const tTex = getTex('terrain').clone(); tTex.needsUpdate = true; tTex.repeat.set(65, 65); tTex.anisotropy = texLib.maxAniso;
@@ -2368,9 +2401,122 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     boats.push({ id: 'boat_oilrig', x: bx, z: bz, yaw: Math.PI * 0.75, speed: 0, mesh });
   }
 
+  // ==================== PAVED ASPHALT HIGHWAY RIBBONS (RING ROAD + CROSS HIGHWAYS WITH DASHED YELLOW LINES!) ====================
+  {
+    const roadTex = getTex('asphalt_road');
+    const roadNorm = getNorm('asphalt_road');
+    const roadMat = new THREE.MeshStandardMaterial({
+      map: roadTex, normalMap: roadNorm, normalScale: new THREE.Vector2(1.0, 1.0),
+      roughness: 0.84, metalness: 0.06, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
+    });
+    const buildRoadStrip = (pts, halfW = 5.6) => {
+      if (pts.length < 2) return;
+      const pos = [], uvs = [], idx = [];
+      let vAcc = 0;
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        const prev = pts[Math.max(0, i - 1)], next = pts[Math.min(pts.length - 1, i + 1)];
+        const tx = next.x - prev.x, tz = next.z - prev.z;
+        const tl = Math.hypot(tx, tz) || 1;
+        const nx = -tz / tl, nz = tx / tl;
+        if (i > 0) vAcc += Math.hypot(p.x - pts[i - 1].x, p.z - pts[i - 1].z) / 14;
+        const lx = p.x - nx * halfW, lz = p.z - nz * halfW;
+        const rx = p.x + nx * halfW, rz = p.z + nz * halfW;
+        const ly = Math.max(getTerrainHeight(lx, lz), getTerrainHeight(p.x, p.z) - 0.15) + 0.18;
+        const ry = Math.max(getTerrainHeight(rx, rz), getTerrainHeight(p.x, p.z) - 0.15) + 0.18;
+        pos.push(lx, ly, lz, rx, ry, rz);
+        uvs.push(0, vAcc, 1, vAcc);
+        if (i < pts.length - 1) {
+          const b = i * 2;
+          idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(idx);
+      geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, roadMat);
+      mesh.receiveShadow = true;
+      worldGroup.add(mesh);
+    };
+
+    // 1. Asphalt Ring Highway (24 chunked arcs around RING_ROAD_R = 780m!)
+    const ringChunks = 24, stepsPerArc = 10;
+    for (let c = 0; c < ringChunks; c++) {
+      const pts = [];
+      for (let s = 0; s <= stepsPerArc; s++) {
+        const ang = ((c * stepsPerArc + s) / (ringChunks * stepsPerArc)) * Math.PI * 2;
+        const px = Math.cos(ang) * RING_ROAD_R, pz = Math.sin(ang) * RING_ROAD_R;
+        pts.push({ x: px, z: pz });
+      }
+      buildRoadStrip(pts, 5.8);
+    }
+    // 2. Asphalt Cross Highways (North-South & East-West, 14 chunked segments each!)
+    const crossSegs = 14, crossSpan = RING_ROAD_R * 2;
+    for (let axis = 0; axis < 2; axis++) {
+      for (let c = 0; c < crossSegs; c++) {
+        const pts = [];
+        const t0 = -RING_ROAD_R + (c / crossSegs) * crossSpan;
+        const t1 = -RING_ROAD_R + ((c + 1) / crossSegs) * crossSpan;
+        for (let s = 0; s <= 8; s++) {
+          const v = t0 + (t1 - t0) * (s / 8);
+          pts.push(axis === 0 ? { x: 0, z: v } : { x: v, z: 0 });
+        }
+        buildRoadStrip(pts, 5.2);
+      }
+    }
+  }
+
+  // ==================== 12 DRIVABLE RUST MODULAR CARS ALONG THE ASPHALT HIGHWAYS! ====================
+  const cars = [];
+  const carColors = [0x9a3412, 0x1e40af, 0x3f6212, 0x92400e, 0x334155, 0x7f1d1d, 0x115e59, 0x4b5563];
+  const carSpots = [
+    // Right near Outpost South-West Highway & along all 4 quadrants of the Asphalt Ring Road + Cross Highways!
+    { x: OUTPOST_ZONE.x + 42, z: OUTPOST_ZONE.z + 52, yaw: 0.4 },
+    { x: 14, z: -260, yaw: 0 },
+    { x: -14, z: 280, yaw: Math.PI },
+    { x: 310, z: 14, yaw: Math.PI / 2 },
+    { x: -330, z: -14, yaw: -Math.PI / 2 },
+    { x: Math.cos(0.45) * (RING_ROAD_R + 7), z: Math.sin(0.45) * (RING_ROAD_R + 7), yaw: -0.45 },
+    { x: Math.cos(1.35) * (RING_ROAD_R + 7), z: Math.sin(1.35) * (RING_ROAD_R + 7), yaw: -1.35 },
+    { x: Math.cos(2.30) * (RING_ROAD_R + 7), z: Math.sin(2.30) * (RING_ROAD_R + 7), yaw: -2.30 },
+    { x: Math.cos(3.25) * (RING_ROAD_R + 7), z: Math.sin(3.25) * (RING_ROAD_R + 7), yaw: -3.25 },
+    { x: Math.cos(4.15) * (RING_ROAD_R + 7), z: Math.sin(4.15) * (RING_ROAD_R + 7), yaw: -4.15 },
+    { x: Math.cos(5.10) * (RING_ROAD_R + 7), z: Math.sin(5.10) * (RING_ROAD_R + 7), yaw: -5.10 },
+    { x: Math.cos(5.85) * (RING_ROAD_R + 7), z: Math.sin(5.85) * (RING_ROAD_R + 7), yaw: -5.85 }
+  ];
+  const starterPartPool = ['car_carb_1', 'car_crank_1', 'car_piston_1', 'car_spark_1', 'car_valve_1'];
+  carSpots.forEach((sp, idx) => {
+    const cy = getTerrainHeight(sp.x, sp.z);
+    if (cy < 1.3) return;
+    const mesh = createDrivableCarMesh(carColors[idx % carColors.length], texLib);
+    mesh.position.set(sp.x, cy + 0.10, sp.z);
+    mesh.rotation.y = sp.yaw;
+    worldGroup.add(mesh);
+    // 6-slot Engine Bay & Fuel Tank: [0..4] = Engine Parts (Carb/Crank/Piston/Spark/Valve), [5] = Low Grade Fuel!
+    const slots = new Array(6).fill(null);
+    // Pre-install 1-2 random Tier-1 parts on roadside cars (just like real Rust!)
+    const preIdx1 = idx % 5;
+    slots[preIdx1] = { id: starterPartPool[preIdx1], qty: 1 };
+    if (idx % 2 === 0) {
+      const preIdx2 = (idx + 2) % 5;
+      slots[preIdx2] = { id: starterPartPool[preIdx2], qty: 1 };
+    }
+    cars.push({
+      id: 'car_' + idx,
+      name: `Пикап Rust #${idx + 1}`,
+      x: sp.x, y: cy + 0.10, z: sp.z,
+      yaw: sp.yaw, speed: 0, steer: 0,
+      fuelAcc: 0, hp: 500, maxHp: 500,
+      headlightsOn: false,
+      slots, mesh
+    });
+  });
+
   // ==================== AUTOMATIC SPATIAL CHUNKING OF ALL MONUMENTS, CARS & RESOURCE NODES (200x200m STREAMING CELLS!) ====================
   const CELL_SZ = 200;
-  const keepGlobal = new Set([terrainGroup, foliageGroup, oceanMesh, cloudsGroup, ...boats.map((b) => b.mesh)]);
+  const keepGlobal = new Set([terrainGroup, foliageGroup, oceanMesh, cloudsGroup, ...boats.map((b) => b.mesh), ...cars.map((c) => c.mesh)]);
   const staticChunkMap = new Map();
   const tmpBox = new THREE.Box3();
   const tmpCtr = new THREE.Vector3();
@@ -2414,7 +2560,7 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
 
   return {
     oceanMesh, waterNorm, cloudsGroup, lighthouseBeam, outpostVendors, scientistSpawnPoints,
-    keycardDoors, oilRigLockedCrate, oilRigBeacon, boats, recyclers,
+    keycardDoors, oilRigLockedCrate, oilRigBeacon, boats, cars, recyclers,
     terrainChunks, foliageChunks, staticChunks, nodeChunks, nodeChunkMap, nodeCellSize: CELL_SZ
   };
 }
@@ -4007,5 +4153,100 @@ export function createHeliCrashCrateMesh(texLib) {
   g.add(box, lid, stripe, fireGrp, smoke);
   g.userData.fireGrp = fireGrp;
   g.userData.smoke = smoke;
+  return g;
+}
+
+// ==================== DETAILED 3D DRIVABLE RUST MODULAR PICKUP CAR (STEERING WHEELS + HEADLIGHTS + ENGINE HOOD!) ====================
+export function createDrivableCarMesh(paintHex = 0x9a3412, texLib = null) {
+  const g = new THREE.Group();
+  const bodyM  = new THREE.MeshStandardMaterial({
+    map: texLib ? texLib.getTex('metal') : null,
+    color: paintHex, roughness: 0.44, metalness: 0.56
+  });
+  const frameM = new THREE.MeshStandardMaterial({ color: 0x1e242c, roughness: 0.52, metalness: 0.70 });
+  const chromeM= new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.24, metalness: 0.88 });
+  const glassM = new THREE.MeshPhysicalMaterial({ color: 0x0f2537, roughness: 0.08, metalness: 0.45, transparent: true, opacity: 0.62 });
+  const tireM  = new THREE.MeshStandardMaterial({ color: 0x141619, roughness: 0.88, metalness: 0.08 });
+  const headMat = new THREE.MeshBasicMaterial({ color: 0x94a3b8 });
+  const tailMat = new THREE.MeshBasicMaterial({ color: 0x991b1b });
+
+  // Heavy Chassis Underbody (faces +Z)
+  const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.36, 4.35), frameM);
+  chassis.position.set(0, 0.54, 0); chassis.castShadow = true; chassis.receiveShadow = true;
+  // Front Engine Hood + Radiator Grille + Bullbar
+  const hood = new THREE.Mesh(new THREE.BoxGeometry(1.84, 0.56, 1.52), bodyM);
+  hood.position.set(0, 0.96, 1.38); hood.castShadow = true; hood.receiveShadow = true;
+  const scoop = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.14, 0.62), frameM);
+  scoop.position.set(0, 1.28, 1.44);
+  const grille = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.40, 0.08), frameM);
+  grille.position.set(0, 0.92, 2.15);
+  const bumperF = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.22, 0.24), frameM);
+  bumperF.position.set(0, 0.58, 2.24);
+  const bullbar = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.042, 6, 12, Math.PI), chromeM);
+  bullbar.position.set(0, 0.72, 2.30);
+  // Armored Cab + Windshield + Roof + Steering Wheel
+  const cabLow = new THREE.Mesh(new THREE.BoxGeometry(1.90, 0.58, 1.48), bodyM);
+  cabLow.position.set(0, 0.98, -0.02); cabLow.castShadow = true;
+  const cabRoof = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.12, 1.36), bodyM);
+  cabRoof.position.set(0, 1.94, -0.10); cabRoof.castShadow = true;
+  const wind = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.70, 0.08), glassM);
+  wind.position.set(0, 1.58, 0.62); wind.rotation.x = -0.32;
+  const rearWin = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.58, 0.08), glassM);
+  rearWin.position.set(0, 1.58, -0.74);
+  // 4 Cab Pillars
+  [[-0.84, 0.56], [0.84, 0.56], [-0.84, -0.72], [0.84, -0.72]].forEach(([px, pz]) => {
+    const pil = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.74, 0.11), bodyM);
+    pil.position.set(px, 1.56, pz); g.add(pil);
+  });
+  const steerWheel = new THREE.Mesh(new THREE.TorusGeometry(0.20, 0.032, 6, 14), frameM);
+  steerWheel.position.set(-0.42, 1.32, 0.36); steerWheel.rotation.x = 0.45;
+
+  // Rear Pickup Cargo Bed + Fuel Drum
+  const bedFloor = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.16, 1.48), frameM);
+  bedFloor.position.set(0, 0.76, -1.46);
+  const bedL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.54, 1.48), bodyM);
+  bedL.position.set(-0.88, 1.02, -1.46); bedL.castShadow = true;
+  const bedR = bedL.clone(); bedR.position.x = 0.88;
+  const bedBack = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.54, 0.14), bodyM);
+  bedBack.position.set(0, 1.02, -2.14); bedBack.castShadow = true;
+  const fuelDrum = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.64, 10), new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.48, metalness: 0.45 }));
+  fuelDrum.rotation.z = Math.PI / 2; fuelDrum.position.set(0.42, 1.06, -1.30);
+
+  // Headlights & Taillights
+  [-0.68, 0.68].forEach((lx) => {
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.08), headMat);
+    hl.position.set(lx, 0.96, 2.16); g.add(hl);
+    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.08), tailMat);
+    tl.position.set(lx, 0.96, -2.22); g.add(tl);
+  });
+  const headBeam = new THREE.PointLight(0xfff5d6, 0, 28, 1.4);
+  headBeam.position.set(0, 1.15, 3.6);
+  g.add(chassis, hood, scoop, grille, bumperF, bullbar, cabLow, cabRoof, wind, rearWin, steerWheel, bedFloor, bedL, bedR, bedBack, fuelDrum, headBeam);
+
+  // 4 Articulated 3D Offroad Wheels (front wheels steer + all 4 wheels rotate while driving!)
+  const wheelPivots = [];
+  const wheelMeshes = [];
+  const wPos = [[-1.02, 0.44, 1.42], [1.02, 0.44, 1.42], [-1.02, 0.44, -1.36], [1.02, 0.44, -1.36]];
+  wPos.forEach(([wx, wy, wz]) => {
+    const piv = new THREE.Group();
+    piv.position.set(wx, wy, wz);
+    const wGrp = new THREE.Group();
+    const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.34, 14), tireM);
+    tire.rotation.z = Math.PI / 2; tire.castShadow = true;
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.36, 10), chromeM);
+    rim.rotation.z = Math.PI / 2;
+    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.34, 0.07), frameM);
+    wGrp.add(tire, rim, spoke);
+    piv.add(wGrp);
+    g.add(piv);
+    wheelPivots.push(piv);
+    wheelMeshes.push(wGrp);
+  });
+
+  g.userData.wheelPivots = wheelPivots;
+  g.userData.wheelMeshes = wheelMeshes;
+  g.userData.headMat = headMat;
+  g.userData.tailMat = tailMat;
+  g.userData.headBeam = headBeam;
   return g;
 }

@@ -16,6 +16,14 @@ export const ARMOR_SLOT_DEFS = [
   { key: 'suit',  label: 'Костюм',   hint: 'Антирад' }
 ];
 
+export const CAR_ENGINE_SLOTS = [
+  { key: 'car_carb',   label: 'Карбюратор' },
+  { key: 'car_crank',  label: 'Коленвал' },
+  { key: 'car_piston', label: 'Поршни' },
+  { key: 'car_spark',  label: 'Свечи' },
+  { key: 'car_valve',  label: 'Клапаны' }
+];
+
 export const ITEMS = {
   // ==================== RESOURCES, RAW ORES, FUEL, CHARCOAL, GUNPOWDER & AMMO ====================
   wood:       { id: 'wood',       name: 'Дерево',        cat: 'res',  stack: 1000, desc: 'Основной ресурс для строительства, крафта и топки печи (при сгорании даёт Уголь!).' },
@@ -147,7 +155,24 @@ export const ITEMS = {
   food_can:     { id: 'food_can',     name: 'Тушёнка',        cat: 'med', stack: 10, usable: 'food',        cost: { wood: 25, cloth: 10 }, desc: '+45 сытости и +10 здоровья.' },
   raw_meat:     { id: 'raw_meat',     name: 'Сырое мясо',     cat: 'med', stack: 20, usable: 'raw_meat',    desc: '🥩 Сырое мясо кабана или медведя! Пожарьте на Костре или в Печи → Жареное мясо (+55 сытости, +25 HP). Сырым есть опасно!' },
   cooked_meat:  { id: 'cooked_meat',  name: 'Жареное мясо',   cat: 'med', stack: 20, usable: 'cooked_meat', desc: '🍖 Сочный прожаренный стейк с костра! Восстанавливает +55 сытости и +25 HP.' },
-  water_bottle: { id: 'water_bottle', name: 'Фляга воды',     cat: 'med', stack: 10, usable: 'water',       cost: { wood: 20 }, desc: '+55 жажды и -15 радиации.' }
+  water_bottle: { id: 'water_bottle', name: 'Фляга воды',     cat: 'med', stack: 10, usable: 'water',       cost: { wood: 20 }, desc: '+55 жажды и -15 радиации.' },
+
+  // ==================== RUST MODULAR CAR ENGINE PARTS (5 TYPES x 3 QUALITY TIERS!) ====================
+  car_carb_1:   { id: 'car_carb_1',   name: 'Карбюратор (Ур.1)',  cat: 'car', stack: 4, carPart: 'car_carb',   carTier: 1, wbTier: 1, bpCost: 35,  cost: { metal: 75, gears: 1 },          desc: '🔧 Деталь двигателя низкого качества (Ур.1 • Верстак Ур.1). Вставьте в капот машины [R]!' },
+  car_carb_2:   { id: 'car_carb_2',   name: 'Карбюратор (Ур.2)',  cat: 'car', stack: 4, carPart: 'car_carb',   carTier: 2, wbTier: 2, bpCost: 75,  cost: { metal: 120, hqm: 6, gears: 2 },  desc: '🔵 Деталь двигателя среднего качества (Ур.2 • Верстак Ур.2): +45% мощности и скорости авто!' },
+  car_carb_3:   { id: 'car_carb_3',   name: 'Карбюратор (Ур.3)',  cat: 'car', stack: 4, carPart: 'car_carb',   carTier: 3, wbTier: 3, bpCost: 140, cost: { metal: 160, hqm: 16, gears: 3 }, desc: '🌟 Деталь двигателя высшего качества (Ур.3 • Верстак Ур.3): максимум скорости (до 110 км/ч) и экономии ТНК!' },
+  car_crank_1:  { id: 'car_crank_1',  name: 'Коленвал (Ур.1)',    cat: 'car', stack: 4, carPart: 'car_crank',  carTier: 1, wbTier: 1, bpCost: 35,  cost: { metal: 85, gears: 1 },          desc: '🔧 Коленвал низкого качества (Ур.1 • Верстак Ур.1). Вставьте в капот машины [R]!' },
+  car_crank_2:  { id: 'car_crank_2',  name: 'Коленвал (Ур.2)',    cat: 'car', stack: 4, carPart: 'car_crank',  carTier: 2, wbTier: 2, bpCost: 75,  cost: { metal: 130, hqm: 6, gears: 2 },  desc: '🔵 Коленвал среднего качества (Ур.2 • Верстак Ур.2): мощная тяга в гору и разгон!' },
+  car_crank_3:  { id: 'car_crank_3',  name: 'Коленвал (Ур.3)',    cat: 'car', stack: 4, carPart: 'car_crank',  carTier: 3, wbTier: 3, bpCost: 140, cost: { metal: 170, hqm: 16, gears: 3 }, desc: '🌟 Коленвал высшего качества (Ур.3 • Верстак Ур.3): топовый крутящий момент!' },
+  car_piston_1: { id: 'car_piston_1', name: 'Поршни (Ур.1)',      cat: 'car', stack: 4, carPart: 'car_piston', carTier: 1, wbTier: 1, bpCost: 35,  cost: { metal: 70, spring: 1 },         desc: '🔧 Поршни низкого качества (Ур.1 • Верстак Ур.1). Вставьте в капот машины [R]!' },
+  car_piston_2: { id: 'car_piston_2', name: 'Поршни (Ур.2)',      cat: 'car', stack: 4, carPart: 'car_piston', carTier: 2, wbTier: 2, bpCost: 75,  cost: { metal: 115, hqm: 6, spring: 1 }, desc: '🔵 Поршни среднего качества (Ур.2 • Верстак Ур.2): быстрый набор скорости!' },
+  car_piston_3: { id: 'car_piston_3', name: 'Поршни (Ур.3)',      cat: 'car', stack: 4, carPart: 'car_piston', carTier: 3, wbTier: 3, bpCost: 140, cost: { metal: 155, hqm: 15, spring: 2 },desc: '🌟 Поршни высшего качества (Ур.3 • Верстак Ур.3): максимальная отдача двигателя!' },
+  car_spark_1:  { id: 'car_spark_1',  name: 'Свечи (Ур.1)',       cat: 'car', stack: 4, carPart: 'car_spark',  carTier: 1, wbTier: 1, bpCost: 30,  cost: { metal: 55 },                    desc: '🔧 Свечи зажигания низкого качества (Ур.1 • Верстак Ур.1). Вставьте в капот [R]!' },
+  car_spark_2:  { id: 'car_spark_2',  name: 'Свечи (Ур.2)',       cat: 'car', stack: 4, carPart: 'car_spark',  carTier: 2, wbTier: 2, bpCost: 65,  cost: { metal: 95, hqm: 5 },             desc: '🔵 Свечи зажигания среднего качества (Ур.2 • Верстак Ур.2): экономия Топлива ТНК!' },
+  car_spark_3:  { id: 'car_spark_3',  name: 'Свечи (Ур.3)',       cat: 'car', stack: 4, carPart: 'car_spark',  carTier: 3, wbTier: 3, bpCost: 125, cost: { metal: 130, hqm: 12 },           desc: '🌟 Свечи зажигания высшего качества (Ур.3 • Верстак Ур.3): минимальный расход топлива!' },
+  car_valve_1:  { id: 'car_valve_1',  name: 'Клапаны (Ур.1)',     cat: 'car', stack: 4, carPart: 'car_valve',  carTier: 1, wbTier: 1, bpCost: 30,  cost: { metal: 65, spring: 1 },         desc: '🔧 Клапаны низкого качества (Ур.1 • Верстак Ур.1). Вставьте в капот машины [R]!' },
+  car_valve_2:  { id: 'car_valve_2',  name: 'Клапаны (Ур.2)',     cat: 'car', stack: 4, carPart: 'car_valve',  carTier: 2, wbTier: 2, bpCost: 70,  cost: { metal: 110, hqm: 5, spring: 1 }, desc: '🔵 Клапаны среднего качества (Ур.2 • Верстак Ур.2): плавный ход и ускорение!' },
+  car_valve_3:  { id: 'car_valve_3',  name: 'Клапаны (Ур.3)',     cat: 'car', stack: 4, carPart: 'car_valve',  carTier: 3, wbTier: 3, bpCost: 135, cost: { metal: 150, hqm: 14, spring: 2 },desc: '🌟 Клапаны высшего качества (Ур.3 • Верстак Ур.3): элитная производительность авто!' }
 };
 
 export const CRAFT_TABS = [
@@ -155,6 +180,7 @@ export const CRAFT_TABS = [
   { id: 'tool',   name: 'Инструм.' },
   { id: 'build',  name: 'База' },
   { id: 'elec',   name: '⚡ Электрика' },
+  { id: 'car',    name: '🚗 Авто' },
   { id: 'weapon', name: 'Оружие' },
   { id: 'armor',  name: 'Броня' },
   { id: 'med',    name: 'Мед/Патр.' }
@@ -167,6 +193,9 @@ export const CRAFT_LIST = [
   'codelock',
   'tc', 'bag', 'campfire', 'furnace', 'crate', 'wb1', 'wb2', 'wb3',
   'eng_wb', 'wire_tool', 'windmill', 'battery', 'splitter', 'elec_switch', 'ceiling_light', 'auto_turret',
+  'car_carb_1', 'car_crank_1', 'car_piston_1', 'car_spark_1', 'car_valve_1',
+  'car_carb_2', 'car_crank_2', 'car_piston_2', 'car_spark_2', 'car_valve_2',
+  'car_carb_3', 'car_crank_3', 'car_piston_3', 'car_spark_3', 'car_valve_3',
   'gunpowder',
   'ammo_pistol', 'ammo_pistol_hv', 'ammo_pistol_inc', 'ammo_pistol_exp',
   'ammo_buckshot', 'ammo_buckshot_hv', 'ammo_buckshot_inc', 'ammo_buckshot_exp',
@@ -304,6 +333,16 @@ export const OUTPOST_SHOPS = {
       { id: 'pickaxe',      qty: 1,   price: 35 },
       { id: 'chainsaw',     qty: 1,   price: 125 },
       { id: 'jackhammer',   qty: 1,   price: 150 },
+      { id: 'car_carb_1',   qty: 1,   price: 25 },
+      { id: 'car_crank_1',  qty: 1,   price: 25 },
+      { id: 'car_piston_1', qty: 1,   price: 25 },
+      { id: 'car_spark_1',  qty: 1,   price: 20 },
+      { id: 'car_valve_1',  qty: 1,   price: 20 },
+      { id: 'car_carb_2',   qty: 1,   price: 65 },
+      { id: 'car_crank_2',  qty: 1,   price: 65 },
+      { id: 'car_piston_2', qty: 1,   price: 65 },
+      { id: 'car_spark_2',  qty: 1,   price: 55 },
+      { id: 'car_valve_2',  qty: 1,   price: 55 },
       { id: 'wb1',          qty: 1,   price: 80 },
       { id: 'food_can',     qty: 3,   price: 20 },
       { id: 'water_bottle', qty: 3,   price: 15 }
@@ -372,11 +411,15 @@ export function rollCrateLoot(isMilitary = false, isElite = false, zoneType = 'r
   const push = (id, qty = 1) => { if (idx < 12) slots[idx++] = { id, qty }; };
 
   if (zoneType === 'road_food') {
-    // Roadside Rusty-Car Crate: Food, Water, Scrap, Bandages & occasional components (NO guns!)
+    // Roadside Rusty-Car Crate: Food, Water, Scrap, Car Engine Parts (Tier 1-2!) & components (NO guns!)
     push('scrap', rInt(6, 16));
     push('food_can', rInt(1, 3));
     push('water_bottle', rInt(1, 2));
     if (Math.random() < 0.65) push(pick(['bandage', 'cloth', 'lowgrade']), rInt(1, 3));
+    if (Math.random() < 0.58) {
+      const partBase = pick(['car_carb', 'car_crank', 'car_piston', 'car_spark', 'car_valve']);
+      push(`${partBase}_${Math.random() < 0.72 ? 1 : 2}`, 1);
+    }
     if (Math.random() < 0.35) push(Math.random() < 0.65 ? 'gears' : 'spring', 1);
     if (Math.random() < 0.25) push(Math.random() < 0.65 ? 'ammo_pistol' : 'ammo_buckshot', rInt(4, 10));
     return slots;
@@ -398,6 +441,7 @@ export function rollCrateLoot(isMilitary = false, isElite = false, zoneType = 'r
       const r = Math.random();
       if (r < 0.025) push('revolver', 1);       // 2.5% minimal chance Revolver in wooden box
       else if (r < 0.24) push(pick(['hatchet', 'pickaxe', 'burlap_shirt', 'burlap_pants', 'wood_helmet', 'codelock']), 1);
+      if (Math.random() < 0.38) push(`${pick(['car_carb', 'car_crank', 'car_piston', 'car_spark', 'car_valve'])}_${Math.random() < 0.65 ? 1 : 2}`, 1);
       if (Math.random() < 0.12) push('card_green', 1);
     }
     return slots;
@@ -434,6 +478,7 @@ export function rollCrateLoot(isMilitary = false, isElite = false, zoneType = 'r
       if (r < 0.015) push('ak47', 1);
       else if (r < 0.13) push(pick(['revolver', 'shotgun', 'smg']), 1);
       else if (r < 0.45) push(pick(['coffee_helmet', 'roadsign_jacket', 'roadsign_kilt', 'tact_gloves', 'boots', 'hazmat']), 1);
+      if (Math.random() < 0.35) push(`${pick(['car_carb', 'car_crank', 'car_piston', 'car_spark', 'car_valve'])}_${Math.random() < 0.55 ? 2 : 3}`, 1);
     }
   } else {
     // Regular Wooden Radtown Crate:
@@ -1412,7 +1457,27 @@ const ITEM_SHAPES = {
 
 export function getItemSvg(id) {
   if (svgCache[id]) return svgCache[id];
-  const body = ITEM_SHAPES[id] || `<rect x="14" y="14" width="36" height="36" rx="8" fill="#64748b" stroke="#0f172a" stroke-width="2.5"/>`;
+  let body = ITEM_SHAPES[id];
+  if (!body && id && id.startsWith('car_')) {
+    const t = id.endsWith('_3') ? 3 : (id.endsWith('_2') ? 2 : 1);
+    const fill = t === 3 ? '#facc15' : (t === 2 ? '#38bdf8' : '#94a3b8');
+    const bg   = t === 3 ? '#713f12' : (t === 2 ? '#0c4a6e' : '#334155');
+    const txt  = t === 3 ? '#fef08a' : (t === 2 ? '#bae6fd' : '#e2e8f0');
+    let shape = '';
+    if (id.startsWith('car_carb')) {
+      shape = `<rect x="18" y="16" width="28" height="24" rx="4" fill="${fill}" stroke="#0f172a" stroke-width="2.4"/><circle cx="32" cy="28" r="7" fill="#1e293b" stroke="#0f172a" stroke-width="2"/><rect x="26" y="8" width="12" height="8" rx="2" fill="#64748b" stroke="#0f172a" stroke-width="2"/>`;
+    } else if (id.startsWith('car_crank')) {
+      shape = `<path d="M10 28 H22 V18 H34 V38 H46 V28 H54" fill="none" stroke="#0f172a" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 28 H22 V18 H34 V38 H46 V28 H54" fill="none" stroke="${fill}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`;
+    } else if (id.startsWith('car_piston')) {
+      shape = `<rect x="20" y="10" width="24" height="18" rx="3" fill="${fill}" stroke="#0f172a" stroke-width="2.4"/><line x1="21" y1="16" x2="43" y2="16" stroke="#0f172a" stroke-width="2"/><rect x="29" y="28" width="6" height="16" fill="#64748b" stroke="#0f172a" stroke-width="2"/><circle cx="32" cy="45" r="5" fill="${fill}" stroke="#0f172a" stroke-width="2"/>`;
+    } else if (id.startsWith('car_spark')) {
+      shape = `<rect x="27" y="8" width="10" height="8" rx="1.5" fill="#e2e8f0" stroke="#0f172a" stroke-width="2"/><rect x="25" y="16" width="14" height="18" rx="2" fill="${fill}" stroke="#0f172a" stroke-width="2.4"/><rect x="28" y="34" width="8" height="11" fill="#475569" stroke="#0f172a" stroke-width="2"/><path d="M32 45 V49 L36 47" fill="none" stroke="#fef08a" stroke-width="2.4" stroke-linecap="round"/>`;
+    } else {
+      shape = `<rect x="28" y="10" width="8" height="26" rx="2" fill="${fill}" stroke="#0f172a" stroke-width="2.2"/><path d="M16 36 H48 L42 46 H22 Z" fill="${fill}" stroke="#0f172a" stroke-width="2.4" stroke-linejoin="round"/>`;
+    }
+    body = `<g>${shape}<rect x="10" y="51" width="44" height="11" rx="3" fill="${bg}" stroke="#0f172a" stroke-width="1.6"/><text x="32" y="59.5" text-anchor="middle" fill="${txt}" font-size="8.5" font-weight="900">УР.${t}</text></g>`;
+  }
+  if (!body) body = `<rect x="14" y="14" width="36" height="36" rx="8" fill="#64748b" stroke="#0f172a" stroke-width="2.5"/>`;
   const svg = `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" class="item-svg">${body}</svg>`;
   svgCache[id] = svg;
   return svg;
