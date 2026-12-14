@@ -2,10 +2,10 @@
 // 6 Detailed Glass-Windowed Interior Radtowns, Visible 3D Armor & Rust Survivalist 3D Preview
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE } from './items.js?v=22';
+import { MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE } from './items.js?v=25';
 
-export const ISLAND_SIZE = 2800; // -1400 .. +1400m (Massive 7.84 km² Rust Island!)
-export const RING_ROAD_R = 780;
+export const ISLAND_SIZE = 8800; // -4400 .. +4400m (10x Larger — Massive 77.4 km² Rust Island!)
+export const RING_ROAD_R = 2450;
 export const WATER_Y = 0.0;
 
 // ==================== PROCEDURAL SCULPTED CRAGGY GRANITE ROCK GEOMETRY ====================
@@ -78,43 +78,43 @@ export function mulberry32(seed) {
 }
 
 export function getBiomeAt(x, z) {
-  const n = Math.sin(x * 0.0036) * 82;
-  if (z + n < -560) return 'snow';
-  if (z + n > 490)  return 'desert';
+  const n = Math.sin(x * 0.0012) * 240;
+  if (z + n < -1650) return 'snow';
+  if (z + n > 1450)  return 'desert';
   return 'forest';
 }
 
 export function getTerrainHeight(x, z) {
   const dist = Math.hypot(x, z);
   const angle = Math.atan2(z, x);
-  // Massive organic coastline ~1140..1260m radius on 2800x2800m island!
-  const coastR = 1200 + Math.sin(angle * 3 + 0.6) * 58 + Math.cos(angle * 5 - 0.4) * 38 + Math.sin(angle * 7 + 1.2) * 20;
-  if (dist > coastR + 85) return -7.0;
+  // Massive 10x organic coastline ~3620..3940m radius on 8800x8800m island!
+  const coastR = 3780 + Math.sin(angle * 3 + 0.6) * 180 + Math.cos(angle * 5 - 0.4) * 115 + Math.sin(angle * 7 + 1.2) * 60;
+  if (dist > coastR + 240) return -7.0;
 
-  const coastFactor = Math.max(0, Math.min(1, (coastR - dist) / 112));
+  const coastFactor = Math.max(0, Math.min(1, (coastR - dist) / 310));
   const smoothCoast = coastFactor * coastFactor * (3 - 2 * coastFactor);
 
-  let h = -5.8 + smoothCoast * 8.8;
-  const n1 = Math.sin(x * 0.0046 + 0.5) * Math.cos(z * 0.0044 - 0.3) * 16.5;
-  const n2 = Math.sin(x * 0.013 - z * 0.012) * 5.2;
-  const n3 = Math.sin(x * 0.042 + z * 0.039) * 1.15;
-  const centerMountain = Math.max(0, 1 - dist / 920) * 13.5;
-  const northPeaks = Math.max(0, (-z - 480) / 560) * (12.0 + Math.sin(x * 0.011) * 5.5);
+  let h = -5.8 + smoothCoast * 9.0;
+  const n1 = Math.sin(x * 0.0016 + 0.5) * Math.cos(z * 0.0015 - 0.3) * 19.5;
+  const n2 = Math.sin(x * 0.0046 - z * 0.0042) * 6.4;
+  const n3 = Math.sin(x * 0.015 + z * 0.014) * 1.4;
+  const centerMountain = Math.max(0, 1 - dist / 2850) * 15.0;
+  const northPeaks = Math.max(0, (-z - 1450) / 1750) * (14.5 + Math.sin(x * 0.0038) * 6.5);
   h += (n1 + n2 + n3 + centerMountain + northPeaks) * smoothCoast;
 
-  // Smooth flat pads under all 7 Radtowns + Outpost Safe Zone!
+  // Smooth flat pads under all 9 Radtowns + Outpost Safe Zone!
   for (const mon of MONUMENTS) {
     const dm = Math.hypot(x - mon.x, z - mon.z);
-    if (dm < mon.r + 30) {
-      const targetH = mon.id === 'lighthouse' ? 4.4 : (mon.id === 'dome' ? 14.2 : (mon.id === 'powerplant' ? 7.6 : 6.4));
-      const blend = Math.max(0, Math.min(1, (mon.r + 30 - dm) / 30));
+    if (dm < mon.r + 36) {
+      const targetH = mon.id === 'lighthouse' ? 4.4 : (mon.id === 'dome' ? 14.2 : (mon.id === 'launch_site' ? 8.2 : (mon.id === 'powerplant' || mon.id === 'trainyard' ? 7.6 : 6.4)));
+      const blend = Math.max(0, Math.min(1, (mon.r + 36 - dm) / 36));
       const s = blend * blend * (3 - 2 * blend);
       h = h * (1 - s) + targetH * s;
     }
   }
   const dOut = Math.hypot(x - OUTPOST_ZONE.x, z - OUTPOST_ZONE.z);
-  if (dOut < OUTPOST_ZONE.r + 26) {
-    const blend = Math.max(0, Math.min(1, (OUTPOST_ZONE.r + 26 - dOut) / 26));
+  if (dOut < OUTPOST_ZONE.r + 30) {
+    const blend = Math.max(0, Math.min(1, (OUTPOST_ZONE.r + 30 - dOut) / 30));
     const s = blend * blend * (3 - 2 * blend);
     h = h * (1 - s) + 6.5 * s;
   }
@@ -707,10 +707,10 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     return sp;
   }
 
-  // 1. STREAMED 8x8 SPATIAL TERRAIN CHUNKS (64 chunks of 350x350m — only nearby chunks render around the player!)
-  const TERRAIN_GRID = 8;
-  const CHUNK_SZ = ISLAND_SIZE / TERRAIN_GRID; // 350m per chunk
-  const CHUNK_SEGS = 32;
+  // 1. STREAMED 16x16 SPATIAL TERRAIN CHUNKS (256 chunks of 550x550m across 10x Map — only nearby chunks render!)
+  const TERRAIN_GRID = 16;
+  const CHUNK_SZ = ISLAND_SIZE / TERRAIN_GRID; // 550m per chunk
+  const CHUNK_SEGS = 18;
   const cSand   = new THREE.Color(0xe6cf9a);
   const cDesert = new THREE.Color(0xd9b26f);
   const cGrass  = new THREE.Color(0x467b2f);
@@ -720,8 +720,8 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
   const cRoad   = new THREE.Color(0x262b32);
   const tmpC    = new THREE.Color();
 
-  const tTex = getTex('terrain').clone(); tTex.needsUpdate = true; tTex.repeat.set(65, 65); tTex.anisotropy = texLib.maxAniso;
-  const tNorm = getNorm('terrain').clone(); tNorm.needsUpdate = true; tNorm.repeat.set(65, 65); tNorm.anisotropy = texLib.maxAniso;
+  const tTex = getTex('terrain').clone(); tTex.needsUpdate = true; tTex.repeat.set(95, 95); tTex.anisotropy = texLib.maxAniso;
+  const tNorm = getNorm('terrain').clone(); tNorm.needsUpdate = true; tNorm.repeat.set(95, 95); tNorm.anisotropy = texLib.maxAniso;
   const terrainMat = new THREE.MeshStandardMaterial({
     vertexColors: true, map: tTex, normalMap: tNorm,
     normalScale: new THREE.Vector2(1.65, 1.65), roughness: 0.88, metalness: 0.04
@@ -777,10 +777,10 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
   }
   worldGroup.add(terrainGroup);
 
-  // 2. Vast Animated Shimmering Ocean + 36 Drifting 3D Sky Clouds for richer atmosphere!
-  const waterNorm = getTex('water_norm').clone(); waterNorm.needsUpdate = true; waterNorm.repeat.set(240, 240);
+  // 2. Vast Animated Shimmering Ocean (18x18km for 10x Map & Cargo Ship!) + 60 Drifting 3D Sky Clouds!
+  const waterNorm = getTex('water_norm').clone(); waterNorm.needsUpdate = true; waterNorm.repeat.set(560, 560);
   const oceanMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(7600, 7600, 40, 40),
+    new THREE.PlaneGeometry(18000, 18000, 48, 48),
     new THREE.MeshStandardMaterial({
       color: 0x074b69, normalMap: waterNorm, normalScale: new THREE.Vector2(0.75, 0.75),
       roughness: 0.10, metalness: 0.72, envMapIntensity: 1.85, transparent: true, opacity: 0.94
@@ -790,21 +790,21 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
   oceanMesh.position.y = WATER_Y;
   worldGroup.add(oceanMesh);
 
-  // Volumetric-style Layered 3D Clouds high in the sky!
+  // Volumetric-style Layered 3D Clouds high in the sky across the 10x Island!
   const cloudsGroup = new THREE.Group();
   const cloudMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.95, metalness: 0.0, transparent: true, opacity: 0.88 });
   const cRand = mulberry32(88421);
-  for (let i = 0; i < 36; i++) {
+  for (let i = 0; i < 60; i++) {
     const cg = new THREE.Group();
     const puffs = 3 + (i % 3);
     for (let p = 0; p < puffs; p++) {
-      const r = 22 + cRand() * 26;
+      const r = 28 + cRand() * 34;
       const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), cloudMat);
       puff.scale.set(1.55 + cRand() * 0.7, 0.36 + cRand() * 0.16, 1.1 + cRand() * 0.5);
-      puff.position.set((p - puffs / 2) * 24, (cRand() - 0.5) * 4, (cRand() - 0.5) * 16);
+      puff.position.set((p - puffs / 2) * 28, (cRand() - 0.5) * 4, (cRand() - 0.5) * 18);
       cg.add(puff);
     }
-    cg.position.set((cRand() - 0.5) * 3400, 165 + cRand() * 75, (cRand() - 0.5) * 3400);
+    cg.position.set((cRand() - 0.5) * 9600, 180 + cRand() * 85, (cRand() - 0.5) * 9600);
     cloudsGroup.add(cg);
   }
   worldGroup.add(cloudsGroup);
@@ -1569,6 +1569,192 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     scientistSpawnPoints.push({ x: mx - 2,  z: mz - 2,  homeX: mx, homeZ: mz - 4, mon: 'Электростанция' });
   }
 
+  // ===== RADTOWN #8 (NEW!): 🚀 КОСМОДРОМ (LAUNCH SITE — ROCKET ON PAD, GANTRY TOWER, ASSEMBLY HANGAR & RED VAULT!) =====
+  {
+    const { x: mx, z: mz } = monPos('launch_site');
+    const by = getTerrainHeight(mx, mz);
+    // Massive Reinforced Concrete Launch Complex Apron
+    addBox(mx, by - 0.35, mz, 96, 0.5, 92, concMat, false);
+    addBox(mx, by + 0.14, mz + 26, 16, 0.10, 38, asphMat, false);
+    // Concrete Blast Deflector Launch Pad (North-East)
+    const lx = mx + 22, lz = mz - 18;
+    addBox(lx, by + 0.1, lz, 24, 2.2, 24, concMat, true);
+    addBox(lx, by + 2.3, lz, 20, 0.35, 20, drkMat, false);
+    // Towering 3D Multi-Stage Space Rocket Standing on the Pad!
+    const rOrg = new THREE.MeshStandardMaterial({ color: 0xc2410c, roughness: 0.52, metalness: 0.35 });
+    const coreStage = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.5, 22, 16), whtMat);
+    coreStage.position.set(lx, by + 14.5, lz); coreStage.castShadow = true; worldGroup.add(coreStage);
+    const fuelBand = new THREE.Mesh(new THREE.CylinderGeometry(2.42, 2.42, 7.5, 16), rOrg);
+    fuelBand.position.set(lx, by + 11.5, lz); worldGroup.add(fuelBand);
+    const noseCone = new THREE.Mesh(new THREE.ConeGeometry(2.3, 7.5, 16), whtMat);
+    noseCone.position.set(lx, by + 29.2, lz); noseCone.castShadow = true; worldGroup.add(noseCone);
+    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.32, 4.2, 8), redMat);
+    spire.position.set(lx, by + 34.8, lz); worldGroup.add(spire);
+    // 4 Side Solid Rocket Boosters + Engine Nozzles!
+    [[3.3, 0], [-3.3, 0], [0, 3.3], [0, -3.3]].forEach(([bx, bz]) => {
+      const bst = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 1.02, 14.5, 12), whtMat);
+      bst.position.set(lx + bx, by + 10.2, lz + bz); bst.castShadow = true; worldGroup.add(bst);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.92, 2.4, 12), redMat);
+      cap.position.set(lx + bx, by + 18.6, lz + bz); worldGroup.add(cap);
+      const noz = new THREE.Mesh(new THREE.ConeGeometry(0.85, 1.6, 10), drkMat);
+      noz.position.set(lx + bx, by + 2.9, lz + bz); worldGroup.add(noz);
+    });
+    // Tall Red-and-White Steel Gantry Launch Tower Beside Rocket!
+    const gx = lx + 9.2, gz = lz;
+    for (let lv = 0; lv < 7; lv++) {
+      const ly = by + 2.3 + lv * 4.4;
+      const mCol = lv % 2 === 0 ? redMat : whtMat;
+      [[-2.2, -2.2], [2.2, -2.2], [-2.2, 2.2], [2.2, 2.2]].forEach(([cx, cz]) => {
+        addBox(gx + cx, ly, gz + cz, 0.42, 4.4, 0.42, mCol, lv === 0);
+      });
+      addBox(gx, ly + 4.2, gz, 5.2, 0.28, 5.2, drkMat, false);
+    }
+    addBox(gx - 3.6, by + 24.5, gz, 5.2, 0.45, 1.4, redMat, false); // Umbilical Swing Arm!
+    const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+    beacon.position.set(gx, by + 34.0, gz); worldGroup.add(beacon);
+
+    // Main Rocket Assembly Building (Cobalt/Concrete Hangar, West Side) with Glass Windows & Crane!
+    const hx = mx - 20, hz = mz - 6;
+    addBox(hx, by + 0.1, hz, 30, 0.25, 24, tileMat, false);
+    addBox(hx, by + 0.1, hz - 11.8, 30, 11.5, 0.65, concMat, true);
+    addBox(hx - 14.8, by + 0.1, hz, 0.65, 11.5, 24, concMat, true);
+    addBox(hx + 14.8, by + 0.1, hz, 0.65, 3.2, 24, concMat, true);
+    addGlassWindow(hx + 14.8, by + 3.4, hz, 18, 4.5, true);
+    addBox(hx + 14.8, by + 8.0, hz, 0.65, 3.6, 24, metMat, false);
+    addBox(hx - 9.5, by + 0.1, hz + 11.8, 11, 11.5, 0.65, concMat, true);
+    addBox(hx + 9.5, by + 0.1, hz + 11.8, 11, 11.5, 0.65, concMat, true);
+    addBox(hx, by + 7.2, hz + 11.8, 8.6, 4.4, 0.72, redMat, false);
+    addBox(hx, by + 11.6, hz, 31.2, 0.65, 25.2, rustMat, false);
+    addBox(hx, by + 9.4, hz, 28, 0.55, 0.65, new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.4 }), false);
+    addServerRack(hx - 12.2, by + 0.35, hz - 8.5);
+    addServerRack(hx - 10.2, by + 0.35, hz - 8.5);
+    addDeskMonitor(hx + 10.2, by + 0.35, hz - 8.8, false);
+    addCeilingLamp(hx - 6.5, by + 11.2, hz, 0xfef3c7);
+    addCeilingLamp(hx + 6.5, by + 11.2, hz, 0xbae6fd);
+
+    // Twin Cryogenic Liquid-Fuel Silos + Public Recycler
+    [-8, 0].forEach((sz) => {
+      const silo = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 11.5, 14), whtMat);
+      silo.position.set(mx - 36, by + 5.8, mz + 16 + sz * 1.1); silo.castShadow = true; worldGroup.add(silo);
+      worldColliders.push({ minX: mx - 39.5, maxX: mx - 32.5, minY: by, maxY: by + 12, minZ: mz + 12.5 + sz * 1.1, maxZ: mz + 19.5 + sz * 1.1 });
+    });
+    addRecycler(mx - 12, by + 0.15, mz + 24);
+
+    // 🟥 RED KEYCARD VAULT AT LAUNCH SITE -> 3 ELITE CRATES!
+    addKeycardRoom(mx + 18, by, mz + 22, 'card_red', '🟥 КРАСНОЕ ХРАНИЛИЩЕ (КОСМОДРОМ)', (rx, ry, rz, arr) => {
+      addServerRack(rx - 2.6, ry, rz - 2.2);
+      addDeskMonitor(rx + 2.4, ry, rz - 2.2, false);
+      arr.push(spawnLootCrate(rx - 2.0, ry, rz - 0.6, true, true, 'radtown'));
+      arr.push(spawnLootCrate(rx,       ry, rz - 0.6, true, true, 'radtown'));
+      arr.push(spawnLootCrate(rx + 2.0, ry, rz - 0.6, true, true, 'radtown'));
+    });
+
+    const sp = makeSignSprite('🚀 КОСМОДРОМ (☢️ РАДИАЦИЯ • 🟥 КРАСНОЕ ХРАНИЛИЩЕ)', 'rgba(32,12,12,0.94)', '#f87171');
+    sp.position.set(mx, by + 39, mz - 12); worldGroup.add(sp);
+    spawnLootCrate(hx - 6, by + 0.35, hz + 2, true, false, 'radtown');
+    spawnLootCrate(hx + 6, by + 0.35, hz - 3, true, false, 'radtown');
+    spawnLootCrate(lx - 13, by + 0.1, lz + 10, true, false, 'radtown');
+    spawnLootCrate(mx - 22, by + 0.1, mz + 26, false, false, 'radtown');
+    spawnBarrel(mx - 6, mz + 32, true); spawnBarrel(mx - 4, mz + 33, false);
+    spawnBarrel(mx + 10, mz + 34, true); spawnBarrel(mx + 12, mz + 35, false);
+    addContainer(mx - 4, by + 0.1, mz + 14, 0x991b1b, true);
+    addContainer(mx + 6, by + 0.1, mz + 6, 0x1e40af, false);
+    scientistSpawnPoints.push({ x: mx - 4,  z: mz + 24, homeX: mx, homeZ: mz + 12, mon: 'Космодром' });
+    scientistSpawnPoints.push({ x: mx + 14, z: mz + 6,  homeX: mx + 12, homeZ: mz, mon: 'Космодром' });
+    scientistSpawnPoints.push({ x: hx,      z: hz + 14, homeX: hx, homeZ: hz + 6, mon: 'Космодром' });
+    scientistSpawnPoints.push({ x: mx + 26, z: mz + 18, homeX: mx + 18, homeZ: mz + 14, mon: 'Космодром' });
+  }
+
+  // ===== RADTOWN #9 (NEW!): 🚂 Ж/Д ДЕПО (TRAIN YARD — LOCOMOTIVES, BOXCARS, REPAIR DEPOT, CONTROL TOWER & BLUE ROOM!) =====
+  {
+    const { x: mx, z: mz } = monPos('trainyard');
+    const by = getTerrainHeight(mx, mz);
+    addBox(mx, by - 0.35, mz, 86, 0.5, 76, concMat, false);
+
+    // Parallel Twin Steel Railroad Tracks with Wooden Sleepers!
+    [-12, 6].forEach((tz) => {
+      addBox(mx, by + 0.12, mz + tz - 1.1, 78, 0.14, 0.18, metMat, false);
+      addBox(mx, by + 0.12, mz + tz + 1.1, 78, 0.14, 0.18, metMat, false);
+      for (let rx = -36; rx <= 36; rx += 3.0) {
+        addBox(mx + rx, by + 0.08, mz + tz, 0.45, 0.10, 3.0, woodMat, false);
+      }
+    });
+
+    // Helper: Detailed 3D Rusted Diesel Locomotive & Freight Boxcar!
+    const addTrainCar = (tx, tz, isLoco = false, colHex = 0x7c2d12) => {
+      const cM = new THREE.MeshStandardMaterial({ map: getTex('rust_metal'), color: colHex, roughness: 0.65, metalness: 0.52 });
+      const len = isLoco ? 15.5 : 13.5;
+      addBox(tx, by + 0.72, tz, len, 0.42, 3.1, drkMat, true); // heavy chassis
+      if (isLoco) {
+        addBox(tx - 3.2, by + 1.14, tz, 8.2, 2.35, 2.75, cM, true);  // long diesel engine hood
+        addBox(tx + 3.6, by + 1.14, tz, 4.4, 3.35, 3.05, cM, true);  // raised driver cab
+        addGlassWindow(tx + 5.85, by + 2.8, tz, 2.4, 1.1, true);
+        addBox(tx - 6.8, by + 3.45, tz, 0.65, 1.1, 0.65, drkMat, false); // exhaust stack
+        addBox(tx - 7.6, by + 0.65, tz, 0.75, 0.85, 3.0, redMat, false); // front cowcatcher bumper
+        addBox(tx - 7.4, by + 2.6, tz, 0.18, 0.55, 0.55, ledYel, false); // headlight
+      } else {
+        addBox(tx, by + 1.14, tz, len - 0.6, 3.15, 2.95, cM, true);  // freight boxcar body
+        addBox(tx, by + 4.30, tz, len - 0.2, 0.22, 3.15, rustMat, false);
+      }
+      // Bogie Steel Wheels
+      [-4.6, -2.8, 2.8, 4.6].forEach((wx) => {
+        [-1.35, 1.35].forEach((wz) => {
+          const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.22, 10), metMat);
+          wh.rotation.x = Math.PI / 2; wh.position.set(tx + wx, by + 0.52, tz + wz); worldGroup.add(wh);
+        });
+      });
+    };
+    addTrainCar(mx - 14, mz + 6, true, 0x991b1b);
+    addTrainCar(mx + 3,  mz + 6, false, 0x1e3a8a);
+    addTrainCar(mx + 20, mz + 6, false, 0x3f6212);
+    addTrainCar(mx + 18, mz - 12, true, 0x854d0e);
+
+    // Big Steel Locomotive Repair Depot Hangar (North-West, straddling track!)
+    const dx = mx - 14, dz = mz - 12;
+    addBox(dx, by + 0.1, dz - 7.8, 28, 8.2, 0.55, metMat, true);
+    addBox(dx, by + 0.1, dz + 7.8, 28, 8.2, 0.55, metMat, true);
+    addBox(dx, by + 8.3, dz, 29.0, 0.55, 16.6, rustMat, false);
+    addBox(dx, by + 6.9, dz, 26.5, 0.45, 0.55, new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.4 }), false);
+    addCeilingLamp(dx - 7, by + 8.0, dz, 0xfef3c7);
+    addCeilingLamp(dx + 7, by + 8.0, dz, 0xfef3c7);
+    addRecycler(dx - 6, by + 0.15, dz - 5.2);
+
+    // 2-Story Switch Control Tower + Water Tower (South)
+    const tx = mx - 24, tz = mz + 22;
+    addBox(tx, by + 0.1, tz, 9.2, 5.2, 8.2, brickMat, true);
+    addGlassWindow(tx, by + 5.3, tz - 4.0, 7.6, 2.4, false);
+    addGlassWindow(tx, by + 5.3, tz + 4.0, 7.6, 2.4, false);
+    addBox(tx, by + 7.8, tz, 10.2, 0.45, 9.2, rustMat, false);
+    // Tall Steel Railway Water Tower
+    const wtx = mx + 26, wtz = mz - 22;
+    [[-1.8, -1.8], [1.8, -1.8], [-1.8, 1.8], [1.8, 1.8]].forEach(([px, pz]) => addBox(wtx + px, by + 0.1, wtz + pz, 0.42, 9.5, 0.42, drkMat, true));
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.6, 4.6, 14), rustMat);
+    tank.position.set(wtx, by + 11.8, wtz); tank.castShadow = true; worldGroup.add(tank);
+    const roofC = new THREE.Mesh(new THREE.ConeGeometry(4.0, 2.2, 14), drkMat);
+    roofC.position.set(wtx, by + 15.2, wtz); worldGroup.add(roofC);
+
+    // 🟦 BLUE KEYCARD ROOM AT TRAIN YARD -> RED KEYCARD + ELITE CRATES!
+    addKeycardRoom(mx + 14, by, mz + 22, 'card_blue', '🟦 СИНЯЯ КОМНАТА (Ж/Д ДЕПО)', (rx, ry, rz, arr) => {
+      addDeskMonitor(rx, ry, rz - 2.0, false);
+      arr.push(spawnKeycardPickup(rx + 0.5, ry + 0.90, rz - 1.9, 'card_red'));
+      arr.push(spawnLootCrate(rx - 2.0, ry, rz - 1.0, true, true, 'radtown'));
+      arr.push(spawnLootCrate(rx + 2.0, ry, rz - 1.0, true, true, 'radtown'));
+    });
+
+    const sp = makeSignSprite('🚂 Ж/Д ДЕПО (☢️ РАДИАЦИЯ • 🟦 СИНЯЯ КОМНАТА)', 'rgba(20,24,34,0.94)', '#7dd3fc');
+    sp.position.set(mx, by + 19.5, mz); worldGroup.add(sp);
+    spawnLootCrate(dx + 4, by + 0.15, dz - 5.2, true, false, 'radtown');
+    spawnLootCrate(dx - 8, by + 0.15, dz + 5.2, true, false, 'radtown');
+    spawnLootCrate(mx - 4, by + 0.1, mz + 16, false, false, 'radtown');
+    spawnLootCrate(mx + 26, by + 0.1, mz + 14, true, false, 'radtown');
+    spawnKeycardPickup(tx + 5.2, by + 0.85, tz, 'card_green');
+    spawnBarrel(mx - 12, mz + 24, true); spawnBarrel(mx - 10, mz + 25, false);
+    spawnBarrel(mx + 4, mz - 24, true);  spawnBarrel(mx + 6, mz - 23, false);
+    scientistSpawnPoints.push({ x: mx - 6,  z: mz + 14, homeX: mx, homeZ: mz + 8, mon: 'Ж/Д Депо' });
+    scientistSpawnPoints.push({ x: mx + 12, z: mz - 2,  homeX: mx + 8, homeZ: mz - 4, mon: 'Ж/Д Депо' });
+    scientistSpawnPoints.push({ x: mx - 18, z: mz - 4,  homeX: mx - 14, homeZ: mz - 10, mon: 'Ж/Д Депо' });
+  }
+
   // ==================== SAFE ZONE: 🛡️ ПОЛНОЦЕННЫЙ АВАНПОСТ (OUTPOST — 5 ПОЛНОЦЕННЫХ ЗДАНИЙ С ИНТЕРЬЕРАМИ!) ====================
   const outpostVendors = [];
   {
@@ -1778,12 +1964,70 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
       addBox(ox + 2.6, by + 0.2, oz, 0.65, 0.55, 2.8, woodMat, true);
     }
 
-    // Decorative Shipping Containers & Flagpole
+    // Decorative Shipping Containers, Outpost Radio Comms Tower, Striped Awnings, Sandbag Barricades, Water Well & Parked Military Supply Truck!
     addContainer(ox - 32, by + 0.1, oz - 3, 0x166534, true);
     addContainer(ox + 32, by + 0.1, oz - 3, 0x1e40af, true);
-    const spMain = makeSignSprite('🛡️ МИРНЫЙ ГОРОД (OUTPOST • 5 ЗДАНИЙ • БЕЗ PvP)', 'rgba(6,38,20,0.94)', '#4ade80');
-    spMain.scale.set(9.4, 1.35, 1);
-    spMain.position.set(ox, by + 14.5, oz); worldGroup.add(spMain);
+    addContainer(ox - 32, by + 3.2, oz - 3, 0x991b1b, true); // Double-stacked cargo container!
+
+    // Striped Colorful Storefront Awnings + Wooden Supply Pallets outside each shop!
+    const awnRed = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.72 });
+    const awnBlu = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.72 });
+    const awnGrn = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.72 });
+    const sandM  = new THREE.MeshStandardMaterial({ color: 0xa1885e, roughness: 0.92 });
+    [[ox - 22, oz - 14.0, awnRed], [ox + 22, oz - 14.0, awnBlu], [ox + 22, oz + 10.6, awnGrn]].forEach(([ax, az, aMat]) => {
+      const aw = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.18, 2.4), aMat);
+      aw.position.set(ax, by + 3.65, az); aw.rotation.x = az < oz ? 0.24 : -0.24; aw.castShadow = true; worldGroup.add(aw);
+      // Supply Crates & Pallet beside storefront
+      addBox(ax - 6.8, by + 0.15, az + (az < oz ? 1.2 : -1.2), 1.6, 0.22, 1.4, woodMat, false);
+      addBox(ax - 6.8, by + 0.37, az + (az < oz ? 1.2 : -1.2), 1.2, 0.85, 1.0, rustMat, true);
+    });
+
+    // Sandbag Bunkers & Striped Checkpoint Barrier Arms at North & South Gates!
+    [-34, 34].forEach((dz) => {
+      [-9.5, 9.5].forEach((sx) => {
+        addBox(ox + sx, by + 0.12, oz + dz, 3.2, 0.95, 1.0, sandM, true);
+        addBox(ox + sx, by + 1.05, oz + dz, 2.6, 0.45, 0.8, sandM, false);
+      });
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.16, 0.16), redMat);
+      arm.position.set(ox - 3.6, by + 1.35, oz + dz + (dz < 0 ? -1.4 : 1.4));
+      arm.rotation.z = 0.22; worldGroup.add(arm);
+    });
+
+    // Tall 22m Outpost Radio Communications Mast + Dish + Blinking Red Aviation Light!
+    {
+      const rx = ox + 32, rz = oz + 8;
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 1.55, 22, 4, 6, true), new THREE.MeshBasicMaterial({ color: 0x94a3b8, wireframe: true }));
+      mast.position.set(rx, by + 11.1, rz); worldGroup.add(mast);
+      const dish = new THREE.Mesh(new THREE.ConeGeometry(1.85, 0.75, 14), whtMat);
+      dish.rotation.set(Math.PI / 2 - 0.3, 0.6, 0); dish.position.set(rx - 0.8, by + 17.5, rz - 0.8); worldGroup.add(dish);
+      const topLed = new THREE.Mesh(new THREE.SphereGeometry(0.34, 8, 8), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+      topLed.position.set(rx, by + 22.3, rz); worldGroup.add(topLed);
+    }
+
+    // Outpost Stone Water Well / Fountain + Parked Military Cargo Truck inside Courtyard!
+    {
+      const wx = ox, wz = oz - 16;
+      const well = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.55, 1.05, 12), concMat);
+      well.position.set(wx, by + 0.62, wz); well.castShadow = true; worldGroup.add(well);
+      const waterDisk = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 1.18, 0.08, 12), new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.15, metalness: 0.4 }));
+      waterDisk.position.set(wx, by + 1.05, wz); worldGroup.add(waterDisk);
+      addBox(wx - 1.35, by + 0.1, wz, 0.22, 2.7, 0.22, woodMat, true);
+      addBox(wx + 1.35, by + 0.1, wz, 0.22, 2.7, 0.22, woodMat, true);
+      const wRoof = new THREE.Mesh(new THREE.ConeGeometry(2.15, 1.05, 4), rustMat);
+      wRoof.rotation.y = Math.PI / 4; wRoof.position.set(wx, by + 3.25, wz); worldGroup.add(wRoof);
+
+      // Parked Outpost Armored Cargo Truck (West side of courtyard)
+      const tx = ox - 11.5, tz = oz - 4.5;
+      const trkM = new THREE.MeshStandardMaterial({ color: 0x365314, roughness: 0.62, metalness: 0.35 });
+      addBox(tx, by + 0.72, tz, 2.5, 0.45, 6.2, drkMat, true);
+      addBox(tx, by + 1.18, tz + 1.9, 2.35, 1.65, 2.0, trkM, true);
+      addGlassWindow(tx, by + 2.0, tz + 2.95, 2.0, 0.72, false);
+      addBox(tx, by + 1.18, tz - 1.2, 2.45, 2.1, 3.8, new THREE.MeshStandardMaterial({ color: 0x4d5c38, roughness: 0.85 }), true);
+    }
+
+    const spMain = makeSignSprite('🛡️ МИРНЫЙ ГОРОД (OUTPOST • БЕЗ PvP • МАГАЗИНЫ И ВЕРСТАКИ)', 'rgba(6,38,20,0.94)', '#4ade80');
+    spMain.scale.set(10.2, 1.4, 1);
+    spMain.position.set(ox, by + 15.5, oz); worldGroup.add(spMain);
   }
 
   // ==================== 4. HUGE WORLD BIOME FLORA, ORES, HEMP, BARRELS & GRASS ====================
@@ -1825,13 +2069,13 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
   const rockSideGeos = [101, 131, 163, 197].map((s) => createSculptedRockGeo(s, 0.56, 2));
   const veinChunkGeo = createSculptedRockGeo(313, 0.28, 1);
 
-  // 1050 Harvestable Biome-Adapted Trees across the Massive 2800m Island!
-  for (let i = 0; i < 1050; i++) {
+  // 1650 Harvestable Biome-Adapted Trees across the Massive 10x (8800m) Island!
+  for (let i = 0; i < 1650; i++) {
     const ang = rand() * Math.PI * 2;
-    const dist = 52 + rand() * 1065;
+    const dist = 120 + rand() * 3450;
     const tx = Math.cos(ang) * dist, tz = Math.sin(ang) * dist;
     const ty = getTerrainHeight(tx, tz);
-    if (ty < 2.2 || nearMonument(tx, tz, 10) || Math.abs(dist - RING_ROAD_R) < 15) continue;
+    if (ty < 2.2 || nearMonument(tx, tz, 14) || Math.abs(dist - RING_ROAD_R) < 18) continue;
     const biome = getBiomeAt(tx, tz);
     const sc = 0.85 + rand() * 0.65;
     const g = new THREE.Group();
@@ -1864,13 +2108,13 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     });
   }
 
-  // 520 Realistic Multi-Boulder Ore Rock Formations (Stone / Iron Ore / Sulfur Ore / Rare HQM Ore!)
-  for (let i = 0; i < 520; i++) {
+  // 820 Realistic Multi-Boulder Ore Rock Formations (Stone / Iron Ore / Sulfur Ore / Rare HQM Ore!)
+  for (let i = 0; i < 820; i++) {
     const ang = rand() * Math.PI * 2;
-    const dist = 48 + rand() * 1070;
+    const dist = 110 + rand() * 3480;
     const rx = Math.cos(ang) * dist, rz = Math.sin(ang) * dist;
     const ry = getTerrainHeight(rx, rz);
-    if (ry < 1.5 || nearMonument(rx, rz, 8) || Math.abs(dist - RING_ROAD_R) < 14) continue;
+    if (ry < 1.5 || nearMonument(rx, rz, 10) || Math.abs(dist - RING_ROAD_R) < 16) continue;
     const biome = getBiomeAt(rx, rz);
     let sub;
     if (i % 10 === 9 || (biome === 'snow' && i % 5 === 4)) sub = 'hqm_ore';
@@ -1927,12 +2171,12 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     });
   }
 
-  // 320 Collectible Hemp Bushes
-  for (let i = 0; i < 320; i++) {
-    const ang = rand() * Math.PI * 2, dist = 45 + rand() * 1050;
+  // 460 Collectible Hemp Bushes across the 10x Island!
+  for (let i = 0; i < 460; i++) {
+    const ang = rand() * Math.PI * 2, dist = 110 + rand() * 3420;
     const hx = Math.cos(ang) * dist, hz = Math.sin(ang) * dist;
     const hy = getTerrainHeight(hx, hz);
-    if (hy < 1.8 || nearMonument(hx, hz, 6)) continue;
+    if (hy < 1.8 || nearMonument(hx, hz, 8)) continue;
     const g = new THREE.Group();
     for (let k = 0; k < 4; k++) {
       const lf = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.0, 5), hempMat);
@@ -1943,6 +2187,59 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     nodesGroup.add(g);
     resourceNodes.push({
       id: 'hemp_' + i, kind: 'hemp', x: hx, y: hy, z: hz, r: 0.9,
+      hp: 1, maxHp: 1, alive: true, respawnT: 0, mesh: g
+    });
+  }
+
+  // 420 WILD FOREST FARMING PLANTS (CORN, MILLET & PUMPKINS — GATHER [E] FOR CROPS + SEEDS!)
+  const cornStalkM = new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.80 });
+  const cornEarM   = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.52 });
+  const milletHeadM= new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.65 });
+  const pumpkinM   = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.56 });
+  const vineLeafM  = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.82 });
+  for (let i = 0; i < 560; i++) {
+    const ang = rand() * Math.PI * 2, dist = 120 + rand() * 3380;
+    const fx = Math.cos(ang) * dist, fz = Math.sin(ang) * dist;
+    if (getBiomeAt(fx, fz) !== 'forest') continue;
+    const fy = getTerrainHeight(fx, fz);
+    if (fy < 2.2 || fy > 22.0 || nearMonument(fx, fz, 10) || Math.abs(dist - RING_ROAD_R) < 16) continue;
+    const cType = i % 3 === 0 ? 'wild_corn' : (i % 3 === 1 ? 'wild_millet' : 'wild_pumpkin');
+    const g = new THREE.Group();
+    if (cType === 'wild_corn') {
+      for (let k = 0; k < 3; k++) {
+        const ox = (k - 1) * 0.24, oz = (k % 2 ? 0.14 : -0.14);
+        const st = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.055, 1.55, 6), cornStalkM);
+        st.position.set(ox, 0.78, oz); st.castShadow = true;
+        const ear = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.24, 4, 7), cornEarM);
+        ear.position.set(ox + 0.08, 0.92, oz); ear.rotation.z = -0.35;
+        const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.04, 0.12), vineLeafM);
+        leaf.position.set(ox - 0.12, 0.65, oz); leaf.rotation.z = 0.4;
+        g.add(st, ear, leaf);
+      }
+    } else if (cType === 'wild_millet') {
+      for (let k = 0; k < 5; k++) {
+        const a = (k / 5) * Math.PI * 2;
+        const st = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.032, 1.15, 5), cornStalkM);
+        st.position.set(Math.cos(a) * 0.20, 0.56, Math.sin(a) * 0.20); st.rotation.z = Math.cos(a) * 0.18;
+        const hd = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.24, 4, 6), milletHeadM);
+        hd.position.set(Math.cos(a) * 0.28, 1.10, Math.sin(a) * 0.28); hd.rotation.z = Math.cos(a) * 0.36;
+        g.add(st, hd);
+      }
+    } else {
+      const p1 = new THREE.Mesh(new THREE.SphereGeometry(0.34, 10, 8), pumpkinM);
+      p1.scale.set(1.15, 0.78, 1.15); p1.position.set(0, 0.26, 0); p1.castShadow = true;
+      const p2 = new THREE.Mesh(new THREE.SphereGeometry(0.24, 9, 7), pumpkinM);
+      p2.scale.set(1.12, 0.80, 1.12); p2.position.set(0.42, 0.20, 0.22);
+      const stm = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.045, 0.16, 6), vineLeafM);
+      stm.position.set(0, 0.54, 0);
+      const l1 = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.05, 0.36), vineLeafM);
+      l1.position.set(-0.34, 0.05, -0.20); l1.rotation.y = 0.6;
+      g.add(p1, p2, stm, l1);
+    }
+    g.position.set(fx, fy, fz);
+    nodesGroup.add(g);
+    resourceNodes.push({
+      id: cType + '_' + i, kind: cType, x: fx, y: fy, z: fz, r: 1.0,
       hp: 1, maxHp: 1, alive: true, respawnT: 0, mesh: g
     });
   }
@@ -2052,34 +2349,34 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     return true;
   };
 
-  // 34 Rusty Cars along the 780m Ring Road + 12 Rusty Cars along the Cross Roads!
-  for (let i = 0; i < 34; i++) {
-    const ang = (i / 34) * Math.PI * 2 + 0.04;
-    const side = (i % 2 === 0 ? 7.8 : -7.8);
+  // 64 Rusty Cars along the 2450m Ring Highway + 20 Rusty Cars along the Cross Highways!
+  for (let i = 0; i < 64; i++) {
+    const ang = (i / 64) * Math.PI * 2 + 0.02;
+    const side = (i % 2 === 0 ? 8.2 : -8.2);
     const dist = RING_ROAD_R + side;
     const cx = Math.cos(ang) * dist, cz = Math.sin(ang) * dist;
     const roadYaw = -ang + (i % 2 === 0 ? 0 : Math.PI) + (rand() - 0.5) * 0.42;
     spawnRustyRoadCar(cx, cz, roadYaw, i);
   }
-  for (let i = -5; i <= 5; i++) {
+  for (let i = -8; i <= 8; i++) {
     if (Math.abs(i) < 2) continue;
-    const d = i * 126;
-    spawnRustyRoadCar(d, i % 2 === 0 ? 6.8 : -6.8, Math.PI / 2 + (rand() - 0.5) * 0.35, Math.abs(i) + 2);
-    spawnRustyRoadCar(i % 2 === 0 ? -6.8 : 6.8, d, (rand() - 0.5) * 0.35, Math.abs(i) + 4);
+    const d = i * 285;
+    spawnRustyRoadCar(d, i % 2 === 0 ? 7.2 : -7.2, Math.PI / 2 + (rand() - 0.5) * 0.35, Math.abs(i) + 2);
+    spawnRustyRoadCar(i % 2 === 0 ? -7.2 : 7.2, d, (rand() - 0.5) * 0.35, Math.abs(i) + 4);
   }
 
-  // Extra Standalone Road Barrels along the 780m Ring Road + Cross Roads (with Red Low-Grade Fuel Oil Barrels!)
-  for (let i = 0; i < 110; i++) {
-    const ang = (i / 110) * Math.PI * 2 + 0.02;
-    const dist = RING_ROAD_R + (i % 2 === 0 ? 13.5 : -13.5);
+  // Extra Standalone Road Barrels along the 2450m Ring Road + Cross Roads (with Red Low-Grade Fuel Oil Barrels!)
+  for (let i = 0; i < 180; i++) {
+    const ang = (i / 180) * Math.PI * 2 + 0.01;
+    const dist = RING_ROAD_R + (i % 2 === 0 ? 14.0 : -14.0);
     const bx = Math.cos(ang) * dist, bz = Math.sin(ang) * dist;
-    if (!nearMonument(bx, bz, 6)) spawnBarrel(bx, bz, i % 3 === 0);
+    if (!nearMonument(bx, bz, 8)) spawnBarrel(bx, bz, i % 3 === 0);
   }
-  for (let i = -9; i <= 9; i++) {
+  for (let i = -14; i <= 14; i++) {
     if (Math.abs(i) < 2) continue;
-    const d = i * 78;
-    if (!nearMonument(d, 11.5, 6)) spawnBarrel(d, 11.5, i % 2 === 0);
-    if (!nearMonument(11.5, d, 6)) spawnBarrel(11.5, d, i % 2 !== 0);
+    const d = i * 165;
+    if (!nearMonument(d, 12.0, 8)) spawnBarrel(d, 12.0, i % 2 === 0);
+    if (!nearMonument(12.0, d, 8)) spawnBarrel(12.0, d, i % 2 !== 0);
   }
 
   // 5. SPATIALLY CHUNKED 3D GRASS TUFTS (7,200), GRANITE BOULDERS (1,050) & CLIFF OUTCROPS (125) — ONLY LOCAL CHUNKS RENDER!
@@ -2101,12 +2398,12 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
   const gCol = new THREE.Color();
 
   let gi = 0;
-  for (let tries = 0; tries < 13000 && gi < 7200; tries++) {
-    const ang = rand() * Math.PI * 2, dist = 38 + rand() * 1085;
+  for (let tries = 0; tries < 20000 && gi < 11000; tries++) {
+    const ang = rand() * Math.PI * 2, dist = 100 + rand() * 3480;
     const gx = Math.cos(ang) * dist, gz = Math.sin(ang) * dist;
     const gy = getTerrainHeight(gx, gz);
     const biome = getBiomeAt(gx, gz);
-    if (gy < 2.2 || gy > 22.0 || biome === 'snow' || nearMonument(gx, gz, 5) || Math.abs(dist - RING_ROAD_R) < 11) continue;
+    if (gy < 2.2 || gy > 24.0 || biome === 'snow' || nearMonument(gx, gz, 8) || Math.abs(dist - RING_ROAD_R) < 14) continue;
     dummy.position.set(gx, gy - 0.04, gz);
     dummy.rotation.set((rand() - 0.5) * 0.25, rand() * Math.PI * 2, (rand() - 0.5) * 0.25);
     const s = 0.8 + rand() * 1.25;
@@ -2119,11 +2416,11 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
   }
 
   let ri = 0;
-  for (let tries = 0; tries < 2200 && ri < 1050; tries++) {
-    const ang = rand() * Math.PI * 2, dist = 36 + rand() * 1110;
+  for (let tries = 0; tries < 3600 && ri < 1800; tries++) {
+    const ang = rand() * Math.PI * 2, dist = 90 + rand() * 3540;
     const rx = Math.cos(ang) * dist, rz = Math.sin(ang) * dist;
     const ry = getTerrainHeight(rx, rz);
-    if (ry < 0.3 || nearMonument(rx, rz, 6) || Math.abs(dist - RING_ROAD_R) < 12) continue;
+    if (ry < 0.3 || nearMonument(rx, rz, 8) || Math.abs(dist - RING_ROAD_R) < 15) continue;
     dummy.position.set(rx, ry + 0.04, rz);
     dummy.rotation.set((rand() - 0.5) * 0.35, rand() * Math.PI * 2, (rand() - 0.5) * 0.35);
     const s = 0.7 + rand() * 2.2;
@@ -2134,11 +2431,11 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
   }
 
   let ci = 0;
-  for (let tries = 0; tries < 360 && ci < 125; tries++) {
-    const ang = rand() * Math.PI * 2, dist = 85 + rand() * 1020;
+  for (let tries = 0; tries < 700 && ci < 240; tries++) {
+    const ang = rand() * Math.PI * 2, dist = 160 + rand() * 3280;
     const cx = Math.cos(ang) * dist, cz = Math.sin(ang) * dist;
     const cy = getTerrainHeight(cx, cz);
-    if (cy < 4.0 || nearMonument(cx, cz, 20) || Math.abs(dist - RING_ROAD_R) < 25) continue;
+    if (cy < 4.0 || nearMonument(cx, cz, 24) || Math.abs(dist - RING_ROAD_R) < 28) continue;
     dummy.position.set(cx, cy + 0.8, cz);
     dummy.rotation.set((rand() - 0.5) * 0.2, rand() * Math.PI * 2, (rand() - 0.5) * 0.2);
     const s = 0.9 + rand() * 1.5;
@@ -2336,53 +2633,93 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     scientistSpawnPoints.push({ x: ox + 10.5, z: oz - 5.0, homeX: ox + 10.5, homeZ: oz - 5.0, mon: 'Нефтянка', deckY: heliY, patrolR: 4 });
   }
 
-  // ==================== 7 DETAILED 3D COASTAL MOTORBOATS (FUEL-POWERED TO REACH OIL RIG!) ====================
+  // ==================== 13 UPGRADED 3D RHIB TACTICAL MOTORBOATS (TO REACH OIL RIG & BOARD CARGO SHIP!) ====================
   const boats = [];
   const createBoatMesh = () => {
     const g = new THREE.Group();
-    const hullMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.32, metalness: 0.15 });
-    const stripeM = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.35, metalness: 0.20 });
-    const deckM   = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.72, metalness: 0.25 });
-    const seatM   = new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.78 });
-    const glassM  = new THREE.MeshPhysicalMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.45, roughness: 0.08, metalness: 0.2 });
+    const hullMat  = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.30, metalness: 0.22 });
+    const tubeMat  = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.62, metalness: 0.14 });
+    const stripeM  = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.34, metalness: 0.22 });
+    const deckM    = new THREE.MeshStandardMaterial({ map: getTex('metal'), color: 0x334155, roughness: 0.68, metalness: 0.45 });
+    const chromeM  = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.22, metalness: 0.90 });
+    const seatM    = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.74 });
+    const glassM   = new THREE.MeshPhysicalMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.48, roughness: 0.08, metalness: 0.28 });
 
-    // Main sculpted hull + pointed bow
-    const hull = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.72, 4.4), hullMat);
-    hull.position.set(0, 0.22, 0); hull.castShadow = true; hull.receiveShadow = true;
-    const bow = new THREE.Mesh(new THREE.ConeGeometry(1.52, 1.85, 4), hullMat);
-    bow.rotation.set(-Math.PI / 2, Math.PI / 4, 0); bow.scale.set(1.0, 1.0, 0.48);
-    bow.position.set(0, 0.24, -3.0); bow.castShadow = true;
-    const stripeL = new THREE.Mesh(new THREE.BoxGeometry(2.22, 0.16, 4.3), stripeM);
-    stripeL.position.set(0, 0.42, 0);
-    const floor = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.12, 3.9), deckM);
-    floor.position.set(0, 0.46, 0.1);
-    // Console, windshield, wheel, seats & outboard motor!
-    const consoleB = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.72, 0.55), hullMat);
-    consoleB.position.set(0, 0.85, -0.55);
-    const wind = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.48, 0.08), glassM);
-    wind.position.set(0, 1.30, -0.78); wind.rotation.x = -0.32;
-    const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.03, 6, 14), drkMat);
-    wheel.position.set(0, 1.05, -0.22); wheel.rotation.x = -0.4;
-    const seat1 = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.34, 0.55), seatM);
-    seat1.position.set(0, 0.68, 0.65);
-    const seat2 = seat1.clone(); seat2.position.set(0, 0.68, -1.65);
-    const motor = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.85, 0.55), drkMat);
-    motor.position.set(0, 0.55, 2.38);
-    const prop = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.08, 8), metMat);
-    prop.rotation.x = Math.PI / 2; prop.position.set(0, 0.05, 2.55);
-    const navLed = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), new THREE.MeshBasicMaterial({ color: 0x4ade80 }));
-    navLed.position.set(0, 1.56, -0.78);
+    // Sculpted Deep-V Fiberglass Hull + Raised Bow Nose
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.74, 4.9), hullMat);
+    hull.position.set(0, 0.22, 0.15); hull.castShadow = true; hull.receiveShadow = true;
+    const keel = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.26, 4.7), drkMat);
+    keel.position.set(0, -0.10, 0.10);
+    const bow = new THREE.Mesh(new THREE.ConeGeometry(1.56, 2.2, 4), hullMat);
+    bow.rotation.set(-Math.PI / 2, Math.PI / 4, 0); bow.scale.set(1.0, 1.0, 0.46);
+    bow.position.set(0, 0.28, -3.35); bow.castShadow = true;
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.12, 4.4), deckM);
+    floor.position.set(0, 0.48, 0.15);
 
-    g.add(hull, bow, stripeL, floor, consoleB, wind, wheel, seat1, seat2, motor, prop, navLed);
+    // Inflatable RHIB Rubber Side Pontoons + Bow Collar + Orange Safety Patches!
+    [-1.18, 1.18].forEach((sx) => {
+      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 4.85, 12), tubeMat);
+      tube.rotation.x = Math.PI / 2; tube.position.set(sx, 0.50, 0.25); tube.castShadow = true;
+      const capB = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.85, 12), tubeMat);
+      capB.rotation.x = Math.PI / 2; capB.position.set(sx, 0.50, 3.05);
+      const patch = new THREE.Mesh(new THREE.CylinderGeometry(0.335, 0.335, 0.95, 12), stripeM);
+      patch.rotation.x = Math.PI / 2; patch.position.set(sx, 0.50, -0.95);
+      // White Grab-Rope Line Along Pontoon
+      const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 3.8, 6), hullMat);
+      rope.rotation.x = Math.PI / 2; rope.position.set(sx * 1.18, 0.68, 0.2);
+      g.add(tube, capB, patch, rope);
+    });
+    const bowTube = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.30, 10, 18, Math.PI), tubeMat);
+    bowTube.rotation.x = Math.PI / 2; bowTube.rotation.z = Math.PI;
+    bowTube.position.set(0, 0.54, -2.18); bowTube.castShadow = true;
+
+    // Stainless Steel Center Console + Windshield + Radar Arch + Nav Lights + Gauges!
+    const consoleB = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.92, 0.72), hullMat);
+    consoleB.position.set(0, 0.96, -0.45); consoleB.castShadow = true;
+    const dash = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.26, 0.06), new THREE.MeshBasicMaterial({ color: 0x0ea5e9 }));
+    dash.position.set(0, 1.24, -0.08);
+    const wind = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.58, 0.07), glassM);
+    wind.position.set(0, 1.56, -0.74); wind.rotation.x = -0.34;
+    const grabRail = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.032, 6, 14, Math.PI), chromeM);
+    grabRail.position.set(0, 1.48, -0.78);
+    const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.20, 0.032, 6, 14), chromeM);
+    wheel.position.set(-0.22, 1.16, -0.02); wheel.rotation.x = -0.42;
+    const throttle = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.24, 6), redMat);
+    throttle.position.set(0.32, 1.22, -0.05); throttle.rotation.x = -0.3;
+
+    // Stern Radar A-Frame Arch + Red/Green Port/Starboard Nav Lights!
+    const archL = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 1.75, 8), chromeM);
+    archL.position.set(-0.92, 1.38, 1.92); archL.rotation.z = -0.14;
+    const archR = archL.clone(); archR.position.x = 0.92; archR.rotation.z = 0.14;
+    const archTop = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.10, 0.28), chromeM);
+    archTop.position.set(0, 2.22, 1.92);
+    const navW = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 8), new THREE.MeshBasicMaterial({ color: 0xf8fafc }));
+    navW.position.set(0, 2.36, 1.92);
+    const navL = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 6), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+    navL.position.set(-0.84, 2.26, 1.92);
+    const navR = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 6), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
+    navR.position.set(0.84, 2.26, 1.92);
+
+    // Cushioned Bench Seats + Red Marine Fuel Can + Detailed Outboard Engine!
+    const seat1 = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.36, 0.56), seatM); seat1.position.set(0, 0.72, 0.78);
+    const seatBack = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.42, 0.14), seatM); seatBack.position.set(0, 1.02, 1.02);
+    const seat2 = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.34, 0.56), seatM); seat2.position.set(0, 0.70, -1.78);
+    const fuelCan = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.42, 0.26), redMat); fuelCan.position.set(-0.62, 0.75, 1.65);
+    const motorCowling = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.62, 0.72), drkMat); motorCowling.position.set(0, 0.92, 2.68);
+    const motorLeg = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.95, 0.34), metMat); motorLeg.position.set(0, 0.32, 2.68);
+    const prop = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.08, 8), chromeM);
+    prop.rotation.x = Math.PI / 2; prop.position.set(0, -0.05, 2.90);
+
+    g.add(hull, keel, bow, floor, bowTube, consoleB, dash, wind, grabRail, wheel, throttle, archL, archR, archTop, navW, navL, navR, seat1, seatBack, seat2, fuelCan, motorCowling, motorLeg, prop);
     return g;
   };
 
-  // Spawn 8 boats around the expanded 2800m island beaches (3 facing Oil Rig!) + 1 moored at Oil Rig dock!
-  const boatAngles = [-0.55, -0.78, -1.05, 0.35, 1.15, 2.05, 2.85, -2.20];
+  // Spawn 12 RHIB boats around the massive 8800m island beaches (4 facing Oil Rig!) + 1 moored at Oil Rig dock!
+  const boatAngles = [-0.45, -0.62, -0.82, -1.05, 0.08, 0.58, 1.12, 1.68, 2.24, 2.82, -2.45, -1.72];
   boatAngles.forEach((ang, idx) => {
-    let br = 1165;
-    for (let r = 1040; r <= 1340; r += 8) {
-      if (getTerrainHeight(Math.cos(ang) * r, Math.sin(ang) * r) <= -0.45) { br = r + 8; break; }
+    let br = 3760;
+    for (let r = 3450; r <= 4120; r += 12) {
+      if (getTerrainHeight(Math.cos(ang) * r, Math.sin(ang) * r) <= -0.45) { br = r + 10; break; }
     }
     const bx = Math.cos(ang) * br, bz = Math.sin(ang) * br;
     const mesh = createBoatMesh();
@@ -2391,7 +2728,7 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     worldGroup.add(mesh);
     boats.push({ id: 'boat_' + idx, x: bx, z: bz, yaw: -ang + Math.PI / 2, speed: 0, mesh });
   });
-  // Boat moored right at the redesigned Oil Rig west Boat Dock!
+  // Boat moored right at the Oil Rig west Boat Dock!
   {
     const bx = OIL_RIG_ZONE.x - 30.2, bz = OIL_RIG_ZONE.z + 12;
     const mesh = createBoatMesh();
@@ -2441,8 +2778,8 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
       worldGroup.add(mesh);
     };
 
-    // 1. Asphalt Ring Highway (24 chunked arcs around RING_ROAD_R = 780m!)
-    const ringChunks = 24, stepsPerArc = 10;
+    // 1. Asphalt Ring Highway (48 chunked arcs around RING_ROAD_R = 2450m!)
+    const ringChunks = 48, stepsPerArc = 10;
     for (let c = 0; c < ringChunks; c++) {
       const pts = [];
       for (let s = 0; s <= stepsPerArc; s++) {
@@ -2450,10 +2787,10 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
         const px = Math.cos(ang) * RING_ROAD_R, pz = Math.sin(ang) * RING_ROAD_R;
         pts.push({ x: px, z: pz });
       }
-      buildRoadStrip(pts, 5.8);
+      buildRoadStrip(pts, 6.2);
     }
-    // 2. Asphalt Cross Highways (North-South & East-West, 14 chunked segments each!)
-    const crossSegs = 14, crossSpan = RING_ROAD_R * 2;
+    // 2. Asphalt Cross Highways (North-South & East-West, 28 chunked segments each!)
+    const crossSegs = 28, crossSpan = RING_ROAD_R * 2;
     for (let axis = 0; axis < 2; axis++) {
       for (let c = 0; c < crossSegs; c++) {
         const pts = [];
@@ -2463,28 +2800,29 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
           const v = t0 + (t1 - t0) * (s / 8);
           pts.push(axis === 0 ? { x: 0, z: v } : { x: v, z: 0 });
         }
-        buildRoadStrip(pts, 5.2);
+        buildRoadStrip(pts, 5.6);
       }
     }
   }
 
-  // ==================== 12 DRIVABLE RUST MODULAR CARS ALONG THE ASPHALT HIGHWAYS! ====================
+  // ==================== 20 DRIVABLE RUST MODULAR CARS ALONG THE 10x ASPHALT HIGHWAYS! ====================
   const cars = [];
   const carColors = [0x9a3412, 0x1e40af, 0x3f6212, 0x92400e, 0x334155, 0x7f1d1d, 0x115e59, 0x4b5563];
   const carSpots = [
-    // Right near Outpost South-West Highway & along all 4 quadrants of the Asphalt Ring Road + Cross Highways!
-    { x: OUTPOST_ZONE.x + 42, z: OUTPOST_ZONE.z + 52, yaw: 0.4 },
-    { x: 14, z: -260, yaw: 0 },
-    { x: -14, z: 280, yaw: Math.PI },
-    { x: 310, z: 14, yaw: Math.PI / 2 },
-    { x: -330, z: -14, yaw: -Math.PI / 2 },
-    { x: Math.cos(0.45) * (RING_ROAD_R + 7), z: Math.sin(0.45) * (RING_ROAD_R + 7), yaw: -0.45 },
-    { x: Math.cos(1.35) * (RING_ROAD_R + 7), z: Math.sin(1.35) * (RING_ROAD_R + 7), yaw: -1.35 },
-    { x: Math.cos(2.30) * (RING_ROAD_R + 7), z: Math.sin(2.30) * (RING_ROAD_R + 7), yaw: -2.30 },
-    { x: Math.cos(3.25) * (RING_ROAD_R + 7), z: Math.sin(3.25) * (RING_ROAD_R + 7), yaw: -3.25 },
-    { x: Math.cos(4.15) * (RING_ROAD_R + 7), z: Math.sin(4.15) * (RING_ROAD_R + 7), yaw: -4.15 },
-    { x: Math.cos(5.10) * (RING_ROAD_R + 7), z: Math.sin(5.10) * (RING_ROAD_R + 7), yaw: -5.10 },
-    { x: Math.cos(5.85) * (RING_ROAD_R + 7), z: Math.sin(5.85) * (RING_ROAD_R + 7), yaw: -5.85 }
+    // Right near Outpost & along all quadrants of the massive 2450m Asphalt Ring Road + Cross Highways!
+    { x: OUTPOST_ZONE.x + 48, z: OUTPOST_ZONE.z + 62, yaw: 0.4 },
+    { x: 14, z: -780, yaw: 0 },
+    { x: -14, z: 820, yaw: Math.PI },
+    { x: 14, z: -1750, yaw: 0 },
+    { x: -14, z: 1920, yaw: Math.PI },
+    { x: 860, z: 14, yaw: Math.PI / 2 },
+    { x: -920, z: -14, yaw: -Math.PI / 2 },
+    { x: 1850, z: 14, yaw: Math.PI / 2 },
+    { x: -1820, z: -14, yaw: -Math.PI / 2 },
+    ...Array.from({ length: 11 }, (_, k) => {
+      const a = (k / 11) * Math.PI * 2 + 0.25;
+      return { x: Math.cos(a) * (RING_ROAD_R + 7.5), z: Math.sin(a) * (RING_ROAD_R + 7.5), yaw: -a };
+    })
   ];
   const starterPartPool = ['car_carb_1', 'car_crank_1', 'car_piston_1', 'car_spark_1', 'car_valve_1'];
   carSpots.forEach((sp, idx) => {
@@ -4368,87 +4706,141 @@ export function createDetailedHeliWreckMesh(texLib) {
   return g;
 }
 
-// ==================== DETAILED 3D DRIVABLE RUST MODULAR PICKUP CAR (STEERING WHEELS + HEADLIGHTS + ENGINE HOOD!) ====================
+// ==================== HIGH-DETAIL 3D DRIVABLE RUST OFF-ROAD PICKUP TRUCK (UPGRADED EXTERIOR, CAB INTERIOR, ROOF RACK, SPARE TIRE & WINCH!) ====================
 export function createDrivableCarMesh(paintHex = 0x9a3412, texLib = null) {
   const g = new THREE.Group();
   const bodyM  = new THREE.MeshStandardMaterial({
     map: texLib ? texLib.getTex('metal') : null,
-    color: paintHex, roughness: 0.44, metalness: 0.56
+    color: paintHex, roughness: 0.38, metalness: 0.54
   });
-  const frameM = new THREE.MeshStandardMaterial({ color: 0x1e242c, roughness: 0.52, metalness: 0.70 });
-  const chromeM= new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.24, metalness: 0.88 });
-  const glassM = new THREE.MeshPhysicalMaterial({ color: 0x0f2537, roughness: 0.08, metalness: 0.45, transparent: true, opacity: 0.62 });
-  const tireM  = new THREE.MeshStandardMaterial({ color: 0x141619, roughness: 0.88, metalness: 0.08 });
-  const headMat = new THREE.MeshBasicMaterial({ color: 0x94a3b8 });
+  const trimM  = new THREE.MeshStandardMaterial({ color: 0x181c22, roughness: 0.58, metalness: 0.64 });
+  const frameM = new THREE.MeshStandardMaterial({ color: 0x1e242c, roughness: 0.50, metalness: 0.72 });
+  const chromeM= new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.20, metalness: 0.92 });
+  const glassM = new THREE.MeshPhysicalMaterial({ color: 0x0f293e, roughness: 0.06, metalness: 0.45, transparent: true, opacity: 0.58 });
+  const seatM  = new THREE.MeshStandardMaterial({ color: 0x3b2f26, roughness: 0.85 });
+  const tireM  = new THREE.MeshStandardMaterial({ color: 0x141619, roughness: 0.90, metalness: 0.08 });
+  const amberM = new THREE.MeshBasicMaterial({ color: 0xf59e0b });
+  const headMat = new THREE.MeshBasicMaterial({ color: 0xcbd5e1 });
   const tailMat = new THREE.MeshBasicMaterial({ color: 0x991b1b });
 
-  // Heavy Chassis Underbody (faces +Z)
-  const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.36, 4.35), frameM);
-  chassis.position.set(0, 0.54, 0); chassis.castShadow = true; chassis.receiveShadow = true;
-  // Front Engine Hood + Radiator Grille + Bullbar
-  const hood = new THREE.Mesh(new THREE.BoxGeometry(1.84, 0.56, 1.52), bodyM);
-  hood.position.set(0, 0.96, 1.38); hood.castShadow = true; hood.receiveShadow = true;
-  const scoop = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.14, 0.62), frameM);
-  scoop.position.set(0, 1.28, 1.44);
-  const grille = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.40, 0.08), frameM);
-  grille.position.set(0, 0.92, 2.15);
-  const bumperF = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.22, 0.24), frameM);
-  bumperF.position.set(0, 0.58, 2.24);
-  const bullbar = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.042, 6, 12, Math.PI), chromeM);
-  bullbar.position.set(0, 0.72, 2.30);
-  // Armored Cab + Windshield + Roof + Steering Wheel
-  const cabLow = new THREE.Mesh(new THREE.BoxGeometry(1.90, 0.58, 1.48), bodyM);
-  cabLow.position.set(0, 0.98, -0.02); cabLow.castShadow = true;
-  const cabRoof = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.12, 1.36), bodyM);
-  cabRoof.position.set(0, 1.94, -0.10); cabRoof.castShadow = true;
-  const wind = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.70, 0.08), glassM);
-  wind.position.set(0, 1.58, 0.62); wind.rotation.x = -0.32;
-  const rearWin = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.58, 0.08), glassM);
-  rearWin.position.set(0, 1.58, -0.74);
-  // 4 Cab Pillars
-  [[-0.84, 0.56], [0.84, 0.56], [-0.84, -0.72], [0.84, -0.72]].forEach(([px, pz]) => {
-    const pil = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.74, 0.11), bodyM);
-    pil.position.set(px, 1.56, pz); g.add(pil);
+  // Reinforced Ladder-Frame Chassis + Running Boards + Rear Bumper + Twin Exhausts
+  const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.34, 4.65), frameM);
+  chassis.position.set(0, 0.56, 0); chassis.castShadow = true; chassis.receiveShadow = true;
+  [-1.02, 1.02].forEach((sx) => {
+    const step = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 1.65), trimM);
+    step.position.set(sx, 0.44, -0.02); g.add(step);
+  });
+  const bumperR = new THREE.Mesh(new THREE.BoxGeometry(2.12, 0.24, 0.24), frameM);
+  bumperR.position.set(0, 0.58, -2.36);
+  [-0.56, 0.56].forEach((ex) => {
+    const exh = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.55, 8), chromeM);
+    exh.rotation.x = Math.PI / 2; exh.position.set(ex, 0.44, -2.35); g.add(exh);
+  });
+
+  // Sculpted Front Hood + Raised Turbo Scoop + 5-Slat Radiator Grille + Heavy Bullbar + Tow Winch!
+  const hood = new THREE.Mesh(new THREE.BoxGeometry(1.90, 0.58, 1.58), bodyM);
+  hood.position.set(0, 1.00, 1.44); hood.castShadow = true; hood.receiveShadow = true;
+  const hoodTop = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.10, 1.42), bodyM);
+  hoodTop.position.set(0, 1.30, 1.40); hoodTop.rotation.x = 0.06;
+  const scoop = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.16, 0.68), trimM);
+  scoop.position.set(0, 1.38, 1.46);
+  const grilleBg = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.44, 0.08), trimM);
+  grilleBg.position.set(0, 0.96, 2.24);
+  for (let gx = -0.44; gx <= 0.45; gx += 0.22) {
+    const slat = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.40, 0.10), chromeM);
+    slat.position.set(gx, 0.96, 2.25); g.add(slat);
+  }
+  const bumperF = new THREE.Mesh(new THREE.BoxGeometry(2.16, 0.28, 0.28), frameM);
+  bumperF.position.set(0, 0.60, 2.34);
+  const winch = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.46, 10), chromeM);
+  winch.rotation.z = Math.PI / 2; winch.position.set(0, 0.72, 2.42);
+  const bullbar = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.046, 6, 14, Math.PI), chromeM);
+  bullbar.position.set(0, 0.74, 2.42);
+
+  // Sculpted Wheel-Arch Fender Flares
+  [[-0.98, 1.46], [0.98, 1.46], [-0.98, -1.42], [0.98, -1.42]].forEach(([fx, fz]) => {
+    const arch = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 1.06), trimM);
+    arch.position.set(fx, 1.06, fz); g.add(arch);
+  });
+
+  // Armored Pickup Cab + Sloped Windshield + Wipers + Side Mirrors + Interior Seats + Roof Lightbar!
+  const cabLow = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.62, 1.54), bodyM);
+  cabLow.position.set(0, 1.02, -0.02); cabLow.castShadow = true;
+  const cabRoof = new THREE.Mesh(new THREE.BoxGeometry(1.80, 0.13, 1.38), bodyM);
+  cabRoof.position.set(0, 2.02, -0.10); cabRoof.castShadow = true;
+  const wind = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.76, 0.07), glassM);
+  wind.position.set(0, 1.64, 0.64); wind.rotation.x = -0.34;
+  const rearWin = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.62, 0.07), glassM);
+  rearWin.position.set(0, 1.64, -0.76);
+  [[-0.86, 0.58], [0.86, 0.58], [-0.86, -0.74], [0.86, -0.74]].forEach(([px, pz]) => {
+    const pil = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.80, 0.12), bodyM);
+    pil.position.set(px, 1.62, pz); g.add(pil);
+  });
+  // Side-View Mirrors & Door Handles
+  [-1.08, 1.08].forEach((mx) => {
+    const mir = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.15, 0.10), trimM);
+    mir.position.set(mx, 1.38, 0.50); g.add(mir);
+    const hnd = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.06, 0.20), chromeM);
+    hnd.position.set(mx * 0.92, 1.14, -0.22); g.add(hnd);
+  });
+  // Interior Dashboard, Twin Bucket Seats & Steering Wheel
+  const dash = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.28, 0.36), trimM); dash.position.set(0, 1.24, 0.48);
+  [-0.44, 0.44].forEach((sx) => {
+    const st = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.68, 0.48), seatM);
+    st.position.set(sx, 1.34, -0.28); g.add(st);
   });
   const steerWheel = new THREE.Mesh(new THREE.TorusGeometry(0.20, 0.032, 6, 14), frameM);
-  steerWheel.position.set(-0.42, 1.32, 0.36); steerWheel.rotation.x = 0.45;
+  steerWheel.position.set(-0.44, 1.38, 0.34); steerWheel.rotation.x = 0.45;
 
-  // Rear Pickup Cargo Bed + Fuel Drum
-  const bedFloor = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.16, 1.48), frameM);
-  bedFloor.position.set(0, 0.76, -1.46);
-  const bedL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.54, 1.48), bodyM);
-  bedL.position.set(-0.88, 1.02, -1.46); bedL.castShadow = true;
-  const bedR = bedL.clone(); bedR.position.x = 0.88;
-  const bedBack = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.54, 0.14), bodyM);
-  bedBack.position.set(0, 1.02, -2.14); bedBack.castShadow = true;
-  const fuelDrum = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.64, 10), new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.48, metalness: 0.45 }));
-  fuelDrum.rotation.z = Math.PI / 2; fuelDrum.position.set(0.42, 1.06, -1.30);
-
-  // Headlights & Taillights
-  [-0.68, 0.68].forEach((lx) => {
-    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.08), headMat);
-    hl.position.set(lx, 0.96, 2.16); g.add(hl);
-    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.08), tailMat);
-    tl.position.set(lx, 0.96, -2.22); g.add(tl);
+  // Roof Off-Road Lightbar + 4 LED Spotlights + Roll Bar Behind Cab!
+  const roofBar = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.08, 0.12), trimM);
+  roofBar.position.set(0, 2.16, 0.36);
+  [-0.52, -0.18, 0.18, 0.52].forEach((lx) => {
+    const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.10, 8), headMat);
+    lamp.rotation.x = Math.PI / 2; lamp.position.set(lx, 2.18, 0.44); g.add(lamp);
   });
-  const headBeam = new THREE.PointLight(0xfff5d6, 0, 28, 1.4);
-  headBeam.position.set(0, 1.15, 3.6);
-  g.add(chassis, hood, scoop, grille, bumperF, bullbar, cabLow, cabRoof, wind, rearWin, steerWheel, bedFloor, bedL, bedR, bedBack, fuelDrum, headBeam);
+  const rollBar = new THREE.Mesh(new THREE.TorusGeometry(0.84, 0.055, 6, 14, Math.PI), trimM);
+  rollBar.position.set(0, 1.28, -0.92);
 
-  // 4 Articulated 3D Offroad Wheels (front wheels steer + all 4 wheels rotate while driving!)
+  // Rear Pickup Cargo Bed + Spare Off-Road Wheel + Red Jerrycan + Steel Toolbox!
+  const bedFloor = new THREE.Mesh(new THREE.BoxGeometry(1.90, 0.16, 1.56), frameM); bedFloor.position.set(0, 0.78, -1.52);
+  const bedL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.58, 1.56), bodyM); bedL.position.set(-0.90, 1.06, -1.52); bedL.castShadow = true;
+  const bedR = bedL.clone(); bedR.position.x = 0.90;
+  const bedBack = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.58, 0.14), bodyM); bedBack.position.set(0, 1.06, -2.24); bedBack.castShadow = true;
+  const spareTire = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.24, 12), tireM);
+  spareTire.rotation.x = 0.45; spareTire.position.set(-0.36, 1.12, -1.48);
+  const fuelDrum = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.48, 0.22), new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.44, metalness: 0.42 }));
+  fuelDrum.position.set(0.56, 1.10, -1.24);
+  const tbox = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.34, 0.42), chromeM);
+  tbox.position.set(0.42, 1.04, -1.82);
+
+  // Headlights + Amber Turn Signals + Glowing Dual Taillights!
+  [-0.76, 0.76].forEach((lx) => {
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.20, 0.08), headMat); hl.position.set(lx, 1.00, 2.25); g.add(hl);
+    const sig = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.10, 0.08), amberM); sig.position.set(lx * 1.12, 0.84, 2.25); g.add(sig);
+    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.22, 0.08), tailMat); tl.position.set(lx, 1.02, -2.32); g.add(tl);
+  });
+  const headBeam = new THREE.PointLight(0xfff5d6, 0, 34, 1.35);
+  headBeam.position.set(0, 1.25, 4.0);
+  g.add(chassis, bumperR, hood, hoodTop, scoop, grilleBg, bumperF, winch, bullbar, cabLow, cabRoof, wind, rearWin, dash, steerWheel, roofBar, rollBar, bedFloor, bedL, bedR, bedBack, spareTire, fuelDrum, tbox, headBeam);
+
+  // 4 High-Detail Articulated 3D Off-Road Wheels (Deep Treads + 5-Lug Alloy Rims + Brake Caliper!)
   const wheelPivots = [];
   const wheelMeshes = [];
-  const wPos = [[-1.02, 0.44, 1.42], [1.02, 0.44, 1.42], [-1.02, 0.44, -1.36], [1.02, 0.44, -1.36]];
+  const wPos = [[-1.04, 0.48, 1.46], [1.04, 0.48, 1.46], [-1.04, 0.48, -1.42], [1.04, 0.48, -1.42]];
   wPos.forEach(([wx, wy, wz]) => {
     const piv = new THREE.Group();
     piv.position.set(wx, wy, wz);
     const wGrp = new THREE.Group();
-    const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.34, 14), tireM);
+    const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.36, 16), tireM);
     tire.rotation.z = Math.PI / 2; tire.castShadow = true;
-    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.36, 10), chromeM);
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.38, 12), chromeM);
     rim.rotation.z = Math.PI / 2;
-    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.34, 0.07), frameM);
-    wGrp.add(tire, rim, spoke);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 0.41, 8), trimM);
+    hub.rotation.z = Math.PI / 2;
+    const sp1 = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.44, 0.065), frameM);
+    const sp2 = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.065, 0.44), frameM);
+    wGrp.add(tire, rim, hub, sp1, sp2);
     piv.add(wGrp);
     g.add(piv);
     wheelPivots.push(piv);
@@ -4460,5 +4852,129 @@ export function createDrivableCarMesh(paintHex = 0x9a3412, texLib = null) {
   g.userData.headMat = headMat;
   g.userData.tailMat = tailMat;
   g.userData.headBeam = headBeam;
+  return g;
+}
+
+// ==================== MASSIVE 3D RUST CARGO SHIP (78m CONTAINER VESSEL + 4 HACKABLE 3:00 CRATES + BOARDING LADDERS!) ====================
+export function createCargoShipMesh(texLib) {
+  const g = new THREE.Group();
+  const redHullM  = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.76, metalness: 0.35 });
+  const darkHullM = new THREE.MeshStandardMaterial({ map: texLib ? texLib.getTex('metal') : null, color: 0x27303f, roughness: 0.62, metalness: 0.56 });
+  const deckM     = new THREE.MeshStandardMaterial({ map: texLib ? texLib.getTex('concrete') : null, color: 0x475569, roughness: 0.80, metalness: 0.35 });
+  const whiteM    = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.46, metalness: 0.20 });
+  const rustM     = new THREE.MeshStandardMaterial({ map: texLib ? texLib.getTex('rust_metal') : null, color: 0x7c4327, roughness: 0.72, metalness: 0.50 });
+  const yelM      = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.42, metalness: 0.35 });
+  const glassM    = new THREE.MeshPhysicalMaterial({ color: 0x0ea5e9, roughness: 0.10, metalness: 0.45, transparent: true, opacity: 0.62 });
+  const contCols  = [0x991b1b, 0x1e40af, 0x166534, 0xb45309, 0x475569];
+
+  // 1. Massive 78m Steel Hull (Local +Z = Bow / Forward, Deck Top at y = 4.6m)
+  const lowHull = new THREE.Mesh(new THREE.BoxGeometry(17.6, 3.0, 62), redHullM);
+  lowHull.position.set(0, 0.8, -2); lowHull.castShadow = true; lowHull.receiveShadow = true;
+  const upHull = new THREE.Mesh(new THREE.BoxGeometry(18.2, 2.5, 64), darkHullM);
+  upHull.position.set(0, 3.35, -2); upHull.castShadow = true; upHull.receiveShadow = true;
+  // Tapered Armored Bow Section (+Z)
+  const bowLow = new THREE.Mesh(new THREE.ConeGeometry(12.6, 16, 4), redHullM);
+  bowLow.rotation.set(Math.PI / 2, Math.PI / 4, 0); bowLow.scale.set(1.0, 1.0, 0.32);
+  bowLow.position.set(0, 1.4, 37.5);
+  const bowUp = new THREE.Mesh(new THREE.ConeGeometry(13.0, 16.5, 4), darkHullM);
+  bowUp.rotation.set(Math.PI / 2, Math.PI / 4, 0); bowUp.scale.set(1.0, 1.0, 0.24);
+  bowUp.position.set(0, 3.6, 37.5);
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(17.8, 0.30, 65), deckM);
+  deck.position.set(0, 4.60, -1); deck.receiveShadow = true;
+  // Perimeter Steel Deck Railings
+  [-8.7, 8.7].forEach((rx) => {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.15, 62), yelM);
+    rail.position.set(rx, 5.25, -1); g.add(rail);
+  });
+
+  // 2. Port & Starboard Yellow Boarding Ladders Hanging Down to Water (climbable from Boats [E]!)
+  [[-9.25, 10], [9.25, 10], [-9.25, -12], [9.25, -12]].forEach(([lx, lz]) => {
+    const lad = new THREE.Group();
+    const s1 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 5.4, 0.12), yelM); s1.position.set(0, 2.4, -0.35);
+    const s2 = s1.clone(); s2.position.z = 0.35;
+    lad.add(s1, s2);
+    for (let r = 0; r < 9; r++) {
+      const rung = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 0.72), yelM);
+      rung.position.set(0, 0.3 + r * 0.56, 0); lad.add(rung);
+    }
+    lad.position.set(lx, 0.1, lz);
+    g.add(lad);
+  });
+
+  // 3. Stacked Colorful 3D Shipping Containers Creating Tactical Combat Lanes on Deck!
+  const contLayout = [
+    [-5.2, 4.75,  19, 1], [ 5.2, 4.75,  19, 0],
+    [-5.2, 7.65,  19, 2],
+    [-5.4, 4.75,   5, 3], [ 5.4, 4.75,   5, 1],
+    [ 5.4, 7.65,   5, 4],
+    [-5.2, 4.75,  -8, 0], [ 5.2, 4.75,  -8, 2],
+    [-5.2, 7.65,  -8, 3], [ 0.0, 4.75,  -2, 4]
+  ];
+  contLayout.forEach(([cx, cy, cz, ci]) => {
+    const cm = new THREE.MeshStandardMaterial({ map: texLib ? texLib.getTex('metal') : null, color: contCols[ci % contCols.length], roughness: 0.55, metalness: 0.45 });
+    const box = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.85, 9.2), cm);
+    box.position.set(cx, cy + 1.42, cz); box.castShadow = true; box.receiveShadow = true;
+    g.add(box);
+  });
+
+  // 4. Towering White Stern Bridge Superstructure + Smokestack + Spinning Radar + Red Beacons!
+  const bridge1 = new THREE.Mesh(new THREE.BoxGeometry(14.6, 6.2, 11.5), whiteM);
+  bridge1.position.set(0, 7.8, -24.5); bridge1.castShadow = true; bridge1.receiveShadow = true;
+  const bridge2 = new THREE.Mesh(new THREE.BoxGeometry(11.8, 4.8, 8.6), whiteM);
+  bridge2.position.set(0, 13.3, -24.8); bridge2.castShadow = true;
+  const bridgeWin = new THREE.Mesh(new THREE.BoxGeometry(10.8, 1.9, 0.18), glassM);
+  bridgeWin.position.set(0, 13.8, -20.42);
+  const funnel = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.85, 6.4, 10), redHullM);
+  funnel.position.set(0, 18.6, -27.2); funnel.castShadow = true;
+  const funnelTop = new THREE.Mesh(new THREE.CylinderGeometry(1.42, 1.42, 1.3, 10), darkHullM);
+  funnelTop.position.set(0, 21.8, -27.2);
+  const radarMast = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.30, 5.2, 8), whiteM);
+  radarMast.position.set(0, 18.2, -23.0);
+  const radarBar = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.34, 0.30), yelM);
+  radarBar.position.set(0, 20.6, -23.0);
+  const beaconMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+  const beacon1 = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 8), beaconMat); beacon1.position.set(0, 21.4, -23.0);
+  const bowMast = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.35, 9.5, 8), whiteM); bowMast.position.set(0, 9.4, 31.0);
+  const beacon2 = new THREE.Mesh(new THREE.SphereGeometry(0.48, 8, 8), beaconMat); beacon2.position.set(0, 14.3, 31.0);
+  const shipSmoke = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.6, 1.1, 24, 8),
+    new THREE.MeshBasicMaterial({ color: 0x1e293b, transparent: true, opacity: 0.36, depthWrite: false })
+  );
+  shipSmoke.position.set(0, 34, -29);
+  const wake = new THREE.Mesh(
+    new THREE.PlaneGeometry(24, 42),
+    new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false })
+  );
+  wake.rotation.x = -Math.PI / 2; wake.position.set(0, 0.14, -46);
+
+  g.add(lowHull, upHull, bowLow, bowUp, deck, bridge1, bridge2, bridgeWin, funnel, funnelTop, radarMast, radarBar, beacon1, bowMast, beacon2, shipSmoke, wake);
+
+  // 5. 4 Locked Chinook Crates Mounted Right on the Cargo Ship Deck (3:00 Hack Timer Each!)
+  const crateDefs = [
+    { id: 'cg_bow',  label: 'Нос Карго',        lx:  0.0, ly: 4.75, lz:  26.5 },
+    { id: 'cg_port', label: 'Левый борт Карго', lx: -0.2, ly: 4.75, lz:  12.0 },
+    { id: 'cg_stbd', label: 'Центр Карго',      lx:  0.2, ly: 4.75, lz: -14.5 },
+    { id: 'cg_strn', label: 'Корма Карго',      lx: -4.8, ly: 4.75, lz: -16.5 }
+  ];
+  const crateVisuals = [];
+  crateDefs.forEach((cd) => {
+    const cg = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.25, 1.35), new THREE.MeshStandardMaterial({ map: texLib ? texLib.getTex('hqm_armor') : null, color: 0x334155, roughness: 0.40, metalness: 0.65 }));
+    body.position.y = 0.625; body.castShadow = true;
+    const screenMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+    const scr = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.40, 0.06), screenMat); scr.position.set(0, 0.85, 0.69);
+    const topLedMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+    const led = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), topLedMat); led.position.set(0, 1.46, 0);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.35, 6), rustM); pole.position.set(0, 1.32, 0);
+    cg.add(body, scr, pole, led);
+    cg.position.set(cd.lx, cd.ly, cd.lz);
+    g.add(cg);
+    crateVisuals.push({ ...cd, mesh: cg, screenMat, topLedMat });
+  });
+
+  g.userData.radarBar = radarBar;
+  g.userData.beaconMat = beaconMat;
+  g.userData.shipSmoke = shipSmoke;
+  g.userData.crateVisuals = crateVisuals;
   return g;
 }

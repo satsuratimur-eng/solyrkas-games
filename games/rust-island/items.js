@@ -106,6 +106,18 @@ export const ITEMS = {
   ceiling_light: { id: 'ceiling_light', name: 'Лампа',               cat: 'elec', stack: 6, placeKind: 'ceiling_light', engBench: true, bpCost: 35,  cost: { metal: 60, lowgrade: 10 }, desc: '💡 Электрическая лампа (2 rW) со сквозным выходом! Ярко освещает базу; лампы можно соединять цепочкой друг за другом.' },
   auto_turret:   { id: 'auto_turret',   name: 'Автотурель',          cat: 'elec', stack: 2, placeKind: 'auto_turret',   engBench: true, bpCost: 175, cost: { metal: 350, hqm: 20, gears: 4, spring: 2, tech_trash: 2 }, desc: '🤖 Автоматическая турель (требует 10 rW по проводу и 2 Старые микросхемы)! Откройте на [E] и вставьте ЛЮБОЕ огнестрельное оружие + патроны!' },
 
+  // ==================== RUST FARMING SYSTEM (CORN, MILLET, PUMPKINS, PLANTERS, PUMPS, PURIFIERS, SPRINKLERS!) ====================
+  planter_tarp:   { id: 'planter_tarp',   name: 'Грядка из брезента',  cat: 'farm', stack: 4, placeKind: 'planter_tarp',   wbTier: 0, bpCost: 0,  cost: { wood: 220, cloth: 45 },                  desc: '🌱 Брезентовая грядка на 4 растения! Возьмите семена Кукурузы/Пшена/Тыквы и посадите [ЛКМ/E]. Поставьте рядом Разбрызгиватель для ×4 роста!' },
+  water_pump:     { id: 'water_pump',     name: 'Водяной насос',       cat: 'farm', stack: 2, placeKind: 'water_pump',     wbTier: 1, bpCost: 50, cost: { metal: 160, gears: 2, hqm: 5 },          desc: '💧 Насос качает воду (солёную у берега или грунтовую)! Соедините проводом/шлангом [Wire Tool] с Опреснителем → Разбрызгивателем!' },
+  water_purifier: { id: 'water_purifier', name: 'Опреснитель воды',    cat: 'farm', stack: 2, placeKind: 'water_purifier', wbTier: 1, bpCost: 50, cost: { metal: 130, wood: 100, cloth: 20 },      desc: '🧪 Опреснитель превращает солёную воду из Насоса в чистую пресную воду! Подаёт воду на Разбрызгиватель + [E] можно попить (+60 💧)!' },
+  sprinkler:      { id: 'sprinkler',      name: 'Разбрызгиватель',     cat: 'farm', stack: 4, placeKind: 'sprinkler',      wbTier: 1, bpCost: 40, cost: { metal: 90, hqm: 4, gears: 1 },           desc: '💦 Автополив! Подключите шлангом от Опреснителя (или поставьте рядом) — поливает все брезентовые грядки в радиусе 10м до 100% влажности!' },
+  corn:           { id: 'corn',           name: 'Кукуруза',            cat: 'farm', stack: 20, usable: 'corn',    desc: '🌽 Спелый початок кукурузы (находится в лесу и растёт на грядках): +26 сытости, +14 воды и +8 HP! Можно продать в Аванпосте.' },
+  millet:         { id: 'millet',         name: 'Пшено',               cat: 'farm', stack: 30, usable: 'millet',  desc: '🌾 Золотое пшено (находится в лесу и растёт на грядках): +22 сытости и +6 HP! Выгодно продаётся за Скрап в Аванпосте.' },
+  pumpkin:        { id: 'pumpkin',        name: 'Тыква',               cat: 'farm', stack: 20, usable: 'pumpkin', desc: '🎃 Большая спелая тыква (находится в лесу и растёт на грядках): +42 сытости, +22 воды и +15 HP!' },
+  seed_corn:      { id: 'seed_corn',      name: 'Семена кукурузы',     cat: 'farm', stack: 30, plantCrop: 'corn',    desc: '🌱 Семена кукурузы! Наведите на Грядку из брезента и нажмите ЛКМ или [E] для посадки.' },
+  seed_millet:    { id: 'seed_millet',    name: 'Семена пшена',        cat: 'farm', stack: 30, plantCrop: 'millet',  desc: '🌱 Семена пшена! Наведите на Грядку из брезента и нажмите ЛКМ или [E] для посадки.' },
+  seed_pumpkin:   { id: 'seed_pumpkin',   name: 'Семена тыквы',        cat: 'farm', stack: 30, plantCrop: 'pumpkin', desc: '🌱 Семена тыквы! Наведите на Грядку из брезента и нажмите ЛКМ или [E] для посадки.' },
+
   // ==================== WEAPONS & RAIDING (9 UNIQUE 3D MODELS + MAGAZINES/RELOAD + 3 AMMO CALIBERS!) ====================
   bow:      { id: 'bow',      name: 'Охотничий лук', cat: 'weapon', stack: 1, wbTier: 0, bpCost: 0,   dmg: 44, rate: 0.82, range: 90,  mag: 1,  auto: false, spread: 0.012, cost: { wood: 200, cloth: 45 }, desc: 'Тихий и смертоносный лук (не тратит патроны).' },
   revolver: { id: 'revolver', name: 'Револьвер',     cat: 'weapon', stack: 1, wbTier: 1, bpCost: 75,  dmg: 38, rate: 0.28, range: 95,  mag: 8,  reloadT: 2.1, ammoType: 'ammo_pistol',   auto: false, spread: 0.020, glb: 'gun_revolver', vmRotY: Math.PI / 2, vmScale: 0.44, sfx: 'deagle', cost: { metal: 130, cloth: 30, spring: 1, scrap: 25 }, desc: 'Надёжный 8-зарядный револьвер • Калибр: 9мм • [R] Перезарядка • [T] Тип патронов.' },
@@ -181,6 +193,7 @@ export const CRAFT_TABS = [
   { id: 'all',    name: 'Все' },
   { id: 'tool',   name: 'Инструм.' },
   { id: 'build',  name: 'База' },
+  { id: 'farm',   name: '🌾 Ферма' },
   { id: 'elec',   name: '⚡ Электрика' },
   { id: 'car',    name: '🚗 Авто' },
   { id: 'weapon', name: 'Оружие' },
@@ -194,6 +207,7 @@ export const CRAFT_LIST = [
   'win_wood', 'win_metal', 'win_glass', 'win_hqm',
   'codelock',
   'tc', 'bag', 'campfire', 'furnace', 'crate', 'wb1', 'wb2', 'wb3',
+  'planter_tarp', 'water_pump', 'water_purifier', 'sprinkler',
   'eng_wb', 'wire_tool', 'windmill', 'solar_panel', 'battery', 'splitter', 'elec_switch', 'ceiling_light', 'auto_turret',
   'car_carb_1', 'car_crank_1', 'car_piston_1', 'car_spark_1', 'car_valve_1',
   'car_carb_2', 'car_crank_2', 'car_piston_2', 'car_spark_2', 'car_valve_2',
@@ -279,9 +293,9 @@ export const OUTPOST_ZONE = {
   id: 'outpost',
   name: 'Мирный город (Outpost)',
   ico: '🛡️',
-  x: 40,
-  z: 495,
-  r: 58
+  x: 120,
+  z: 1480,
+  r: 76
 };
 
 export const OUTPOST_SHOPS = {
@@ -348,6 +362,10 @@ export const OUTPOST_SHOPS = {
       { id: 'car_spark_2',  qty: 1,   price: 55 },
       { id: 'car_valve_2',  qty: 1,   price: 55 },
       { id: 'wb1',          qty: 1,   price: 80 },
+      { id: 'planter_tarp', qty: 1,   price: 35 },
+      { id: 'seed_corn',    qty: 4,   price: 20 },
+      { id: 'seed_millet',  qty: 4,   price: 20 },
+      { id: 'seed_pumpkin', qty: 4,   price: 25 },
       { id: 'food_can',     qty: 3,   price: 20 },
       { id: 'water_bottle', qty: 3,   price: 15 }
     ]
@@ -355,13 +373,16 @@ export const OUTPOST_SHOPS = {
 };
 
 export const OUTPOST_SELL_OFFERS = [
-  { id: 'wood',   qty: 300, scrap: 15 },
-  { id: 'stone',  qty: 250, scrap: 20 },
-  { id: 'metal',  qty: 150, scrap: 30 },
-  { id: 'hqm',    qty: 10,  scrap: 35 },
+  { id: 'wood',    qty: 300, scrap: 15 },
+  { id: 'stone',   qty: 250, scrap: 20 },
+  { id: 'metal',   qty: 150, scrap: 30 },
+  { id: 'hqm',     qty: 10,  scrap: 35 },
   { id: 'sulfur',  qty: 100, scrap: 35 },
   { id: 'cloth',   qty: 80,  scrap: 20 },
-  { id: 'leather', qty: 40,  scrap: 25 }
+  { id: 'leather', qty: 40,  scrap: 25 },
+  { id: 'corn',    qty: 10,  scrap: 25 },
+  { id: 'millet',  qty: 12,  scrap: 30 },
+  { id: 'pumpkin', qty: 8,   scrap: 32 }
 ];
 
 export const BUILD_PIECES = [
@@ -387,19 +408,21 @@ export const OIL_RIG_ZONE = {
   id: 'oilrig',
   name: 'Нефтянка (Oil Rig)',
   ico: '🛢️',
-  x: 1320,
-  z: -940,
+  x: 4150,
+  z: -2950,
   r: 48
 };
 
 export const MONUMENTS = [
-  { id: 'dome',       name: 'Сфера (Dome)',     ico: '🌐', x:    0, z:  -95, r: 36, rad: 1.0,  cardTag: '🟥',     desc: '☢️ Радиация • Учёные • 🟥 Красное хранилище (редкий шанс на АК-47)' },
-  { id: 'gas',        name: 'Заправка Oxum',    ico: '⛽', x: -640, z: -260, r: 30, rad: 0.0,  cardTag: '🟩',     desc: 'Безопасная РТ (без ботов и АК) • 🟩 Зелёная карта • мин. шанс Револьвер/Дробовик' },
-  { id: 'market',     name: 'Супермаркет',      ico: '🛒', x:  660, z: -430, r: 30, rad: 0.0,  cardTag: '🟩',     desc: 'Безопасная РТ (без ботов и АК) • 🟩 Зелёная карта • мин. шанс Револьвер/Дробовик' },
-  { id: 'satellite',  name: 'Спутники',         ico: '📡', x: -680, z:  540, r: 34, rad: 0.7,  cardTag: '🟩→🟦',  desc: '☢️ Радиация • Учёные • 🟩 Зелёная комната (внутри 🟦 Синяя карта)' },
-  { id: 'airfield',   name: 'Аэродром',         ico: '✈️', x:  680, z:  560, r: 44, rad: 0.0,  cardTag: '🟩/🟦→🟥', desc: 'Учёные • 2 ангара, вышка и разбитый самолёт • 🟩 и 🟦 комнаты (🟥 Красная карта)' },
-  { id: 'powerplant', name: 'Электростанция',   ico: '⚡', x: -560, z: -760, r: 46, rad: 0.55, cardTag: '🟦→🟥',  desc: '☢️ Новая РТ! Градирни, турбинный зал, Учёные • 🟦 Синяя комната (🟥 Красная карта)' },
-  { id: 'lighthouse', name: 'Маяк',             ico: '⚓', x:-1060, z:  -30, r: 26, rad: 0.0,  cardTag: '🟩',     desc: 'Безопасная РТ (без ботов и АК) • 🟩 Зелёная карта • мин. шанс Револьвер/Дробовик' }
+  { id: 'dome',        name: 'Сфера (Dome)',     ico: '🌐', x:     0, z:  -290, r: 38, rad: 1.0,  cardTag: '🟥',     desc: '☢️ Радиация • Учёные • 🟥 Красное хранилище (редкий шанс на АК-47)' },
+  { id: 'gas',         name: 'Заправка Oxum',    ico: '⛽', x: -1950, z:  -780, r: 32, rad: 0.0,  cardTag: '🟩',     desc: 'Безопасная РТ (без ботов и АК) • 🟩 Зелёная карта • мин. шанс Револьвер/Дробовик' },
+  { id: 'market',      name: 'Супермаркет',      ico: '🛒', x:  1980, z: -1250, r: 32, rad: 0.0,  cardTag: '🟩',     desc: 'Безопасная РТ (без ботов и АК) • 🟩 Зелёная карта • мин. шанс Револьвер/Дробовик' },
+  { id: 'satellite',   name: 'Спутники',         ico: '📡', x: -2050, z:  1620, r: 36, rad: 0.7,  cardTag: '🟩→🟦',  desc: '☢️ Радиация • Учёные • 🟩 Зелёная комната (внутри 🟦 Синяя карта)' },
+  { id: 'airfield',    name: 'Аэродром',         ico: '✈️', x:  2050, z:  1680, r: 46, rad: 0.0,  cardTag: '🟩/🟦→🟥', desc: 'Учёные • 2 ангара, вышка и разбитый самолёт • 🟩 и 🟦 комнаты (🟥 Красная карта)' },
+  { id: 'powerplant',  name: 'Электростанция',   ico: '⚡', x: -1680, z: -2280, r: 48, rad: 0.55, cardTag: '🟦→🟥',  desc: '☢️ Градирни, турбинный зал, Учёные • 🟦 Синяя комната (🟥 Красная карта)' },
+  { id: 'lighthouse',  name: 'Маяк',             ico: '⚓', x: -3320, z:   -90, r: 28, rad: 0.0,  cardTag: '🟩',     desc: 'Безопасная РТ (без ботов и АК) • 🟩 Зелёная карта • мин. шанс Револьвер/Дробовик' },
+  { id: 'launch_site', name: 'Космодром',        ico: '🚀', x:  1420, z: -2320, r: 62, rad: 1.15, cardTag: '🟥',     desc: '🚀 НОВАЯ РТ! Огромная ракета, стартовая башня, сборочный цех • ☢️ Сильная радиация • 🟥 Красное хранилище + Учёные!' },
+  { id: 'trainyard',   name: 'Ж/Д Депо',         ico: '🚂', x: -1580, z:   420, r: 54, rad: 0.45, cardTag: '🟩→🟦',  desc: '🚂 НОВАЯ РТ! Локомотивы, грузовые вагоны, ремонтный ангар, переработчик • 🟦 Синяя комната + Учёные!' }
 ];
 
 // BALANCED RUST LOOT TABLES:
@@ -1334,6 +1357,78 @@ const ITEM_SHAPES = {
       <circle cx="32" cy="21" r="4" fill="#4ade80" stroke="#052e16" stroke-width="1.8"/>
       <rect x="26" y="29" width="12" height="17" rx="2" fill="#0f172a"/>
       <rect x="28" y="31" width="8" height="7" rx="1.5" fill="#dc2626"/>
+    </g>`,
+  planter_tarp: `
+    <g>
+      <polygon points="8,30 32,18 56,30 32,42" fill="#451a03" stroke="#1e293b" stroke-width="2.2"/>
+      <polygon points="8,30 32,42 32,54 8,42" fill="#1d4ed8" stroke="#0f172a" stroke-width="2.2"/>
+      <polygon points="56,30 32,42 32,54 56,42" fill="#1e40af" stroke="#0f172a" stroke-width="2.2"/>
+      <path d="M22 30 Q22 20 18 18 M22 30 Q25 22 28 20 M38 29 Q39 19 35 16 M38 29 Q42 21 46 20" fill="none" stroke="#4ade80" stroke-width="2.6" stroke-linecap="round"/>
+    </g>`,
+  water_pump: `
+    <g>
+      <rect x="14" y="24" width="36" height="24" rx="5" fill="#0284c7" stroke="#0f172a" stroke-width="2.5"/>
+      <circle cx="28" cy="36" r="8" fill="#38bdf8" stroke="#082f49" stroke-width="2"/>
+      <path d="M28 12 V24 M44 24 V16 H54" fill="none" stroke="#94a3b8" stroke-width="4.5" stroke-linecap="round"/>
+      <path d="M52 24 Q55 30 52 33 Q49 30 52 24 Z" fill="#38bdf8"/>
+      <rect x="12" y="48" width="40" height="6" rx="2" fill="#334155"/>
+    </g>`,
+  water_purifier: `
+    <g>
+      <rect x="13" y="22" width="18" height="28" rx="4" fill="#64748b" stroke="#0f172a" stroke-width="2.2"/>
+      <rect x="35" y="24" width="16" height="26" rx="3" fill="#0ea5e9" stroke="#082f49" stroke-width="2.2"/>
+      <path d="M22 22 V13 H43 V24" fill="none" stroke="#cbd5e1" stroke-width="3.5" stroke-linecap="round"/>
+      <path d="M17 50 L22 44 L27 50 Z" fill="#f97316"/>
+      <path d="M43 32 Q47 38 43 42 Q39 38 43 32 Z" fill="#e0f2fe"/>
+    </g>`,
+  sprinkler: `
+    <g>
+      <line x1="32" y1="54" x2="32" y2="24" stroke="#64748b" stroke-width="4.5" stroke-linecap="round"/>
+      <line x1="20" y1="54" x2="44" y2="54" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+      <rect x="20" y="20" width="24" height="7" rx="3" fill="#ca8a04" stroke="#422006" stroke-width="2"/>
+      <g stroke="#38bdf8" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="3 3">
+        <path d="M20 20 Q12 14 8 24"/><path d="M44 20 Q52 14 56 24"/><path d="M32 18 V8"/>
+      </g>
+    </g>`,
+  corn: `
+    <g>
+      <path d="M22 52 Q14 34 26 12 Q38 10 42 24 Q44 42 30 54 Z" fill="#facc15" stroke="#854d0e" stroke-width="2.4"/>
+      <path d="M25 22 H39 M23 30 H40 M23 38 H38 M32 14 V48" stroke="#ca8a04" stroke-width="1.6"/>
+      <path d="M14 48 Q22 36 28 54 Q20 56 14 48 Z" fill="#22c55e" stroke="#14532d" stroke-width="2"/>
+      <path d="M50 44 Q40 34 32 54 Q42 56 50 44 Z" fill="#16a34a" stroke="#14532d" stroke-width="2"/>
+    </g>`,
+  millet: `
+    <g>
+      <path d="M24 56 Q26 36 20 14 M32 56 V12 M40 56 Q38 36 44 16" fill="none" stroke="#65a30d" stroke-width="2.8" stroke-linecap="round"/>
+      <ellipse cx="20" cy="18" rx="4.5" ry="9" transform="rotate(-14 20 18)" fill="#eab308" stroke="#713f12" stroke-width="1.8"/>
+      <ellipse cx="32" cy="15" rx="5" ry="10" fill="#facc15" stroke="#713f12" stroke-width="1.8"/>
+      <ellipse cx="44" cy="20" rx="4.5" ry="9" transform="rotate(14 44 20)" fill="#eab308" stroke="#713f12" stroke-width="1.8"/>
+    </g>`,
+  pumpkin: `
+    <g>
+      <path d="M32 16 Q34 9 39 11" fill="none" stroke="#15803d" stroke-width="4" stroke-linecap="round"/>
+      <ellipse cx="22" cy="36" rx="12" ry="16" fill="#ea580c" stroke="#7c2d12" stroke-width="2.2"/>
+      <ellipse cx="42" cy="36" rx="12" ry="16" fill="#ea580c" stroke="#7c2d12" stroke-width="2.2"/>
+      <ellipse cx="32" cy="36" rx="11" ry="17" fill="#f97316" stroke="#7c2d12" stroke-width="2.2"/>
+    </g>`,
+  seed_corn: `
+    <g>
+      <rect x="14" y="12" width="36" height="42" rx="5" fill="#fef3c7" stroke="#92400e" stroke-width="2.5"/>
+      <ellipse cx="32" cy="31" rx="8" ry="12" fill="#facc15" stroke="#854d0e" stroke-width="2"/>
+      <text x="32" y="51" text-anchor="middle" fill="#78350f" font-size="8" font-weight="900">CORN</text>
+    </g>`,
+  seed_millet: `
+    <g>
+      <rect x="14" y="12" width="36" height="42" rx="5" fill="#ecfccb" stroke="#3f6212" stroke-width="2.5"/>
+      <ellipse cx="26" cy="30" rx="4" ry="9" fill="#eab308" stroke="#713f12" stroke-width="1.6"/>
+      <ellipse cx="38" cy="30" rx="4" ry="9" fill="#facc15" stroke="#713f12" stroke-width="1.6"/>
+      <text x="32" y="51" text-anchor="middle" fill="#365314" font-size="7.5" font-weight="900">MILLET</text>
+    </g>`,
+  seed_pumpkin: `
+    <g>
+      <rect x="14" y="12" width="36" height="42" rx="5" fill="#ffedd5" stroke="#9a3412" stroke-width="2.5"/>
+      <circle cx="32" cy="31" r="10" fill="#f97316" stroke="#7c2d12" stroke-width="2"/>
+      <text x="32" y="51" text-anchor="middle" fill="#7c2d12" font-size="7" font-weight="900">PUMP</text>
     </g>`,
   ammo_pistol_hv: `
     <g>

@@ -6,16 +6,16 @@ import {
   SURVIVOR_SKINS, ARMOR_SLOT_DEFS, CAR_ENGINE_SLOTS, ITEMS, CRAFT_TABS, CRAFT_LIST, DOOR_DEFS, WINDOW_DEFS,
   BUILD_PIECES, BUILD_TIERS, MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE, OUTPOST_SHOPS, OUTPOST_SELL_OFFERS,
   rollCrateLoot, rollOilRigCrateLoot, rollAirdropLoot, rollHeliCrateLoot, rollScientistLoot, getRecycleYield, getItemSvg, getArmorSlotPlaceholderSvg
-} from './items.js?v=24';
+} from './items.js?v=25';
 import {
   ISLAND_SIZE, RING_ROAD_R, WATER_Y, getTerrainHeight, getBiomeAt,
   createTextureLibrary, createSkyEnvironment, createSkyDome, buildIslandWorld,
   createSunHaloSprite, createMoonSprite, createNightStars, createAmbientParticles, createCargoPlaneMesh, createAirdropSupplyMesh,
   createDetailedC4Mesh, createDynamiteBundleMesh, createFlyingRocketMesh,
   createBoarModel, createBearModel, createTreeXMarkerMesh, createOreSparkMarkerMesh,
-  createPatrolHeliMesh, createHeliCrashCrateMesh, createDetailedHeliWreckMesh,
+  createPatrolHeliMesh, createHeliCrashCrateMesh, createDetailedHeliWreckMesh, createCargoShipMesh,
   mountArmorOnCharacter, styleHazmatRig, styleScientistModel, buildFirstPersonHands, buildFirstPersonItemMesh, createCharPreview3D
-} from './graphics.js?v=24';
+} from './graphics.js?v=25';
 
 (function () {
   // ==================== CONSTANTS & SINGLE GLOBAL SERVER (MAX 15 REAL PLAYERS, ZERO BOTS!) ====================
@@ -29,7 +29,8 @@ import {
   const GRID_STEP = 3.2;
   const TC_RADIUS = 26;
   const STRUCTURAL_KINDS = new Set(['foundation', 'tri_foundation', 'wall', 'doorway', 'window', 'floor', 'tri_floor', 'stairs']);
-  const ELECTRIC_KINDS = new Set(['windmill', 'solar_panel', 'battery', 'splitter', 'elec_switch', 'ceiling_light', 'auto_turret']);
+  const ELECTRIC_KINDS = new Set(['windmill', 'solar_panel', 'battery', 'splitter', 'elec_switch', 'ceiling_light', 'auto_turret', 'water_pump', 'water_purifier', 'sprinkler']);
+  const WATER_KINDS = new Set(['water_pump', 'water_purifier', 'sprinkler']);
 
   const IS_TOUCH_HW = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
   const IS_MOBILE_HW = IS_TOUCH_HW && Math.min(window.screen.width || window.innerWidth, window.screen.height || window.innerHeight) < 960;
@@ -536,11 +537,11 @@ import {
     if (!force && Math.hypot(px - lastStreamX, pz - lastStreamZ) < 10) return;
     lastStreamX = px; lastStreamZ = pz;
     const R = activeGfx.streamR || 540;
-    const terrainR = R + 280;
-    const foliageR = Math.min(R + 180, 560);
-    const staticR  = R + 170;
-    const nodeR    = Math.min(R + 120, 440);
-    const entityR  = Math.min(R + 60, 420);
+    const terrainR = R + 600;
+    const foliageR = Math.min(R + 240, 660);
+    const staticR  = R + 220;
+    const nodeR    = Math.min(R + 150, 480);
+    const entityR  = Math.min(R + 90, 460);
 
     for (let i = 0; i < terrainChunks.length; i++) {
       const ch = terrainChunks[i];
@@ -1463,6 +1464,76 @@ import {
       g.userData.turretLedMat = turretLedMat;
       g.userData.turretLaser = laser;
       g.userData.turretLaserMat = laserMat;
+    } else if (kind === 'planter_tarp') {
+      // 🌱 AUTHENTIC RUST TARP PLANTER BOX (Wooden frame + dark blue tarp lining + rich soil bed + 4 plant slots!)
+      const wMat = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ map: getTex('wood'), color: 0x8b5a2b, roughness: 0.85 });
+      const tarpM = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ color: 0x1e40af, roughness: 0.65, metalness: 0.12 });
+      const soilM = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ color: 0x3f2412, roughness: 0.96 });
+      const outer = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.44, 2.35), tarpM); outer.position.y = 0.22;
+      const rim1 = new THREE.Mesh(new THREE.BoxGeometry(2.42, 0.10, 0.12), wMat); rim1.position.set(0, 0.45, -1.14);
+      const rim2 = rim1.clone(); rim2.position.z = 1.14;
+      const rim3 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.10, 2.42), wMat); rim3.position.set(-1.14, 0.45, 0);
+      const rim4 = rim3.clone(); rim4.position.x = 1.14;
+      const soil = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.12, 2.14), soilM); soil.position.y = 0.38;
+      const cropsGrp = new THREE.Group(); cropsGrp.position.y = 0.44;
+      if (!isGhost) { outer.castShadow = true; outer.receiveShadow = true; soil.receiveShadow = true; }
+      g.add(outer, rim1, rim2, rim3, rim4, soil, cropsGrp);
+      g.userData.cropsGrp = cropsGrp;
+      g.userData.soilMat = soilM;
+    } else if (kind === 'water_pump') {
+      // 💧 AUTHENTIC RUST WATER PUMP (Blue pump drum + intake pipe + pressure gauge + water output port!)
+      const bM = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.42, metalness: 0.52 });
+      const mM = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.45, metalness: 0.72 });
+      const base = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.16, 0.85), mM); base.position.y = 0.08;
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.34, 0.86, 12), bM); body.rotation.z = Math.PI / 2; body.position.set(0, 0.48, 0);
+      const pipeUp = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.88, 8), mM); pipeUp.position.set(0.28, 0.92, 0);
+      const intake = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.65, 8), mM); intake.position.set(-0.34, 0.36, 0.25); intake.rotation.x = 0.45;
+      const rotor = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.42, 0.10), new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.6 }));
+      rotor.position.set(-0.46, 0.48, 0);
+      const portOut = new THREE.Mesh(new THREE.SphereGeometry(0.095, 8, 8), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      portOut.position.set(0.28, 1.38, 0);
+      if (!isGhost) { body.castShadow = true; base.castShadow = true; }
+      g.add(base, body, pipeUp, intake, rotor, portOut);
+      g.userData.pumpRotor = rotor;
+    } else if (kind === 'water_purifier') {
+      // 🧪 AUTHENTIC RUST WATER PURIFIER (Boiler drum + copper condenser coil + fresh blue water tank!)
+      const mM = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.48, metalness: 0.72 });
+      const copM = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.36, metalness: 0.80 });
+      const tankM = isGhost ? ghostMatOk : new THREE.MeshPhysicalMaterial({ color: 0x0ea5e9, roughness: 0.14, metalness: 0.2, transparent: true, opacity: 0.78 });
+      const base = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.16, 0.86), mM); base.position.y = 0.08;
+      const boiler = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.32, 0.92, 12), mM); boiler.position.set(-0.34, 0.62, 0);
+      const coil = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.045, 6, 14), copM); coil.position.set(0.02, 1.18, 0);
+      const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.84, 12), tankM); tank.position.set(0.36, 0.58, 0);
+      const glow = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), new THREE.MeshBasicMaterial({ color: 0xf97316 })); glow.position.set(-0.34, 0.22, 0.24);
+      const pIn = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), new THREE.MeshBasicMaterial({ color: 0x38bdf8 })); pIn.position.set(-0.34, 1.12, 0);
+      const pOut = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), new THREE.MeshBasicMaterial({ color: 0x4ade80 })); pOut.position.set(0.36, 1.06, 0);
+      if (!isGhost) { boiler.castShadow = true; tank.castShadow = true; }
+      g.add(base, boiler, coil, tank, glow, pIn, pOut);
+      g.userData.purLedMat = glow.material;
+    } else if (kind === 'sprinkler') {
+      // 💦 AUTHENTIC RUST WATER SPRINKLER (Steel stand + spinning brass nozzle + animated 3D water spray droplets!)
+      const mM = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.44, metalness: 0.72 });
+      const brM = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ color: 0xca8a04, roughness: 0.32, metalness: 0.84 });
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.10, 10), mM); base.position.y = 0.05;
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 1.48, 8), mM); pole.position.y = 0.78;
+      const head = new THREE.Group(); head.position.y = 1.54;
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.08, 0.08), brM);
+      head.add(bar);
+      const sprayGrp = new THREE.Group(); sprayGrp.position.y = 1.54;
+      const dropM = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.78 });
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const r = 0.65 + (i % 3) * 0.75;
+        const drop = new THREE.Mesh(new THREE.SphereGeometry(0.055, 5, 5), dropM);
+        drop.position.set(Math.cos(a) * r, -0.15 - (i % 3) * 0.28, Math.sin(a) * r);
+        sprayGrp.add(drop);
+      }
+      sprayGrp.visible = false;
+      const pIn = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), new THREE.MeshBasicMaterial({ color: 0x38bdf8 })); pIn.position.set(0, 0.95, 0.08);
+      if (!isGhost) { pole.castShadow = true; }
+      g.add(base, pole, head, sprayGrp, pIn);
+      g.userData.sprHead = head;
+      g.userData.sprayGrp = sprayGrp;
     }
     g.userData.doorPivot = doorPivot;
     return g;
@@ -1485,7 +1556,7 @@ import {
       cols.push({ minX: wx - hx, maxX: wx + hx, minY: p.y, maxY: p.y + H, minZ: wz - hz, maxZ: wz + hz });
     } else if (p.kind === 'stairs') {
       cols.push({ minX: p.x - S / 2, maxX: p.x + S / 2, minY: p.y, maxY: p.y + H, minZ: p.z - S / 2, maxZ: p.z + S / 2, isStairs: true, rot: p.rot || 0 });
-    } else if (p.kind === 'tc' || p.kind === 'furnace' || p.kind === 'box' || p.kind === 'wb1' || p.kind === 'wb2' || p.kind === 'wb3' || p.kind === 'eng_wb' || p.kind === 'battery' || p.kind === 'windmill' || p.kind === 'solar_panel' || p.kind === 'auto_turret') {
+    } else if (p.kind === 'tc' || p.kind === 'furnace' || p.kind === 'box' || p.kind === 'wb1' || p.kind === 'wb2' || p.kind === 'wb3' || p.kind === 'eng_wb' || p.kind === 'battery' || p.kind === 'windmill' || p.kind === 'solar_panel' || p.kind === 'auto_turret' || p.kind === 'planter_tarp' || p.kind === 'water_pump' || p.kind === 'water_purifier' || p.kind === 'sprinkler') {
       const rx = (p.kind === 'wb1' || p.kind === 'wb2' || p.kind === 'wb3' || p.kind === 'eng_wb') ? 1.05 : 0.65;
       cols.push({ minX: p.x - rx, maxX: p.x + rx, minY: p.y, maxY: p.y + 1.4, minZ: p.z - 0.65, maxZ: p.z + 0.65 });
     }
@@ -1521,6 +1592,12 @@ import {
       rec.fireCd = 0; rec.scanPhase = Math.random() * 6.28;
       refreshTurretGunVisual(rec);
     }
+    if (rec.kind === 'planter_tarp') {
+      if (!Array.isArray(rec.plants)) rec.plants = [null, null, null, null];
+      if (rec.moisture === undefined) rec.moisture = 15;
+      refreshPlanterVisual(rec);
+    }
+    if (rec.kind === 'water_purifier' && rec.freshWater === undefined) rec.freshWater = 0;
     if (ELECTRIC_KINDS.has(rec.kind)) { rec.powerIn = rec.powerIn || 0; rec.powerOut = rec.powerOut || 0; }
     rec.colliders = computePieceColliders(rec);
     worldPieces[data.id] = rec;
@@ -1556,6 +1633,9 @@ import {
     if (!p) return new THREE.Vector3();
     if (p.kind === 'windmill') return new THREE.Vector3(p.x, p.y + 1.15, p.z);
     if (p.kind === 'solar_panel') return new THREE.Vector3(p.x, p.y + 0.72, p.z);
+    if (p.kind === 'water_pump') return new THREE.Vector3(p.x + 0.28, p.y + 1.38, p.z);
+    if (p.kind === 'water_purifier') return new THREE.Vector3(p.x + (isOutput ? 0.36 : -0.34), p.y + 1.10, p.z);
+    if (p.kind === 'sprinkler') return new THREE.Vector3(p.x, p.y + 0.95, p.z);
     if (p.kind === 'battery')  return new THREE.Vector3(p.x + (isOutput ? 0.34 : -0.34), p.y + 1.12, p.z);
     if (p.kind === 'splitter') return new THREE.Vector3(p.x, p.y + (isOutput ? 0.90 : 1.40), p.z);
     if (p.kind === 'elec_switch') return new THREE.Vector3(p.x, p.y + (isOutput ? 0.96 : 1.42), p.z);
@@ -1566,11 +1646,12 @@ import {
 
   function getMaxOutputs(kind) {
     if (kind === 'splitter') return 3;
+    if (kind === 'water_pump' || kind === 'water_purifier') return 3;
     if (kind === 'windmill' || kind === 'solar_panel' || kind === 'battery' || kind === 'elec_switch' || kind === 'ceiling_light') return 1;
     return 0;
   }
   function canAcceptInput(kind) {
-    return kind === 'battery' || kind === 'splitter' || kind === 'elec_switch' || kind === 'ceiling_light' || kind === 'auto_turret';
+    return kind === 'battery' || kind === 'splitter' || kind === 'elec_switch' || kind === 'ceiling_light' || kind === 'auto_turret' || kind === 'water_purifier' || kind === 'sprinkler';
   }
 
   function getAmmoVariants(baseId) {
@@ -2001,7 +2082,136 @@ import {
       }
     });
     wires.forEach((w) => {
-      if (w.mat) w.mat.color.setHex(w.powered ? 0x4ade80 : 0x475569);
+      const isWaterHose = WATER_KINDS.has(worldPieces[w.fromId]?.kind) || WATER_KINDS.has(worldPieces[w.toId]?.kind);
+      if (w.mat) w.mat.color.setHex(isWaterHose ? (w.powered ? 0x38bdf8 : 0x0c4a6e) : (w.powered ? 0x4ade80 : 0x475569));
+    });
+  }
+
+  // ==================== RUST FARMING ENGINE (PUMPS -> PURIFIERS -> SPRINKLERS -> TARP PLANTERS -> CROPS!) ====================
+  const PLANTER_OFFSETS = [[-0.54, -0.54], [0.54, -0.54], [-0.54, 0.54], [0.54, 0.54]];
+  function refreshPlanterVisual(p) {
+    const grp = p?.mesh?.userData?.cropsGrp;
+    if (!grp) return;
+    while (grp.children.length) grp.remove(grp.children[0]);
+    const stM = new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.8 });
+    const leafM = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.78 });
+    const cornM = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.45 });
+    const milM = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.60 });
+    const pmpM = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.52 });
+    const plants = p.plants || [];
+    for (let i = 0; i < 4; i++) {
+      const pl = plants[i];
+      if (!pl) continue;
+      const [ox, oz] = PLANTER_OFFSETS[i];
+      const sc = 0.25 + (Math.min(100, pl.growth || 0) / 100) * 0.85;
+      const cg = new THREE.Group();
+      cg.position.set(ox, 0, oz);
+      if (pl.crop === 'corn') {
+        const st = new THREE.Mesh(new THREE.CylinderGeometry(0.032 * sc, 0.05 * sc, 1.45 * sc, 6), stM);
+        st.position.y = 0.72 * sc; cg.add(st);
+        if (pl.growth >= 45) {
+          const ear = new THREE.Mesh(new THREE.CapsuleGeometry(0.068 * sc, 0.24 * sc, 4, 7), cornM);
+          ear.position.set(0.08 * sc, 0.88 * sc, 0); ear.rotation.z = -0.35; cg.add(ear);
+        }
+      } else if (pl.crop === 'millet') {
+        for (let k = 0; k < 4; k++) {
+          const a = (k / 4) * Math.PI * 2;
+          const st = new THREE.Mesh(new THREE.CylinderGeometry(0.02 * sc, 0.028 * sc, 1.05 * sc, 5), stM);
+          st.position.set(Math.cos(a) * 0.14, 0.52 * sc, Math.sin(a) * 0.14); cg.add(st);
+          if (pl.growth >= 45) {
+            const hd = new THREE.Mesh(new THREE.CapsuleGeometry(0.05 * sc, 0.20 * sc, 4, 6), milM);
+            hd.position.set(Math.cos(a) * 0.18, 0.98 * sc, Math.sin(a) * 0.18); cg.add(hd);
+          }
+        }
+      } else {
+        const lf = new THREE.Mesh(new THREE.BoxGeometry(0.45 * sc, 0.05, 0.45 * sc), leafM);
+        lf.position.y = 0.04; cg.add(lf);
+        if (pl.growth >= 35) {
+          const pm = new THREE.Mesh(new THREE.SphereGeometry(0.28 * sc, 9, 7), pmpM);
+          pm.scale.set(1.15, 0.78, 1.15); pm.position.y = 0.22 * sc; cg.add(pm);
+        }
+      }
+      if (pl.growth >= 100) {
+        const star = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 6), new THREE.MeshBasicMaterial({ color: 0x4ade80 }));
+        star.position.y = pl.crop === 'pumpkin' ? 0.55 : 1.52; cg.add(star);
+      }
+      grp.add(cg);
+    }
+    if (p.mesh?.userData?.soilMat) {
+      p.mesh.userData.soilMat.color.setHex((p.moisture || 0) >= 35 ? 0x291509 : 0x5c3a21);
+    }
+  }
+
+  let farmTickAcc = 0;
+  function simulateFarming(dt, now) {
+    const allPieces = Object.values(worldPieces);
+    // Spin active water pumps & sprinklers smoothly every frame!
+    for (let i = 0; i < allPieces.length; i++) {
+      const p = allPieces[i];
+      if (p.kind === 'water_pump' && p.mesh?.userData?.pumpRotor) p.mesh.userData.pumpRotor.rotation.x += dt * 7.5;
+      if (p.kind === 'sprinkler' && p.mesh?.userData?.sprHead && p.waterActive) {
+        p.mesh.userData.sprHead.rotation.y += dt * 6.5;
+        if (p.mesh.userData.sprayGrp) {
+          p.mesh.userData.sprayGrp.visible = true;
+          p.mesh.userData.sprayGrp.rotation.y += dt * 5.2;
+          p.mesh.userData.sprayGrp.position.y = 1.52 + Math.sin(now * 0.025) * 0.08;
+        }
+      } else if (p.kind === 'sprinkler' && p.mesh?.userData?.sprayGrp) {
+        p.mesh.userData.sprayGrp.visible = false;
+      }
+    }
+
+    farmTickAcc += dt;
+    if (farmTickAcc < 0.5) return;
+    const fdt = farmTickAcc;
+    farmTickAcc = 0;
+
+    const pumps = allPieces.filter((p) => p.kind === 'water_pump');
+    const purifiers = allPieces.filter((p) => p.kind === 'water_purifier');
+    const sprinklers = allPieces.filter((p) => p.kind === 'sprinkler');
+    const planters = allPieces.filter((p) => p.kind === 'planter_tarp');
+    const wires = Object.values(worldWires);
+
+    const hasLink = (srcId, dstId, maxAutoR = 18) => {
+      if (wires.some((w) => w.fromId === srcId && w.toId === dstId)) return true;
+      const a = worldPieces[srcId], b = worldPieces[dstId];
+      return Boolean(a && b && Math.hypot(a.x - b.x, a.z - b.z) <= maxAutoR);
+    };
+
+    pumps.forEach((pm) => { pm.waterOut = 30; });
+    purifiers.forEach((pr) => {
+      const gotSalt = pumps.some((pm) => hasLink(pm.id, pr.id, 18));
+      pr.waterIn = gotSalt ? 30 : 0;
+      if (gotSalt) {
+        pr.freshWater = Math.min(1000, (pr.freshWater || 0) + fdt * 28);
+        pr.freshWaterOut = 30;
+        wires.forEach((w) => { if (w.toId === pr.id && worldPieces[w.fromId]?.kind === 'water_pump') w.powered = true; });
+      } else {
+        pr.freshWaterOut = (pr.freshWater || 0) > 10 ? 15 : 0;
+      }
+    });
+    sprinklers.forEach((sp) => {
+      const fed = purifiers.some((pr) => pr.freshWaterOut > 0 && hasLink(pr.id, sp.id, 18));
+      sp.waterActive = fed;
+      if (fed) {
+        wires.forEach((w) => { if (w.toId === sp.id && worldPieces[w.fromId]?.kind === 'water_purifier') w.powered = true; });
+      }
+    });
+
+    planters.forEach((pl) => {
+      if (!Array.isArray(pl.plants)) pl.plants = [null, null, null, null];
+      const watered = sprinklers.some((sp) => sp.waterActive && Math.hypot(sp.x - pl.x, sp.z - pl.z) <= 11.5);
+      pl.moisture = Math.max(0, Math.min(100, (pl.moisture || 0) + (watered ? fdt * 12 : -fdt * 0.45)));
+      const rate = pl.moisture >= 50 ? 2.6 : (pl.moisture >= 20 ? 1.4 : 0.45);
+      let changed = false;
+      for (let i = 0; i < 4; i++) {
+        const c = pl.plants[i];
+        if (!c || c.growth >= 100) continue;
+        const prevStage = Math.floor(c.growth / 25);
+        c.growth = Math.min(100, c.growth + fdt * rate);
+        if (Math.floor(c.growth / 25) !== prevStage || c.growth >= 100) changed = true;
+      }
+      if (changed) refreshPlanterVisual(pl);
     });
   }
 
@@ -2024,6 +2234,8 @@ import {
     if (p.codeLock) { out.codeLock = true; out.pin = p.pin || null; out.auth = p.auth || []; }
     if (p.doorTier !== undefined) { out.doorTier = p.doorTier; out.doorHp = p.doorHp || 0; out.doorMaxHp = p.doorMaxHp || 0; }
     if (p.winTier !== undefined) { out.winTier = p.winTier; out.winHp = p.winHp || 0; out.winMaxHp = p.winMaxHp || 0; }
+    if (p.plants) out.plants = p.plants;
+    if (p.moisture !== undefined) out.moisture = Math.round(p.moisture);
     return out;
   }
 
@@ -2404,6 +2616,23 @@ import {
       state.rad = Math.max(0, state.rad - 15);
       sfx.drink();
       addToast('Вода: +55 жажды', 'green', it.id);
+    } else if (it.usable === 'corn') {
+      state.hunger = Math.min(100, state.hunger + 26);
+      state.water  = Math.min(100, state.water + 14);
+      state.hp     = Math.min(100, state.hp + 8);
+      sfx.eat();
+      addToast('🌽 Кукуруза: +26 сытости, +14 воды, +8 HP', 'green', it.id);
+    } else if (it.usable === 'millet') {
+      state.hunger = Math.min(100, state.hunger + 22);
+      state.hp     = Math.min(100, state.hp + 6);
+      sfx.eat();
+      addToast('🌾 Пшено: +22 сытости, +6 HP', 'green', it.id);
+    } else if (it.usable === 'pumpkin') {
+      state.hunger = Math.min(100, state.hunger + 42);
+      state.water  = Math.min(100, state.water + 22);
+      state.hp     = Math.min(100, state.hp + 15);
+      sfx.eat();
+      addToast('🎃 Тыква: +42 сытости, +22 воды, +15 HP!', 'green', it.id);
     } else if (it.usable === 'mil_kit') {
       const milPool = ['m4', 'mp5_mil', 'm249', 'l96'];
       const gunId = milPool[Math.floor(Math.random() * milPool.length)];
@@ -3190,6 +3419,13 @@ import {
         c.obj.alive = false;
         if (c.obj.mesh) airdropGroup.remove(c.obj.mesh);
       }
+    } else if (c.type === 'cargo_crate') {
+      const hasAny = c.slots.some(Boolean);
+      if (!hasAny) {
+        c.obj.state = 'looted'; c.obj.slots = null;
+        if (c.obj.screenMat) c.obj.screenMat.color.setHex(0x64748b);
+        if (c.obj.topLedMat) c.obj.topLedMat.color.setHex(0x64748b);
+      }
     } else if (c.type === 'node') {
       const hasAny = c.slots.some(Boolean);
       if (!hasAny) {
@@ -3339,16 +3575,15 @@ import {
     let seed = 918273;
     const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
     const want = [
-      ...Array(16).fill('boar'),
-      ...Array(10).fill('bear')
+      ...Array(30).fill('boar'),
+      ...Array(18).fill('bear')
     ];
     for (let i = 0; i < want.length; i++) {
       const kind = want[i];
       let sx = 0, sz = 0, sy = 4, found = false;
       for (let t = 0; t < 80; t++) {
-        // Place several boars near the mainland plains/forests & bears deeper in forests/mountains
-        const rMin = kind === 'boar' ? 145 : 220;
-        const rMax = kind === 'boar' ? 980 : 1080;
+        const rMin = kind === 'boar' ? 280 : 480;
+        const rMax = kind === 'boar' ? 3200 : 3400;
         const ang = rand() * Math.PI * 2;
         const dist = rMin + rand() * (rMax - rMin);
         const cx = Math.cos(ang) * dist, cz = Math.sin(ang) * dist;
@@ -3847,8 +4082,8 @@ import {
   }
   window.addEventListener('beforeunload', () => { if (mqttClient && mqttClient.connected) pub(`presence/${myId}`, '', true); });
 
-  // ==================== INTERACTIVE ISLAND MAP (M / G) ====================
-  const MAP_SPAN = 3350; // Covers entire expanded 2800m Island + Offshore Oil Rig in the NE ocean!
+  // ==================== INTERACTIVE ISLAND MAP (M / G) — 10x EXPANDED 8.8x8.8 KM MAP + CARGO SHIP! ====================
+  const MAP_SPAN = 10400; // Covers entire 8800m 10x Island + Offshore Oil Rig + Cargo Ship Orbit!
   function drawIslandMapCanvas() {
     const cvs = document.getElementById('island-map-canvas');
     if (!cvs) return;
@@ -3924,6 +4159,22 @@ import {
       g.font = 'bold 11.5px Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillStyle = '#0f172a'; g.fillText('🛢️ НЕФТЯНКА 🟥', rx + 1, ry + 1);
       g.fillStyle = '#fecaca'; g.fillText('🛢️ НЕФТЯНКА 🟥', rx, ry);
+    }
+
+    // Live Moving CARGO SHIP Marker on Map (M) — 4 Hackable 3:00 Crates!
+    if (cargoShip.active) {
+      const cx = toX(cargoShip.x), cy = toY(cargoShip.z);
+      const pulse = 16 + Math.sin(performance.now() * 0.008) * 3.5;
+      g.fillStyle = 'rgba(56, 189, 248, 0.30)';
+      g.beginPath(); g.arc(cx, cy, pulse, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#38bdf8'; g.lineWidth = 2.6; g.stroke();
+      g.save(); g.translate(cx, cy); g.rotate(-cargoShip.yaw + Math.PI);
+      g.fillStyle = '#e2e8f0'; g.strokeStyle = '#0f172a'; g.lineWidth = 1.6;
+      g.beginPath(); g.moveTo(0, -11); g.lineTo(5, 8); g.lineTo(-5, 8); g.closePath(); g.fill(); g.stroke();
+      g.restore();
+      g.font = 'bold 11.5px Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = '#0f172a'; g.fillText('🚢 КАРГО (4 КРЕЙТА)', cx + 1, cy - 17);
+      g.fillStyle = '#7dd3fc'; g.fillText('🚢 КАРГО (4 КРЕЙТА)', cx, cy - 18);
     }
 
     // Coastal Motorboats & Asphalt Highway Drivable Cars markers on the map!
@@ -4491,7 +4742,40 @@ import {
     const item = getCurItem();
     if (!item) return;
 
-    // 0. Usable food / med in hotbar!
+    // 0. Usable food / med in hotbar! (Special: Water Bottle near Tarp Planter waters it!)
+    if (item.id === 'water_bottle') {
+      const nearPl = Object.values(worldPieces).find((p) => p.kind === 'planter_tarp' && Math.hypot(p.x - state.pos.x, p.z - state.pos.z) < 4.5);
+      if (nearPl && (nearPl.moisture || 0) < 95) {
+        nearPl.moisture = Math.min(100, (nearPl.moisture || 0) + 45);
+        refreshPlanterVisual(nearPl);
+        pub(`build/${nearPl.id}`, cleanPieceForNet(nearPl), true);
+        slotObj.qty--;
+        if (slotObj.qty <= 0) state.hotbar[state.curSlot] = null;
+        sfx.drink();
+        addToast(`💧 Вы полили Грядку из брезента (Влажность: ${Math.round(nearPl.moisture)}%)!`, 'green', 'planter_tarp');
+        state.fireCd = 0.45; rebuildViewmodel(); updateHUD();
+        return;
+      }
+    }
+    if (item.plantCrop) {
+      const nearPl = Object.values(worldPieces).find((p) => p.kind === 'planter_tarp' && Math.hypot(p.x - state.pos.x, p.z - state.pos.z) < 4.8);
+      if (!nearPl) {
+        addToast('Подойдите к Грядке из брезента (скрафтите во вкладке 🌾 Ферма) чтобы посадить семена!', '', 'planter_tarp');
+        state.fireCd = 0.35; return;
+      }
+      if (!Array.isArray(nearPl.plants)) nearPl.plants = [null, null, null, null];
+      const freeIdx = nearPl.plants.findIndex((x) => !x);
+      if (freeIdx < 0) { addToast('На этой грядке уже заняты все 4 места!', 'red'); state.fireCd = 0.35; return; }
+      nearPl.plants[freeIdx] = { crop: item.plantCrop, growth: 8 };
+      refreshPlanterVisual(nearPl);
+      pub(`build/${nearPl.id}`, cleanPieceForNet(nearPl), true);
+      slotObj.qty--;
+      if (slotObj.qty <= 0) state.hotbar[state.curSlot] = null;
+      sfx.buildPlace();
+      addToast(`🌱 Посажено: ${item.name} (${freeIdx + 1}/4)! Поставьте Разбрызгиватель для ×4 роста!`, 'green', item.id);
+      state.fireCd = 0.35; rebuildViewmodel(); updateHUD();
+      return;
+    }
     if (item.usable) {
       useConsumableSlot({ area: 'hotbar', idx: state.curSlot });
       state.fireCd = 0.55;
@@ -5159,7 +5443,7 @@ import {
     for (let i = 0; i < nearNodes.length; i++) {
       const nd = nearNodes[i];
       if (!nd.alive) continue;
-      if (nd.kind !== 'hemp' && nd.kind !== 'crate' && nd.kind !== 'mil_crate' && nd.kind !== 'keycard_pickup' && nd.kind !== 'locked_crate') continue;
+      if (nd.kind !== 'hemp' && nd.kind !== 'wild_corn' && nd.kind !== 'wild_millet' && nd.kind !== 'wild_pumpkin' && nd.kind !== 'crate' && nd.kind !== 'mil_crate' && nd.kind !== 'keycard_pickup' && nd.kind !== 'locked_crate') continue;
       const d = Math.hypot(nd.x - state.pos.x, nd.z - state.pos.z);
       if (d < bestD && Math.abs(nd.y - state.pos.y) < 3.0) { bestD = d; best = { type: 'node', obj: nd }; }
     }
@@ -5180,10 +5464,23 @@ import {
       if (d < bestD) { bestD = d; best = { type: 'bag', obj: b }; }
     });
     Object.values(worldPieces).forEach((p) => {
-      if (!['doorway','furnace','campfire','box','tc','wb1','wb2','wb3','eng_wb','elec_switch','auto_turret'].includes(p.kind)) return;
+      if (!['doorway','furnace','campfire','box','tc','wb1','wb2','wb3','eng_wb','elec_switch','auto_turret','planter_tarp','water_purifier'].includes(p.kind)) return;
       const d = Math.hypot(p.x - state.pos.x, p.z - state.pos.z);
       if (d < 4.1 && Math.abs(p.y - state.pos.y) < 2.8) { bestD = d; best = { type: 'piece', obj: p }; }
     });
+    // Cargo Ship Boarding Ladder & 4 Hackable 3:00 Locked Crates!
+    if (cargoShip.active) {
+      const loc = worldToCargoLocal(state.pos.x, state.pos.z);
+      if (state.pos.y < 3.4 && Math.abs(loc.lx) < 16 && loc.lz > -36 && loc.lz < 40) {
+        best = { type: 'cargo_board', obj: cargoShip }; bestD = 1.0;
+      } else if (state.pos.y >= 3.2) {
+        for (const cr of cargoShip.crates) {
+          const wp = cargoLocalToWorld(cr.lx, cr.ly, cr.lz);
+          const d = Math.hypot(wp.x - state.pos.x, wp.z - state.pos.z);
+          if (d < 4.2 && d < bestD) { bestD = d; best = { type: 'cargo_crate', obj: cr }; }
+        }
+      }
+    }
     airdropCrates.forEach((ad) => {
       if (!ad.alive || !ad.landed) return;
       const d = Math.hypot(ad.x - state.pos.x, ad.z - state.pos.z);
@@ -5225,8 +5522,8 @@ import {
     const avgTier = installed > 0 ? (tierSum / installed) : 1;
     const fuel = countSlotItem(car.slots, 'lowgrade');
     const ready = installed === 5 && fuel > 0;
-    const maxSpeed = 16.5 + (avgTier - 1) * 7.2;
-    const accel = 11.5 + (avgTier - 1) * 4.8;
+    const maxSpeed = 20.0 + (avgTier - 1) * 9.5;
+    const accel = 13.5 + (avgTier - 1) * 5.6;
     const fuelInterval = 3.2 + (avgTier - 1) * 1.4;
     return { installed, missingNames, avgTier, fuel, ready, maxSpeed, accel, fuelInterval };
   }
@@ -5272,6 +5569,13 @@ import {
       if (Math.hypot(b.x - OIL_RIG_ZONE.x, b.z - OIL_RIG_ZONE.z) < 44) {
         // Step directly onto the redesigned West Oil Rig Boat Dock!
         state.pos.set(OIL_RIG_ZONE.x - 23.0, 1.15, OIL_RIG_ZONE.z + 12);
+      } else if (cargoShip.active && Math.hypot(b.x - cargoShip.x, b.z - cargoShip.z) < 48) {
+        // Climb straight up the Cargo Ship Boarding Ladder onto the moving deck!
+        const wp = cargoLocalToWorld(0, 4.95, 10);
+        state.pos.set(wp.x, wp.y, wp.z);
+        addToast('🚢 Вы поднялись по трапу на борт КАРГО! 4 крейта по 3:00 и Учёные на палубе!', 'green', 'mil_rifle_kit');
+        state.vel.set(0, 0, 0);
+        return;
       } else {
         const dx = b.x + Math.cos(b.yaw) * 2.4, dz = b.z - Math.sin(b.yaw) * 2.4;
         state.pos.set(dx, Math.max(WATER_Y + 0.6, getGroundAt(dx, dz, 2.0) + 0.3), dz);
@@ -5282,6 +5586,34 @@ import {
     }
     const it = getNearestInteractable();
     if (!it) return;
+    if (it.type === 'cargo_board') {
+      const wp = cargoLocalToWorld(0, 4.95, 10);
+      state.pos.set(wp.x, wp.y, wp.z); state.vel.set(0, 0, 0);
+      sfx.door();
+      addToast('🚢 Вы поднялись на борт КАРГО! Взломайте 4 ящика по 3:00!', 'green', 'mil_rifle_kit');
+      return;
+    }
+    if (it.type === 'cargo_crate') {
+      const cr = it.obj;
+      if (cr.state === 'locked') {
+        cr.state = 'hacking'; cr.timer = 180; // 3 MINUTES = 180 SECONDS EACH!
+        if (cr.screenMat) cr.screenMat.color.setHex(0xf59e0b);
+        if (cr.topLedMat) cr.topLedMat.color.setHex(0xf59e0b);
+        sfx.buy();
+        addToast(`🔐 ВЗЛОМ КРЕЙТА КАРГО (${cr.label}) ЗАПУЩЕН! Ждите 3:00 мин!`, 'green', 'mil_rifle_kit');
+        pushChat('КАРГО', `🚢 ${save.name} запустил взлом крейта на КАРГО (${cr.label} • 3:00)!`, false);
+      } else if (cr.state === 'hacking') {
+        const m = Math.floor(cr.timer / 60), s = Math.floor(cr.timer % 60);
+        addToast(`⏳ Взлом крейта Карго (${cr.label}): осталось ${m}:${String(s).padStart(2, '0')}`, '');
+      } else if (cr.state === 'unlocked') {
+        if (!Array.isArray(cr.slots)) cr.slots = rollOilRigCrateLoot();
+        sfx.door();
+        openInventoryModal({ type: 'cargo_crate', obj: cr, title: `🚢 КРЕЙТ КАРГО — ${cr.label} (Воен. лут)`, slots: cr.slots });
+      } else {
+        addToast('Этот крейт Карго уже пуст!', '');
+      }
+      return;
+    }
     if (it.type === 'boat') {
       state.activeBoat = it.obj;
       state.aiming = false;
@@ -5324,6 +5656,16 @@ import {
         addItem('cloth', 20);
         state.hunger = Math.min(100, state.hunger + 10);
         addToast('Собрано: +20 Ткань', 'green', 'cloth');
+        updateHUD();
+      } else if (nd.kind === 'wild_corn' || nd.kind === 'wild_millet' || nd.kind === 'wild_pumpkin') {
+        nd.alive = false; nd.respawnT = 135;
+        if (nd.mesh) nd.mesh.visible = false;
+        sfx.loot();
+        const cropId = nd.kind === 'wild_corn' ? 'corn' : (nd.kind === 'wild_millet' ? 'millet' : 'pumpkin');
+        const seedId = 'seed_' + cropId;
+        const cQty = 2 + Math.floor(Math.random() * 2);
+        addItem(cropId, cQty); addItem(seedId, 2);
+        addToast(`🌾 Собрано в лесу: +${cQty} ${ITEMS[cropId].name} и +2 ${ITEMS[seedId].name}!`, 'green', cropId);
         updateHUD();
       } else if (nd.kind === 'keycard_pickup') {
         nd.alive = false; nd.respawnT = 180;
@@ -5455,6 +5797,45 @@ import {
         if (!Array.isArray(p.slots)) p.slots = new Array(6).fill(null);
         sfx.door();
         openInventoryModal({ type: 'piece', obj: p, title: '🏕️ Костёр (Жарка Сырого мяса + Уголь)', slots: p.slots });
+      } else if (p.kind === 'water_purifier') {
+        if ((p.freshWater || 0) >= 20 || p.freshWaterOut > 0) {
+          p.freshWater = Math.max(0, (p.freshWater || 0) - 20);
+          state.water = Math.min(100, state.water + 60);
+          state.rad = Math.max(0, state.rad - 15);
+          sfx.drink();
+          addToast('💧 Вы попили чистой пресной воды из Опреснителя (+60 жажды)!', 'green', 'water_purifier');
+          updateHUD();
+        } else {
+          addToast('🧪 В Опреснителе пока нет воды — поставьте рядом Водяной насос (или подключите шлангом Wire Tool)!', '', 'water_pump');
+        }
+      } else if (p.kind === 'planter_tarp') {
+        if (!Array.isArray(p.plants)) p.plants = [null, null, null, null];
+        const curIt = getCurItem();
+        if (curIt && curIt.plantCrop) { performPrimaryAction(); return; }
+        let harvested = 0;
+        for (let i = 0; i < 4; i++) {
+          const pl = p.plants[i];
+          if (pl && pl.growth >= 100) {
+            const qty = 4 + Math.floor(Math.random() * 3);
+            const sQty = 2 + Math.floor(Math.random() * 2);
+            addItem(pl.crop, qty); addItem('seed_' + pl.crop, sQty);
+            p.plants[i] = null; harvested++;
+            addToast(`🌾 Урожай собран: +${qty} ${ITEMS[pl.crop].name} и +${sQty} семян!`, 'green', pl.crop);
+          }
+        }
+        if (harvested > 0) {
+          sfx.loot();
+          refreshPlanterVisual(p);
+          pub(`build/${p.id}`, cleanPieceForNet(p), true);
+          updateHUD();
+        } else {
+          const growing = p.plants.filter(Boolean);
+          if (!growing.length) addToast('🌱 Грядка пуста — возьмите Семена кукурузы / пшена / тыквы и нажмите ЛКМ или [E]!', '', 'seed_corn');
+          else {
+            const avg = Math.round(growing.reduce((a, b) => a + b.growth, 0) / growing.length);
+            addToast(`🌱 Грядка (${growing.length}/4): рост ${avg}% • Влажность: ${Math.round(p.moisture || 0)}%`, '', 'planter_tarp');
+          }
+        }
       }
     }
   }
@@ -5504,7 +5885,7 @@ import {
       state.pos.set(bagPiece.x, bagPiece.y + 0.5, bagPiece.z);
     } else {
       const ang = Math.random() * Math.PI * 2;
-      const r = 1090;
+      const r = 3540;
       const sx = Math.cos(ang) * r, sz = Math.sin(ang) * r;
       state.pos.set(sx, Math.max(1.2, getTerrainHeight(sx, sz) + 0.4), sz);
       state.yaw = Math.atan2(sx, sz);
@@ -5540,6 +5921,10 @@ import {
   // ==================== PHYSICS & SPATIAL-HASH COLLISIONS ====================
   function getGroundAt(x, z, curY) {
     let gY = getTerrainHeight(x, z);
+    if (typeof cargoShip !== 'undefined' && cargoShip.active && curY >= 3.2) {
+      const loc = worldToCargoLocal(x, z);
+      if (Math.abs(loc.lx) <= 9.2 && loc.lz >= -33.5 && loc.lz <= 37.5) gY = Math.max(gY, 4.75);
+    }
     const localCols = getNearbyColliders(x, z);
     for (let i = 0; i < localCols.length; i++) {
       const c = localCols[i];
@@ -5586,7 +5971,7 @@ import {
       if (Math.abs(p.x - pos.x) > 8 || Math.abs(p.z - pos.z) > 8) return;
       (p.colliders || []).forEach(testBox);
     });
-    const maxR = 2150, dd = Math.hypot(pos.x, pos.z);
+    const maxR = 6500, dd = Math.hypot(pos.x, pos.z);
     if (dd > maxR) { pos.x = (pos.x / dd) * maxR; pos.z = (pos.z / dd) * maxR; }
   }
 
@@ -5888,7 +6273,7 @@ import {
     if (document.pointerLockElement) document.exitPointerLock();
     const cats = [
       { id: 'all', n: 'Все' }, { id: 'weapon', n: 'Оружие' }, { id: 'armor', n: 'Военная броня' },
-      { id: 'car', n: '🚗 Авто-детали' }, { id: 'elec', n: '⚡ Электрика' }, { id: 'res', n: 'Ресурсы/Карты' }, { id: 'build', n: 'Двери/База' }, { id: 'med', n: 'Мед/Патроны' }
+      { id: 'farm', n: '🌾 Фермерство' }, { id: 'car', n: '🚗 Авто-детали' }, { id: 'elec', n: '⚡ Электрика' }, { id: 'res', n: 'Ресурсы/Карты' }, { id: 'build', n: 'Двери/База' }, { id: 'med', n: 'Мед/Патроны' }
     ];
     const q = query.trim().toLowerCase();
     const list = Object.values(ITEMS).filter((it) => {
@@ -5909,12 +6294,16 @@ import {
         <button type="button" class="btn green sm" id="adm-bp">🔓 Изучить все чертежи</button>
         <button type="button" class="btn sec sm" id="adm-heal">❤️ Фулл ХП/Еда</button>
         <button type="button" class="btn sec sm" id="adm-tp-rig">🛢️ ТП Нефтянка</button>
+        <button type="button" class="btn sec sm" id="adm-tp-launch">🚀 ТП Космодром</button>
+        <button type="button" class="btn sec sm" id="adm-tp-train">🚂 ТП Ж/Д Депо</button>
         <button type="button" class="btn sec sm" id="adm-tp-power">⚡ ТП Электростанция</button>
         <button type="button" class="btn sec sm" id="adm-tp-boat">🚤 ТП к лодке</button>
         <button type="button" class="btn sec sm" id="adm-tp-car">🚗 ТП к машине</button>
         <button type="button" class="btn sec sm" id="adm-tp-dome">🌐 ТП Сфера</button>
         <button type="button" class="btn sec sm" id="adm-tp-out">🛡️ ТП Мирный город</button>
         <button type="button" class="btn sec sm" id="adm-unlock-rig">🔓 Разблокать ящик Нефтянки</button>
+        <button type="button" class="btn green sm" id="adm-cargo">🚢 Вызвать Карго</button>
+        <button type="button" class="btn sec sm" id="adm-tp-cargo">🚢 ТП на Карго</button>
         <button type="button" class="btn green sm" id="adm-airdrop">✈️ Вызвать Аирдроп</button>
         <button type="button" class="btn sec sm" id="adm-tp-airdrop">🪂 ТП к Аирдропу</button>
         <button type="button" class="btn green sm" id="adm-heli">🚁 Вызвать Вертолёт</button>
@@ -5958,11 +6347,19 @@ import {
       if (state.phase === 'playing') closeModal();
     };
     document.getElementById('adm-tp-rig').onclick  = () => tpTo(OIL_RIG_ZONE.x - 14, 5.1, OIL_RIG_ZONE.z + 8, 'Нефтяная вышка');
+    document.getElementById('adm-tp-launch').onclick = () => { const m = MONUMENTS.find((x) => x.id === 'launch_site'); if (m) tpTo(m.x, getTerrainHeight(m.x, m.z + 36) + 1.0, m.z + 36, 'Космодром'); };
+    document.getElementById('adm-tp-train').onclick  = () => { const m = MONUMENTS.find((x) => x.id === 'trainyard'); if (m) tpTo(m.x, getTerrainHeight(m.x, m.z + 30) + 1.0, m.z + 30, 'Ж/Д Депо'); };
     document.getElementById('adm-tp-power').onclick = () => { const pp = MONUMENTS.find((m) => m.id === 'powerplant'); if (pp) tpTo(pp.x, getTerrainHeight(pp.x, pp.z + 24) + 1.0, pp.z + 24, 'Электростанция'); };
     document.getElementById('adm-tp-boat').onclick = () => { const b = boats[0]; if (b) tpTo(b.x, 1.5, b.z, 'Лодка на берегу'); };
     document.getElementById('adm-tp-car').onclick  = () => { const c = cars[0]; if (c) tpTo(c.x + 3.2, getTerrainHeight(c.x + 3.2, c.z) + 0.8, c.z, c.name); };
-    document.getElementById('adm-tp-dome').onclick = () => tpTo(0, getTerrainHeight(0, -55) + 1.0, -55, 'Сфера (Dome)');
+    document.getElementById('adm-tp-dome').onclick = () => { const m = MONUMENTS.find((x) => x.id === 'dome'); if (m) tpTo(m.x, getTerrainHeight(m.x, m.z + 38) + 1.0, m.z + 38, 'Сфера (Dome)'); };
     document.getElementById('adm-tp-out').onclick  = () => tpTo(OUTPOST_ZONE.x, getTerrainHeight(OUTPOST_ZONE.x, OUTPOST_ZONE.z) + 1.0, OUTPOST_ZONE.z + 18, 'Мирный город');
+    document.getElementById('adm-cargo').onclick = () => { spawnCargoShip(); if (state.phase === 'playing') closeModal(); };
+    document.getElementById('adm-tp-cargo').onclick = () => {
+      if (!cargoShip.active) spawnCargoShip();
+      const wp = cargoLocalToWorld(0, 5.1, 14);
+      tpTo(wp.x, wp.y, wp.z, 'Корабль КАРГО');
+    };
     document.getElementById('adm-unlock-rig').onclick = () => {
       if (oilRigLockedCrate) {
         oilRigLockedCrate.state = 'unlocked'; oilRigLockedCrate.timer = 0;
@@ -6020,8 +6417,8 @@ import {
     showModal(`
       <div class="m-head">
         <div>
-          <div class="logo">RUST ISLAND 3D <span style="font-size:12.5px;vertical-align:middle;padding:2px 8px;border-radius:6px;background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;-webkit-text-fill-color:#fde68a;">v19.0 • 🚧 В РАЗРАБОТКЕ</span></div>
-          <div style="font-size:12px;color:#cbd5e1;font-weight:750;">🔫 Магазины и Перезарядка [R] • 💾 Микросхемы + ☀️ Солнечные панели • 🚁 Детальные обломки вертолёта (Бур → МВК!) • 🚗 Машины и Асфальт</div>
+          <div class="logo">RUST ISLAND 3D <span style="font-size:12.5px;vertical-align:middle;padding:2px 8px;border-radius:6px;background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;-webkit-text-fill-color:#fde68a;">v20.0 • 🚧 В РАЗРАБОТКЕ</span></div>
+          <div style="font-size:12px;color:#cbd5e1;font-weight:750;">🗺️ Карта ×10 (8.8 км!) • 🚢 КАРГО (4 крейта по 3:00) • 🌾 Фермерство (Кукуруза/Пшено/Тыквы + Полив) • 🚀 Космодром и 🚂 Ж/Д Депо • 🚗 Новые модели авто и RHIB</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button type="button" class="btn sec sm" id="m-admin">🔐 Админ</button>
@@ -6491,19 +6888,19 @@ import {
     }
     for (let tries = 0; tries < 40; tries++) {
       const ang = Math.random() * Math.PI * 2;
-      const dist = 140 + Math.random() * 820;
+      const dist = 350 + Math.random() * 2650;
       const x = Math.cos(ang) * dist, z = Math.sin(ang) * dist;
       const h = getTerrainHeight(x, z);
-      const nearOutpost = Math.hypot(x - OUTPOST_ZONE.x, z - OUTPOST_ZONE.z) < OUTPOST_ZONE.r + 35;
+      const nearOutpost = Math.hypot(x - OUTPOST_ZONE.x, z - OUTPOST_ZONE.z) < OUTPOST_ZONE.r + 45;
       if (h > 2.2 && !nearOutpost) return { x, z };
     }
-    return { x: 220, z: 180 };
+    return { x: 620, z: 480 };
   }
 
   function spawnAirdropEvent(preferX = null, preferZ = null) {
     const pt = pickAirdropLandingPoint(preferX, preferZ);
     const flyAng = Math.random() * Math.PI * 2;
-    const span = 1650;
+    const span = 4400;
     airdropPlane.active = true;
     airdropPlane.dropX = pt.x; airdropPlane.dropZ = pt.z;
     airdropPlane.startX = pt.x - Math.cos(flyAng) * span;
@@ -6625,8 +7022,8 @@ import {
       const old = heliCrates.pop();
       if (old.mesh) airdropGroup.remove(old.mesh);
     }
-    const sx = nearX !== null ? nearX : -1220;
-    const sz = nearZ !== null ? nearZ : (Math.random() - 0.5) * 700;
+    const sx = nearX !== null ? nearX : -4100;
+    const sz = nearZ !== null ? nearZ : (Math.random() - 0.5) * 2400;
     patrolHeli.active = true;
     patrolHeli.state = 'patrol';
     patrolHeli.x = sx; patrolHeli.z = sz;
@@ -6664,8 +7061,8 @@ import {
   }
 
   function crashPatrolHeli() {
-    const cx = Math.max(-1080, Math.min(1080, patrolHeli.x));
-    const cz = Math.max(-1080, Math.min(1080, patrolHeli.z));
+    const cx = Math.max(-3500, Math.min(3500, patrolHeli.x));
+    const cz = Math.max(-3500, Math.min(3500, patrolHeli.z));
     const cy = Math.max(1.2, getTerrainHeight(cx, cz));
     patrolHeli.active = false;
     patrolHeli.state = 'idle';
@@ -6778,7 +7175,7 @@ import {
     if (patrolHeli.patrolTimer <= 0) {
       patrolHeli.x += 36 * dt;
       heliMesh.position.set(patrolHeli.x, patrolHeli.y, patrolHeli.z);
-      if (Math.abs(patrolHeli.x) > 1550) {
+      if (Math.abs(patrolHeli.x) > 4900) {
         patrolHeli.active = false; patrolHeli.state = 'idle'; heliMesh.visible = false;
         nextHeliCountdown = 1320;
         pushChat('ВЕРТОЛЁТ', '🚁 Патрульный вертолёт покинул остров.', false);
@@ -6865,6 +7262,153 @@ import {
             name: 'Ракета вертолёта', t: 0
           });
         }
+      }
+    }
+  }
+
+  // ==================== CARGO SHIP WORLD EVENT (78m FREIGHTER + 4 HACKABLE 3:00 CRATES + 6 DECK SCIENTISTS!) ====================
+  const cargoShipMesh = createCargoShipMesh(texLib);
+  cargoShipMesh.visible = false;
+  airdropGroup.add(cargoShipMesh);
+  let nextCargoCountdown = 540; // First Cargo Ship arrives after 9 min, then every 20 min!
+  const cargoShip = {
+    active: false,
+    x: 4550, z: 0, yaw: 0,
+    prevX: 4550, prevZ: 0,
+    orbitR: 4550, angle: -0.35,
+    timer: 0,
+    crates: [],
+    scientists: []
+  };
+
+  function worldToCargoLocal(wx, wz) {
+    const dx = wx - cargoShip.x, dz = wz - cargoShip.z;
+    const c = Math.cos(-cargoShip.yaw), s = Math.sin(-cargoShip.yaw);
+    return { lx: dx * c + dz * s, lz: -dx * s + dz * c };
+  }
+  function cargoLocalToWorld(lx, ly, lz) {
+    const c = Math.cos(cargoShip.yaw), s = Math.sin(cargoShip.yaw);
+    return { x: cargoShip.x + lx * c + lz * s, y: ly, z: cargoShip.z - lx * s + lz * c };
+  }
+
+  function despawnCargoShip() {
+    cargoShip.active = false;
+    cargoShipMesh.visible = false;
+    nextCargoCountdown = 1200; // Next Cargo Ship in 20 minutes!
+    for (let i = scientists.length - 1; i >= 0; i--) {
+      if (scientists[i].onCargo) {
+        if (scientists[i].mesh) sciGroup.remove(scientists[i].mesh);
+        scientists.splice(i, 1);
+      }
+    }
+    cargoShip.scientists = [];
+    pushChat('КАРГО', '🚢 Корабль КАРГО покинул акваторию острова.', false);
+  }
+
+  function spawnCargoShip() {
+    if (cargoShip.active) despawnCargoShip();
+    cargoShip.active = true;
+    cargoShip.angle = -0.55 + Math.random() * 1.1;
+    cargoShip.x = Math.cos(cargoShip.angle) * cargoShip.orbitR;
+    cargoShip.z = Math.sin(cargoShip.angle) * cargoShip.orbitR;
+    cargoShip.prevX = cargoShip.x; cargoShip.prevZ = cargoShip.z;
+    cargoShip.yaw = -cargoShip.angle;
+    cargoShip.timer = 900; // Sails for 15 minutes!
+    cargoShipMesh.visible = true;
+    cargoShipMesh.position.set(cargoShip.x, WATER_Y, cargoShip.z);
+    cargoShipMesh.rotation.y = cargoShip.yaw;
+
+    // Reset all 4 Deck Locked Crates (3:00 = 180s hack each!)
+    cargoShip.crates = (cargoShipMesh.userData.crateVisuals || []).map((cv) => {
+      if (cv.screenMat) cv.screenMat.color.setHex(0xef4444);
+      if (cv.topLedMat) cv.topLedMat.color.setHex(0xef4444);
+      return { ...cv, state: 'locked', timer: 180, slots: null };
+    });
+
+    // Spawn 6 Hostile Gas-Mask Scientists Guarding the Cargo Ship Deck!
+    const sciOffsets = [
+      [-1.8, 22], [2.2, 16], [-1.5, 4], [1.8, -10], [-2.5, -15], [3.5, -16]
+    ];
+    cargoShip.scientists = [];
+    sciOffsets.forEach(([lx, lz], idx) => {
+      const wp = cargoLocalToWorld(lx, 4.75, lz);
+      const sc = {
+        id: 'cg_sci_' + Date.now().toString(36) + '_' + idx,
+        mon: 'Карго', onCargo: true,
+        cargoLx: lx, cargoLz: lz,
+        homeX: wp.x, homeZ: wp.z, deckY: 4.75, patrolR: 4,
+        x: wp.x, y: 4.75, z: wp.z, yaw: Math.random() * Math.PI * 2,
+        patrolAng: Math.random() * Math.PI * 2,
+        hp: 190, maxHp: 190, alive: true, respawnT: 99999,
+        shootCd: 1.2 + Math.random(), burstLeft: 0,
+        mesh: null, mixer: null, actions: null, curAnim: 'idle'
+      };
+      scientists.push(sc);
+      cargoShip.scientists.push(sc);
+      buildScientistMesh(sc);
+    });
+
+    sfx.heliAlarm();
+    addToast('🚢 КОРАБЛЬ КАРГО ВОШЁЛ В МОРЕ! 4 заблокированных крейта по 3:00 — берите лодку RHIB и смотрите карту [M]!', 'green', 'mil_rifle_kit');
+    pushChat('КАРГО', '🚢 Огромный корабль КАРГО огибает остров (4 крейта по 3:00 с военным лутом)! Смотрите карту [M]!', false);
+  }
+
+  function updateCargoShip(dt, now) {
+    if (state.phase === 'playing' && !cargoShip.active) {
+      nextCargoCountdown -= dt;
+      if (nextCargoCountdown <= 0) spawnCargoShip();
+    }
+    if (!cargoShip.active) return;
+
+    cargoShip.timer -= dt;
+    if (cargoShip.timer <= 0) { despawnCargoShip(); return; }
+
+    cargoShip.prevX = cargoShip.x;
+    cargoShip.prevZ = cargoShip.z;
+    const angSpd = 10.5 / cargoShip.orbitR;
+    cargoShip.angle += angSpd * dt;
+    cargoShip.x = Math.cos(cargoShip.angle) * cargoShip.orbitR;
+    cargoShip.z = Math.sin(cargoShip.angle) * cargoShip.orbitR;
+    // Ship local +Z points along tangent (-sin(angle), cos(angle))
+    cargoShip.yaw = Math.atan2(-Math.sin(cargoShip.angle), Math.cos(cargoShip.angle));
+    const dx = cargoShip.x - cargoShip.prevX, dz = cargoShip.z - cargoShip.prevZ;
+
+    cargoShipMesh.position.set(cargoShip.x, WATER_Y + Math.sin(now * 0.0016) * 0.16, cargoShip.z);
+    cargoShipMesh.rotation.set(Math.sin(now * 0.0012) * 0.012, cargoShip.yaw, Math.cos(now * 0.0014) * 0.014);
+    const ud = cargoShipMesh.userData;
+    if (ud.radarBar) ud.radarBar.rotation.y += dt * 3.8;
+    if (ud.beaconMat) ud.beaconMat.color.setHex(Math.floor(now / 420) % 2 === 0 ? 0xef4444 : 0x450a0a);
+    if (ud.shipSmoke) ud.shipSmoke.rotation.y += dt * 0.3;
+
+    // Smoothly carry player along with the Cargo Ship while standing on its moving deck!
+    if (state.phase === 'playing' && !state.activeBoat && !state.activeCar && state.pos.y >= 3.2) {
+      const loc = worldToCargoLocal(state.pos.x, state.pos.z);
+      if (Math.abs(loc.lx) <= 9.2 && loc.lz >= -33.5 && loc.lz <= 37.5) {
+        state.pos.x += dx; state.pos.z += dz;
+      }
+    }
+
+    // Keep Cargo Scientists moving smoothly with the ship deck!
+    for (const sc of cargoShip.scientists) {
+      if (!sc.alive) continue;
+      const wp = cargoLocalToWorld(sc.cargoLx, 4.75, sc.cargoLz);
+      sc.homeX = wp.x; sc.homeZ = wp.z;
+      sc.x += dx; sc.z += dz;
+      sc.y = 4.75;
+    }
+
+    // Tick all 4 Cargo Locked Crates (3:00 = 180s each!)
+    for (const cr of cargoShip.crates) {
+      if (cr.state !== 'hacking') continue;
+      cr.timer -= dt;
+      if (cr.topLedMat) cr.topLedMat.color.setHex(Math.floor(now / 320) % 2 === 0 ? 0xf59e0b : 0x78350f);
+      if (cr.timer <= 0) {
+        cr.state = 'unlocked'; cr.timer = 0; cr.slots = rollOilRigCrateLoot();
+        if (cr.screenMat) cr.screenMat.color.setHex(0x22c55e);
+        if (cr.topLedMat) cr.topLedMat.color.setHex(0x22c55e);
+        sfx.buy();
+        addToast(`🔓 КРЕЙТ КАРГО (${cr.label}) РАЗБЛОКИРОВАН! Забирайте военный лут!`, 'green', 'mil_rifle_kit');
+        pushChat('КАРГО', `🔓 Крейт на КАРГО (${cr.label}) разблокирован!`, false);
       }
     }
   }
@@ -7069,7 +7613,7 @@ import {
         const nx = car.x + Math.sin(car.yaw) * car.speed * dt;
         const nz = car.z + Math.cos(car.yaw) * car.speed * dt;
         const ny = getTerrainHeight(nx, nz);
-        if (ny > 0.35 && Math.hypot(nx, nz) < 1340) {
+        if (ny > 0.35 && Math.hypot(nx, nz) < 4200) {
           car.x = nx; car.z = nz; car.y = ny + 0.10;
         } else {
           car.speed *= -0.35;
@@ -7134,7 +7678,7 @@ import {
           const fuel = countItem('lowgrade');
           if (Math.abs(fwd) > 0.1) {
             if (fuel > 0) {
-              b.speed = Math.max(-6, Math.min(22, b.speed + fwd * 14 * dt));
+              b.speed = Math.max(-8, Math.min(32, b.speed + fwd * 18 * dt));
               state.boatFuelAcc += dt;
               if (state.boatFuelAcc >= 1.35) {
                 state.boatFuelAcc = 0;
@@ -7154,7 +7698,7 @@ import {
           const nx = b.x - Math.sin(b.yaw) * b.speed * dt;
           const nz = b.z - Math.cos(b.yaw) * b.speed * dt;
           const dRig = Math.hypot(nx - OIL_RIG_ZONE.x, nz - OIL_RIG_ZONE.z);
-          if (getTerrainHeight(nx, nz) < 0.25 && Math.hypot(nx, nz) < 2080 && dRig > 24) {
+          if (getTerrainHeight(nx, nz) < 0.25 && Math.hypot(nx, nz) < 6400 && dRig > 24) {
             b.x = nx; b.z = nz;
           } else {
             b.speed *= -0.25;
@@ -7309,7 +7853,15 @@ import {
       const inter = getNearestInteractable();
       const ipEl = document.getElementById('interact-prompt');
       if (inter && !state.modalOpen) {
-        if (inter.type === 'boat') {
+        if (inter.type === 'cargo_board') {
+          ipEl.textContent = '🪜 [E] Подняться по трапу на борт КАРГО (4 крейта по 3:00)!';
+        } else if (inter.type === 'cargo_crate') {
+          const cr = inter.obj;
+          if (cr.state === 'locked') ipEl.textContent = `🚢 [E] Запустить взлом крейта КАРГО (${cr.label} • 3:00 мин)`;
+          else if (cr.state === 'hacking') ipEl.textContent = `⏳ Взлом крейта КАРГО (${cr.label}): ${Math.floor(cr.timer / 60)}:${String(Math.floor(cr.timer % 60)).padStart(2, '0')}`;
+          else if (cr.state === 'unlocked') ipEl.textContent = `🔓 [E] Открыть крейт КАРГО (${cr.label} — военный лут!)`;
+          else ipEl.textContent = `📦 Крейт КАРГО (${cr.label}) уже залутан`;
+        } else if (inter.type === 'boat') {
           ipEl.textContent = `[E] Сесть в моторную лодку (нужно Топливо ТНК • у вас: ${countItem('lowgrade')})`;
         } else if (inter.type === 'car') {
           const rep = getCarEngineReport(inter.obj);
@@ -7323,6 +7875,9 @@ import {
             else ipEl.textContent = '[E] 🔓 Открыть ЯЩИК НЕФТЯНКИ (военные ганы!)';
           } else if (k === 'keycard_pickup') ipEl.textContent = `[E] Подобрать 💳 ${ITEMS[inter.obj.cardId]?.name || 'Карта доступа'}`;
           else if (k === 'hemp') ipEl.textContent = '[E] Собрать коноплю (+20 Ткань)';
+          else if (k === 'wild_corn') ipEl.textContent = '[E] 🌽 Собрать дикую Кукурузу (+Кукуруза +Семена)';
+          else if (k === 'wild_millet') ipEl.textContent = '[E] 🌾 Собрать дикое Пшено (+Пшено +Семена)';
+          else if (k === 'wild_pumpkin') ipEl.textContent = '[E] 🎃 Собрать дикую Тыкву (+Тыква +Семена)';
           else if (k === 'mil_crate') ipEl.textContent = inter.obj.elite ? '[E] Открыть 💎 ЭЛИТНЫЙ ящик' : '[E] Открыть 🎖️ ВОЕННЫЙ ящик (посмотреть лут)';
           else ipEl.textContent = '[E] Открыть ящик (посмотреть лут)';
         } else if (inter.type === 'keycard_door') {
@@ -7372,6 +7927,15 @@ import {
           ipEl.textContent = '[E] Открыть печь (положить дрова и сырую руду → Металл/Сера/МВК/Уголь)';
         } else if (inter.obj.kind === 'campfire') {
           ipEl.textContent = '[E] Открыть костёр (жарит Сырое мясо и пережигает дерево в Уголь)';
+        } else if (inter.obj.kind === 'water_purifier') {
+          ipEl.textContent = `[E] 🧪 Опреснитель воды (Пресная вода: ${Math.round(inter.obj.freshWater || 0)} мл) — попить (+60 💧)`;
+        } else if (inter.obj.kind === 'planter_tarp') {
+          const pls = (inter.obj.plants || []).filter(Boolean);
+          const ripe = pls.filter((x) => x.growth >= 100).length;
+          const avg = pls.length ? Math.round(pls.reduce((a, b) => a + b.growth, 0) / pls.length) : 0;
+          ipEl.textContent = ripe > 0
+            ? `[E] 🌾 Собрать спелый урожай (${ripe} шт.) с Грядки из брезента!`
+            : `🌱 Грядка из брезента (${pls.length}/4 • рост ${avg}% • влажность ${Math.round(inter.obj.moisture || 0)}%) — [ЛКМ/E] посадить семена`;
         }
         ipEl.classList.remove('hidden');
       } else {
@@ -7408,6 +7972,9 @@ import {
           let stats = `⚡ Вход: <b>${tgtE.powerIn || 0} rW</b>`;
           if (tgtE.kind === 'windmill') stats = `🌬️ Выработка: <b style="color:#4ade80;">${tgtE.powerOut || 0} rW</b>`;
           else if (tgtE.kind === 'solar_panel') stats = `☀️ Солнечная энергия: <b style="color:${(tgtE.powerOut || 0) > 0 ? '#4ade80' : '#94a3b8'};">${tgtE.powerOut || 0}/20 rW</b> ${(tgtE.powerOut || 0) > 0 ? '(день)' : '(ночь — подключите к Батарее!)'}`;
+          else if (tgtE.kind === 'water_pump') stats = `💧 Водяной насос: <b style="color:#38bdf8;">+30 мл/с</b> → подключите к Опреснителю`;
+          else if (tgtE.kind === 'water_purifier') stats = `🧪 Опреснитель: Вход <b>${tgtE.waterIn || 0} мл/с</b> • Пресная вода: <b style="color:#38bdf8;">${Math.round(tgtE.freshWater || 0)} мл</b>`;
+          else if (tgtE.kind === 'sprinkler') stats = `💦 Разбрызгиватель: ${tgtE.waterActive ? '<b style="color:#38bdf8;">ПОЛИВАЕТ ГРЯДКИ (11м)</b>' : '<b style="color:#f87171;">НЕТ ВОДЫ (нужен Опреснитель)</b>'}`;
           else if (tgtE.kind === 'battery') stats = `🔋 Заряд: <b style="color:#fde047;">${Math.round(((tgtE.charge || 0) / 4000) * 100)}%</b> • Вход: +${tgtE.powerIn || 0} rW • Выход: ${tgtE.powerOut || 0}/100 rW`;
           else if (tgtE.kind === 'elec_switch') stats = `🔘 Состояние: ${tgtE.on !== false ? '<b style="color:#4ade80;">ВКЛ</b>' : '<b style="color:#f87171;">ВЫКЛ</b>'} • Вход: ${tgtE.powerIn || 0} rW`;
           else if (tgtE.kind === 'ceiling_light') stats = `💡 ${tgtE.lit ? '<b style="color:#fde047;">ГОРИТ (2 rW)</b>' : '<b style="color:#94a3b8;">НЕТ ТОКА</b>'} • Вход: ${tgtE.powerIn || 0} rW`;
@@ -7487,7 +8054,17 @@ import {
         if (rigPill) {
           const activeAd = airdropCrates.find((a) => a.alive);
           const activeHc = heliCrates.find((c) => c.alive);
-          if (patrolHeli.active) {
+          const cargoHack = cargoShip.active ? cargoShip.crates.find((c) => c.state === 'hacking') : null;
+          if (cargoHack) {
+            const m = Math.floor(cargoHack.timer / 60), s = Math.floor(cargoHack.timer % 60);
+            rigPill.textContent = `🚢 ВЗЛОМ КРЕЙТА КАРГО (${cargoHack.label}): ${m}:${String(s).padStart(2, '0')}`;
+            rigPill.classList.remove('hidden');
+          } else if (cargoShip.active) {
+            const unl = cargoShip.crates.filter((c) => c.state === 'unlocked').length;
+            const rem = cargoShip.crates.filter((c) => c.state !== 'looted').length;
+            rigPill.textContent = `🚢 КАРГО В МОРЕ • Крейтов: ${rem}/4${unl ? ` (${unl} открыто!)` : ' (по 3:00)'} • КАРТА [M]`;
+            rigPill.classList.remove('hidden');
+          } else if (patrolHeli.active) {
             rigPill.textContent = patrolHeli.state === 'crashing'
               ? '🔥🚁 ПАТРУЛЬНЫЙ ВЕРТОЛЁТ ПАДАЕТ — СМОТРИТЕ КАРТУ [M]!'
               : `🚁 ПАТРУЛЬНЫЙ ВЕРТОЛЁТ НАД ОСТРОВОМ • HP ${patrolHeli.hp}/${patrolHeli.maxHp} • КАРТА [M]`;
@@ -7673,11 +8250,13 @@ import {
     if (cloudsGroup) cloudsGroup.rotation.y += dt * 0.0025;
     if (oilRigBeacon) oilRigBeacon.visible = Math.floor(now / 600) % 2 === 0;
     simulateElectricity(dt, now, sunEl);
+    simulateFarming(dt, now);
     updateAutoTurrets(dt);
     updateAnimals(dt);
     updateDestructionAndExplosives(dt, now);
     updateAirdrops(dt, now);
     updatePatrolHeli(dt, now);
+    updateCargoShip(dt, now);
 
     // Active Interactive Recycler Processing Tick (every 2.0s: grinds input[0..5] -> output[6..11]!)
     (recyclers || []).forEach((rec) => {
