@@ -5,16 +5,17 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import {
   SURVIVOR_SKINS, ARMOR_SLOT_DEFS, ITEMS, CRAFT_TABS, CRAFT_LIST, DOOR_DEFS, WINDOW_DEFS,
   BUILD_PIECES, BUILD_TIERS, MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE, OUTPOST_SHOPS, OUTPOST_SELL_OFFERS,
-  rollCrateLoot, rollOilRigCrateLoot, rollAirdropLoot, rollScientistLoot, getRecycleYield, getItemSvg, getArmorSlotPlaceholderSvg
-} from './items.js?v=17';
+  rollCrateLoot, rollOilRigCrateLoot, rollAirdropLoot, rollHeliCrateLoot, rollScientistLoot, getRecycleYield, getItemSvg, getArmorSlotPlaceholderSvg
+} from './items.js?v=18';
 import {
   ISLAND_SIZE, RING_ROAD_R, WATER_Y, getTerrainHeight, getBiomeAt,
   createTextureLibrary, createSkyEnvironment, createSkyDome, buildIslandWorld,
   createSunHaloSprite, createMoonSprite, createNightStars, createAmbientParticles, createCargoPlaneMesh, createAirdropSupplyMesh,
   createDetailedC4Mesh, createDynamiteBundleMesh, createFlyingRocketMesh,
   createBoarModel, createBearModel, createTreeXMarkerMesh, createOreSparkMarkerMesh,
+  createPatrolHeliMesh, createHeliCrashCrateMesh,
   mountArmorOnCharacter, styleHazmatRig, styleScientistModel, buildFirstPersonHands, buildFirstPersonItemMesh, createCharPreview3D
-} from './graphics.js?v=17';
+} from './graphics.js?v=18';
 
 (function () {
   // ==================== CONSTANTS & SINGLE GLOBAL SERVER (MAX 15 REAL PLAYERS, ZERO BOTS!) ====================
@@ -256,6 +257,20 @@ import {
       const f = 820 + Math.min(8, combo) * 115;
       this.tone(f, f * 1.06, 0.16, 'sine', 0.24);
       this.tone(f * 1.5, f * 1.54, 0.12, 'triangle', 0.14, 0.01);
+    }
+    heliRotor(vol = 0.25) {
+      this.tone(58, 36, 0.10, 'triangle', vol * 0.65);
+      this.noise(0.09, 'lowpass', 320, 140, 1.4, vol * 0.55);
+    }
+    heliMinigun() {
+      for (let i = 0; i < 4; i++) {
+        this.noise(0.045, 'bandpass', 1400, 620, 1.8, 0.22, i * 0.055);
+        this.tone(180, 75, 0.04, 'sawtooth', 0.16, i * 0.055);
+      }
+    }
+    heliAlarm() {
+      this.tone(740, 520, 0.28, 'sawtooth', 0.20);
+      this.tone(740, 520, 0.28, 'sawtooth', 0.20, 0.34);
     }
     step() { this.stepT = !this.stepT; this.play(this.stepT ? 'step1' : 'step2', 0.28, 0.92 + Math.random() * 0.16); }
   }
@@ -3662,6 +3677,34 @@ import {
       g.fillStyle = '#0f172a'; g.fillText(lbl, ax + 1, ay + 1);
       g.fillStyle = '#fed7aa'; g.fillText(lbl, ax, ay);
     });
+    // Live Patrol Helicopter & Burning Crash Site Markers on Map (M)!
+    if (patrolHeli.active) {
+      const hx = toX(patrolHeli.x), hy = toY(patrolHeli.z);
+      const pulse = 15 + Math.sin(performance.now() * 0.01) * 4;
+      g.fillStyle = 'rgba(239, 68, 68, 0.32)';
+      g.beginPath(); g.arc(hx, hy, pulse, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#ef4444'; g.lineWidth = 2.6; g.stroke();
+      const rAng = performance.now() * 0.014;
+      g.save(); g.translate(hx, hy); g.rotate(rAng);
+      g.strokeStyle = '#fef08a'; g.lineWidth = 2.5;
+      g.beginPath(); g.moveTo(-11, 0); g.lineTo(11, 0); g.moveTo(0, -11); g.lineTo(0, 11); g.stroke();
+      g.restore();
+      const hpPct = Math.max(0, Math.round((patrolHeli.hp / patrolHeli.maxHp) * 100));
+      const hLbl = patrolHeli.state === 'crashing' ? '🔥🚁 ПАДАЕТ!' : `🚁 ВЕРТОЛЁТ (${hpPct}%)`;
+      g.font = 'bold 11.5px Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = '#0f172a'; g.fillText(hLbl, hx + 1, hy - 16);
+      g.fillStyle = '#fca5a5'; g.fillText(hLbl, hx, hy - 17);
+    }
+    const liveCrash = heliCrates.find((c) => c.alive);
+    if (liveCrash) {
+      const cx = toX(liveCrash.x), cy = toY(liveCrash.z);
+      const pulse = 13 + Math.sin(performance.now() * 0.008) * 3;
+      g.fillStyle = 'rgba(220, 38, 38, 0.34)';
+      g.beginPath(); g.arc(cx, cy, pulse, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#fb923c'; g.lineWidth = 2.4; g.stroke();
+      g.font = 'bold 11px Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = '#fef08a'; g.fillText('🔥🚁 КРУШЕНИЕ (ЯЩИКИ)', cx, cy - 15);
+    }
 
     Object.values(worldPieces).forEach((p) => {
       if ((p.kind === 'bag' || p.kind === 'tc') && canAccessPiece(p)) {
@@ -3735,6 +3778,7 @@ import {
             ▲ Жёлтая стрелка — Вы<br/>
             🟢 Зелёная стрелка с меткой — Тиммейты (турели по ним не стреляют!)<br/>
             🪂 Оранжевый круг / ✈️ — Самолёт и Аирдроп (Военная броня и ганы)<br/>
+            🚁 Красный вертолёт / 🔥 — Патрульный вертолёт и место крушения (4 элитных ящика!)<br/>
             ● Голубая/Фиолет. — Спальник / База<br/>
             ☢️ Салатовые круги — Радиация (Сфера, Спутники, Электростанция)<br/>
             🛢️ Красный круг в океане — Нефтянка (🟥 + 5 мин ящик с воен. ганами и бронёй)<br/>
@@ -4462,6 +4506,23 @@ import {
         }
       }
 
+      // Check Patrol Helicopter in the Sky (Shooting it down + Rotor Weakspot x2 Crit!)
+      if (!hitP && !hitSomething && !item.melee && patrolHeli.active && patrolHeli.state === 'patrol') {
+        const vx = patrolHeli.x - o.x, vy = patrolHeli.y - o.y, vz = patrolHeli.z - o.z;
+        const proj = vx * d.x + vy * d.y + vz * d.z;
+        if (proj > 4 && proj < Math.max(range, 260)) {
+          const px = o.x + d.x * proj, py = o.y + d.y * proj, pz = o.z + d.z * proj;
+          const distToHeli = Math.hypot(px - patrolHeli.x, (py - patrolHeli.y) * 1.45, pz - patrolHeli.z);
+          if (distToHeli < 6.4) {
+            hitSomething = true; hitDist = proj;
+            const isRotorCrit = py > patrolHeli.y + 1.55 || Math.hypot(px - patrolHeli.x, pz - patrolHeli.z) > 4.2;
+            const hDmg = Math.round((item.dmg || 25) * dmgMult * (isRotorCrit ? 2.0 : 1.0));
+            damagePatrolHeli(hDmg, isRotorCrit);
+            spawnHitSpark(px, py, pz, isRotorCrit ? 0x38bdf8 : 0xf97316, isRotorCrit ? 0.55 : 0.34);
+          }
+        }
+      }
+
       // Check Hostile NPC Scientists!
       if (!hitP) {
         let hitSci = null, sciDist = hitDist, sciHead = false;
@@ -4781,6 +4842,11 @@ import {
       const d = Math.hypot(ad.x - state.pos.x, ad.z - state.pos.z);
       if (d < 4.4 && Math.abs(ad.y - state.pos.y) < 3.5) { bestD = d; best = { type: 'airdrop', obj: ad }; }
     });
+    heliCrates.forEach((hc) => {
+      if (!hc.alive) return;
+      const d = Math.hypot(hc.x - state.pos.x, hc.z - state.pos.z);
+      if (d < 4.4 && Math.abs(hc.y - state.pos.y) < 3.5) { bestD = d; best = { type: 'heli_crate', obj: hc }; }
+    });
     (outpostVendors || []).forEach((v) => {
       const d = Math.hypot(v.x - state.pos.x, v.z - state.pos.z);
       if (d < 4.4 && Math.abs(v.y - state.pos.y) < 3.0) { bestD = d; best = { type: 'vendor', obj: v }; }
@@ -4903,6 +4969,15 @@ import {
       if (!Array.isArray(ad.slots)) ad.slots = rollAirdropLoot();
       sfx.door();
       openInventoryModal({ type: 'airdrop', obj: ad, title: '🪂 АИРДРОП (Военная броня и ганы!)', slots: ad.slots });
+    } else if (it.type === 'heli_crate') {
+      const hc = it.obj;
+      if (hc.burningT > 0) {
+        addToast(`🔥 Ящик вертолёта горит! Подождите ${Math.ceil(hc.burningT)}с пока потухнет огонь!`, 'red');
+        return;
+      }
+      if (!Array.isArray(hc.slots)) hc.slots = rollHeliCrateLoot();
+      sfx.door();
+      openInventoryModal({ type: 'heli_crate', obj: hc, title: '🚁 ЭЛИТНЫЙ ЯЩИК ПАТРУЛЬНОГО ВЕРТОЛЁТА', slots: hc.slots });
     } else if (it.type === 'vendor') {
       const v = it.obj;
       sfx.loot();
@@ -5427,6 +5502,8 @@ import {
         <button type="button" class="btn sec sm" id="adm-unlock-rig">🔓 Разблокать ящик Нефтянки</button>
         <button type="button" class="btn green sm" id="adm-airdrop">✈️ Вызвать Аирдроп</button>
         <button type="button" class="btn sec sm" id="adm-tp-airdrop">🪂 ТП к Аирдропу</button>
+        <button type="button" class="btn green sm" id="adm-heli">🚁 Вызвать Вертолёт</button>
+        <button type="button" class="btn sec sm" id="adm-tp-heli">🔥 ТП к Вертолёту/Крушению</button>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;align-items:center;">
         ${cats.map((c) => `<button type="button" class="ctab ${filterCat === c.id ? 'active' : ''}" data-acat="${c.id}">${c.n}</button>`).join('')}
@@ -5487,6 +5564,16 @@ import {
       if (ad) tpTo(ad.x + 3, Math.max(ad.y, getTerrainHeight(ad.x + 3, ad.z)) + 1.0, ad.z, 'Аирдроп');
       else addToast('Активного Аирдропа пока нет — нажмите «✈️ Вызвать Аирдроп»!', '');
     };
+    document.getElementById('adm-heli').onclick = () => {
+      spawnPatrolHelicopter(state.pos.x + 115, state.pos.z - 85);
+      if (state.phase === 'playing') closeModal();
+    };
+    document.getElementById('adm-tp-heli').onclick = () => {
+      const hc = heliCrates.find((c) => c.alive);
+      if (hc) tpTo(hc.x + 4, getTerrainHeight(hc.x + 4, hc.z) + 1.0, hc.z, 'Место крушения вертолёта');
+      else if (patrolHeli.active) tpTo(patrolHeli.x, getTerrainHeight(patrolHeli.x, patrolHeli.z) + 1.5, patrolHeli.z + 55, 'Под Патрульным вертолётом');
+      else addToast('Патрульный вертолёт не активен — нажмите «🚁 Вызвать Вертолёт»!', '');
+    };
     modalBox.querySelectorAll('[data-acat]').forEach((b) => { b.onclick = () => openAdminPanel(b.dataset.acat, query); });
     const srch = document.getElementById('adm-search');
     if (srch) srch.oninput = () => openAdminPanel(filterCat, srch.value);
@@ -5509,7 +5596,7 @@ import {
     showModal(`
       <div class="m-head">
         <div>
-          <div class="logo">RUST ISLAND 3D <span style="font-size:12.5px;vertical-align:middle;padding:2px 8px;border-radius:6px;background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;-webkit-text-fill-color:#fde68a;">v15.0 • 🚧 В РАЗРАБОТКЕ</span></div>
+          <div class="logo">RUST ISLAND 3D <span style="font-size:12.5px;vertical-align:middle;padding:2px 8px;border-radius:6px;background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;-webkit-text-fill-color:#fde68a;">v16.0 • 🚧 В РАЗРАБОТКЕ</span></div>
           <div style="font-size:12px;color:#cbd5e1;font-weight:750;">🚀 Ракетница и Динамит • 💣 Новый C4 и Разрушаемость • 🚪 Гаражная дверь • 👥 Тима на карте + защита турелей • 🏗️ Умная стройка</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -6030,6 +6117,276 @@ import {
     });
   }
 
+  // ==================== PATROL HELICOPTER WORLD EVENT (3D GUNSHIP + ROTOR WEAKSPOTS + CRASH + 4 BURNING ELITE CRATES!) ====================
+  const heliMesh = createPatrolHeliMesh();
+  heliMesh.visible = false;
+  airdropGroup.add(heliMesh);
+  const heliCrates = [];
+  let heliWreckMesh = null;
+  let nextHeliCountdown = 95;
+  const patrolHeli = {
+    active: false,
+    state: 'idle',
+    x: 0, y: 68, z: 0, yaw: 0,
+    hp: 2400, maxHp: 2400,
+    wpIdx: 0, patrolTimer: 0,
+    aggroT: 0, burstCd: 1.5, rocketCd: 9.0,
+    rotorAcc: 0, smokeAcc: 0, crashVy: 0,
+    announcedAggro: false
+  };
+
+  function isPlayerHostileToHeli() {
+    if (state.phase !== 'playing' || state.dead || state.godMode || isInSafeZone(state.pos.x, state.pos.z)) return false;
+    if (patrolHeli.aggroT > 0) return true;
+    const it = getCurItem();
+    if (it && it.cat === 'weapon' && it.id !== 'bow' && !it.melee) return true;
+    let armorCnt = 0;
+    for (const k of ['head', 'shirt', 'chest', 'legs', 'feet', 'hands', 'suit']) {
+      if (state.armorSlots[k]) armorCnt++;
+    }
+    return armorCnt >= 3;
+  }
+
+  function spawnPatrolHelicopter(nearX = null, nearZ = null) {
+    if (heliWreckMesh) { airdropGroup.remove(heliWreckMesh); heliWreckMesh = null; }
+    while (heliCrates.length) {
+      const old = heliCrates.pop();
+      if (old.mesh) airdropGroup.remove(old.mesh);
+    }
+    const sx = nearX !== null ? nearX : -1220;
+    const sz = nearZ !== null ? nearZ : (Math.random() - 0.5) * 700;
+    patrolHeli.active = true;
+    patrolHeli.state = 'patrol';
+    patrolHeli.x = sx; patrolHeli.z = sz;
+    patrolHeli.y = Math.max(getTerrainHeight(sx, sz) + 46, 62);
+    patrolHeli.hp = patrolHeli.maxHp;
+    patrolHeli.wpIdx = Math.floor(Math.random() * MONUMENTS.length);
+    patrolHeli.patrolTimer = 300;
+    patrolHeli.aggroT = 0;
+    patrolHeli.burstCd = 2.0;
+    patrolHeli.rocketCd = 8.5;
+    patrolHeli.announcedAggro = false;
+    heliMesh.position.set(patrolHeli.x, patrolHeli.y, patrolHeli.z);
+    heliMesh.rotation.set(0, 0, 0);
+    heliMesh.visible = true;
+    sfx.heliAlarm();
+    addToast('🚁 ПАТРУЛЬНЫЙ ВЕРТОЛЁТ ПРИБЫЛ НА ОСТРОВ! Сбейте его ради 4 элитных ящиков (C4, Ракеты, M249)!', 'red', 'm249');
+    pushChat('ВЕРТОЛЁТ', '🚁 Патрульный вертолёт патрулирует остров! Уберите огнестрел или сбейте его (винты = ×2 крит)!', false);
+  }
+
+  function damagePatrolHeli(dmg, isCrit = false) {
+    if (!patrolHeli.active || patrolHeli.state !== 'patrol') return;
+    patrolHeli.hp = Math.max(0, patrolHeli.hp - dmg);
+    patrolHeli.aggroT = 26;
+    sfx.play(isCrit ? 'headshot' : 'hit', 0.9);
+    showHitmarker(isCrit);
+    if (isCrit) addToast(`🎯 КРИТ ПО ВИНТУ ВЕРТОЛЁТА! -${dmg} HP (${patrolHeli.hp}/${patrolHeli.maxHp})`, 'green');
+    if (patrolHeli.hp <= 0) {
+      patrolHeli.state = 'crashing';
+      patrolHeli.crashVy = -5.5;
+      sfx.play('explode', 0.95);
+      sfx.heliAlarm();
+      addToast('🔥🚁 ПАТРУЛЬНЫЙ ВЕРТОЛЁТ ПОДБИТ! Он горит и падает — бегите к месту крушения!', 'green', 'c4raid');
+      pushChat('ВЕРТОЛЁТ', '🔥🚁 Патрульный вертолёт сбит и падает! Смотрите на карте [M] место крушения!', false);
+    }
+  }
+
+  function crashPatrolHeli() {
+    const cx = Math.max(-1080, Math.min(1080, patrolHeli.x));
+    const cz = Math.max(-1080, Math.min(1080, patrolHeli.z));
+    const cy = Math.max(1.2, getTerrainHeight(cx, cz));
+    patrolHeli.active = false;
+    patrolHeli.state = 'idle';
+    heliMesh.visible = false;
+    nextHeliCountdown = 460;
+
+    detonateExplosion(cx, cy + 1.0, cz, 0, 10.5, true, 'Крушение вертолёта');
+
+    const wreck = new THREE.Group();
+    const charM = new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.92, metalness: 0.35 });
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.9, 6.2), charM);
+    hull.position.y = 0.85; hull.rotation.set(0.18, 0.4, 0.35); hull.castShadow = true;
+    const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.62, 6.4, 8), charM);
+    tail.rotation.set(Math.PI / 2 - 0.15, 0.8, 0.25); tail.position.set(-2.4, 0.65, -4.6);
+    const smokeCol = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.6, 0.9, 52, 10),
+      new THREE.MeshBasicMaterial({ color: 0x111827, transparent: true, opacity: 0.46, depthWrite: false })
+    );
+    smokeCol.position.y = 26;
+    wreck.add(hull, tail, smokeCol);
+    wreck.position.set(cx, cy, cz);
+    airdropGroup.add(wreck);
+    heliWreckMesh = wreck;
+
+    const offsets = [[4.2, 2.5], [-4.4, 2.8], [3.6, -4.2], [-3.8, -3.8]];
+    offsets.forEach(([ox, oz], idx) => {
+      const kx = cx + ox, kz = cz + oz;
+      const ky = getTerrainHeight(kx, kz);
+      const cm = createHeliCrashCrateMesh(texLib);
+      cm.position.set(kx, ky, kz);
+      cm.rotation.y = Math.random() * Math.PI * 2;
+      airdropGroup.add(cm);
+      heliCrates.push({
+        id: 'hcr_' + Date.now().toString(36) + '_' + idx,
+        x: kx, y: ky, z: kz,
+        alive: true,
+        burningT: 35,
+        slots: rollHeliCrateLoot(),
+        mesh: cm
+      });
+    });
+
+    const gx = Math.max(0, Math.min(11, Math.floor((cx / ISLAND_SIZE + 0.5) * 12)));
+    const gz = Math.max(0, Math.min(11, Math.floor((cz / ISLAND_SIZE + 0.5) * 12)));
+    const gridCell = `${'ABCDEFGHIJKL'[gx]}${gz + 1}`;
+    addToast(`💥🚁 ВЕРТОЛЁТ РУХНУЛ В КВАДРАТЕ ${gridCell}! 4 элитных ящика остынут через 35с!`, 'green', 'c4raid');
+    pushChat('ВЕРТОЛЁТ', `🔥🚁 Вертолёт рухнул в квадрате ${gridCell}! Огонь на 4 ящиках потухнет через 35 сек!`, false);
+  }
+
+  function updatePatrolHeli(dt, now) {
+    if (state.phase === 'playing' && !patrolHeli.active) {
+      nextHeliCountdown -= dt;
+      if (nextHeliCountdown <= 0) spawnPatrolHelicopter();
+    }
+
+    for (let i = 0; i < heliCrates.length; i++) {
+      const hc = heliCrates[i];
+      if (!hc.alive) continue;
+      if (hc.burningT > 0) {
+        hc.burningT = Math.max(0, hc.burningT - dt);
+        if (hc.mesh?.userData?.fireGrp) {
+          const s = 0.78 + Math.sin(now * 0.02 + i) * 0.22;
+          hc.mesh.userData.fireGrp.scale.set(1, s, 1);
+          hc.mesh.userData.fireGrp.visible = hc.burningT > 0;
+        }
+      } else if (hc.mesh?.userData?.fireGrp) {
+        hc.mesh.userData.fireGrp.visible = false;
+      }
+      if (hc.mesh?.userData?.smoke) hc.mesh.userData.smoke.rotation.y += dt * 0.4;
+    }
+
+    if (!patrolHeli.active) return;
+
+    if (heliMesh.userData.mainRotor) heliMesh.userData.mainRotor.rotation.y += dt * 22;
+    if (heliMesh.userData.tailRotor) heliMesh.userData.tailRotor.rotation.x += dt * 34;
+    if (heliMesh.userData.strobeMat) heliMesh.userData.strobeMat.color.setHex(Math.floor(now / 260) % 2 === 0 ? 0xef4444 : 0x450a0a);
+
+    const distP = Math.hypot(patrolHeli.x - state.pos.x, patrolHeli.z - state.pos.z);
+    patrolHeli.rotorAcc += dt;
+    if (distP < 230 && patrolHeli.rotorAcc >= 0.14) {
+      patrolHeli.rotorAcc = 0;
+      sfx.heliRotor(Math.max(0.05, (1 - distP / 230) * 0.42));
+    }
+
+    if (patrolHeli.hp < patrolHeli.maxHp * 0.55 || patrolHeli.state === 'crashing') {
+      patrolHeli.smokeAcc += dt;
+      if (patrolHeli.smokeAcc > (patrolHeli.state === 'crashing' ? 0.04 : 0.12)) {
+        patrolHeli.smokeAcc = 0;
+        spawnHitSpark(patrolHeli.x, patrolHeli.y + 0.5, patrolHeli.z, patrolHeli.state === 'crashing' ? 0xf97316 : 0x334155, patrolHeli.state === 'crashing' ? 1.4 : 0.9);
+      }
+    }
+
+    if (patrolHeli.state === 'crashing') {
+      patrolHeli.crashVy -= 9.5 * dt;
+      patrolHeli.y += patrolHeli.crashVy * dt;
+      patrolHeli.x += Math.sin(patrolHeli.yaw) * 18 * dt;
+      patrolHeli.z += Math.cos(patrolHeli.yaw) * 18 * dt;
+      patrolHeli.yaw += dt * 5.6;
+      heliMesh.position.set(patrolHeli.x, patrolHeli.y, patrolHeli.z);
+      heliMesh.rotation.set(0.45, patrolHeli.yaw, 0.65);
+      const groundY = Math.max(0.5, getTerrainHeight(patrolHeli.x, patrolHeli.z));
+      if (patrolHeli.y <= groundY + 1.8) crashPatrolHeli();
+      return;
+    }
+
+    patrolHeli.patrolTimer -= dt;
+    if (patrolHeli.aggroT > 0) patrolHeli.aggroT -= dt;
+    if (patrolHeli.burstCd > 0) patrolHeli.burstCd -= dt;
+    if (patrolHeli.rocketCd > 0) patrolHeli.rocketCd -= dt;
+
+    if (patrolHeli.patrolTimer <= 0) {
+      patrolHeli.x += 36 * dt;
+      heliMesh.position.set(patrolHeli.x, patrolHeli.y, patrolHeli.z);
+      if (Math.abs(patrolHeli.x) > 1550) {
+        patrolHeli.active = false; patrolHeli.state = 'idle'; heliMesh.visible = false;
+        nextHeliCountdown = 460;
+        pushChat('ВЕРТОЛЁТ', '🚁 Патрульный вертолёт покинул остров.', false);
+      }
+      return;
+    }
+
+    const hostile = distP < 165 && isPlayerHostileToHeli();
+    let targetX, targetZ, desiredY;
+    if (hostile) {
+      if (!patrolHeli.announcedAggro) {
+        patrolHeli.announcedAggro = true;
+        sfx.heliAlarm();
+        addToast('⚠️ ПАТРУЛЬНЫЙ ВЕРТОЛЁТ ЗАСЁК ВАС! Прячьтесь в укрытие или стреляйте по винтам!', 'red');
+      }
+      const orbitAng = now * 0.00055;
+      targetX = state.pos.x + Math.cos(orbitAng) * 62;
+      targetZ = state.pos.z + Math.sin(orbitAng) * 62;
+      desiredY = Math.max(getTerrainHeight(patrolHeli.x, patrolHeli.z) + 42, 54);
+    } else {
+      patrolHeli.announcedAggro = false;
+      const wp = MONUMENTS[patrolHeli.wpIdx % MONUMENTS.length] || { x: 0, z: 0 };
+      targetX = wp.x; targetZ = wp.z;
+      desiredY = Math.max(getTerrainHeight(patrolHeli.x, patrolHeli.z) + 46, 62);
+      if (Math.hypot(targetX - patrolHeli.x, targetZ - patrolHeli.z) < 48) {
+        patrolHeli.wpIdx = (patrolHeli.wpIdx + 1) % MONUMENTS.length;
+      }
+    }
+
+    const dx = targetX - patrolHeli.x, dz = targetZ - patrolHeli.z;
+    const dl = Math.hypot(dx, dz) || 1;
+    const spd = hostile ? 26 : 30;
+    patrolHeli.x += (dx / dl) * spd * dt;
+    patrolHeli.z += (dz / dl) * spd * dt;
+    patrolHeli.y += (desiredY - patrolHeli.y) * Math.min(1, dt * 1.5);
+    const lookDx = hostile ? (state.pos.x - patrolHeli.x) : dx;
+    const lookDz = hostile ? (state.pos.z - patrolHeli.z) : dz;
+    const wantYaw = Math.atan2(lookDx, lookDz);
+    let diff = Math.atan2(Math.sin(wantYaw - patrolHeli.yaw), Math.cos(wantYaw - patrolHeli.yaw));
+    patrolHeli.yaw += diff * Math.min(1, dt * 2.4);
+    heliMesh.position.set(patrolHeli.x, patrolHeli.y, patrolHeli.z);
+    heliMesh.rotation.set(0.14, patrolHeli.yaw, -Math.max(-0.35, Math.min(0.35, diff * 0.6)));
+
+    if (hostile && distP < 155) {
+      if (patrolHeli.burstCd <= 0) {
+        patrolHeli.burstCd = 2.6 + Math.random() * 1.4;
+        sfx.heliMinigun();
+        const tx = state.pos.x + (Math.random() - 0.5) * 4.5;
+        const ty = state.pos.y + 1.0 + (Math.random() - 0.5) * 1.6;
+        const tz = state.pos.z + (Math.random() - 0.5) * 4.5;
+        spawnTracer(patrolHeli.x, patrolHeli.y - 1.0, patrolHeli.z, tx, ty, tz, 0xf97316);
+        spawnTracer(patrolHeli.x + 1.5, patrolHeli.y - 1.0, patrolHeli.z, tx + 0.8, ty, tz - 0.6, 0xfef08a);
+        if (Math.hypot(tx - state.pos.x, tz - state.pos.z) < 2.6) {
+          takeLocalDamage(13, 'Пулемёт вертолёта', 'bullet');
+        }
+      }
+      if (patrolHeli.rocketCd <= 0 && distP < 135) {
+        patrolHeli.rocketCd = 11.5 + Math.random() * 4.0;
+        sfx.play('explode', 0.55);
+        for (let rk = 0; rk < 2; rk++) {
+          const rm = createFlyingRocketMesh('inc');
+          const ox = patrolHeli.x + (rk === 0 ? -2.8 : 2.8), oy = patrolHeli.y - 1.2, oz = patrolHeli.z;
+          const rdx = (state.pos.x + (Math.random() - 0.5) * 10) - ox;
+          const rdy = (state.pos.y + 0.5) - oy;
+          const rdz = (state.pos.z + (Math.random() - 0.5) * 10) - oz;
+          const rl = Math.hypot(rdx, rdy, rdz) || 1;
+          rm.position.set(ox, oy, oz);
+          fxGroup.add(rm);
+          activeRockets.push({
+            mesh: rm, x: ox, y: oy, z: oz,
+            vx: (rdx / rl) * 58, vy: (rdy / rl) * 58, vz: (rdz / rl) * 58,
+            raidDmg: 140, splashR: 4.8, isBurn: true, mod: 'inc',
+            name: 'Ракета вертолёта', t: 0
+          });
+        }
+      }
+    }
+  }
+
   // ==================== MAIN GAME LOOP ====================
   let lastTs = performance.now();
   let hudTickAcc = 0;
@@ -6367,6 +6724,10 @@ import {
           ipEl.textContent = `[E] Открыть ♻️ ПЕРЕРАБОТЧИК (${inter.obj.on ? '🟢 РАБОТАЕТ' : 'положить вещи → Скрап/МВК'})`;
         } else if (inter.type === 'airdrop') {
           ipEl.textContent = '[E] 🪂 Открыть АИРДРОП (Военная броня и ганы!)';
+        } else if (inter.type === 'heli_crate') {
+          ipEl.textContent = inter.obj.burningT > 0
+            ? `🔥 Ящик вертолёта горит! Остынет через ${Math.ceil(inter.obj.burningT)}с`
+            : '[E] 🚁 Открыть ЭЛИТНЫЙ ЯЩИК ПАТРУЛЬНОГО ВЕРТОЛЁТА (C4, Ракеты, M249!)';
         } else if (inter.type === 'vendor') {
           ipEl.textContent = inter.obj.kind === 'shop'
             ? `[E] Открыть ${inter.obj.label}`
@@ -6504,7 +6865,18 @@ import {
         const rigPill = document.getElementById('rig-crate-pill');
         if (rigPill) {
           const activeAd = airdropCrates.find((a) => a.alive);
-          if (oilRigLockedCrate && oilRigLockedCrate.state === 'hacking') {
+          const activeHc = heliCrates.find((c) => c.alive);
+          if (patrolHeli.active) {
+            rigPill.textContent = patrolHeli.state === 'crashing'
+              ? '🔥🚁 ПАТРУЛЬНЫЙ ВЕРТОЛЁТ ПАДАЕТ — СМОТРИТЕ КАРТУ [M]!'
+              : `🚁 ПАТРУЛЬНЫЙ ВЕРТОЛЁТ НАД ОСТРОВОМ • HP ${patrolHeli.hp}/${patrolHeli.maxHp} • КАРТА [M]`;
+            rigPill.classList.remove('hidden');
+          } else if (activeHc) {
+            rigPill.textContent = activeHc.burningT > 0
+              ? `🔥🚁 КРУШЕНИЕ ВЕРТОЛЁТА (4 ЯЩИКА • огонь ${Math.ceil(activeHc.burningT)}с) — КАРТА [M]`
+              : '🚁 ЭЛИТНЫЕ ЯЩИКИ ВЕРТОЛЁТА ОСТЫЛИ — ЗАБИРАЙТЕ ЛУТ [M]!';
+            rigPill.classList.remove('hidden');
+          } else if (oilRigLockedCrate && oilRigLockedCrate.state === 'hacking') {
             const m = Math.floor(oilRigLockedCrate.timer / 60), s = Math.floor(oilRigLockedCrate.timer % 60);
             rigPill.textContent = `🛢️ ВЗЛОМ ЯЩИКА НЕФТЯНКИ: ${m}:${String(s).padStart(2, '0')}`;
             rigPill.classList.remove('hidden');
@@ -6663,6 +7035,7 @@ import {
     updateAnimals(dt);
     updateDestructionAndExplosives(dt, now);
     updateAirdrops(dt, now);
+    updatePatrolHeli(dt, now);
 
     // Active Interactive Recycler Processing Tick (every 2.0s: grinds input[0..5] -> output[6..11]!)
     (recyclers || []).forEach((rec) => {

@@ -2,7 +2,7 @@
 // 6 Detailed Glass-Windowed Interior Radtowns, Visible 3D Armor & Rust Survivalist 3D Preview
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE } from './items.js?v=17';
+import { MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE } from './items.js?v=18';
 
 export const ISLAND_SIZE = 2800; // -1400 .. +1400m (Massive 7.84 km² Rust Island!)
 export const RING_ROAD_R = 780;
@@ -3721,84 +3721,6 @@ export function createBoarModel(texLib) {
   return root;
 }
 
-// ==================== AUTHENTIC RUST HARVEST WEAKSPOT MARKERS (RED TREE 'X' & GLOWING ORE SPARKS!) ====================
-export function createTreeXMarkerMesh() {
-  const c = document.createElement('canvas'); c.width = 128; c.height = 128;
-  const g = c.getContext('2d');
-  // Soft red spray-paint glow behind crisp painted X
-  const rad = g.createRadialGradient(64, 64, 6, 64, 64, 58);
-  rad.addColorStop(0, 'rgba(239, 68, 68, 0.55)');
-  rad.addColorStop(1, 'rgba(239, 68, 68, 0)');
-  g.fillStyle = rad; g.fillRect(0, 0, 128, 128);
-  g.lineCap = 'round';
-  // Black contrast outline
-  g.strokeStyle = 'rgba(45, 5, 5, 0.85)'; g.lineWidth = 22;
-  g.beginPath(); g.moveTo(26, 26); g.lineTo(102, 102); g.moveTo(102, 26); g.lineTo(26, 102); g.stroke();
-  // Vivid Rust spray-paint red X
-  g.strokeStyle = '#ff2a2a'; g.lineWidth = 14;
-  g.beginPath(); g.moveTo(26, 26); g.lineTo(102, 102); g.moveTo(102, 26); g.lineTo(26, 102); g.stroke();
-  // Bright inner spray highlight
-  g.strokeStyle = '#fca5a5'; g.lineWidth = 4;
-  g.beginPath(); g.moveTo(28, 28); g.lineTo(100, 100); g.moveTo(100, 28); g.lineTo(28, 100); g.stroke();
-
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const mat = new THREE.MeshBasicMaterial({
-    map: tex, transparent: true, side: THREE.DoubleSide,
-    depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4
-  });
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.68), mat);
-  m.renderOrder = 5;
-  return m;
-}
-
-export function createOreSparkMarkerMesh() {
-  const c = document.createElement('canvas'); c.width = 128; c.height = 128;
-  const g = c.getContext('2d');
-  // Radiant golden-white glint star + halo (iconic Rust ore weakspot!)
-  const rad = g.createRadialGradient(64, 64, 2, 64, 64, 60);
-  rad.addColorStop(0, 'rgba(255, 255, 255, 1.0)');
-  rad.addColorStop(0.22, 'rgba(254, 240, 138, 0.95)');
-  rad.addColorStop(0.55, 'rgba(56, 189, 248, 0.55)');
-  rad.addColorStop(1, 'rgba(56, 189, 248, 0)');
-  g.fillStyle = rad; g.fillRect(0, 0, 128, 128);
-  // Crisp 4-point star flare
-  g.fillStyle = '#ffffff';
-  g.beginPath();
-  g.moveTo(64, 4); g.lineTo(74, 54); g.lineTo(124, 64); g.lineTo(74, 74);
-  g.lineTo(64, 124); g.lineTo(54, 74); g.lineTo(4, 64); g.lineTo(54, 54);
-  g.closePath(); g.fill();
-  // Diagonal secondary flare
-  g.fillStyle = 'rgba(254, 249, 195, 0.85)';
-  g.beginPath();
-  g.moveTo(22, 22); g.lineTo(68, 58); g.lineTo(106, 106); g.lineTo(58, 68);
-  g.closePath(); g.fill();
-  g.beginPath();
-  g.moveTo(106, 22); g.lineTo(68, 68); g.lineTo(22, 106); g.lineTo(58, 58);
-  g.closePath(); g.fill();
-
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const grp = new THREE.Group();
-  const core = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: tex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false
-  }));
-  core.scale.set(0.82, 0.82, 1);
-  grp.add(core);
-  // 4 orbiting twinkling micro-sparks around the glint!
-  const sparks = [];
-  const spMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.95 });
-  const spGeo = new THREE.SphereGeometry(0.032, 6, 5);
-  for (let i = 0; i < 4; i++) {
-    const s = new THREE.Mesh(spGeo, spMat);
-    grp.add(s);
-    sparks.push(s);
-  }
-  grp.userData.core = core;
-  grp.userData.sparks = sparks;
-  return grp;
-}
-
 export function createBearModel(texLib) {
   const root = new THREE.Group();
   const furTex  = texLib ? texLib.getTex('bear_fur') : null;
@@ -3956,4 +3878,134 @@ export function createOreSparkMarkerMesh() {
   grp.userData.core = core;
   grp.userData.sparks = sparks;
   return grp;
+}
+
+// ==================== 3D MILITARY PATROL HELICOPTER GUNSHIP & BURNING CRASH CRATES ====================
+export function createPatrolHeliMesh() {
+  const g = new THREE.Group();
+  const hullM  = new THREE.MeshStandardMaterial({ color: 0x2c3329, roughness: 0.48, metalness: 0.54 });
+  const darkM  = new THREE.MeshStandardMaterial({ color: 0x161c18, roughness: 0.36, metalness: 0.72 });
+  const glassM = new THREE.MeshPhysicalMaterial({ color: 0x0f2537, roughness: 0.10, metalness: 0.78, transparent: true, opacity: 0.86 });
+  const podM   = new THREE.MeshStandardMaterial({ color: 0x3f4938, roughness: 0.52, metalness: 0.44 });
+  const redM   = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+  const lightM = new THREE.MeshBasicMaterial({ color: 0xfff7cc, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false });
+
+  // Main Armored Fuselage (faces +Z)
+  const body = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.3, 6.8), hullM);
+  body.position.set(0, 0.2, 0.2); body.castShadow = true;
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.85, 2.6), hullM);
+  nose.position.set(0, -0.05, 4.5); nose.rotation.x = 0.14;
+  const cockpit = new THREE.Mesh(new THREE.BoxGeometry(2.46, 1.15, 2.3), glassM);
+  cockpit.position.set(0, 0.65, 3.8); cockpit.rotation.x = 0.22;
+  const engineDeck = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.95, 4.2), darkM);
+  engineDeck.position.set(0, 1.75, -0.3);
+  const chinGun = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.20, 1.5, 8), darkM);
+  chinGun.rotation.x = Math.PI / 2; chinGun.position.set(0, -0.95, 5.2);
+  const flir = new THREE.Mesh(new THREE.SphereGeometry(0.36, 10, 8), darkM);
+  flir.position.set(0, -0.55, 5.85);
+  g.add(body, nose, cockpit, engineDeck, chinGun, flir);
+
+  // Stub Weapons Wings + Dual Rocket Pods + Twin Door Miniguns!
+  const stubWing = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.28, 1.4), hullM);
+  stubWing.position.set(0, -0.15, 0.8);
+  g.add(stubWing);
+  [-3.2, 3.2].forEach((sx) => {
+    const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 1.9, 10), podM);
+    pod.rotation.x = Math.PI / 2; pod.position.set(sx, -0.45, 1.1);
+    const podFace = new THREE.Mesh(new THREE.CircleGeometry(0.34, 10), redM);
+    podFace.position.set(sx, -0.45, 2.07);
+    const mini = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 1.7, 8), darkM);
+    mini.rotation.x = Math.PI / 2; mini.position.set(sx * 0.62, -0.55, 2.0);
+    g.add(pod, podFace, mini);
+  });
+
+  // Landing Skids
+  [-1.35, 1.35].forEach((sx) => {
+    const skid = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 6.2, 8), darkM);
+    skid.rotation.x = Math.PI / 2; skid.position.set(sx, -1.65, 0.8);
+    const st1 = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.1, 6), darkM);
+    st1.position.set(sx * 0.86, -1.15, 2.2); st1.rotation.z = sx > 0 ? -0.32 : 0.32;
+    const st2 = st1.clone(); st2.position.z = -1.2;
+    g.add(skid, st1, st2);
+  });
+
+  // Tail Boom + Vertical Fin + Horizontal Stabilizers + Blinking Red Strobe
+  const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.66, 7.6, 10), hullM);
+  boom.rotation.x = Math.PI / 2; boom.position.set(0, 0.45, -6.6);
+  const fin = new THREE.Mesh(new THREE.BoxGeometry(0.24, 2.5, 1.5), hullM);
+  fin.position.set(0, 1.45, -10.2); fin.rotation.x = -0.25;
+  const hStab = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.18, 0.85), hullM);
+  hStab.position.set(0, 0.55, -8.8);
+  const strobeMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+  const strobe = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), strobeMat);
+  strobe.position.set(0, 2.75, -10.4);
+  g.add(boom, fin, hStab, strobe);
+
+  // Spinning 4-Blade Main Rotor
+  const mainRotor = new THREE.Group();
+  mainRotor.position.set(0, 2.55, 0.2);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.38, 0.65, 10), darkM);
+  mainRotor.add(hub);
+  for (let i = 0; i < 4; i++) {
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 8.2), darkM);
+    blade.rotation.y = (i * Math.PI) / 2;
+    blade.position.y = 0.18;
+    mainRotor.add(blade);
+  }
+  g.add(mainRotor);
+
+  // Spinning Tail Rotor
+  const tailRotor = new THREE.Group();
+  tailRotor.position.set(0.38, 1.85, -10.35);
+  for (let i = 0; i < 2; i++) {
+    const tb = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.35, 0.24), darkM);
+    tb.rotation.x = (i * Math.PI) / 2;
+    tailRotor.add(tb);
+  }
+  g.add(tailRotor);
+
+  // Forward Searchlight Cone
+  const beam = new THREE.Mesh(new THREE.ConeGeometry(4.2, 26, 12, 1, true), lightM);
+  beam.rotation.x = -Math.PI / 2 - 0.52;
+  beam.position.set(0, -6.5, 16.5);
+  g.add(beam);
+
+  g.userData.mainRotor = mainRotor;
+  g.userData.tailRotor = tailRotor;
+  g.userData.strobeMat = strobeMat;
+  g.userData.beam = beam;
+  return g;
+}
+
+export function createHeliCrashCrateMesh(texLib) {
+  const g = new THREE.Group();
+  const cMat = new THREE.MeshStandardMaterial({
+    map: texLib ? texLib.getTex('hqm_armor') : null,
+    color: 0x3f4f2f, roughness: 0.42, metalness: 0.62
+  });
+  const trimM = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.78 });
+  const box = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.82, 0.96), cMat);
+  box.position.y = 0.41; box.castShadow = true; box.receiveShadow = true;
+  const lid = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.14, 1.02), trimM);
+  lid.position.y = 0.86;
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.46, 0.10, 0.99), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+  stripe.position.y = 0.48;
+  // Burning napalm flames that shrink & disappear once crate cools!
+  const fireGrp = new THREE.Group();
+  const fMat1 = new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.85 });
+  const fMat2 = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.90 });
+  for (let i = 0; i < 4; i++) {
+    const fl = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1.05, 7), i % 2 ? fMat1 : fMat2);
+    fl.position.set((i - 1.5) * 0.34, 0.92 + (i % 2) * 0.14, (i % 2 ? 0.18 : -0.18));
+    fireGrp.add(fl);
+  }
+  const smoke = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.55, 0.25, 16, 8),
+    new THREE.MeshBasicMaterial({ color: 0x1f2937, transparent: true, opacity: 0.42, depthWrite: false })
+  );
+  smoke.position.y = 8.4;
+  g.add(box, lid, stripe, fireGrp, smoke);
+  g.userData.fireGrp = fireGrp;
+  g.userData.smoke = smoke;
+  return g;
 }

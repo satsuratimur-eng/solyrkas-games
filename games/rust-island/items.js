@@ -502,6 +502,40 @@ export function rollAirdropLoot() {
   return slots;
 }
 
+// PATROL HELICOPTER CRASH CRATE — TOP-TIER RUST RAID & MILITARY LOOT (C4, ROCKETS, M249, MILITARY ARMOR!)
+export function rollHeliCrateLoot() {
+  const slots = new Array(10).fill(null);
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const rInt = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  const milArmorPool = ['kevlar_helmet', 'kevlar_vest', 'mil_shirt', 'kevlar_pants', 'kevlar_boots', 'kevlar_gloves'];
+  let idx = 0;
+  const push = (id, qty = 1) => { if (idx < 10) slots[idx++] = { id, qty }; };
+
+  const roll = Math.random();
+  if (roll < 0.34) {
+    // Explosives & Raid Crate!
+    push('c4raid', rInt(1, 2));
+    push(pick(['ammo_rocket', 'ammo_rocket_hv', 'ammo_rocket_inc']), rInt(2, 4));
+    if (Math.random() < 0.45) push('rocket_launcher', 1);
+  } else if (roll < 0.68) {
+    // Heavy Military Weapons Crate (M249 / LR-300 / L96 / MP5)!
+    push(pick(['m249', 'm4', 'l96', 'mp5_mil']), 1);
+    push(pick(['ammo_rifle_exp', 'ammo_rifle_hv', 'ammo_rifle_inc']), rInt(24, 48));
+    if (Math.random() < 0.45) push('c4raid', 1);
+  } else {
+    // Military Tactical Armor & Turret Crate!
+    push(pick(milArmorPool), 1);
+    if (Math.random() < 0.65) push(pick(milArmorPool), 1);
+    if (Math.random() < 0.45) push(pick(['auto_turret', 'chainsaw', 'jackhammer']), 1);
+  }
+  push('hqm', rInt(18, 42));
+  push('scrap', rInt(60, 120));
+  push(Math.random() < 0.5 ? 'gears' : 'spring', rInt(2, 4));
+  push(pick(['ammo_rifle_exp', 'ammo_pistol_exp', 'ammo_buckshot_exp']), rInt(12, 26));
+  push('syringe', rInt(2, 4));
+  return slots;
+}
+
 export function rollScientistLoot() {
   const slots = new Array(8).fill(null);
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
