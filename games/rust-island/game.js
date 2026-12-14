@@ -6,15 +6,15 @@ import {
   SURVIVOR_SKINS, ARMOR_SLOT_DEFS, ITEMS, CRAFT_TABS, CRAFT_LIST, DOOR_DEFS, WINDOW_DEFS,
   BUILD_PIECES, BUILD_TIERS, MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE, OUTPOST_SHOPS, OUTPOST_SELL_OFFERS,
   rollCrateLoot, rollOilRigCrateLoot, rollAirdropLoot, rollScientistLoot, getRecycleYield, getItemSvg, getArmorSlotPlaceholderSvg
-} from './items.js?v=15';
+} from './items.js?v=17';
 import {
   ISLAND_SIZE, RING_ROAD_R, WATER_Y, getTerrainHeight, getBiomeAt,
   createTextureLibrary, createSkyEnvironment, createSkyDome, buildIslandWorld,
   createSunHaloSprite, createMoonSprite, createNightStars, createAmbientParticles, createCargoPlaneMesh, createAirdropSupplyMesh,
   createDetailedC4Mesh, createDynamiteBundleMesh, createFlyingRocketMesh,
-  createBoarModel, createBearModel,
+  createBoarModel, createBearModel, createTreeXMarkerMesh, createOreSparkMarkerMesh,
   mountArmorOnCharacter, styleHazmatRig, styleScientistModel, buildFirstPersonHands, buildFirstPersonItemMesh, createCharPreview3D
-} from './graphics.js?v=16';
+} from './graphics.js?v=17';
 
 (function () {
   // ==================== CONSTANTS & SINGLE GLOBAL SERVER (MAX 15 REAL PLAYERS, ZERO BOTS!) ====================
@@ -33,10 +33,10 @@ import {
   const IS_TOUCH_HW = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
   const IS_MOBILE_HW = IS_TOUCH_HW && Math.min(window.screen.width || window.innerWidth, window.screen.height || window.innerHeight) < 960;
   const GFX_PRESETS = {
-    ultra:  { id: 'ultra',  name: 'Ультра HD', dpr: 2.0,  shadow: 4096, far: 920, span: 84 },
-    high:   { id: 'high',   name: 'Высокая',   dpr: 1.75, shadow: 2048, far: 720, span: 72 },
-    medium: { id: 'medium', name: 'Средняя',   dpr: 1.35, shadow: 1024, far: 540, span: 62 },
-    low:    { id: 'low',    name: 'Низкая',    dpr: 1.0,  shadow: 512,  far: 380, span: 50 }
+    ultra:  { id: 'ultra',  name: 'Ультра HD', dpr: 2.0,  shadow: 4096, far: 920,  span: 84, streamR: 680, fogD: 0.00072 },
+    high:   { id: 'high',   name: 'Высокая',   dpr: 1.75, shadow: 2048, far: 740,  span: 72, streamR: 540, fogD: 0.00095 },
+    medium: { id: 'medium', name: 'Средняя',   dpr: 1.35, shadow: 1024, far: 560,  span: 62, streamR: 420, fogD: 0.00125 },
+    low:    { id: 'low',    name: 'Низкая',    dpr: 1.0,  shadow: 512,  far: 400,  span: 50, streamR: 310, fogD: 0.00175 }
   };
 
   // ==================== AUDIO ENGINE ====================
@@ -238,6 +238,25 @@ import {
       this.noise(0.12, 'bandpass', 1180, 380, 1.9, 0.32);
       this.tone(165, 72, 0.09, 'triangle', 0.22, 0.01);
     }
+    chainsaw() {
+      this.tone(128, 102, 0.14, 'sawtooth', 0.14);
+      this.noise(0.14, 'bandpass', 920, 480, 2.2, 0.24);
+    }
+    jackhammer() {
+      this.tone(96, 54, 0.08, 'square', 0.16);
+      this.noise(0.10, 'bandpass', 1850, 720, 2.0, 0.26, 0.01);
+      this.tone(720, 480, 0.05, 'triangle', 0.12, 0.02);
+    }
+    sweetSpotWood(combo = 1) {
+      const f = 320 + Math.min(8, combo) * 42;
+      this.tone(f, f * 1.18, 0.11, 'triangle', 0.22);
+      this.noise(0.08, 'bandpass', 1450, 620, 1.8, 0.24);
+    }
+    sweetSpotOre(combo = 1) {
+      const f = 820 + Math.min(8, combo) * 115;
+      this.tone(f, f * 1.06, 0.16, 'sine', 0.24);
+      this.tone(f * 1.5, f * 1.54, 0.12, 'triangle', 0.14, 0.01);
+    }
     step() { this.stepT = !this.stepT; this.play(this.stepT ? 'step1' : 'step2', 0.28, 0.92 + Math.random() * 0.16); }
   }
   const sfx = new RustAudio();
@@ -274,7 +293,7 @@ import {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x6da9e4);
   scene.environment = createSkyEnvironment(renderer);
-  scene.fog = new THREE.FogExp2(0x9bc4e6, 0.00044);
+  scene.fog = new THREE.FogExp2(0x9bc4e6, activeGfx.fogD || 0.00072);
   const skyDome = createSkyDome();
   scene.add(skyDome);
 
@@ -305,8 +324,9 @@ import {
 
   function applyGfxPreset() {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, activeGfx.dpr));
-    camera.far = Math.max(activeGfx.far, 1800);
+    camera.far = Math.max(activeGfx.far || 720, 1550);
     camera.updateProjectionMatrix();
+    if (scene.fog && activeGfx.fogD) scene.fog.density = activeGfx.fogD;
     const shSz = Math.min(activeGfx.shadow, maxTexSz);
     shadowSpan = activeGfx.span || 72;
     sunLight.shadow.camera.left = -shadowSpan;
@@ -318,6 +338,7 @@ import {
       sunLight.shadow.mapSize.set(shSz, shSz);
       if (sunLight.shadow.map) { sunLight.shadow.map.dispose(); sunLight.shadow.map = null; }
     }
+    if (typeof updateWorldStreaming === 'function') updateWorldStreaming(state.pos.x, state.pos.z, true);
   }
 
   const torchLight = new THREE.PointLight(0xff8c2b, 0, 16);
@@ -348,9 +369,195 @@ import {
   const resourceNodes = [];
   const lootBags = {};
 
-  const { oceanMesh, waterNorm, cloudsGroup, lighthouseBeam, outpostVendors, scientistSpawnPoints, keycardDoors, oilRigLockedCrate, oilRigBeacon, boats, recyclers } = buildIslandWorld({
+  const {
+    oceanMesh, waterNorm, cloudsGroup, lighthouseBeam, outpostVendors, scientistSpawnPoints,
+    keycardDoors, oilRigLockedCrate, oilRigBeacon, boats, recyclers,
+    terrainChunks, foliageChunks, staticChunks, nodeChunks, nodeChunkMap, nodeCellSize
+  } = buildIslandWorld({
     worldGroup, nodesGroup, worldColliders, resourceNodes, texLib, rollCrateLoot
   });
+
+  // ==================== SPATIAL HASH COLLIDERS & LOCAL CHUNK STREAMING ENGINE (ONLY RENDERS PLAYER'S AREA!) ====================
+  const COL_CELL = 64;
+  const colliderGrid = new Map();
+  for (let i = 0; i < worldColliders.length; i++) {
+    const c = worldColliders[i];
+    const x0 = Math.floor(c.minX / COL_CELL), x1 = Math.floor(c.maxX / COL_CELL);
+    const z0 = Math.floor(c.minZ / COL_CELL), z1 = Math.floor(c.maxZ / COL_CELL);
+    for (let ix = x0; ix <= x1; ix++) {
+      for (let iz = z0; iz <= z1; iz++) {
+        const k = ix + ',' + iz;
+        let arr = colliderGrid.get(k);
+        if (!arr) { arr = []; colliderGrid.set(k, arr); }
+        arr.push(c);
+      }
+    }
+  }
+  function getNearbyColliders(x, z) {
+    return colliderGrid.get(Math.floor(x / COL_CELL) + ',' + Math.floor(z / COL_CELL)) || [];
+  }
+
+  function getNearbyResourceNodes(x, z, r = 55) {
+    const cs = nodeCellSize || 200;
+    const x0 = Math.floor((x - r) / cs), x1 = Math.floor((x + r) / cs);
+    const z0 = Math.floor((z - r) / cs), z1 = Math.floor((z + r) / cs);
+    const out = [];
+    for (let ix = x0; ix <= x1; ix++) {
+      for (let iz = z0; iz <= z1; iz++) {
+        const b = nodeChunkMap.get(ix + ',' + iz);
+        if (b) for (let i = 0; i < b.nodes.length; i++) out.push(b.nodes[i]);
+      }
+    }
+    return out;
+  }
+
+  let lastStreamX = 1e9, lastStreamZ = 1e9, streamTickAcc = 0;
+  function updateWorldStreaming(px, pz, force = false) {
+    if (!force && Math.hypot(px - lastStreamX, pz - lastStreamZ) < 10) return;
+    lastStreamX = px; lastStreamZ = pz;
+    const R = activeGfx.streamR || 540;
+    const terrainR = R + 280;
+    const foliageR = Math.min(R + 180, 560);
+    const staticR  = R + 170;
+    const nodeR    = Math.min(R + 120, 440);
+    const entityR  = Math.min(R + 60, 420);
+
+    for (let i = 0; i < terrainChunks.length; i++) {
+      const ch = terrainChunks[i];
+      ch.mesh.visible = Math.abs(ch.cx - px) < terrainR && Math.abs(ch.cz - pz) < terrainR;
+    }
+    for (let i = 0; i < foliageChunks.length; i++) {
+      const ch = foliageChunks[i];
+      ch.group.visible = Math.abs(ch.cx - px) < foliageR && Math.abs(ch.cz - pz) < foliageR;
+    }
+    for (let i = 0; i < staticChunks.length; i++) {
+      const ch = staticChunks[i];
+      ch.group.visible = Math.abs(ch.cx - px) < staticR && Math.abs(ch.cz - pz) < staticR;
+    }
+    for (let i = 0; i < nodeChunks.length; i++) {
+      const ch = nodeChunks[i];
+      ch.group.visible = Math.abs(ch.cx - px) < nodeR && Math.abs(ch.cz - pz) < nodeR;
+    }
+    // Stream player buildings, boats, scientists, wild animals & loot bags by distance!
+    if (typeof worldPieces !== 'undefined') {
+      Object.values(worldPieces).forEach((p) => {
+        if (p.mesh) p.mesh.visible = Math.hypot(p.x - px, p.z - pz) < entityR;
+      });
+    }
+    if (typeof boats !== 'undefined') {
+      for (let i = 0; i < boats.length; i++) {
+        if (boats[i].mesh) boats[i].mesh.visible = Math.hypot(boats[i].x - px, boats[i].z - pz) < staticR;
+      }
+    }
+    if (typeof scientists !== 'undefined') {
+      for (let i = 0; i < scientists.length; i++) {
+        const sc = scientists[i];
+        if (sc.mesh) sc.mesh.visible = sc.alive && Math.hypot(sc.x - px, sc.z - pz) < entityR;
+      }
+    }
+    if (typeof animals !== 'undefined') {
+      for (let i = 0; i < animals.length; i++) {
+        const a = animals[i];
+        if (a.mesh) a.mesh.visible = (a.state !== 'respawning') && Math.hypot(a.x - px, a.z - pz) < entityR;
+      }
+    }
+    if (typeof lootBags !== 'undefined') {
+      Object.values(lootBags).forEach((b) => {
+        if (b.mesh) b.mesh.visible = Math.hypot(b.x - px, b.z - pz) < entityR;
+      });
+    }
+  }
+
+  // ==================== AUTHENTIC RUST HARVEST WEAKSPOTS (RED TREE 'X' & GLOWING ORE SPARKS!) ====================
+  const treeXMarker = createTreeXMarkerMesh();
+  treeXMarker.visible = false;
+  scene.add(treeXMarker);
+  const oreSparkMarker = createOreSparkMarkerMesh();
+  oreSparkMarker.visible = false;
+  scene.add(oreSparkMarker);
+  let weakspotCombo = 0;
+  let lastWeakspotNodeId = null;
+  let chainsawFuelHits = 0;
+
+  const isOreNodeKind = (k) => k === 'stone_ore' || k === 'metal_ore' || k === 'sulfur_ore' || k === 'hqm_ore';
+
+  function ensureNodeWeakspot(nd, px, pz) {
+    if (nd.wsAng === undefined) {
+      nd.wsAng = Math.atan2(px - nd.x, pz - nd.z);
+      nd.wsY = nd.kind === 'tree' ? 1.35 : 0.72;
+    }
+  }
+
+  function getNodeWeakspotPos(nd) {
+    const rad = nd.kind === 'tree' ? ((nd.r || 0.42) + 0.08) : ((nd.r || 1.05) * 0.92);
+    return {
+      x: nd.x + Math.sin(nd.wsAng || 0) * rad,
+      y: nd.y + (nd.wsY || (nd.kind === 'tree' ? 1.35 : 0.72)),
+      z: nd.z + Math.cos(nd.wsAng || 0) * rad
+    };
+  }
+
+  function shiftNodeWeakspot(nd, px, pz) {
+    const toPlayer = Math.atan2(px - nd.x, pz - nd.z);
+    // Shift by ~30-50 degrees around the trunk/rock while staying near player's side like real Rust!
+    const dir = (Math.random() < 0.5 ? -1 : 1);
+    let nextAng = (nd.wsAng !== undefined ? nd.wsAng : toPlayer) + dir * (0.48 + Math.random() * 0.36);
+    let diff = Math.atan2(Math.sin(nextAng - toPlayer), Math.cos(nextAng - toPlayer));
+    if (Math.abs(diff) > 1.25) nextAng = toPlayer + (Math.random() - 0.5) * 1.1;
+    nd.wsAng = nextAng;
+    nd.wsY = nd.kind === 'tree' ? (1.02 + Math.random() * 0.78) : (0.52 + Math.random() * 0.52);
+  }
+
+  function updateHarvestWeakspots(dt, now) {
+    if (state.phase !== 'playing' || state.dead || state.activeBoat) {
+      treeXMarker.visible = false; oreSparkMarker.visible = false; return;
+    }
+    const px = state.pos.x, pz = state.pos.z;
+    const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+    const near = getNearbyResourceNodes(px, pz, 16);
+    let bestTree = null, bestTreeScore = 1e9;
+    let bestOre = null, bestOreScore = 1e9;
+    for (let i = 0; i < near.length; i++) {
+      const nd = near[i];
+      if (!nd.alive) continue;
+      if (nd.kind !== 'tree' && !isOreNodeKind(nd.kind)) continue;
+      const dx = nd.x - px, dz = nd.z - pz;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 14.5) continue;
+      const dot = (dx * fwd.x + dz * fwd.z) / Math.max(0.01, dist);
+      if (dot < 0.35) continue;
+      const score = dist - dot * 3.8;
+      if (nd.kind === 'tree' && score < bestTreeScore) { bestTreeScore = score; bestTree = nd; }
+      else if (isOreNodeKind(nd.kind) && score < bestOreScore) { bestOreScore = score; bestOre = nd; }
+    }
+
+    if (bestTree) {
+      ensureNodeWeakspot(bestTree, px, pz);
+      const wp = getNodeWeakspotPos(bestTree);
+      treeXMarker.position.set(wp.x, wp.y, wp.z);
+      treeXMarker.rotation.set(0, bestTree.wsAng, 0);
+      const pulse = 0.94 + Math.sin(now * 0.009) * 0.09;
+      treeXMarker.scale.setScalar(pulse);
+      treeXMarker.visible = true;
+    } else treeXMarker.visible = false;
+
+    if (bestOre) {
+      ensureNodeWeakspot(bestOre, px, pz);
+      const wp = getNodeWeakspotPos(bestOre);
+      oreSparkMarker.position.set(wp.x, wp.y, wp.z);
+      const spPulse = 0.85 + Math.sin(now * 0.014) * 0.24;
+      if (oreSparkMarker.userData.core) oreSparkMarker.userData.core.scale.set(0.84 * spPulse, 0.84 * spPulse, 1);
+      const sps = oreSparkMarker.userData.sparks;
+      if (sps) {
+        for (let i = 0; i < sps.length; i++) {
+          const ang = now * 0.0055 + i * (Math.PI / 2);
+          const rad = 0.20 + Math.sin(now * 0.012 + i) * 0.08;
+          sps[i].position.set(Math.cos(ang) * rad, Math.sin(ang * 1.4) * rad, Math.sin(ang) * rad);
+        }
+      }
+      oreSparkMarker.visible = true;
+    } else oreSparkMarker.visible = false;
+  }
 
   // Live 3D Character Preview for Tab Inventory!
   const charPreview3D = createCharPreview3D(texLib);
@@ -2898,6 +3105,7 @@ import {
     }
   }
   spawnWildlife();
+  updateWorldStreaming(0, 0, true);
 
   function damageAnimal(a, dmg, isHead = false) {
     if (!a || a.state !== 'alive') return;
@@ -4308,22 +4516,38 @@ import {
         }
       }
 
-      // Check Resource Nodes (Trees, Ores, Barrels)
+      // Check Resource Nodes (Trees, Ores, Barrels) — Spatial Chunk Lookup + Red Tree 'X' & Ore Spark Weakspot Crits!
       if (!hitP && !hitSomething && pi === 0) {
-        let bestNode = null, bestND = Math.min(range, item.melee ? (state.thirdPerson ? 7.2 : 4.4) : 45);
-        for (const nd of resourceNodes) {
-          if (!nd.alive || nd.kind === 'hemp' || nd.kind === 'crate' || nd.kind === 'mil_crate') continue;
-          const cy = nd.y + (nd.kind === 'tree' ? 1.6 : 0.7);
+        let bestNode = null, bestND = Math.min(range, item.melee ? (state.thirdPerson ? 7.2 : 4.6) : 45);
+        const nearNodes = getNearbyResourceNodes(o.x, o.z, bestND + 4);
+        for (let i = 0; i < nearNodes.length; i++) {
+          const nd = nearNodes[i];
+          if (!nd.alive || nd.kind === 'hemp' || nd.kind === 'crate' || nd.kind === 'mil_crate' || nd.kind === 'keycard_pickup' || nd.kind === 'locked_crate') continue;
+          const cy = nd.y + (nd.kind === 'tree' ? 1.55 : 0.72);
           const vx = nd.x - o.x, vy = cy - o.y, vz = nd.z - o.z;
           const proj = vx * d.x + vy * d.y + vz * d.z;
           if (proj < 0.2 || proj > bestND) continue;
           const perp = Math.hypot(vx - d.x * proj, vy - d.y * proj, vz - d.z * proj);
-          if (perp < nd.r + 0.65) { bestND = proj; bestNode = nd; }
+          if (perp < nd.r + 0.68) { bestND = proj; bestNode = nd; }
         }
         if (bestNode) {
           hitSomething = true; hitDist = bestND;
-          harvestNode(bestNode, item);
-          spawnHitSpark(o.x + d.x * bestND, o.y + d.y * bestND, o.z + d.z * bestND, bestNode.kind === 'tree' ? 0xb48248 : 0xfacc15);
+          const hx = o.x + d.x * bestND, hy = o.y + d.y * bestND, hz = o.z + d.z * bestND;
+          let hitWeakspot = false;
+          if (bestNode.kind === 'tree' || isOreNodeKind(bestNode.kind)) {
+            ensureNodeWeakspot(bestNode, state.pos.x, state.pos.z);
+            const wp = getNodeWeakspotPos(bestNode);
+            // Distance from ray to weakspot marker (generous & crisp!)
+            const wvx = wp.x - o.x, wvy = wp.y - o.y, wvz = wp.z - o.z;
+            const wProj = wvx * d.x + wvy * d.y + wvz * d.z;
+            const wPerp = Math.hypot(wvx - d.x * wProj, wvy - d.y * wProj, wvz - d.z * wProj);
+            const tol = bestNode.kind === 'tree' ? 0.68 : 0.80;
+            if (wPerp < tol && Math.hypot(hx - wp.x, hy - wp.y, hz - wp.z) < tol * 2.1) {
+              hitWeakspot = true;
+            }
+          }
+          harvestNode(bestNode, item, hitWeakspot);
+          spawnHitSpark(hx, hy, hz, hitWeakspot ? (bestNode.kind === 'tree' ? 0xef4444 : 0x38bdf8) : (bestNode.kind === 'tree' ? 0xb48248 : 0xfacc15), hitWeakspot ? 0.34 : 0.16);
         }
       }
 
@@ -4389,36 +4613,114 @@ import {
     updateHUD();
   }
 
-  function harvestNode(nd, item) {
+  function harvestNode(nd, item, hitWeakspot = false) {
+    const isChainsaw = Boolean(item.isChainsaw);
+    const isJack = Boolean(item.isJackhammer);
+    // Chainsaw Turbo bonus when carrying Low Grade Fuel (consumes 1 TНК per 18 ticks)!
+    let turboMult = 1.0;
+    if (isChainsaw && countItem('lowgrade') > 0) {
+      turboMult = 1.35;
+      chainsawFuelHits++;
+      if (chainsawFuelHits >= 18) { chainsawFuelHits = 0; consumeItem('lowgrade', 1); }
+    }
+    const wsMult = hitWeakspot ? 2.0 : 1.0;
+    const dmgBase = (isChainsaw || isJack) ? 14 : 25;
+    const nodeDmg = Math.round(dmgBase * (hitWeakspot ? 1.75 : 1.0) * turboMult);
+
+    if (hitWeakspot) {
+      weakspotCombo = (lastWeakspotNodeId === nd.id) ? Math.min(8, weakspotCombo + 1) : 1;
+      lastWeakspotNodeId = nd.id;
+      showHitmarker(true);
+    } else if (nd.kind === 'tree' || isOreNodeKind(nd.kind)) {
+      weakspotCombo = 0;
+    }
+
     if (nd.kind === 'tree') {
-      const gain = item.gatherW || 16;
-      addItem('wood', gain); nd.hp -= 25; sfx.chopWood();
-      addToast(`+${gain} Дерево`, '', 'wood');
+      const gain = Math.round((item.gatherW || 56) * wsMult * turboMult);
+      addItem('wood', gain);
+      nd.hp -= nodeDmg;
+      if (hitWeakspot) sfx.sweetSpotWood(weakspotCombo);
+      else if (isChainsaw) sfx.chainsaw();
+      else sfx.chopWood();
+      if (nd.hp <= 0) {
+        const fin = Math.round(gain * 0.45);
+        addItem('wood', fin);
+        addToast(`🌲 Дерево срублено! +${gain + fin} Дерево (бонус!)`, 'green', 'wood');
+      } else if (hitWeakspot) {
+        addToast(`🎯 КРЕСТИК ×2! +${gain} Дерево`, 'green', 'wood');
+      } else {
+        addToast(`+${gain} Дерево`, '', 'wood');
+      }
+      if (nd.hp > 0) shiftNodeWeakspot(nd, state.pos.x, state.pos.z);
     } else if (nd.kind === 'stone_ore') {
-      const gain = item.gatherS || 14;
-      addItem('stone', gain); nd.hp -= 25; sfx.mineRock();
-      addToast(`+${gain} Камень`, '', 'stone');
+      const gain = Math.round((item.gatherS || 50) * wsMult);
+      addItem('stone', gain);
+      nd.hp -= nodeDmg;
+      if (hitWeakspot) sfx.sweetSpotOre(weakspotCombo);
+      else if (isJack) sfx.jackhammer();
+      else sfx.mineRock();
+      if (nd.hp <= 0) {
+        const fin = Math.round(gain * 0.45);
+        addItem('stone', fin);
+        addToast(`🪨 Камень добыт! +${gain + fin} Камень (бонус!)`, 'green', 'stone');
+      } else if (hitWeakspot) {
+        addToast(`✨ ИСКРЫ ×2! +${gain} Камень`, 'green', 'stone');
+      } else {
+        addToast(`+${gain} Камень`, '', 'stone');
+      }
+      if (nd.hp > 0) shiftNodeWeakspot(nd, state.pos.x, state.pos.z);
     } else if (nd.kind === 'metal_ore') {
-      const gain = Math.round((item.gatherS || 14) * 0.9);
-      const hqmGain = Math.random() < 0.45 ? (1 + Math.floor(Math.random() * 3)) : 0;
+      const gain = Math.round((item.gatherS || 50) * 0.92 * wsMult);
+      const hqmGain = Math.random() < (hitWeakspot ? 0.78 : 0.50) ? Math.round((2 + Math.floor(Math.random() * 4)) * wsMult) : 0;
       addItem('metal_ore', gain); addItem('stone', Math.round(gain * 0.35));
       if (hqmGain > 0) addItem('hqm_ore', hqmGain);
-      nd.hp -= 25; sfx.mineRock();
-      addToast(`+${gain} Железная руда${hqmGain > 0 ? ` +${hqmGain} МВК-руда` : ''} (в Печь!)`, '', hqmGain > 0 ? 'hqm_ore' : 'metal_ore');
+      nd.hp -= nodeDmg;
+      if (hitWeakspot) sfx.sweetSpotOre(weakspotCombo);
+      else if (isJack) sfx.jackhammer();
+      else sfx.mineRock();
+      if (nd.hp <= 0) {
+        const fin = Math.round(gain * 0.45);
+        addItem('metal_ore', fin); addItem('hqm_ore', 4);
+        addToast(`⛏️ Железная жила добыта! +${gain + fin} Жел. руда +4 МВК-руда!`, 'green', 'hqm_ore');
+      } else {
+        addToast(`${hitWeakspot ? '✨ ИСКРЫ ×2! ' : ''}+${gain} Железная руда${hqmGain > 0 ? ` +${hqmGain} МВК-руда` : ''}`, hitWeakspot ? 'green' : '', hqmGain > 0 ? 'hqm_ore' : 'metal_ore');
+      }
+      if (nd.hp > 0) shiftNodeWeakspot(nd, state.pos.x, state.pos.z);
     } else if (nd.kind === 'sulfur_ore') {
-      const gain = Math.round((item.gatherS || 14) * 0.85);
-      addItem('sulfur_ore', gain); nd.hp -= 25; sfx.mineRock();
-      addToast(`+${gain} Серная руда (в Печь!)`, '', 'sulfur_ore');
+      const gain = Math.round((item.gatherS || 50) * 0.88 * wsMult);
+      addItem('sulfur_ore', gain);
+      nd.hp -= nodeDmg;
+      if (hitWeakspot) sfx.sweetSpotOre(weakspotCombo);
+      else if (isJack) sfx.jackhammer();
+      else sfx.mineRock();
+      if (nd.hp <= 0) {
+        const fin = Math.round(gain * 0.45);
+        addItem('sulfur_ore', fin);
+        addToast(`💛 Серная жила добыта! +${gain + fin} Серная руда (бонус!)`, 'green', 'sulfur_ore');
+      } else {
+        addToast(`${hitWeakspot ? '✨ ИСКРЫ ×2! ' : ''}+${gain} Серная руда`, hitWeakspot ? 'green' : '', 'sulfur_ore');
+      }
+      if (nd.hp > 0) shiftNodeWeakspot(nd, state.pos.x, state.pos.z);
     } else if (nd.kind === 'hqm_ore') {
-      const hqmGain = Math.max(2, Math.round((item.gatherS || 14) * 0.25));
-      const mGain = Math.round((item.gatherS || 14) * 0.45);
+      const hqmGain = Math.max(5, Math.round((item.gatherS || 50) * 0.28 * wsMult));
+      const mGain = Math.round((item.gatherS || 50) * 0.55 * wsMult);
       addItem('hqm_ore', hqmGain); addItem('metal_ore', mGain);
-      nd.hp -= 25; sfx.mineRock();
-      addToast(`+${hqmGain} МВК-руда +${mGain} Железная руда (в Печь!)`, 'green', 'hqm_ore');
+      nd.hp -= nodeDmg;
+      if (hitWeakspot) sfx.sweetSpotOre(weakspotCombo);
+      else if (isJack) sfx.jackhammer();
+      else sfx.mineRock();
+      if (nd.hp <= 0) {
+        const fin = Math.round(hqmGain * 0.5);
+        addItem('hqm_ore', fin);
+        addToast(`💎 МВК-жила добыта! +${hqmGain + fin} МВК-руда +${mGain} Жел. руда!`, 'green', 'hqm_ore');
+      } else {
+        addToast(`${hitWeakspot ? '✨ ИСКРЫ ×2! ' : ''}+${hqmGain} МВК-руда +${mGain} Жел. руда`, 'green', 'hqm_ore');
+      }
+      if (nd.hp > 0) shiftNodeWeakspot(nd, state.pos.x, state.pos.z);
     } else if (nd.kind === 'oil_barrel') {
       nd.hp -= (item.dmg || 20); sfx.smashBarrel();
       if (nd.hp <= 0) {
-        const fuel = 20 + Math.floor(Math.random() * 16);
+        const fuel = 24 + Math.floor(Math.random() * 18);
         const sc = 8 + Math.floor(Math.random() * 10);
         addItem('lowgrade', fuel); addItem('scrap', sc);
         addToast(`🛢️ Топливная бочка: +${fuel} Топливо (ТНК), +${sc} Скрап!`, 'green', 'lowgrade');
@@ -4442,13 +4744,16 @@ import {
     }
     if (nd.hp <= 0) {
       nd.alive = false; nd.respawnT = 95;
+      nd.wsAng = undefined;
       if (nd.mesh) nd.mesh.visible = false;
     }
   }
 
   function getNearestInteractable() {
     let best = null, bestD = 3.8;
-    for (const nd of resourceNodes) {
+    const nearNodes = getNearbyResourceNodes(state.pos.x, state.pos.z, 6);
+    for (let i = 0; i < nearNodes.length; i++) {
+      const nd = nearNodes[i];
       if (!nd.alive) continue;
       if (nd.kind !== 'hemp' && nd.kind !== 'crate' && nd.kind !== 'mil_crate' && nd.kind !== 'keycard_pickup' && nd.kind !== 'locked_crate') continue;
       const d = Math.hypot(nd.x - state.pos.x, nd.z - state.pos.z);
@@ -4725,6 +5030,7 @@ import {
     hud.classList.remove('hidden');
     rebuildLocalCharacter();
     rebuildViewmodel();
+    updateWorldStreaming(state.pos.x, state.pos.z, true);
     updateHUD();
     requestPointer();
   }
@@ -4742,17 +5048,19 @@ import {
     document.getElementById('resp-beach').onclick = () => spawnAtIsland(null);
   }
 
-  // ==================== PHYSICS & COLLISIONS ====================
+  // ==================== PHYSICS & SPATIAL-HASH COLLISIONS ====================
   function getGroundAt(x, z, curY) {
     let gY = getTerrainHeight(x, z);
-    for (let i = 0; i < worldColliders.length; i++) {
-      const c = worldColliders[i];
+    const localCols = getNearbyColliders(x, z);
+    for (let i = 0; i < localCols.length; i++) {
+      const c = localCols[i];
       if (!c.walkTop) continue;
       if (x >= c.minX - 0.32 && x <= c.maxX + 0.32 && z >= c.minZ - 0.32 && z <= c.maxZ + 0.32 && curY >= c.maxY - 0.90) {
         gY = Math.max(gY, c.maxY);
       }
     }
     Object.values(worldPieces).forEach((p) => {
+      if (Math.abs(p.x - x) > 8 || Math.abs(p.z - z) > 8) return;
       (p.colliders || []).forEach((c) => {
         if (x < c.minX - 0.25 || x > c.maxX + 0.25 || z < c.minZ - 0.25 || z > c.maxZ + 0.25) return;
         if (c.walkTop && curY >= c.maxY - 0.65) gY = Math.max(gY, c.maxY);
@@ -4783,8 +5091,12 @@ import {
         else pos.x += radius;
       }
     };
-    worldColliders.forEach(testBox);
-    Object.values(worldPieces).forEach((p) => (p.colliders || []).forEach(testBox));
+    const localCols = getNearbyColliders(pos.x, pos.z);
+    for (let i = 0; i < localCols.length; i++) testBox(localCols[i]);
+    Object.values(worldPieces).forEach((p) => {
+      if (Math.abs(p.x - pos.x) > 8 || Math.abs(p.z - pos.z) > 8) return;
+      (p.colliders || []).forEach(testBox);
+    });
     const maxR = 2150, dd = Math.hypot(pos.x, pos.z);
     if (dd > maxR) { pos.x = (pos.x / dd) * maxR; pos.z = (pos.z / dd) * maxR; }
   }
@@ -5197,7 +5509,7 @@ import {
     showModal(`
       <div class="m-head">
         <div>
-          <div class="logo">RUST ISLAND 3D <span style="font-size:12.5px;vertical-align:middle;padding:2px 8px;border-radius:6px;background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;-webkit-text-fill-color:#fde68a;">v14.0 • 🚧 В РАЗРАБОТКЕ</span></div>
+          <div class="logo">RUST ISLAND 3D <span style="font-size:12.5px;vertical-align:middle;padding:2px 8px;border-radius:6px;background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;-webkit-text-fill-color:#fde68a;">v15.0 • 🚧 В РАЗРАБОТКЕ</span></div>
           <div style="font-size:12px;color:#cbd5e1;font-weight:750;">🚀 Ракетница и Динамит • 💣 Новый C4 и Разрушаемость • 🚪 Гаражная дверь • 👥 Тима на карте + защита турелей • 🏗️ Умная стройка</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -5976,6 +6288,17 @@ import {
         vmGunPivot.position.z += (tz + rec * 0.045 - vmGunPivot.position.z) * lp;
         vmRoot.position.set(bobX, bobY, 0);
         vmRoot.rotation.set(rec * 0.065, 0, 0);
+      } else if (item && (item.isChainsaw || item.isJackhammer)) {
+        const active = (mouseDown && state.pointerLocked) || touchIn.firing || state.swingT > 0.1;
+        const vib = active ? 0.012 : 0.002;
+        vmRoot.position.set(bobX + (Math.random() - 0.5) * vib, bobY + (Math.random() - 0.5) * vib, active ? -0.025 : 0);
+        vmRoot.rotation.set(0, 0, (Math.random() - 0.5) * vib * 2.2);
+        if (vmObj && vmObj.userData.chainTeeth) {
+          vmObj.userData.chainTeeth.position.z = ((now * (active ? 0.018 : 0.002)) % 0.068) - 0.034;
+        }
+        if (vmObj && vmObj.userData.chisel) {
+          vmObj.userData.chisel.position.z = active ? Math.sin(now * 0.09) * 0.045 : 0;
+        }
       } else {
         const swingArc = Math.sin(state.swingT * Math.PI);
         vmRoot.position.set(bobX, bobY, swingArc * 0.07);
@@ -5985,6 +6308,11 @@ import {
       const hasTorch = item && item.light;
       torchLight.intensity = hasTorch ? (1.85 + Math.sin(now * 0.025) * 0.28) : 0;
       if (vmObj && vmObj.userData.flame) vmObj.userData.flame.scale.setScalar(0.9 + Math.sin(now * 0.03) * 0.18);
+
+      // Local Area Chunk Streaming + Tree Red 'X' & Ore Spark Weakspot Markers!
+      streamTickAcc += dt;
+      if (streamTickAcc >= 0.25) { streamTickAcc = 0; updateWorldStreaming(state.pos.x, state.pos.z); }
+      updateHarvestWeakspots(dt, now);
 
       // Survival vitals + Campfire Comfort + Armor-Scaled Radtown Radiation!
       state.hunger = Math.max(0, state.hunger - dt * (sprinting ? 0.20 : 0.08));

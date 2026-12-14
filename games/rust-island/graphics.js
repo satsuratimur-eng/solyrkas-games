@@ -2,7 +2,7 @@
 // 6 Detailed Glass-Windowed Interior Radtowns, Visible 3D Armor & Rust Survivalist 3D Preview
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE } from './items.js?v=15';
+import { MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE } from './items.js?v=17';
 
 export const ISLAND_SIZE = 2800; // -1400 .. +1400m (Massive 7.84 km² Rust Island!)
 export const RING_ROAD_R = 780;
@@ -674,12 +674,10 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     return sp;
   }
 
-  // 1. Giant 256x256 Sculpted 3-Biome Island Terrain (2800x2800m: Snow North / Forest Center / Desert South + Roads!)
-  const segs = 256;
-  const tGeo = new THREE.PlaneGeometry(ISLAND_SIZE, ISLAND_SIZE, segs, segs);
-  tGeo.rotateX(-Math.PI / 2);
-  const pos = tGeo.attributes.position;
-  const cols = new Float32Array(pos.count * 3);
+  // 1. STREAMED 8x8 SPATIAL TERRAIN CHUNKS (64 chunks of 350x350m — only nearby chunks render around the player!)
+  const TERRAIN_GRID = 8;
+  const CHUNK_SZ = ISLAND_SIZE / TERRAIN_GRID; // 350m per chunk
+  const CHUNK_SEGS = 32;
   const cSand   = new THREE.Color(0xe6cf9a);
   const cDesert = new THREE.Color(0xd9b26f);
   const cGrass  = new THREE.Color(0x467b2f);
@@ -689,75 +687,62 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
   const cRoad   = new THREE.Color(0x524c46);
   const tmpC    = new THREE.Color();
 
-  for (let i = 0; i < pos.count; i++) {
-    const vx = pos.getX(i), vz = pos.getZ(i);
-    const vy = getTerrainHeight(vx, vz);
-    pos.setY(i, vy);
-    const d = Math.hypot(vx, vz);
-    const biome = getBiomeAt(vx, vz);
-    const onRingRoad = Math.abs(d - RING_ROAD_R) < 9.5 && vy > 1.5;
-    const onCrossRoad = (Math.abs(vx) < 7.5 || Math.abs(vz) < 7.5) && d < RING_ROAD_R + 10 && vy > 1.5;
-    const microVar = (Math.sin(vx * 0.05) * Math.cos(vz * 0.06)) * 0.055;
+  const tTex = getTex('terrain').clone(); tTex.needsUpdate = true; tTex.repeat.set(65, 65); tTex.anisotropy = texLib.maxAniso;
+  const tNorm = getNorm('terrain').clone(); tNorm.needsUpdate = true; tNorm.repeat.set(65, 65); tNorm.anisotropy = texLib.maxAniso;
+  const terrainMat = new THREE.MeshStandardMaterial({
+    vertexColors: true, map: tTex, normalMap: tNorm,
+    normalScale: new THREE.Vector2(1.65, 1.65), roughness: 0.88, metalness: 0.04
+  });
 
-    if (vy < 1.8) tmpC.copy(cSand);
-    else if (onRingRoad || onCrossRoad) tmpC.copy(cRoad);
-    else if (vy > 24.5) tmpC.copy(biome === 'snow' ? cSnow : cRock);
-    else if (biome === 'snow') tmpC.copy(cSnow).lerp(cRock, Math.max(0, Math.min(0.4, (vy - 15) / 16)));
-    else if (biome === 'desert') tmpC.copy(cDesert).lerp(cSand, 0.25);
-    else if (vy > 13.5) tmpC.copy(cLush);
-    else tmpC.copy(cGrass).lerp(cSand, Math.max(0, 1 - (vy - 1.8) / 2.6));
+  const terrainGroup = new THREE.Group();
+  const terrainChunks = [];
+  const halfIsland = ISLAND_SIZE * 0.5;
+  for (let gz = 0; gz < TERRAIN_GRID; gz++) {
+    for (let gx = 0; gx < TERRAIN_GRID; gx++) {
+      const cx = -halfIsland + (gx + 0.5) * CHUNK_SZ;
+      const cz = -halfIsland + (gz + 0.5) * CHUNK_SZ;
+      const geo = new THREE.PlaneGeometry(CHUNK_SZ, CHUNK_SZ, CHUNK_SEGS, CHUNK_SEGS);
+      geo.rotateX(-Math.PI / 2);
+      const pos = geo.attributes.position;
+      const nrm = geo.attributes.normal;
+      const cols = new Float32Array(pos.count * 3);
+      for (let i = 0; i < pos.count; i++) {
+        const vx = pos.getX(i) + cx;
+        const vz = pos.getZ(i) + cz;
+        const vy = getTerrainHeight(vx, vz);
+        pos.setY(i, vy);
+        // Seamless analytical normal across chunk boundaries (zero lighting seams!)
+        const hL = getTerrainHeight(vx - 0.8, vz), hR = getTerrainHeight(vx + 0.8, vz);
+        const hD = getTerrainHeight(vx, vz - 0.8), hU = getTerrainHeight(vx, vz + 0.8);
+        const nx = hL - hR, ny = 1.6, nz = hD - hU;
+        const inv = 1 / Math.sqrt(nx * nx + ny * ny + nz * nz);
+        nrm.setXYZ(i, nx * inv, ny * inv, nz * inv);
 
-    tmpC.offsetHSL(0, 0, microVar);
-    cols[i * 3] = tmpC.r; cols[i * 3 + 1] = tmpC.g; cols[i * 3 + 2] = tmpC.b;
-  }
-  tGeo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-  tGeo.computeVertexNormals();
-
-  const tTex = getTex('terrain').clone(); tTex.needsUpdate = true; tTex.repeat.set(520, 520); tTex.anisotropy = texLib.maxAniso;
-  const tNorm = getNorm('terrain').clone(); tNorm.needsUpdate = true; tNorm.repeat.set(520, 520); tNorm.anisotropy = texLib.maxAniso;
-  const terrain = new THREE.Mesh(
-    tGeo,
-    new THREE.MeshStandardMaterial({
-      vertexColors: true, map: tTex, normalMap: tNorm,
-      normalScale: new THREE.Vector2(1.72, 1.72), roughness: 0.88, metalness: 0.04
-    })
-  );
-  terrain.receiveShadow = true;
-  worldGroup.add(terrain);
-
-  // 1b. Lush Instanced Forest Grass Tufts & Ferns (Single Draw Call — huge visual realism upgrade!)
-  {
-    const gRand = mulberry32(44921);
-    const bladeGeo = new THREE.ConeGeometry(0.24, 0.82, 4);
-    bladeGeo.translate(0, 0.36, 0);
-    const bladeMat = new THREE.MeshStandardMaterial({ color: 0x4d7c2b, roughness: 0.86, metalness: 0.02 });
-    const count = 950;
-    const inst = new THREE.InstancedMesh(bladeGeo, bladeMat, count);
-    const dummy = new THREE.Object3D();
-    const col = new THREE.Color();
-    let placed = 0;
-    for (let tries = 0; tries < 3600 && placed < count; tries++) {
-      const gx = (gRand() - 0.5) * 2100;
-      const gz = (gRand() - 0.5) * 2100;
-      const gy = getTerrainHeight(gx, gz);
-      if (gy < 2.6 || gy > 21.0) continue;
-      if (getBiomeAt(gx, gz) !== 'forest') continue;
-      const d = Math.hypot(gx, gz);
-      if (Math.abs(d - RING_ROAD_R) < 13 || (Math.abs(gx) < 11 && d < RING_ROAD_R) || (Math.abs(gz) < 11 && d < RING_ROAD_R)) continue;
-      dummy.position.set(gx, gy - 0.05, gz);
-      dummy.rotation.set((gRand() - 0.5) * 0.25, gRand() * Math.PI * 2, (gRand() - 0.5) * 0.25);
-      const sc = 0.72 + gRand() * 1.15;
-      dummy.scale.set(sc * 1.35, sc, sc * 1.35);
-      dummy.updateMatrix();
-      inst.setMatrixAt(placed, dummy.matrix);
-      col.setHSL(0.24 + (gRand() - 0.5) * 0.06, 0.44 + gRand() * 0.16, 0.28 + gRand() * 0.14);
-      inst.setColorAt(placed, col);
-      placed++;
+        const d = Math.hypot(vx, vz);
+        const biome = getBiomeAt(vx, vz);
+        const onRingRoad = Math.abs(d - RING_ROAD_R) < 9.5 && vy > 1.5;
+        const onCrossRoad = (Math.abs(vx) < 7.5 || Math.abs(vz) < 7.5) && d < RING_ROAD_R + 10 && vy > 1.5;
+        const microVar = (Math.sin(vx * 0.05) * Math.cos(vz * 0.06)) * 0.055;
+        if (vy < 1.8) tmpC.copy(cSand);
+        else if (onRingRoad || onCrossRoad) tmpC.copy(cRoad);
+        else if (vy > 24.5) tmpC.copy(biome === 'snow' ? cSnow : cRock);
+        else if (biome === 'snow') tmpC.copy(cSnow).lerp(cRock, Math.max(0, Math.min(0.4, (vy - 15) / 16)));
+        else if (biome === 'desert') tmpC.copy(cDesert).lerp(cSand, 0.25);
+        else if (vy > 13.5) tmpC.copy(cLush);
+        else tmpC.copy(cGrass).lerp(cSand, Math.max(0, 1 - (vy - 1.8) / 2.6));
+        tmpC.offsetHSL(0, 0, microVar);
+        cols[i * 3] = tmpC.r; cols[i * 3 + 1] = tmpC.g; cols[i * 3 + 2] = tmpC.b;
+      }
+      geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+      geo.computeBoundingSphere();
+      const chunkMesh = new THREE.Mesh(geo, terrainMat);
+      chunkMesh.position.set(cx, 0, cz);
+      chunkMesh.receiveShadow = true;
+      terrainGroup.add(chunkMesh);
+      terrainChunks.push({ mesh: chunkMesh, cx, cz });
     }
-    inst.count = placed;
-    inst.receiveShadow = true;
-    worldGroup.add(inst);
   }
+  worldGroup.add(terrainGroup);
 
   // 2. Vast Animated Shimmering Ocean + 36 Drifting 3D Sky Clouds for richer atmosphere!
   const waterNorm = getTex('water_norm').clone(); waterNorm.needsUpdate = true; waterNorm.repeat.set(240, 240);
@@ -2064,13 +2049,24 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     if (!nearMonument(11.5, d, 6)) spawnBarrel(11.5, d, i % 2 !== 0);
   }
 
-  // 5. 7,200 Instanced 3D Grass Tufts + 1,050 Sculpted Granite Boulders + 125 Giant Cliff Outcrops!
-  const grassGeo = new THREE.ConeGeometry(0.20, 0.58, 4);
-  grassGeo.translate(0, 0.27, 0);
-  const grassMat = new THREE.MeshStandardMaterial({ color: 0x4f8435, roughness: 0.88, flatShading: true });
-  const grassInst = new THREE.InstancedMesh(grassGeo, grassMat, 7200);
+  // 5. SPATIALLY CHUNKED 3D GRASS TUFTS (7,200), GRANITE BOULDERS (1,050) & CLIFF OUTCROPS (125) — ONLY LOCAL CHUNKS RENDER!
+  const foliageGroup = new THREE.Group();
+  const foliageChunks = [];
+  const fBuckets = new Map();
+  const getFBucket = (wx, wz) => {
+    const ix = Math.floor((wx + halfIsland) / CHUNK_SZ);
+    const iz = Math.floor((wz + halfIsland) / CHUNK_SZ);
+    const key = ix + ',' + iz;
+    let b = fBuckets.get(key);
+    if (!b) {
+      b = { cx: -halfIsland + (ix + 0.5) * CHUNK_SZ, cz: -halfIsland + (iz + 0.5) * CHUNK_SZ, grass: [], rocks: [], cliffs: [] };
+      fBuckets.set(key, b);
+    }
+    return b;
+  };
   const dummy = new THREE.Object3D();
   const gCol = new THREE.Color();
+
   let gi = 0;
   for (let tries = 0; tries < 13000 && gi < 7200; tries++) {
     const ang = rand() * Math.PI * 2, dist = 38 + rand() * 1085;
@@ -2083,18 +2079,12 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     const s = 0.8 + rand() * 1.25;
     dummy.scale.set(s, s * (0.7 + rand() * 0.65), s);
     dummy.updateMatrix();
-    grassInst.setMatrixAt(gi, dummy.matrix);
     if (biome === 'desert') gCol.setHSL(0.14 + rand() * 0.04, 0.42, 0.42 + rand() * 0.12);
     else gCol.setHSL(0.26 + (rand() - 0.5) * 0.05, 0.45, 0.30 + rand() * 0.14);
-    grassInst.setColorAt(gi, gCol);
+    getFBucket(gx, gz).grass.push({ m: dummy.matrix.clone(), c: gCol.clone() });
     gi++;
   }
-  grassInst.count = gi; grassInst.receiveShadow = true;
-  worldGroup.add(grassInst);
 
-  // Realistic Sculpted Scenic Granite Boulders across the whole 2800m island!
-  const rockInstGeo = createSculptedRockGeo(909, 0.72, 2);
-  const rockInst = new THREE.InstancedMesh(rockInstGeo, graniteMat, 1050);
   let ri = 0;
   for (let tries = 0; tries < 2200 && ri < 1050; tries++) {
     const ang = rand() * Math.PI * 2, dist = 36 + rand() * 1110;
@@ -2106,15 +2096,10 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     const s = 0.7 + rand() * 2.2;
     dummy.scale.set(s * (1.2 + rand() * 0.4), s * (0.58 + rand() * 0.25), s * (0.95 + rand() * 0.3));
     dummy.updateMatrix();
-    rockInst.setMatrixAt(ri, dummy.matrix);
+    getFBucket(rx, rz).rocks.push(dummy.matrix.clone());
     ri++;
   }
-  rockInst.count = ri; rockInst.castShadow = true; rockInst.receiveShadow = true;
-  worldGroup.add(rockInst);
 
-  // 125 Giant Monumental Rust Cliff Rock Formations (mountains & coastlines!)
-  const cliffGeo = createSculptedRockGeo(444, 3.8, 3);
-  const cliffInst = new THREE.InstancedMesh(cliffGeo, graniteMat, 125);
   let ci = 0;
   for (let tries = 0; tries < 360 && ci < 125; tries++) {
     const ang = rand() * Math.PI * 2, dist = 85 + rand() * 1020;
@@ -2126,12 +2111,38 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     const s = 0.9 + rand() * 1.5;
     dummy.scale.set(s * 1.35, s * (0.85 + rand() * 0.55), s * 1.15);
     dummy.updateMatrix();
-    cliffInst.setMatrixAt(ci, dummy.matrix);
+    getFBucket(cx, cz).cliffs.push(dummy.matrix.clone());
     worldColliders.push({ minX: cx - 3.6 * s, maxX: cx + 3.6 * s, minY: cy - 1, maxY: cy + 4.5 * s, minZ: cz - 3.2 * s, maxZ: cz + 3.2 * s });
     ci++;
   }
-  cliffInst.count = ci; cliffInst.castShadow = true; cliffInst.receiveShadow = true;
-  worldGroup.add(cliffInst);
+
+  const grassGeo = new THREE.ConeGeometry(0.20, 0.58, 4);
+  grassGeo.translate(0, 0.27, 0);
+  const grassMat = new THREE.MeshStandardMaterial({ color: 0x4f8435, roughness: 0.88, flatShading: true });
+  const rockInstGeo = createSculptedRockGeo(909, 0.72, 2);
+  const cliffGeo = createSculptedRockGeo(444, 3.8, 3);
+
+  fBuckets.forEach((b) => {
+    const grp = new THREE.Group();
+    if (b.grass.length) {
+      const im = new THREE.InstancedMesh(grassGeo, grassMat, b.grass.length);
+      for (let i = 0; i < b.grass.length; i++) { im.setMatrixAt(i, b.grass[i].m); im.setColorAt(i, b.grass[i].c); }
+      im.receiveShadow = true; grp.add(im);
+    }
+    if (b.rocks.length) {
+      const im = new THREE.InstancedMesh(rockInstGeo, graniteMat, b.rocks.length);
+      for (let i = 0; i < b.rocks.length; i++) im.setMatrixAt(i, b.rocks[i]);
+      im.castShadow = true; im.receiveShadow = true; grp.add(im);
+    }
+    if (b.cliffs.length) {
+      const im = new THREE.InstancedMesh(cliffGeo, graniteMat, b.cliffs.length);
+      for (let i = 0; i < b.cliffs.length; i++) im.setMatrixAt(i, b.cliffs[i]);
+      im.castShadow = true; im.receiveShadow = true; grp.add(im);
+    }
+    foliageGroup.add(grp);
+    foliageChunks.push({ group: grp, cx: b.cx, cz: b.cz });
+  });
+  worldGroup.add(foliageGroup);
 
   const addWalkDeck = (x, y, z, w, h, d, mat) => {
     addBox(x, y - h, z, w, h, d, mat, false);
@@ -2357,7 +2368,55 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     boats.push({ id: 'boat_oilrig', x: bx, z: bz, yaw: Math.PI * 0.75, speed: 0, mesh });
   }
 
-  return { oceanMesh, waterNorm, cloudsGroup, lighthouseBeam, outpostVendors, scientistSpawnPoints, keycardDoors, oilRigLockedCrate, oilRigBeacon, boats, recyclers };
+  // ==================== AUTOMATIC SPATIAL CHUNKING OF ALL MONUMENTS, CARS & RESOURCE NODES (200x200m STREAMING CELLS!) ====================
+  const CELL_SZ = 200;
+  const keepGlobal = new Set([terrainGroup, foliageGroup, oceanMesh, cloudsGroup, ...boats.map((b) => b.mesh)]);
+  const staticChunkMap = new Map();
+  const tmpBox = new THREE.Box3();
+  const tmpCtr = new THREE.Vector3();
+  const existingChildren = [...worldGroup.children];
+  for (const ch of existingChildren) {
+    if (keepGlobal.has(ch)) continue;
+    let cx = ch.position.x, cz = ch.position.z;
+    if (cx === 0 && cz === 0) {
+      tmpBox.setFromObject(ch);
+      if (!tmpBox.isEmpty()) { tmpBox.getCenter(tmpCtr); cx = tmpCtr.x; cz = tmpCtr.z; }
+    }
+    const ix = Math.floor(cx / CELL_SZ), iz = Math.floor(cz / CELL_SZ);
+    const key = ix + ',' + iz;
+    let bucket = staticChunkMap.get(key);
+    if (!bucket) {
+      const grp = new THREE.Group();
+      worldGroup.add(grp);
+      bucket = { group: grp, cx: (ix + 0.5) * CELL_SZ, cz: (iz + 0.5) * CELL_SZ };
+      staticChunkMap.set(key, bucket);
+    }
+    bucket.group.add(ch);
+  }
+  const staticChunks = Array.from(staticChunkMap.values());
+
+  // Partition ALL ~700+ resource nodes (Trees, Ores, Barrels, Crates, Hemp) into 200x200m Spatial Streaming Cells!
+  const nodeChunkMap = new Map();
+  for (const nd of resourceNodes) {
+    const ix = Math.floor(nd.x / CELL_SZ), iz = Math.floor(nd.z / CELL_SZ);
+    const key = ix + ',' + iz;
+    let bucket = nodeChunkMap.get(key);
+    if (!bucket) {
+      const grp = new THREE.Group();
+      nodesGroup.add(grp);
+      bucket = { key, ix, iz, group: grp, cx: (ix + 0.5) * CELL_SZ, cz: (iz + 0.5) * CELL_SZ, nodes: [] };
+      nodeChunkMap.set(key, bucket);
+    }
+    if (nd.mesh) bucket.group.add(nd.mesh);
+    bucket.nodes.push(nd);
+  }
+  const nodeChunks = Array.from(nodeChunkMap.values());
+
+  return {
+    oceanMesh, waterNorm, cloudsGroup, lighthouseBeam, outpostVendors, scientistSpawnPoints,
+    keycardDoors, oilRigLockedCrate, oilRigBeacon, boats, recyclers,
+    terrainChunks, foliageChunks, staticChunks, nodeChunks, nodeChunkMap, nodeCellSize: CELL_SZ
+  };
 }
 
 // ==================== SOFT SUN HALO SPRITE + DRIFTING ATMOSPHERIC PARTICLES ====================
@@ -3311,16 +3370,18 @@ export function buildFirstPersonItemMesh(id, armorSlots, texLib) {
     : skinMat;
 
   const rArm = new THREE.Group();
-  const rSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.064, 0.42, 10), sleeveMat);
+  const rSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.064, 0.42, 12), sleeveMat);
   rSleeve.rotation.set(1.15, 0, -0.22); rSleeve.position.set(0.36, -0.34, -0.26);
-  const rHand = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.088, 0.12), handMat);
+  const rHand = new THREE.Mesh(new THREE.CapsuleGeometry(0.044, 0.062, 6, 10), handMat);
+  rHand.rotation.x = Math.PI / 2; rHand.scale.set(1.05, 1.0, 0.85);
   rHand.position.set(0.28, -0.22, -0.45);
   rArm.add(rSleeve, rHand); g.add(rArm);
 
-  if (id === 'bow' || id === 'plan' || id === 'c4raid' || id === 'dynamite' || id === 'rocket_launcher' || id === 'bandage') {
-    const lSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.050, 0.062, 0.42, 10), sleeveMat);
+  if (id === 'bow' || id === 'plan' || id === 'c4raid' || id === 'dynamite' || id === 'rocket_launcher' || id === 'chainsaw' || id === 'jackhammer' || id === 'bandage') {
+    const lSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.050, 0.062, 0.42, 12), sleeveMat);
     lSleeve.rotation.set(1.12, 0, 0.25); lSleeve.position.set(-0.30, -0.34, -0.28);
-    const lHand = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.088, 0.12), handMat);
+    const lHand = new THREE.Mesh(new THREE.CapsuleGeometry(0.044, 0.062, 6, 10), handMat);
+    lHand.rotation.x = Math.PI / 2; lHand.scale.set(1.05, 1.0, 0.85);
     lHand.position.set(-0.18, -0.22, -0.46);
     g.add(lSleeve, lHand);
   }
@@ -3359,6 +3420,61 @@ export function buildFirstPersonItemMesh(id, armorSlots, texLib) {
     const h = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.024, 0.60, 10), wd); h.position.set(0.28, -0.14, -0.50); h.rotation.x = 0.24;
     const tip = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.055, 0.38), mt); tip.position.set(0.28, 0.11, -0.50); tip.rotation.x = 0.2;
     g.add(h, tip);
+  } else if (id === 'chainsaw') {
+    // Detailed 1st-Person Orange Rust Chainsaw pointing forward (-Z) with animated saw chain teeth!
+    const bodyM = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.42, metalness: 0.22 });
+    const blkM  = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.48, metalness: 0.62 });
+    const barM  = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.26, metalness: 0.88 });
+    const sawGrp = new THREE.Group();
+    sawGrp.position.set(0.10, -0.22, -0.48);
+    const housing = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 0.28), bodyM);
+    const vent = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.08, 0.12), blkM);
+    vent.position.set(0, 0.01, -0.02);
+    const topBar = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.016, 8, 16, Math.PI), blkM);
+    topBar.position.set(0, 0.07, -0.02); topBar.rotation.y = Math.PI / 2;
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.09, 0.02), blkM);
+    guard.position.set(0, 0.10, -0.13); guard.rotation.x = -0.3;
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.095, 0.56), barM);
+    blade.position.set(0, -0.01, -0.40);
+    const tipDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.026, 12), barM);
+    tipDisc.rotation.z = Math.PI / 2; tipDisc.position.set(0, -0.01, -0.68);
+    const teethGrp = new THREE.Group();
+    for (let i = 0; i < 8; i++) {
+      const zOff = -0.16 - i * 0.068;
+      const tTop = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.024, 0.022), blkM);
+      tTop.position.set(0, 0.045, zOff);
+      const tBot = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.024, 0.022), blkM);
+      tBot.position.set(0, -0.065, zOff);
+      teethGrp.add(tTop, tBot);
+    }
+    sawGrp.add(housing, vent, topBar, guard, blade, tipDisc, teethGrp);
+    g.add(sawGrp);
+    g.userData.chainTeeth = teethGrp;
+  } else if (id === 'jackhammer') {
+    // Detailed 1st-Person Industrial Yellow Pneumatic Jackhammer pointing forward (-Z) with vibrating chisel!
+    const yelM = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.36, metalness: 0.35 });
+    const blkM = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.68 });
+    const stlM = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.22, metalness: 0.90 });
+    const jhGrp = new THREE.Group();
+    jhGrp.position.set(0.08, -0.21, -0.48);
+    const tHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.42, 10), blkM);
+    tHandle.rotation.z = Math.PI / 2; tHandle.position.set(0, 0.02, 0.10);
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.068, 0.34, 14), yelM);
+    body.rotation.x = Math.PI / 2; body.position.set(0, 0, -0.10);
+    const cyl1 = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.078, 0.04, 14), blkM);
+    cyl1.rotation.x = Math.PI / 2; cyl1.position.set(0, 0, -0.02);
+    const cyl2 = cyl1.clone(); cyl2.position.z = -0.18;
+    const chuck = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.056, 0.14, 10), blkM);
+    chuck.rotation.x = Math.PI / 2; chuck.position.set(0, 0, -0.33);
+    const chisel = new THREE.Group();
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.020, 0.34, 8), stlM);
+    rod.rotation.x = Math.PI / 2; rod.position.set(0, 0, -0.52);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.11, 6), stlM);
+    tip.rotation.x = -Math.PI / 2; tip.position.set(0, 0, -0.74);
+    chisel.add(rod, tip);
+    jhGrp.add(tHandle, body, cyl1, cyl2, chuck, chisel);
+    g.add(jhGrp);
+    g.userData.chisel = chisel;
   } else if (id === 'hammer') {
     const h = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 0.50, 10), wd); h.position.set(0.28, -0.16, -0.49); h.rotation.x = 0.22;
     const head = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.22, 12), wd); head.rotation.x = Math.PI / 2; head.position.set(0.28, 0.06, -0.48);
@@ -3605,6 +3721,84 @@ export function createBoarModel(texLib) {
   return root;
 }
 
+// ==================== AUTHENTIC RUST HARVEST WEAKSPOT MARKERS (RED TREE 'X' & GLOWING ORE SPARKS!) ====================
+export function createTreeXMarkerMesh() {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+  const g = c.getContext('2d');
+  // Soft red spray-paint glow behind crisp painted X
+  const rad = g.createRadialGradient(64, 64, 6, 64, 64, 58);
+  rad.addColorStop(0, 'rgba(239, 68, 68, 0.55)');
+  rad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+  g.fillStyle = rad; g.fillRect(0, 0, 128, 128);
+  g.lineCap = 'round';
+  // Black contrast outline
+  g.strokeStyle = 'rgba(45, 5, 5, 0.85)'; g.lineWidth = 22;
+  g.beginPath(); g.moveTo(26, 26); g.lineTo(102, 102); g.moveTo(102, 26); g.lineTo(26, 102); g.stroke();
+  // Vivid Rust spray-paint red X
+  g.strokeStyle = '#ff2a2a'; g.lineWidth = 14;
+  g.beginPath(); g.moveTo(26, 26); g.lineTo(102, 102); g.moveTo(102, 26); g.lineTo(26, 102); g.stroke();
+  // Bright inner spray highlight
+  g.strokeStyle = '#fca5a5'; g.lineWidth = 4;
+  g.beginPath(); g.moveTo(28, 28); g.lineTo(100, 100); g.moveTo(100, 28); g.lineTo(28, 100); g.stroke();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.MeshBasicMaterial({
+    map: tex, transparent: true, side: THREE.DoubleSide,
+    depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4
+  });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.68), mat);
+  m.renderOrder = 5;
+  return m;
+}
+
+export function createOreSparkMarkerMesh() {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+  const g = c.getContext('2d');
+  // Radiant golden-white glint star + halo (iconic Rust ore weakspot!)
+  const rad = g.createRadialGradient(64, 64, 2, 64, 64, 60);
+  rad.addColorStop(0, 'rgba(255, 255, 255, 1.0)');
+  rad.addColorStop(0.22, 'rgba(254, 240, 138, 0.95)');
+  rad.addColorStop(0.55, 'rgba(56, 189, 248, 0.55)');
+  rad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+  g.fillStyle = rad; g.fillRect(0, 0, 128, 128);
+  // Crisp 4-point star flare
+  g.fillStyle = '#ffffff';
+  g.beginPath();
+  g.moveTo(64, 4); g.lineTo(74, 54); g.lineTo(124, 64); g.lineTo(74, 74);
+  g.lineTo(64, 124); g.lineTo(54, 74); g.lineTo(4, 64); g.lineTo(54, 54);
+  g.closePath(); g.fill();
+  // Diagonal secondary flare
+  g.fillStyle = 'rgba(254, 249, 195, 0.85)';
+  g.beginPath();
+  g.moveTo(22, 22); g.lineTo(68, 58); g.lineTo(106, 106); g.lineTo(58, 68);
+  g.closePath(); g.fill();
+  g.beginPath();
+  g.moveTo(106, 22); g.lineTo(68, 68); g.lineTo(22, 106); g.lineTo(58, 58);
+  g.closePath(); g.fill();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const grp = new THREE.Group();
+  const core = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: tex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false
+  }));
+  core.scale.set(0.82, 0.82, 1);
+  grp.add(core);
+  // 4 orbiting twinkling micro-sparks around the glint!
+  const sparks = [];
+  const spMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.95 });
+  const spGeo = new THREE.SphereGeometry(0.032, 6, 5);
+  for (let i = 0; i < 4; i++) {
+    const s = new THREE.Mesh(spGeo, spMat);
+    grp.add(s);
+    sparks.push(s);
+  }
+  grp.userData.core = core;
+  grp.userData.sparks = sparks;
+  return grp;
+}
+
 export function createBearModel(texLib) {
   const root = new THREE.Group();
   const furTex  = texLib ? texLib.getTex('bear_fur') : null;
@@ -3684,4 +3878,82 @@ export function createBearModel(texLib) {
   root.userData.head = head;
   root.userData.tail = tail;
   return root;
+}
+
+// ==================== AUTHENTIC RUST HARVEST WEAKSPOT MARKERS (RED TREE 'X' & GLOWING ORE SPARKS!) ====================
+export function createTreeXMarkerMesh() {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+  const g = c.getContext('2d');
+  // Soft red spray-paint glow behind crisp painted X
+  const rad = g.createRadialGradient(64, 64, 6, 64, 64, 58);
+  rad.addColorStop(0, 'rgba(239, 68, 68, 0.55)');
+  rad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+  g.fillStyle = rad; g.fillRect(0, 0, 128, 128);
+  g.lineCap = 'round';
+  // Black contrast outline
+  g.strokeStyle = 'rgba(45, 5, 5, 0.85)'; g.lineWidth = 22;
+  g.beginPath(); g.moveTo(26, 26); g.lineTo(102, 102); g.moveTo(102, 26); g.lineTo(26, 102); g.stroke();
+  // Vivid Rust spray-paint red X
+  g.strokeStyle = '#ff2a2a'; g.lineWidth = 14;
+  g.beginPath(); g.moveTo(26, 26); g.lineTo(102, 102); g.moveTo(102, 26); g.lineTo(26, 102); g.stroke();
+  // Bright inner spray highlight
+  g.strokeStyle = '#fca5a5'; g.lineWidth = 4;
+  g.beginPath(); g.moveTo(28, 28); g.lineTo(100, 100); g.moveTo(100, 28); g.lineTo(28, 100); g.stroke();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.MeshBasicMaterial({
+    map: tex, transparent: true, side: THREE.DoubleSide,
+    depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4
+  });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.68), mat);
+  m.renderOrder = 5;
+  return m;
+}
+
+export function createOreSparkMarkerMesh() {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+  const g = c.getContext('2d');
+  // Radiant golden-white glint star + halo (iconic Rust ore weakspot!)
+  const rad = g.createRadialGradient(64, 64, 2, 64, 64, 60);
+  rad.addColorStop(0, 'rgba(255, 255, 255, 1.0)');
+  rad.addColorStop(0.22, 'rgba(254, 240, 138, 0.95)');
+  rad.addColorStop(0.55, 'rgba(56, 189, 248, 0.55)');
+  rad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+  g.fillStyle = rad; g.fillRect(0, 0, 128, 128);
+  // Crisp 4-point star flare
+  g.fillStyle = '#ffffff';
+  g.beginPath();
+  g.moveTo(64, 4); g.lineTo(74, 54); g.lineTo(124, 64); g.lineTo(74, 74);
+  g.lineTo(64, 124); g.lineTo(54, 74); g.lineTo(4, 64); g.lineTo(54, 54);
+  g.closePath(); g.fill();
+  // Diagonal secondary flare
+  g.fillStyle = 'rgba(254, 249, 195, 0.85)';
+  g.beginPath();
+  g.moveTo(22, 22); g.lineTo(68, 58); g.lineTo(106, 106); g.lineTo(58, 68);
+  g.closePath(); g.fill();
+  g.beginPath();
+  g.moveTo(106, 22); g.lineTo(68, 68); g.lineTo(22, 106); g.lineTo(58, 58);
+  g.closePath(); g.fill();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const grp = new THREE.Group();
+  const core = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: tex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false
+  }));
+  core.scale.set(0.82, 0.82, 1);
+  grp.add(core);
+  // 4 orbiting twinkling micro-sparks around the glint!
+  const sparks = [];
+  const spMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.95 });
+  const spGeo = new THREE.SphereGeometry(0.032, 6, 5);
+  for (let i = 0; i < 4; i++) {
+    const s = new THREE.Mesh(spGeo, spMat);
+    grp.add(s);
+    sparks.push(s);
+  }
+  grp.userData.core = core;
+  grp.userData.sparks = sparks;
+  return grp;
 }

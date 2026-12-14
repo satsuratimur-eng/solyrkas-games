@@ -57,11 +57,13 @@ export const ITEMS = {
   ammo_rocket_hv:    { id: 'ammo_rocket_hv',    name: 'Скоростная ракета HV',    cat: 'ammo', stack: 12,   wbTier: 2, bpCost: 150, craftQty: 2,  ammoBase: 'ammo_rocket',   ammoMod: 'hv',  dmgMult: 1.25, rangeMult: 1.6,  explosive: true, raidDmg: 260, splashR: 4.5, speed: 78, cost: { metal: 80, gunpowder: 110 }, desc: '⚡ Скоростная ракета HV: летит почти по прямой в 1.7× быстрее! Идеальна против турелей и врагов.' },
   ammo_rocket_inc:   { id: 'ammo_rocket_inc',   name: 'Зажигательная ракета',    cat: 'ammo', stack: 12,   wbTier: 3, bpCost: 225, craftQty: 2,  ammoBase: 'ammo_rocket',   ammoMod: 'inc', dmgMult: 1.15, rangeMult: 0.95, explosive: true, burn: true, raidDmg: 360, splashR: 6.2, speed: 42, cost: { metal: 90, gunpowder: 130, lowgrade: 60 }, desc: '🔥 Зажигательная ракета: огромный огненный взрыв (6.2м) и разрушительный урон по дереву!' },
 
-  // ==================== TOOLS & BUILDING ====================
-  rock:    { id: 'rock',    name: 'Камень-орудие', cat: 'tool',  stack: 1, dmg: 14, rate: 0.62, range: 3.5, gatherW: 16, gatherS: 14, melee: true, desc: 'Стартовый камень для добычи дерева и руды.' },
-  torch:   { id: 'torch',   name: 'Факел',         cat: 'tool',  stack: 1, dmg: 10, rate: 0.62, range: 3.2, melee: true, light: true, cost: { wood: 30, cloth: 5 }, desc: 'Освещает темноту ночью и в пещерах.' },
-  hatchet: { id: 'hatchet', name: 'Топор',         cat: 'tool',  stack: 1, dmg: 26, rate: 0.50, range: 3.7, gatherW: 52, gatherS: 20, melee: true, cost: { wood: 180, stone: 90 }, desc: '×3 добыча дерева и хороший урон в ближнем бою.' },
-  pickaxe: { id: 'pickaxe', name: 'Кирка',         cat: 'tool',  stack: 1, dmg: 24, rate: 0.56, range: 3.7, gatherW: 18, gatherS: 52, melee: true, cost: { wood: 180, stone: 110 }, desc: '×3 добыча камня, металлической и серной руды.' },
+  // ==================== TOOLS & BUILDING (3.5x-4x HARVEST RATES + CHAINSAW & JACKHAMMER!) ====================
+  rock:       { id: 'rock',       name: 'Камень-орудие', cat: 'tool',  stack: 1, dmg: 14, rate: 0.62, range: 3.6, gatherW: 56,  gatherS: 50,  melee: true, desc: 'Стартовый камень для добычи дерева, руды и разделки туш (увеличенная добыча ×3.5!). Бейте по красным крестикам и искрам!' },
+  torch:      { id: 'torch',      name: 'Факел',         cat: 'tool',  stack: 1, dmg: 10, rate: 0.62, range: 3.2, melee: true, light: true, cost: { wood: 30, cloth: 5 }, desc: 'Освещает темноту ночью и в пещерах.' },
+  hatchet:    { id: 'hatchet',    name: 'Топор',         cat: 'tool',  stack: 1, dmg: 26, rate: 0.48, range: 3.8, gatherW: 185, gatherS: 70,  melee: true, cost: { wood: 180, stone: 90 }, desc: 'Мощный топор: огромная добыча дерева (×3.5!), быстрая разделка туш и урон в бою.' },
+  pickaxe:    { id: 'pickaxe',    name: 'Кирка',         cat: 'tool',  stack: 1, dmg: 24, rate: 0.54, range: 3.8, gatherW: 65,  gatherS: 185, melee: true, cost: { wood: 180, stone: 110 }, desc: 'Прочная кирка: огромная добыча камня, железа, серы и МВК-руды (×3.5!). Бейте по искрам!' },
+  chainsaw:   { id: 'chainsaw',   name: 'Бензопила',     cat: 'tool',  stack: 1, wbTier: 2, bpCost: 150, dmg: 22, rate: 0.16, range: 3.9, gatherW: 110, gatherS: 22, melee: true, auto: true, isChainsaw: true, cost: { metal: 280, hqm: 10, gears: 3, lowgrade: 25 }, desc: '🪚 Мощная бензопила Rust (зажмите ЛКМ)! Спиливает деревья за 1.5 сек и даёт горы древесины! С Топливом ТНК в инвентаре работает ещё быстрее!' },
+  jackhammer: { id: 'jackhammer', name: 'Бур',           cat: 'tool',  stack: 1, wbTier: 2, bpCost: 175, dmg: 20, rate: 0.16, range: 3.9, gatherW: 22,  gatherS: 115, melee: true, auto: true, isJackhammer: true, cost: { metal: 340, hqm: 15, gears: 4, spring: 2 }, desc: '⛏️ Пневматический бур Rust (зажмите ЛКМ)! Разбивает камни, железо, серу и МВК-жилы за секунды — наводите на искры для ×2 крита!' },
   plan:    { id: 'plan',    name: 'План постройки',cat: 'build', stack: 1, cost: { wood: 40 }, desc: 'Строительство базы по сетке 3.2м (ПКМ/R — деталь, Q — поворот).' },
   hammer:   { id: 'hammer',   name: 'Киянка',        cat: 'build', stack: 1, cost: { wood: 80 }, desc: 'Зажмите ПКМ/ЛКМ на стене — колесо выбора материала (Дерево/Камень/Металл/МВК), ремонт и снос!' },
   codelock:   { id: 'codelock',   name: 'Кодовый замок',    cat: 'build', stack: 5, wbTier: 0, bpCost: 0,   cost: { metal: 100, gears: 1 }, desc: 'Нажмите ЛКМ на установленную дверь/сундук/шкаф, чтобы задать 4-значный PIN-код!' },
@@ -159,7 +161,7 @@ export const CRAFT_TABS = [
 ];
 
 export const CRAFT_LIST = [
-  'hatchet', 'pickaxe', 'torch', 'plan', 'hammer',
+  'hatchet', 'pickaxe', 'chainsaw', 'jackhammer', 'torch', 'plan', 'hammer',
   'door_wood', 'door_metal', 'door_garage', 'door_hqm',
   'win_wood', 'win_metal', 'win_glass', 'win_hqm',
   'codelock',
@@ -300,6 +302,8 @@ export const OUTPOST_SHOPS = {
       { id: 'codelock',     qty: 1,   price: 45 },
       { id: 'hatchet',      qty: 1,   price: 35 },
       { id: 'pickaxe',      qty: 1,   price: 35 },
+      { id: 'chainsaw',     qty: 1,   price: 125 },
+      { id: 'jackhammer',   qty: 1,   price: 150 },
       { id: 'wb1',          qty: 1,   price: 80 },
       { id: 'food_can',     qty: 3,   price: 20 },
       { id: 'water_bottle', qty: 3,   price: 15 }
@@ -1150,6 +1154,24 @@ const ITEM_SHAPES = {
       <path d="M18 34 C19 24 27 19 37 20 C45 21 48 28 45 36 C42 44 26 46 20 40 Z" fill="#9a3412"/>
       <path d="M21 25 L35 42 M28 21 L42 38 M35 19 L46 32" stroke="#431407" stroke-width="2.6" stroke-linecap="round"/>
       <circle cx="38" cy="31" r="4.5" fill="#fde68a" stroke="#78350f" stroke-width="1.8"/>
+    </g>`,
+  chainsaw: `
+    <g>
+      <rect x="30" y="29" width="28" height="10" rx="5" fill="#94a3b8" stroke="#0f172a" stroke-width="2.4"/>
+      <path d="M33 27 L36 29 M39 27 L42 29 M45 27 L48 29 M51 27 L54 29 M33 41 L36 39 M39 41 L42 39 M45 41 L48 39 M51 41 L54 39" stroke="#e2e8f0" stroke-width="2" stroke-linecap="round"/>
+      <rect x="10" y="23" width="24" height="20" rx="4" fill="#ea580c" stroke="#431407" stroke-width="2.5"/>
+      <rect x="14" y="28" width="12" height="8" rx="1.5" fill="#1e293b"/>
+      <path d="M16 23 V15 H28 V23" fill="none" stroke="#1e293b" stroke-width="3.2" stroke-linejoin="round"/>
+      <path d="M10 31 H5 V41 H12" fill="none" stroke="#1e293b" stroke-width="3" stroke-linejoin="round"/>
+    </g>`,
+  jackhammer: `
+    <g>
+      <rect x="14" y="10" width="36" height="6" rx="2.5" fill="#1e293b" stroke="#020617" stroke-width="2"/>
+      <rect x="24" y="16" width="16" height="24" rx="3" fill="#eab308" stroke="#422006" stroke-width="2.5"/>
+      <rect x="27" y="20" width="10" height="5" rx="1" fill="#334155"/>
+      <rect x="27" y="29" width="10" height="5" rx="1" fill="#334155"/>
+      <rect x="28" y="40" width="8" height="8" rx="1" fill="#64748b" stroke="#0f172a" stroke-width="2"/>
+      <polygon points="29.5,48 34.5,48 32,60" fill="#cbd5e1" stroke="#0f172a" stroke-width="2" stroke-linejoin="round"/>
     </g>`,
   // ==================== ENGINEERING WORKBENCH & ELECTRICITY ARTWORK ====================
   eng_wb: `
