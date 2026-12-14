@@ -4,9 +4,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import {
   SURVIVOR_SKINS, ARMOR_SLOT_DEFS, CAR_ENGINE_SLOTS, ITEMS, CRAFT_TABS, CRAFT_LIST, DOOR_DEFS, WINDOW_DEFS,
-  BUILD_PIECES, BUILD_TIERS, MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE, HARBOR_DOCK, OUTPOST_SHOPS, OUTPOST_SELL_OFFERS,
+  BUILD_PIECES, BUILD_TIERS, MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE, HARBOR_DOCK, ROAD_LINKS, OUTPOST_SHOPS, OUTPOST_SELL_OFFERS,
   rollCrateLoot, rollOilRigCrateLoot, rollAirdropLoot, rollHeliCrateLoot, rollScientistLoot, rollHeavyScientistLoot, getRecycleYield, getRepairCost, getItemSvg, getArmorSlotPlaceholderSvg
-} from './items.js?v=31';
+} from './items.js?v=32';
 import {
   ISLAND_SIZE, RING_ROAD_R, WATER_Y, getTerrainHeight, getBiomeAt,
   createTextureLibrary, createSkyEnvironment, createSkyDome, buildIslandWorld,
@@ -15,7 +15,7 @@ import {
   createBoarModel, createBearModel, createTreeXMarkerMesh, createOreSparkMarkerMesh,
   createPatrolHeliMesh, createHeliCrashCrateMesh, createDetailedHeliWreckMesh, createCargoShipMesh,
   mountArmorOnCharacter, styleHazmatRig, styleScientistModel, styleHeavyScientistModel, buildFirstPersonHands, buildFirstPersonItemMesh, createCharPreview3D
-} from './graphics.js?v=31';
+} from './graphics.js?v=32';
 
 (function () {
   // ==================== CONSTANTS & SINGLE GLOBAL SERVER (MAX 15 REAL PLAYERS, ZERO BOTS!) ====================
@@ -3786,8 +3786,8 @@ import {
     showHitmarker(isHead);
     if (sci.hp <= 0) {
       sci.alive = false;
-      // Oil Rig (25 min = 1500s) & Cargo Ship (20 min = 1200s) Heavy Scientists respawn MUCH slower than Radtown bots (160s)!
-      sci.respawnT = sci.onCargo ? 1200 : (sci.mon === 'Нефтянка' ? 1500 : 160);
+      // Oil Rig (25 min = 1500s) & Cargo Ship (20 min = 1200s) Heavy Scientists respawn MUCH slower than Roadside (220s) & Radtown bots (160s)!
+      sci.respawnT = sci.onCargo ? 1200 : (sci.mon === 'Нефтянка' ? 1500 : (sci.mon === 'Дорога' ? 220 : 160));
       if (sci.mesh) sci.mesh.visible = false;
       sfx.play('death', 0.8);
       // Drop inspectable 8-slot Loot Bag (Crimson Armored Pack for Heavy Scientists, Blue Pack for Regular!)
@@ -4365,6 +4365,30 @@ import {
         }
       }
       bg.putImageData(img, 0, 0);
+      // Draw FULL Connected Paved Asphalt Road Network on Map (Ring Road + ALL 16 Monument Connector Highways!)
+      const mToX = (wx) => (wx / MAP_SPAN + 0.5) * S;
+      const mToY = (wz) => (wz / MAP_SPAN + 0.5) * S;
+      const drawRoadNetworkOnMap = (strokeStyle, lineWidth, dashed = false) => {
+        bg.save();
+        bg.strokeStyle = strokeStyle;
+        bg.lineWidth = lineWidth;
+        bg.lineCap = 'round';
+        bg.setLineDash(dashed ? [4, 4] : []);
+        bg.beginPath();
+        bg.arc(mToX(0), mToY(0), (RING_ROAD_R / MAP_SPAN) * S, 0, Math.PI * 2);
+        bg.stroke();
+        (ROAD_LINKS || []).forEach((lk) => {
+          bg.beginPath();
+          bg.moveTo(mToX(lk.x0), mToY(lk.z0));
+          bg.lineTo(mToX(lk.x1), mToY(lk.z1));
+          bg.stroke();
+        });
+        bg.restore();
+      };
+      drawRoadNetworkOnMap('rgba(15,23,42,0.88)', 5.0, false);
+      drawRoadNetworkOnMap('#475569', 3.4, false);
+      drawRoadNetworkOnMap('rgba(250,204,21,0.75)', 0.95, true);
+
       bg.strokeStyle = 'rgba(255,255,255,0.16)'; bg.lineWidth = 1;
       bg.fillStyle = 'rgba(255,255,255,0.52)'; bg.font = 'bold 10.5px Consolas, monospace';
       const letters = 'ABCDEFGHIJKL';
@@ -6951,7 +6975,7 @@ import {
     showModal(`
       <div class="m-head">
         <div>
-          <div class="logo">RUST ISLAND 3D <span style="font-size:12.5px;vertical-align:middle;padding:2px 8px;border-radius:6px;background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;-webkit-text-fill-color:#fde68a;">v21.0 • 🚧 В РАЗРАБОТКЕ</span></div>
+          <div class="logo">RUST ISLAND 3D <span style="font-size:12.5px;vertical-align:middle;padding:2px 8px;border-radius:6px;background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;-webkit-text-fill-color:#fde68a;">v21.1 • 🚧 В РАЗРАБОТКЕ</span></div>
           <div style="font-size:12px;color:#cbd5e1;font-weight:750;">⚓ Морской Порт (причал для КАРГО с трапами!) • 🗺️ Карта ×10 • 🌾 Фермерство + 💧 Шланг • 🚀 Космодром и 🚂 Ж/Д Депо</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">

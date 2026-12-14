@@ -2,7 +2,7 @@
 // 6 Detailed Glass-Windowed Interior Radtowns, Visible 3D Armor & Rust Survivalist 3D Preview
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE, HARBOR_DOCK } from './items.js?v=31';
+import { MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE, HARBOR_DOCK, ROAD_LINKS, distToRoadNetwork } from './items.js?v=32';
 
 export const ISLAND_SIZE = 8800; // -4400 .. +4400m (10x Larger — Massive 77.4 km² Rust Island!)
 export const RING_ROAD_R = 2450;
@@ -974,6 +974,85 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     addBox(x, y, z, w, 0.95, d, concMat, true);
     addBox(x, y + 0.72, z, w + 0.04, 0.22, d + 0.04, new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.5 }), false);
   };
+  // ==================== HIGH-DETAIL 3D MONUMENT INTERIOR & EXTERIOR PROPS ====================
+  const addCargoPallet = (x, y, z) => {
+    addBox(x, y, z, 1.55, 0.16, 1.35, woodMat, false);
+    addBox(x - 0.30, y + 0.16, z - 0.18, 0.74, 0.68, 0.72, woodCrateMat, true);
+    addBox(x + 0.36, y + 0.16, z + 0.18, 0.64, 0.54, 0.64, milCrateMat, true);
+    addBox(x - 0.12, y + 0.84, z - 0.10, 0.62, 0.46, 0.56, rustMat, false);
+  };
+  const addLockerBank = (x, y, z, alongZ = false) => {
+    const w = alongZ ? 0.62 : 2.1, d = alongZ ? 2.1 : 0.62;
+    const lkM = new THREE.MeshStandardMaterial({ map: getTex('metal'), color: 0x3f5468, roughness: 0.48, metalness: 0.62 });
+    addBox(x, y, z, w, 2.15, d, lkM, true);
+    for (let i = -1; i <= 1; i++) {
+      const ox = alongZ ? 0.32 : i * 0.66;
+      const oz = alongZ ? i * 0.66 : 0.32;
+      addBox(x + ox, y + 1.68, z + oz, alongZ ? 0.04 : 0.42, 0.16, alongZ ? 0.42 : 0.04, drkMat, false);
+      addBox(x + ox, y + 1.10, z + oz, alongZ ? 0.05 : 0.08, 0.14, alongZ ? 0.08 : 0.05, metMat, false);
+    }
+  };
+  const addControlConsole = (x, y, z, alongZ = false) => {
+    const w = alongZ ? 0.95 : 2.8, d = alongZ ? 2.8 : 0.95;
+    addBox(x, y, z, w, 0.92, d, drkMat, true);
+    addBox(x, y + 0.92, z, alongZ ? 0.65 : 2.6, 0.36, alongZ ? 2.6 : 0.65, metMat, false);
+    [-0.75, 0, 0.75].forEach((off, idx) => {
+      const mx = alongZ ? x : x + off, mz = alongZ ? z + off : z;
+      addBox(mx, y + 1.28, mz, alongZ ? 0.10 : 0.64, 0.46, alongZ ? 0.64 : 0.10, drkMat, false);
+      addBox(mx + (alongZ ? 0.06 : 0), y + 1.34, mz + (alongZ ? 0 : 0.06), alongZ ? 0.03 : 0.54, 0.34, alongZ ? 0.54 : 0.03, idx === 1 ? ledGrn : (idx === 0 ? ledCyan : ledYel), false);
+    });
+  };
+  const addCoolerFridge = (x, y, z, alongZ = false) => {
+    const w = alongZ ? 0.85 : 2.2, d = alongZ ? 2.2 : 0.85;
+    addBox(x, y, z, w, 2.25, d, whtMat, true);
+    addBox(x + (alongZ ? 0.44 : 0), y + 0.45, z + (alongZ ? 0 : 0.44), alongZ ? 0.06 : 1.85, 1.48, alongZ ? 1.85 : 0.06, glassMat, false);
+    addBox(x + (alongZ ? 0.36 : 0), y + 1.98, z + (alongZ ? 0 : 0.36), alongZ ? 0.12 : 1.75, 0.16, alongZ ? 1.75 : 0.12, ledCyan, false);
+  };
+  const addToolCabinet = (x, y, z) => {
+    addBox(x, y, z, 1.25, 1.15, 0.68, redMat, true);
+    [0.24, 0.52, 0.80].forEach((dy) => addBox(x, y + dy, z + 0.35, 1.04, 0.06, 0.04, whtMat, false));
+    addBox(x, y + 1.15, z, 1.28, 0.06, 0.72, drkMat, false);
+  };
+  const addBunkBed = (x, y, z, alongZ = false) => {
+    const w = alongZ ? 1.05 : 2.15, d = alongZ ? 2.15 : 1.05;
+    const matM = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.85 });
+    [[-w / 2 + 0.08, -d / 2 + 0.08], [w / 2 - 0.08, -d / 2 + 0.08], [-w / 2 + 0.08, d / 2 - 0.08], [w / 2 - 0.08, d / 2 - 0.08]].forEach(([px, pz]) => {
+      addBox(x + px, y, z + pz, 0.10, 1.85, 0.10, metMat, false);
+    });
+    addBox(x, y + 0.42, z, w - 0.12, 0.22, d - 0.12, matM, true);
+    addBox(x, y + 1.38, z, w - 0.12, 0.22, d - 0.12, matM, false);
+    addBox(x - (alongZ ? 0 : 0.68), y + 0.64, z - (alongZ ? 0.68 : 0), alongZ ? 0.68 : 0.42, 0.12, alongZ ? 0.42 : 0.68, whtMat, false);
+  };
+  const addOverheadPipe = (x, y, z, len, alongZ = false, colHex = 0xb91c1c) => {
+    const pM = new THREE.MeshStandardMaterial({ color: colHex, roughness: 0.44, metalness: 0.62 });
+    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, len, 8), pM);
+    if (alongZ) pipe.rotation.x = Math.PI / 2;
+    else pipe.rotation.z = Math.PI / 2;
+    pipe.position.set(x, y, z);
+    worldGroup.add(pipe);
+  };
+  const addFuelTanker = (x, y, z, alongZ = false) => {
+    const grp = new THREE.Group();
+    const tnM = new THREE.MeshStandardMaterial({ map: getTex('metal'), color: 0xd1d5db, roughness: 0.36, metalness: 0.68 });
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(1.22, 1.22, 7.6, 14), tnM);
+    tank.rotation.z = Math.PI / 2; tank.position.set(0, 2.05, 0); tank.castShadow = true; tank.receiveShadow = true;
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.25, 1.2, 14), redMat);
+    band.rotation.z = Math.PI / 2; band.position.set(0, 2.05, 0);
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.42, 2.2), drkMat);
+    frame.position.set(0, 0.82, 0); frame.castShadow = true;
+    grp.add(tank, band, frame);
+    [-2.8, -1.6, 2.4].forEach((wx) => {
+      [-1.05, 1.05].forEach((wz) => {
+        const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.30, 10), drkMat);
+        wh.rotation.x = Math.PI / 2; wh.position.set(wx, 0.46, wz); grp.add(wh);
+      });
+    });
+    grp.position.set(x, y, z);
+    if (alongZ) grp.rotation.y = Math.PI / 2;
+    worldGroup.add(grp);
+    const hx = alongZ ? 1.4 : 4.2, hz = alongZ ? 4.2 : 1.4;
+    worldColliders.push({ minX: x - hx, maxX: x + hx, minY: y, maxY: y + 3.3, minZ: z - hz, maxZ: z + hz, solidTop: true });
+  };
   const scientistSpawnPoints = [];
 
   // Detailed 3D Loot Crates (Wooden, Military, Elite & Roadside Food/Scrap!)
@@ -1154,8 +1233,12 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     addBox(bx + 2.9, by, bz + 3.4, 3.8, 1.1, 0.4, concMat, true); // front-right knee wall
     addGlassWindow(bx + 2.9, by + 1.1, bz + 3.4, 3.6, 2.3, false); // GLASS WINDOW!
     addBox(bx, by + 3.8, bz, 10.2, 0.4, 7.8, rustMat, false);   // roof
-    // Bunker interior props
+    // Bunker interior props (upgraded control console, lockers, pallets & overhead piping!)
     addDeskMonitor(bx - 2.6, by + 0.25, bz - 2.1, false);
+    addControlConsole(bx - 0.2, by + 0.25, bz - 2.4, false);
+    addLockerBank(bx - 3.9, by + 0.25, bz + 0.4, true);
+    addCargoPallet(bx + 2.8, by + 0.25, bz + 1.2);
+    addOverheadPipe(bx, by + 3.35, bz - 1.4, 8.8, false, 0xb91c1c);
     addServerRack(bx + 3.4, by + 0.25, bz - 2.3);
     addRecycler(bx + 1.6, by + 0.25, bz - 2.2);
     addCeilingLamp(bx, by + 3.65, bz);
@@ -1228,8 +1311,12 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     // Interior partition wall separating Shop from Back Garage
     addBox(sx + 1.0, by + 0.1, sz - 2.0, 0.35, 4.2, 9.2, concMat, true);
     addBox(sx, by + 4.5, sz, 14.8, 0.45, 14.8, rustMat, false); // roof
-    // Shop & Garage Interior Furniture!
+    // Shop & Garage Interior Furniture (upgraded illuminated coolers, tool chest, lockers & pallets!)
     addDeskMonitor(sx - 4.2, by + 0.3, sz - 5.2, false); // checkout counter
+    addCoolerFridge(sx - 0.6, by + 0.3, sz - 5.9, false);
+    addToolCabinet(sx + 5.6, by + 0.3, sz - 2.8);
+    addCargoPallet(sx + 2.6, by + 0.3, sz - 5.0);
+    addOverheadPipe(sx + 3.8, by + 4.1, sz - 2.0, 11.5, true, 0xeab308);
     addStoreShelf(sx - 3.5, by + 0.3, sz + 0.8, 4.8, true);
     addStoreShelf(sx - 1.2, by + 0.3, sz + 0.8, 4.8, true);
     addRecycler(sx + 4.4, by + 0.3, sz - 5.2);           // green recycler in garage!
@@ -1279,8 +1366,13 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     addGlassWindow(mx + 5.0, by + 1.1, mz - 5.2, 6.6, 2.8, true);
     addDeskMonitor(mx + 8.2, by + 0.3, mz - 6.4, false);
     addServerRack(mx + 9.4, by + 0.3, mz - 3.6);
-    // Backroom Recycler & 4 Stocked Store Aisles + Cashier Counters!
+    // Backroom Recycler, Glass Cooler Fridges, Lockers, Pallets & Stocked Store Aisles!
     addRecycler(mx - 8.4, by + 0.3, mz - 7.0);
+    addCoolerFridge(mx - 3.8, by + 0.3, mz - 7.9, false);
+    addCoolerFridge(mx + 0.4, by + 0.3, mz - 7.9, false);
+    addLockerBank(mx + 9.8, by + 0.3, mz - 6.8, true);
+    addCargoPallet(mx - 9.0, by + 0.3, mz + 3.2);
+    addOverheadPipe(mx, by + 4.45, mz - 4.0, 20.4, false, 0x64748b);
     addStoreShelf(mx - 7.0, by + 0.3, mz - 0.5, 6.2, true);
     addStoreShelf(mx - 2.4, by + 0.3, mz - 0.5, 6.2, true);
     addStoreShelf(mx + 2.2, by + 0.3, mz - 0.5, 6.2, true);
@@ -1343,8 +1435,10 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
       addGlassWindow(rx + 3.1, by + 1.1, rz + 2.6, 3.8, 1.9, false);
       addBox(rx, by + 3.5, rz, 11.0, 0.35, 6.0, rustMat, false);
       addServerRack(rx - 3.6, by + 0.3, rz - 1.6);
-      addDeskMonitor(rx + 2.2, by + 0.3, rz - 1.5, false);
+      addControlConsole(rx + 1.8, by + 0.3, rz - 1.6, false);
+      addLockerBank(rx - 4.3, by + 0.3, rz + 0.5, true);
       if (idx === 0) addRecycler(rx - 0.6, by + 0.3, rz - 1.5);
+      else addCargoPallet(rx - 1.2, by + 0.3, rz - 1.3);
       addCeilingLamp(rx, by + 3.35, rz, 0xbae6fd);
       spawnLootCrate(rx + 3.6, by + 0.3, rz + 0.4, true);
     });
@@ -1391,8 +1485,14 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     worldGroup.add(hangar);
     addBox(hx, by + 0.1, hz - 9.4, 24, 4.5, 0.6, metMat, true);
     addBox(hx, by + 0.1, hz + 9.4, 24, 4.5, 0.6, metMat, true);
-    // Hangar interior: cargo stacks, recycler, workbench, hanging floodlights
+    // Hangar interior: cargo pallets, mechanic tool chests, lockers, recycler, fuel tanker & overhead pipes!
     addRecycler(hx - 8, by + 0.1, hz - 7.6);
+    addToolCabinet(hx - 2, by + 0.1, hz - 7.8);
+    addLockerBank(hx + 2, by + 0.1, hz - 8.0, false);
+    addCargoPallet(hx - 7, by + 0.1, hz + 6.5);
+    addCargoPallet(hx + 8, by + 0.1, hz + 6.5);
+    addOverheadPipe(hx, by + 7.6, hz - 3.0, 22.0, false, 0xeab308);
+    addFuelTanker(mx + 6, by + 0.1, mz + 3.5, false);
     addDeskMonitor(hx + 6, by + 0.1, hz - 7.8, false);
     addBox(hx - 4, by + 0.1, hz + 6.8, 2.4, 1.8, 2.0, woodMat, true);
     addBox(hx + 4, by + 0.1, hz + 6.8, 2.0, 2.2, 1.8, rustMat, true);
@@ -1512,6 +1612,9 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     addGlassWindow(cx + 2.4, by + 1.1, cz + 3.4, 3.6, 2.1, false);
     addBox(cx, by + 3.7, cz, 9.4, 0.4, 7.8, rustMat, false);
     addDeskMonitor(cx + 2.2, by + 0.3, cz - 2.2, false);
+    addBunkBed(cx + 2.2, by + 0.3, cz + 1.2, false);
+    addLockerBank(cx - 0.4, by + 0.3, cz - 2.6, false);
+    addCargoPallet(cx - 2.6, by + 0.3, cz + 1.8);
     addRecycler(cx - 2.4, by + 0.3, cz - 2.3);
     addCeilingLamp(cx, by + 3.5, cz, 0xfde68a);
     // Upgraded Wooden Coastal Pier extending west + lamp posts (walkable top)!
@@ -1589,6 +1692,13 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     const craneMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.45, metalness: 0.45 });
     addBox(hx, by + 6.4, hz - 1.2, 24.4, 0.55, 0.85, craneMat, false);
     addDeskMonitor(hx - 9.2, by + 0.35, hz - 5.6, false);
+    addControlConsole(hx - 4.2, by + 0.35, hz - 6.0, false);
+    addControlConsole(hx + 4.2, by + 0.35, hz - 6.0, false);
+    addToolCabinet(hx + 8.6, by + 0.35, hz - 5.6);
+    addLockerBank(hx - 11.6, by + 0.35, hz + 0.2, true);
+    addCargoPallet(hx + 10.2, by + 0.35, hz + 4.4);
+    addOverheadPipe(hx, by + 6.9, hz - 4.2, 24.4, false, 0xb91c1c);
+    addOverheadPipe(hx, by + 6.9, hz + 3.4, 24.4, false, 0x0284c7);
     addServerRack(hx + 10.6, by + 0.35, hz - 5.6);
     addRecycler(hx - 10.2, by + 0.35, hz + 4.2);
     addCeilingLamp(hx - 6.5, by + 7.4, hz, 0xfef3c7);
@@ -1694,6 +1804,15 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     addBox(hx, by + 9.4, hz, 28, 0.55, 0.65, new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.4 }), false);
     addServerRack(hx - 12.2, by + 0.35, hz - 8.5);
     addServerRack(hx - 10.2, by + 0.35, hz - 8.5);
+    addControlConsole(hx - 4.0, by + 0.35, hz - 9.2, false);
+    addControlConsole(hx + 3.6, by + 0.35, hz - 9.2, false);
+    addLockerBank(hx - 13.4, by + 0.35, hz + 2.0, true);
+    addToolCabinet(hx + 11.8, by + 0.35, hz - 2.5);
+    addCargoPallet(hx - 10.5, by + 0.35, hz + 6.8);
+    addCargoPallet(hx + 10.5, by + 0.35, hz + 6.8);
+    addOverheadPipe(hx, by + 10.4, hz - 5.5, 28.0, false, 0xb91c1c);
+    addOverheadPipe(hx, by + 10.4, hz + 5.5, 28.0, false, 0xeab308);
+    addFuelTanker(lx - 15.5, by + 0.1, lz - 6, true);
     addDeskMonitor(hx + 10.2, by + 0.35, hz - 8.8, false);
     addCeilingLamp(hx - 6.5, by + 11.2, hz, 0xfef3c7);
     addCeilingLamp(hx + 6.5, by + 11.2, hz, 0xbae6fd);
@@ -1783,6 +1902,12 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     addBox(dx, by + 6.9, dz, 26.5, 0.45, 0.55, new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.4 }), false);
     addCeilingLamp(dx - 7, by + 8.0, dz, 0xfef3c7);
     addCeilingLamp(dx + 7, by + 8.0, dz, 0xfef3c7);
+    addToolCabinet(dx - 11.5, by + 0.15, dz - 5.8);
+    addToolCabinet(dx + 9.5, by + 0.15, dz - 5.8);
+    addLockerBank(dx + 2.0, by + 0.15, dz - 6.6, false);
+    addCargoPallet(dx - 11.0, by + 0.15, dz + 5.6);
+    addCargoPallet(dx + 9.5, by + 0.15, dz + 5.6);
+    addOverheadPipe(dx, by + 7.4, dz - 4.6, 26.5, false, 0xb91c1c);
     addRecycler(dx - 6, by + 0.15, dz - 5.2);
 
     // 2-Story Switch Control Tower + Water Tower (South)
@@ -1881,6 +2006,12 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     addBox(wx, by + 5.2, wz + 8.8, 6.2, 2.5, 0.62, craneBlu, false);
     addBox(wx, by + 7.7, wz, 27.2, 0.55, 19.2, rustMat, false);
     addStoreShelf(wx - 10.5, by + 0.35, wz - 1.5, 7.0, true);
+    addCargoPallet(wx - 5.0, by + 0.35, wz - 5.2);
+    addCargoPallet(wx + 1.5, by + 0.35, wz - 5.2);
+    addLockerBank(wx - 11.4, by + 0.35, wz + 4.8, true);
+    addToolCabinet(wx + 9.8, by + 0.35, wz + 4.6);
+    addControlConsole(wx + 5.5, by + 0.35, wz - 6.6, false);
+    addOverheadPipe(wx, by + 6.9, wz - 3.2, 24.4, false, 0x0284c7);
     addDeskMonitor(wx + 8.5, by + 0.35, wz - 6.2, false);
     addCeilingLamp(wx - 5.5, by + 7.3, wz, 0xfef3c7);
     addCeilingLamp(wx + 5.5, by + 7.3, wz, 0xbae6fd);
@@ -2262,7 +2393,7 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     const dist = 115 + rand() * 3480;
     const tx = Math.cos(ang) * dist, tz = Math.sin(ang) * dist;
     const ty = getTerrainHeight(tx, tz);
-    if (ty < 2.1 || nearMonument(tx, tz, 14) || Math.abs(dist - RING_ROAD_R) < 18) continue;
+    if (ty < 2.1 || nearMonument(tx, tz, 14) || distToRoadNetwork(tx, tz, RING_ROAD_R) < 14) continue;
     const biome = getBiomeAt(tx, tz);
     const sc = 0.82 + rand() * 0.72;
     const g = new THREE.Group();
@@ -2314,7 +2445,7 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     const dist = 110 + rand() * 3480;
     const rx = Math.cos(ang) * dist, rz = Math.sin(ang) * dist;
     const ry = getTerrainHeight(rx, rz);
-    if (ry < 1.5 || nearMonument(rx, rz, 10) || Math.abs(dist - RING_ROAD_R) < 16) continue;
+    if (ry < 1.5 || nearMonument(rx, rz, 10) || distToRoadNetwork(rx, rz, RING_ROAD_R) < 14) continue;
     const biome = getBiomeAt(rx, rz);
     let sub;
     if (i % 10 === 9 || (biome === 'snow' && i % 5 === 4)) sub = 'hqm_ore';
@@ -2402,7 +2533,7 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     const fx = Math.cos(ang) * dist, fz = Math.sin(ang) * dist;
     if (getBiomeAt(fx, fz) !== 'forest') continue;
     const fy = getTerrainHeight(fx, fz);
-    if (fy < 2.2 || fy > 22.0 || nearMonument(fx, fz, 10) || Math.abs(dist - RING_ROAD_R) < 16) continue;
+    if (fy < 2.2 || fy > 22.0 || nearMonument(fx, fz, 10) || distToRoadNetwork(fx, fz, RING_ROAD_R) < 13) continue;
     const cType = i % 3 === 0 ? 'wild_corn' : (i % 3 === 1 ? 'wild_millet' : 'wild_pumpkin');
     const g = new THREE.Group();
     if (cType === 'wild_corn') {
@@ -2605,7 +2736,7 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     const gx = Math.cos(ang) * dist, gz = Math.sin(ang) * dist;
     const gy = getTerrainHeight(gx, gz);
     const biome = getBiomeAt(gx, gz);
-    if (gy < 1.8 || gy > 26.0 || biome === 'snow' || nearMonument(gx, gz, 8) || Math.abs(dist - RING_ROAD_R) < 14) continue;
+    if (gy < 1.8 || gy > 26.0 || biome === 'snow' || nearMonument(gx, gz, 8) || distToRoadNetwork(gx, gz, RING_ROAD_R) < 12) continue;
     dummy.position.set(gx, gy - 0.04, gz);
     dummy.rotation.set((rand() - 0.5) * 0.25, rand() * Math.PI * 2, (rand() - 0.5) * 0.25);
     const s = 0.95 + rand() * 1.55;
@@ -2624,7 +2755,7 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     const bx = Math.cos(ang) * dist, bz = Math.sin(ang) * dist;
     const by = getTerrainHeight(bx, bz);
     const biome = getBiomeAt(bx, bz);
-    if (by < 1.9 || by > 25.5 || nearMonument(bx, bz, 10) || Math.abs(dist - RING_ROAD_R) < 15) continue;
+    if (by < 1.9 || by > 25.5 || nearMonument(bx, bz, 10) || distToRoadNetwork(bx, bz, RING_ROAD_R) < 13) continue;
     dummy.position.set(bx, by + 0.12, bz);
     dummy.rotation.set((rand() - 0.5) * 0.18, rand() * Math.PI * 2, (rand() - 0.5) * 0.18);
     const s = 0.85 + rand() * 1.35;
@@ -2644,7 +2775,7 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     const tx = Math.cos(ang) * dist, tz = Math.sin(ang) * dist;
     const ty = getTerrainHeight(tx, tz);
     const biome = getBiomeAt(tx, tz);
-    if (ty < 2.2 || ty > 25.5 || biome === 'desert' || nearMonument(tx, tz, 16) || Math.abs(dist - RING_ROAD_R) < 18) continue;
+    if (ty < 2.2 || ty > 25.5 || biome === 'desert' || nearMonument(tx, tz, 16) || distToRoadNetwork(tx, tz, RING_ROAD_R) < 15) continue;
     const s = 0.75 + rand() * 1.15;
     dummy.position.set(tx, ty - 0.10, tz);
     dummy.rotation.set(0, rand() * Math.PI * 2, 0);
@@ -2665,7 +2796,7 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     const ang = rand() * Math.PI * 2, dist = 100 + Math.sqrt(rand()) * 3480;
     const fx = Math.cos(ang) * dist, fz = Math.sin(ang) * dist;
     const fy = getTerrainHeight(fx, fz);
-    if (fy < 2.1 || fy > 23.0 || getBiomeAt(fx, fz) !== 'forest' || nearMonument(fx, fz, 10) || Math.abs(dist - RING_ROAD_R) < 15) continue;
+    if (fy < 2.1 || fy > 23.0 || getBiomeAt(fx, fz) !== 'forest' || nearMonument(fx, fz, 10) || distToRoadNetwork(fx, fz, RING_ROAD_R) < 13) continue;
     dummy.position.set(fx, fy + 0.14, fz);
     dummy.rotation.set(0, rand() * Math.PI * 2, 0);
     const s = 0.75 + rand() * 0.95;
@@ -2681,7 +2812,7 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     const ang = rand() * Math.PI * 2, dist = 90 + rand() * 3540;
     const rx = Math.cos(ang) * dist, rz = Math.sin(ang) * dist;
     const ry = getTerrainHeight(rx, rz);
-    if (ry < 0.3 || nearMonument(rx, rz, 8) || Math.abs(dist - RING_ROAD_R) < 15) continue;
+    if (ry < 0.3 || nearMonument(rx, rz, 8) || distToRoadNetwork(rx, rz, RING_ROAD_R) < 13) continue;
     dummy.position.set(rx, ry + 0.04, rz);
     dummy.rotation.set((rand() - 0.5) * 0.35, rand() * Math.PI * 2, (rand() - 0.5) * 0.35);
     const s = 0.7 + rand() * 2.2;
@@ -2700,7 +2831,7 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     const ang = rand() * Math.PI * 2, dist = 160 + rand() * 3280;
     const cx = Math.cos(ang) * dist, cz = Math.sin(ang) * dist;
     const cy = getTerrainHeight(cx, cz);
-    if (cy < 4.0 || nearMonument(cx, cz, 24) || Math.abs(dist - RING_ROAD_R) < 28) continue;
+    if (cy < 4.0 || nearMonument(cx, cz, 24) || distToRoadNetwork(cx, cz, RING_ROAD_R) < 22) continue;
     dummy.position.set(cx, cy + 0.8, cz);
     dummy.rotation.set((rand() - 0.5) * 0.2, rand() * Math.PI * 2, (rand() - 0.5) * 0.2);
     const s = 0.9 + rand() * 1.5;
@@ -3044,14 +3175,18 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     boats.push({ id: 'boat_harbor_' + idx, x: bx, z: bz, yaw: byaw, speed: 0, mesh });
   });
 
-  // ==================== PAVED ASPHALT HIGHWAY RIBBONS (RING ROAD + CROSS HIGHWAYS WITH DASHED YELLOW LINES!) ====================
+  // ==================== FIXED VISIBLE PAVED ASPHALT HIGHWAY NETWORK (CONNECTING ALL 10 LAND RTs + OUTPOST + ROADSIDE BOTS!) ====================
   {
     const roadTex = getTex('asphalt_road');
     const roadNorm = getNorm('asphalt_road');
     const roadMat = new THREE.MeshStandardMaterial({
       map: roadTex, normalMap: roadNorm, normalScale: new THREE.Vector2(1.0, 1.0),
-      roughness: 0.84, metalness: 0.06, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
+      roughness: 0.82, metalness: 0.06, side: THREE.DoubleSide,
+      polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4
     });
+    const poleWoodM = new THREE.MeshStandardMaterial({ map: getTex('bark'), color: 0x6b4a2b, roughness: 0.90 });
+
+    // Upward-wound 3-vertex cross-section (Left, Center, Right) ribbon hugging terrain cleanly with ZERO culling or hill-poke!
     const buildRoadStrip = (pts, halfW = 5.6) => {
       if (pts.length < 2) return;
       const pos = [], uvs = [], idx = [];
@@ -3065,13 +3200,19 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
         if (i > 0) vAcc += Math.hypot(p.x - pts[i - 1].x, p.z - pts[i - 1].z) / 14;
         const lx = p.x - nx * halfW, lz = p.z - nz * halfW;
         const rx = p.x + nx * halfW, rz = p.z + nz * halfW;
-        const ly = Math.max(getTerrainHeight(lx, lz), getTerrainHeight(p.x, p.z) - 0.15) + 0.18;
-        const ry = Math.max(getTerrainHeight(rx, rz), getTerrainHeight(p.x, p.z) - 0.15) + 0.18;
-        pos.push(lx, ly, lz, rx, ry, rz);
-        uvs.push(0, vAcc, 1, vAcc);
+        const cy = getTerrainHeight(p.x, p.z);
+        const ly = Math.max(getTerrainHeight(lx, lz), cy - 0.12) + 0.24;
+        const my = Math.max(cy, (ly + Math.max(getTerrainHeight(rx, rz), cy - 0.12) + 0.24) * 0.5 - 0.10) + 0.28;
+        const ry = Math.max(getTerrainHeight(rx, rz), cy - 0.12) + 0.24;
+        pos.push(lx, ly, lz, p.x, my, p.z, rx, ry, rz);
+        uvs.push(0, vAcc, 0.5, vAcc, 1, vAcc);
         if (i < pts.length - 1) {
-          const b = i * 2;
-          idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
+          const b = i * 3;
+          // Correct CCW upward-facing winding (+Y normals!)
+          idx.push(
+            b, b + 1, b + 3,  b + 1, b + 4, b + 3,
+            b + 1, b + 2, b + 4,  b + 2, b + 5, b + 4
+          );
         }
       }
       const geo = new THREE.BufferGeometry();
@@ -3084,31 +3225,73 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
       worldGroup.add(mesh);
     };
 
-    // 1. Asphalt Ring Highway (48 chunked arcs around RING_ROAD_R = 2450m!)
-    const ringChunks = 48, stepsPerArc = 10;
+    const addRoadPole = (px, pz, nx, nz) => {
+      const py = getTerrainHeight(px, pz);
+      if (py < 1.4 || nearMonument(px, pz, 8)) return;
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 7.6, 6), poleWoodM);
+      pole.position.set(px, py + 3.7, pz); pole.castShadow = true;
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.14, 0.14), poleWoodM);
+      arm.position.set(px, py + 7.1, pz);
+      arm.rotation.y = Math.atan2(nx, nz);
+      worldGroup.add(pole, arm);
+    };
+
+    // 1. Complete Asphalt Ring Highway (120 compact terrain-hugging arcs around RING_ROAD_R = 2450m!)
+    const ringChunks = 120, stepsPerArc = 10;
     for (let c = 0; c < ringChunks; c++) {
       const pts = [];
       for (let s = 0; s <= stepsPerArc; s++) {
         const ang = ((c * stepsPerArc + s) / (ringChunks * stepsPerArc)) * Math.PI * 2;
-        const px = Math.cos(ang) * RING_ROAD_R, pz = Math.sin(ang) * RING_ROAD_R;
-        pts.push({ x: px, z: pz });
+        pts.push({ x: Math.cos(ang) * RING_ROAD_R, z: Math.sin(ang) * RING_ROAD_R });
       }
       buildRoadStrip(pts, 6.2);
-    }
-    // 2. Asphalt Cross Highways (North-South & East-West, 28 chunked segments each!)
-    const crossSegs = 28, crossSpan = RING_ROAD_R * 2;
-    for (let axis = 0; axis < 2; axis++) {
-      for (let c = 0; c < crossSegs; c++) {
-        const pts = [];
-        const t0 = -RING_ROAD_R + (c / crossSegs) * crossSpan;
-        const t1 = -RING_ROAD_R + ((c + 1) / crossSegs) * crossSpan;
-        for (let s = 0; s <= 8; s++) {
-          const v = t0 + (t1 - t0) * (s / 8);
-          pts.push(axis === 0 ? { x: 0, z: v } : { x: v, z: 0 });
-        }
-        buildRoadStrip(pts, 5.6);
+      if (c % 2 === 0) {
+        const ang = ((c + 0.5) / ringChunks) * Math.PI * 2;
+        addRoadPole(Math.cos(ang) * (RING_ROAD_R + 8.2), Math.sin(ang) * (RING_ROAD_R + 8.2), Math.cos(ang), Math.sin(ang));
       }
     }
+
+    // 2. ALL 16 Connected Monument Highways & Coast-to-Coast Cross Highways (Every single RT except Offshore Oil Rig!)
+    for (let li = 0; li < ROAD_LINKS.length; li++) {
+      const lk = ROAD_LINKS[li];
+      const totalLen = Math.hypot(lk.x1 - lk.x0, lk.z1 - lk.z0);
+      const chunks = Math.max(1, Math.ceil(totalLen / 95));
+      const nx = -(lk.z1 - lk.z0) / (totalLen || 1), nz = (lk.x1 - lk.x0) / (totalLen || 1);
+      for (let c = 0; c < chunks; c++) {
+        const f0 = c / chunks, f1 = (c + 1) / chunks;
+        const pts = [];
+        for (let s = 0; s <= 10; s++) {
+          const f = f0 + (f1 - f0) * (s / 10);
+          pts.push({ x: lk.x0 + (lk.x1 - lk.x0) * f, z: lk.z0 + (lk.z1 - lk.z0) * f });
+        }
+        buildRoadStrip(pts, lk.halfW || 5.4);
+        if (c % 2 === 1) {
+          const fm = (f0 + f1) * 0.5;
+          const mx = lk.x0 + (lk.x1 - lk.x0) * fm + nx * ((lk.halfW || 5.4) + 2.4);
+          const mz = lk.z0 + (lk.z1 - lk.z0) * fm + nz * ((lk.halfW || 5.4) + 2.4);
+          addRoadPole(mx, mz, nx, nz);
+        }
+      }
+    }
+
+    // 3. 24 HOSTILE ROADSIDE PATROL SCIENTISTS (guarding highways, rusty roadside cars & monument junctions — safely outside Outpost!)
+    const roadBotSpots = [
+      // Ring Highway Patrol Bots (12 around the ring)
+      ...Array.from({ length: 12 }, (_, k) => {
+        const a = (k / 12) * Math.PI * 2 + 0.14;
+        return { x: Math.cos(a) * (RING_ROAD_R + 5.5), z: Math.sin(a) * (RING_ROAD_R + 5.5) };
+      }),
+      // Cross Highways & Monument Connector Road Patrol Bots (12 guarding key junctions!)
+      { x: 0, z: -1250 }, { x: 0, z: -1950 }, { x: 0, z: 680 },
+      { x: -950, z: 0 }, { x: 1050, z: 0 }, { x: 2980, z: 0 }, { x: -2850, z: -38 },
+      { x: -1760, z: -180 }, { x: 1980, z: -620 }, { x: -1020, z: 1550 }, { x: 1080, z: 1580 }, { x: 1350, z: -2200 }
+    ];
+    roadBotSpots.forEach((p) => {
+      if (getTerrainHeight(p.x, p.z) < 2.0) return;
+      if (Math.hypot(p.x - OUTPOST_ZONE.x, p.z - OUTPOST_ZONE.z) < OUTPOST_ZONE.r + 120) return;
+      if (nearMonument(p.x, p.z, 26)) return;
+      scientistSpawnPoints.push({ x: p.x, z: p.z, homeX: p.x, homeZ: p.z, mon: 'Дорога', patrolR: 13 });
+    });
   }
 
   // ==================== 20 DRIVABLE RUST MODULAR CARS ALONG THE 10x ASPHALT HIGHWAYS! ====================

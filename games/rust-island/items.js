@@ -463,6 +463,43 @@ export const MONUMENTS = [
   { id: 'harbor',      name: 'Порт (Причал)',    ico: '⚓', x:  3740, z:     0, r: 64, rad: 0.0,  cardTag: '🟩→🟦',  desc: '⚓ Морской порт! Сюда причаливает КАРГО (4 крейта по 3:00)! Кран-балки, склад, переработчик, 🟩 Зелёная комната и лодки RHIB.' }
 ];
 
+// COMPLETE CONNECTED ASPHALT HIGHWAY NETWORK — LINKS EVERY LAND MONUMENT (ALL 10 RTs + OUTPOST, EXCEPT OFFSHORE OIL RIG!)
+export const ROAD_LINKS = [
+  // 1. Coast-to-Coast East-West Highway (Lighthouse -> West Ring -> Center -> East Ring -> Marine Harbor!)
+  { x0: -3290, z0:   -85, x1: -2450, z1:     0, halfW: 5.4 }, // Маяк <-> Кольцевая
+  { x0: -2450, z0:     0, x1:  2450, z1:     0, halfW: 5.8 }, // Главная магистраль Запад-Восток
+  { x0:  2450, z0:     0, x1:  3684, z1:     0, halfW: 5.8 }, // Кольцевая <-> Морской Порт
+  // 2. North-South Main Highway (North Ring -> Dome -> Center -> Outpost -> South Ring!)
+  { x0:     0, z0: -2450, x1:     0, z1:  2450, halfW: 5.8 }, // Главная магистраль Север-Юг (проходит через Сферу)
+  { x0:     0, z0:  1480, x1:    78, z1:  1480, halfW: 5.4 }, // Съезд в Аванпост (Outpost)
+  // 3. Dedicated Paved Connector Highways into EVERY remaining Radtown!
+  { x0: -2272, z0:  -908, x1: -1950, z1:  -780, halfW: 5.2 }, // Кольцевая <-> Заправка Oxum
+  { x0: -1950, z0:  -780, x1: -1580, z1:   420, halfW: 5.0 }, // Заправка Oxum <-> Ж/Д Депо
+  { x0: -1580, z0:   420, x1: -1580, z1:     0, halfW: 5.2 }, // Ж/Д Депо <-> Магистраль Восток-Запад
+  { x0: -1454, z0: -1973, x1: -1680, z1: -2280, halfW: 5.4 }, // Кольцевая <-> Электростанция
+  { x0:  1278, z0: -2090, x1:  1420, z1: -2320, halfW: 5.4 }, // Кольцевая <-> Космодром
+  { x0:  2072, z0: -1308, x1:  1980, z1: -1250, halfW: 5.2 }, // Кольцевая <-> Супермаркет
+  { x0:  1980, z0: -1250, x1:  1980, z1:     0, halfW: 5.0 }, // Супермаркет <-> Магистраль Восток-Запад
+  { x0:  1894, z0:  1552, x1:  2050, z1:  1680, halfW: 5.4 }, // Кольцевая <-> Аэродром
+  { x0:   195, z0:  1480, x1:  2004, z1:  1680, halfW: 5.0 }, // Аванпост <-> Аэродром
+  { x0: -1920, z0:  1517, x1: -2050, z1:  1620, halfW: 5.4 }, // Кольцевая <-> Спутники
+  { x0:     0, z0:  1480, x1: -2014, z1:  1620, halfW: 5.0 }  // Аванпост <-> Спутники
+];
+
+export function distToRoadNetwork(x, z, ringR = 2450) {
+  let minD = Math.abs(Math.hypot(x, z) - ringR);
+  for (let i = 0; i < ROAD_LINKS.length; i++) {
+    const r = ROAD_LINKS[i];
+    const vx = r.x1 - r.x0, vz = r.z1 - r.z0;
+    const lenSq = vx * vx + vz * vz;
+    if (lenSq < 1) continue;
+    const t = Math.max(0, Math.min(1, ((x - r.x0) * vx + (z - r.z0) * vz) / lenSq));
+    const d = Math.hypot(x - (r.x0 + vx * t), z - (r.z0 + vz * t));
+    if (d < minD) minD = d;
+  }
+  return minD;
+}
+
 // BALANCED RUST LOOT TABLES:
 // - 'road_food' : Roadside crates near rusty cars -> food, water, scrap, bandages, basic components (0% guns)
 // - 'safe_rt'   : Bot-free Radtowns (Gas, Supermarket, Lighthouse) -> ZERO AK-47, ZERO military guns, tiny chance Revolver/Shotgun ONLY!
