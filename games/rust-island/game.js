@@ -6,7 +6,7 @@ import {
   SURVIVOR_SKINS, ARMOR_SLOT_DEFS, CAR_ENGINE_SLOTS, ITEMS, CRAFT_TABS, CRAFT_LIST, DOOR_DEFS, WINDOW_DEFS,
   BUILD_PIECES, BUILD_TIERS, MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE, HARBOR_DOCK, ROAD_LINKS, OUTPOST_SHOPS, OUTPOST_SELL_OFFERS,
   rollCrateLoot, rollOilRigCrateLoot, rollAirdropLoot, rollHeliCrateLoot, rollScientistLoot, rollHeavyScientistLoot, getRecycleYield, getRepairCost, getItemSvg, getArmorSlotPlaceholderSvg
-} from './items.js?v=32';
+} from './items.js?v=33';
 import {
   ISLAND_SIZE, RING_ROAD_R, WATER_Y, getTerrainHeight, getBiomeAt,
   createTextureLibrary, createSkyEnvironment, createSkyDome, buildIslandWorld,
@@ -15,7 +15,7 @@ import {
   createBoarModel, createBearModel, createTreeXMarkerMesh, createOreSparkMarkerMesh,
   createPatrolHeliMesh, createHeliCrashCrateMesh, createDetailedHeliWreckMesh, createCargoShipMesh,
   mountArmorOnCharacter, styleHazmatRig, styleScientistModel, styleHeavyScientistModel, buildFirstPersonHands, buildFirstPersonItemMesh, createCharPreview3D
-} from './graphics.js?v=32';
+} from './graphics.js?v=33';
 
 (function () {
   // ==================== CONSTANTS & SINGLE GLOBAL SERVER (MAX 15 REAL PLAYERS, ZERO BOTS!) ====================
@@ -6975,7 +6975,7 @@ import {
     showModal(`
       <div class="m-head">
         <div>
-          <div class="logo">RUST ISLAND 3D <span style="font-size:12.5px;vertical-align:middle;padding:2px 8px;border-radius:6px;background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;-webkit-text-fill-color:#fde68a;">v21.1 • 🚧 В РАЗРАБОТКЕ</span></div>
+          <div class="logo">RUST ISLAND 3D <span style="font-size:12.5px;vertical-align:middle;padding:2px 8px;border-radius:6px;background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;-webkit-text-fill-color:#fde68a;">v21.2 • 🚧 В РАЗРАБОТКЕ</span></div>
           <div style="font-size:12px;color:#cbd5e1;font-weight:750;">⚓ Морской Порт (причал для КАРГО с трапами!) • 🗺️ Карта ×10 • 🌾 Фермерство + 💧 Шланг • 🚀 Космодром и 🚂 Ж/Д Депо</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">

@@ -2,7 +2,7 @@
 // 6 Detailed Glass-Windowed Interior Radtowns, Visible 3D Armor & Rust Survivalist 3D Preview
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE, HARBOR_DOCK, ROAD_LINKS, distToRoadNetwork } from './items.js?v=32';
+import { MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE, HARBOR_DOCK, ROAD_LINKS, distToRoadNetwork } from './items.js?v=33';
 
 export const ISLAND_SIZE = 8800; // -4400 .. +4400m (10x Larger — Massive 77.4 km² Rust Island!)
 export const RING_ROAD_R = 2450;
@@ -2682,20 +2682,32 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     return true;
   };
 
-  // 64 Rusty Cars along the 2450m Ring Highway + 20 Rusty Cars along the Cross Highways!
-  for (let i = 0; i < 64; i++) {
-    const ang = (i / 64) * Math.PI * 2 + 0.02;
+  // ~420+ Abandoned Rusty Cars (5x MORE FREQUENT!) along the Ring Highway + ALL 16 Monument Connector Highways (every ~80-85m, each with Food/Scrap Crate & Barrels!)
+  let rustyCarIdx = 0;
+  for (let i = 0; i < 190; i++) {
+    const ang = (i / 190) * Math.PI * 2 + 0.01;
     const side = (i % 2 === 0 ? 8.2 : -8.2);
     const dist = RING_ROAD_R + side;
     const cx = Math.cos(ang) * dist, cz = Math.sin(ang) * dist;
-    const roadYaw = -ang + (i % 2 === 0 ? 0 : Math.PI) + (rand() - 0.5) * 0.42;
-    spawnRustyRoadCar(cx, cz, roadYaw, i);
+    const roadYaw = -ang + (i % 2 === 0 ? 0 : Math.PI) + (rand() - 0.5) * 0.44;
+    spawnRustyRoadCar(cx, cz, roadYaw, rustyCarIdx++);
   }
-  for (let i = -8; i <= 8; i++) {
-    if (Math.abs(i) < 2) continue;
-    const d = i * 285;
-    spawnRustyRoadCar(d, i % 2 === 0 ? 7.2 : -7.2, Math.PI / 2 + (rand() - 0.5) * 0.35, Math.abs(i) + 2);
-    spawnRustyRoadCar(i % 2 === 0 ? -7.2 : 7.2, d, (rand() - 0.5) * 0.35, Math.abs(i) + 4);
+  for (let li = 0; li < ROAD_LINKS.length; li++) {
+    const lk = ROAD_LINKS[li];
+    const dx = lk.x1 - lk.x0, dz = lk.z1 - lk.z0;
+    const len = Math.hypot(dx, dz);
+    if (len < 120) continue;
+    const nx = -dz / len, nz = dx / len;
+    const yawBase = Math.atan2(dx, dz);
+    const count = Math.max(1, Math.floor(len / 85));
+    for (let k = 1; k <= count; k++) {
+      const f = k / (count + 1);
+      const side = ((rustyCarIdx % 2 === 0 ? 1 : -1) * ((lk.halfW || 5.4) + 2.6));
+      const cx = lk.x0 + dx * f + nx * side;
+      const cz = lk.z0 + dz * f + nz * side;
+      const yaw = yawBase + (rustyCarIdx % 2 === 0 ? 0 : Math.PI) + (rand() - 0.5) * 0.42;
+      spawnRustyRoadCar(cx, cz, yaw, rustyCarIdx++);
+    }
   }
 
   // Extra Standalone Road Barrels along the 2450m Ring Road + Cross Roads (with Red Low-Grade Fuel Oil Barrels!)
