@@ -259,6 +259,19 @@
     .hb-art { width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; }
     .hb-name { font-size: 9px; font-weight: 800; color: #e2e8f0; margin-top: 2px; max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .hb-ammo { position: absolute; bottom: 2px; right: 4px; font-size: 10px; font-weight: 900; color: #fde047; font-family: Consolas, monospace; text-shadow: 0 1px 2px #000; }
+    .dur-track {
+      position: absolute; left: 2px; top: 4px; bottom: 4px; width: 4px;
+      border-radius: 2px; background: rgba(15, 23, 42, 0.86); overflow: hidden;
+      display: flex; flex-direction: column; justify-content: flex-end; pointer-events: none;
+    }
+    .dur-cap { position: absolute; left: 0; top: 0; right: 0; background: rgba(185, 28, 28, 0.72); }
+    .dur-fill { width: 100%; transition: height 0.15s; }
+    .slot-broken-tag {
+      position: absolute; inset: 0; background: rgba(127, 29, 29, 0.52);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 10px; font-weight: 950; color: #fecaca; text-shadow: 0 1px 3px #000;
+      pointer-events: none;
+    }
 
     #chat-wrap {
       position: absolute; left: 12px; bottom: 92px; width: 320px;
@@ -622,6 +635,6 @@
       }
     });
   </script>
-  <script type="module" src="./game.js?v=29"></script>
+  <script type="module" src="./game.js?v=30"></script>
 </body>
 </html>

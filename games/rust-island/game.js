@@ -5,8 +5,8 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import {
   SURVIVOR_SKINS, ARMOR_SLOT_DEFS, CAR_ENGINE_SLOTS, ITEMS, CRAFT_TABS, CRAFT_LIST, DOOR_DEFS, WINDOW_DEFS,
   BUILD_PIECES, BUILD_TIERS, MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE, HARBOR_DOCK, OUTPOST_SHOPS, OUTPOST_SELL_OFFERS,
-  rollCrateLoot, rollOilRigCrateLoot, rollAirdropLoot, rollHeliCrateLoot, rollScientistLoot, rollHeavyScientistLoot, getRecycleYield, getItemSvg, getArmorSlotPlaceholderSvg
-} from './items.js?v=29';
+  rollCrateLoot, rollOilRigCrateLoot, rollAirdropLoot, rollHeliCrateLoot, rollScientistLoot, rollHeavyScientistLoot, getRecycleYield, getRepairCost, getItemSvg, getArmorSlotPlaceholderSvg
+} from './items.js?v=30';
 import {
   ISLAND_SIZE, RING_ROAD_R, WATER_Y, getTerrainHeight, getBiomeAt,
   createTextureLibrary, createSkyEnvironment, createSkyDome, buildIslandWorld,
@@ -15,7 +15,7 @@ import {
   createBoarModel, createBearModel, createTreeXMarkerMesh, createOreSparkMarkerMesh,
   createPatrolHeliMesh, createHeliCrashCrateMesh, createDetailedHeliWreckMesh, createCargoShipMesh,
   mountArmorOnCharacter, styleHazmatRig, styleScientistModel, styleHeavyScientistModel, buildFirstPersonHands, buildFirstPersonItemMesh, createCharPreview3D
-} from './graphics.js?v=29';
+} from './graphics.js?v=30';
 
 (function () {
   // ==================== CONSTANTS & SINGLE GLOBAL SERVER (MAX 15 REAL PLAYERS, ZERO BOTS!) ====================
@@ -868,11 +868,51 @@ import {
     for (let i = 0; i < list.length && rem > 0; i++) {
       if (!list[i]) {
         const put = Math.min(rem, maxS);
-        list[i] = { id, qty: put };
+        const rec = { id, qty: put };
+        if (it.maxDur) { rec.dur = it.maxDur; rec.maxDur = it.maxDur; }
+        list[i] = rec;
         rem -= put;
       }
     }
     return rem;
+  }
+
+  // ==================== TOOL & WEAPON CONDITION / DURABILITY ENGINE ====================
+  function ensureSlotDur(slotObj) {
+    if (!slotObj) return null;
+    const it = ITEMS[slotObj.id];
+    if (!it || !it.maxDur) return null;
+    if (slotObj.maxDur === undefined) slotObj.maxDur = it.maxDur;
+    if (slotObj.dur === undefined) slotObj.dur = slotObj.maxDur;
+    return slotObj;
+  }
+
+  function wearSlotDurability(slotObj, amount = 1) {
+    if (!slotObj || amount <= 0) return;
+    const it = ITEMS[slotObj.id];
+    if (!it || !it.maxDur) return;
+    ensureSlotDur(slotObj);
+    const prev = slotObj.dur;
+    slotObj.dur = Math.max(0, slotObj.dur - amount);
+    if (prev > 0 && slotObj.dur <= 0) {
+      sfx.emptyClick();
+      addToast(`🔧 ${it.name} СЛОМАН (0%)! Почините на Ремонтном верстаке [E]!`, 'red', it.id);
+    } else if (prev > it.maxDur * 0.15 && slotObj.dur <= it.maxDur * 0.15) {
+      addToast(`⚠️ ${it.name} почти изношен (${Math.round((slotObj.dur / it.maxDur) * 100)}%) — скоро понадобится Ремонтный верстак!`, '', it.id);
+    }
+  }
+
+  function renderDurBarHtml(slotObj) {
+    if (!slotObj) return '';
+    const it = ITEMS[slotObj.id];
+    if (!it || !it.maxDur) return '';
+    ensureSlotDur(slotObj);
+    const baseMax = it.maxDur;
+    const curPct = Math.max(0, Math.min(100, (slotObj.dur / baseMax) * 100));
+    const capLossPct = Math.max(0, Math.min(80, ((baseMax - slotObj.maxDur) / baseMax) * 100));
+    const col = curPct > 50 ? '#4ade80' : (curPct > 20 ? '#facc15' : '#ef4444');
+    const brokenTag = slotObj.dur <= 0 ? `<div class="slot-broken-tag">🔧 0%</div>` : '';
+    return `<div class="dur-track">${capLossPct > 1 ? `<div class="dur-cap" style="height:${capLossPct.toFixed(1)}%;"></div>` : ''}<div class="dur-fill" style="height:${curPct.toFixed(1)}%;background:${col};"></div></div>${brokenTag}`;
   }
 
   function addItem(id, qty = 1, preferHotbar = false) {
@@ -1077,6 +1117,7 @@ import {
     const g = new THREE.Group();
     const S = GRID_STEP, H = 2.95, T = 0.26;
     let doorPivot = null;
+    let doorPivotR = null;
 
     const makeTriPrism = (depth) => {
       const sh = new THREE.Shape();
@@ -1102,6 +1143,15 @@ import {
       const m = new THREE.Mesh(new THREE.BoxGeometry(S, H, T), mat);
       m.position.set(0, H / 2, -S / 2 + T / 2); if (!isGhost) { m.castShadow = true; m.receiveShadow = true; }
       g.add(m);
+      // Soft-Side Interior Structural Cross-Beams (+Z side of wall = Soft Side for eco-raiding / выдалбливание!)
+      if (!isGhost) {
+        const beamMat = new THREE.MeshStandardMaterial({ color: tier.id === 'wood' || tier.id === 'twig' ? 0x5c3615 : 0x334155, roughness: 0.75, metalness: tier.id === 'metal' || tier.id === 'hqm' ? 0.55 : 0.08 });
+        const b1 = new THREE.Mesh(new THREE.BoxGeometry(S - 0.16, 0.14, 0.08), beamMat); b1.position.set(0, 0.72, -S / 2 + T + 0.03);
+        const b2 = b1.clone(); b2.position.y = H - 0.72;
+        const diag = new THREE.Mesh(new THREE.BoxGeometry(S * 0.92, 0.12, 0.06), beamMat);
+        diag.position.set(0, H / 2, -S / 2 + T + 0.025); diag.rotation.z = 0.68;
+        g.add(b1, b2, diag);
+      }
     } else if (kind === 'doorway') {
       const sL = new THREE.Mesh(new THREE.BoxGeometry(1.0, H, T), mat);
       sL.position.set(-1.1, H / 2, -S / 2 + T / 2);
@@ -1556,8 +1606,122 @@ import {
       g.add(base, pole, head, sprayGrp, pIn);
       g.userData.sprHead = head;
       g.userData.sprayGrp = sprayGrp;
+    } else if (kind === 'repair_bench') {
+      // 🔧 AUTHENTIC RUST REPAIR BENCH (Crimson-topped steel table, vise clamp, tool pegboard & welding cylinder!)
+      const topM = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ map: getTex('metal'), color: 0xb91c1c, roughness: 0.42, metalness: 0.58 });
+      const legM = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.48, metalness: 0.72 });
+      const metM = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.34, metalness: 0.85 });
+      const top = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.14, 1.02), topM); top.position.y = 0.96;
+      const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.09, 0.88), legM); shelf.position.y = 0.30;
+      const board = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.82, 0.08), legM); board.position.set(0, 1.44, -0.46);
+      [[-0.90, -0.42], [0.90, -0.42], [-0.90, 0.42], [0.90, 0.42]].forEach(([lx, lz]) => {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.96, 0.13), legM);
+        leg.position.set(lx, 0.48, lz); if (!isGhost) leg.castShadow = true; g.add(leg);
+      });
+      const vise = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.28, 0.32), metM); vise.position.set(-0.66, 1.16, 0.12);
+      const wrench = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 0.10), metM); wrench.position.set(0.28, 1.06, 0.08); wrench.rotation.y = 0.45;
+      const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.78, 10), isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.45 }));
+      tank.position.set(0.76, 0.72, -0.22);
+      const led = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.16, 0.06), new THREE.MeshBasicMaterial({ color: 0xfef08a })); led.position.set(0, 1.72, -0.40);
+      if (!isGhost) { top.castShadow = true; top.receiveShadow = true; board.castShadow = true; }
+      g.add(top, shelf, board, vise, wrench, tank, led);
+    } else if (kind === 'ext_wall_wood') {
+      // 🪵 HIGH EXTERNAL WOODEN WALL (6.0m x 3.8m sharpened log palisade + crossbars + barbed wire top!)
+      const logM = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ map: getTex('wood'), normalMap: getNorm('wood'), color: 0x8b5a2b, roughness: 0.86 });
+      const barM = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ map: getTex('wood'), color: 0x5c3615, roughness: 0.88 });
+      const wireM = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.45, metalness: 0.82 });
+      const W = 6.0, WH = 3.75;
+      const core = new THREE.Mesh(new THREE.BoxGeometry(W, WH - 0.55, 0.56), logM); core.position.y = (WH - 0.55) / 2;
+      if (!isGhost) { core.castShadow = true; core.receiveShadow = true; }
+      g.add(core);
+      for (let i = 0; i < 11; i++) {
+        const lx = -W / 2 + 0.30 + (i / 10) * (W - 0.60);
+        const log = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, WH - 0.45, 7), logM);
+        log.position.set(lx, (WH - 0.45) / 2, 0);
+        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.68, 7), logM);
+        tip.position.set(lx, WH - 0.12, 0);
+        if (!isGhost) { log.castShadow = true; log.receiveShadow = true; tip.castShadow = true; }
+        g.add(log, tip);
+      }
+      // Horizontal binding rails + interior soft-side support braces (+Z) + barbed wire crest!
+      [1.0, 2.4].forEach((by) => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(W + 0.08, 0.24, 0.68), barM);
+        rail.position.set(0, by, 0); g.add(rail);
+      });
+      [-2.0, 2.0].forEach((bx) => {
+        const brace = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.3, 0.22), barM);
+        brace.position.set(bx, 1.05, 0.62); brace.rotation.x = -0.45; g.add(brace);
+      });
+      for (let wx = -2.4; wx <= 2.41; wx += 0.8) {
+        const coil = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.035, 5, 10), wireM);
+        coil.position.set(wx, WH + 0.18, 0); coil.rotation.y = 0.5; g.add(coil);
+      }
+    } else if (kind === 'ext_wall_stone') {
+      // 🧱 HIGH EXTERNAL STONE WALL (6.0m x 4.2m reinforced concrete/stone compound wall + angled barbed wire!)
+      const stM = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ map: getTex('stone'), normalMap: getNorm('stone'), color: 0x9ca3af, roughness: 0.90 });
+      const capM = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ map: getTex('concrete'), color: 0x64748b, roughness: 0.84 });
+      const wireM = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.42, metalness: 0.84 });
+      const W = 6.0, WH = 4.15;
+      const wallB = new THREE.Mesh(new THREE.BoxGeometry(W, WH, 0.72), stM); wallB.position.y = WH / 2;
+      const baseFoot = new THREE.Mesh(new THREE.BoxGeometry(W + 0.14, 0.52, 0.98), capM); baseFoot.position.y = 0.26;
+      const topCoping = new THREE.Mesh(new THREE.BoxGeometry(W + 0.12, 0.26, 0.86), capM); topCoping.position.y = WH + 0.10;
+      if (!isGhost) { wallB.castShadow = true; wallB.receiveShadow = true; baseFoot.castShadow = true; topCoping.castShadow = true; }
+      g.add(wallB, baseFoot, topCoping);
+      // Buttress ribs on interior soft side (+Z) + angled steel barbed wire posts on top!
+      [-2.4, 0, 2.4].forEach((px) => {
+        const rib = new THREE.Mesh(new THREE.BoxGeometry(0.42, WH - 0.2, 0.26), capM);
+        rib.position.set(px, WH / 2, 0.42); g.add(rib);
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.92, 0.10), wireM);
+        post.position.set(px, WH + 0.52, -0.18); post.rotation.x = -0.38; g.add(post);
+      });
+      for (let wx = -2.4; wx <= 2.41; wx += 0.75) {
+        const coil = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.04, 5, 10), wireM);
+        coil.position.set(wx, WH + 0.56, -0.12); coil.rotation.y = 0.45; g.add(coil);
+      }
+    } else if (kind === 'ext_gate_wood' || kind === 'ext_gate_stone') {
+      // 🚧🏰 HIGH EXTERNAL DOUBLE COMPOUND GATE (6.0m wide — BOTH leaves swing wide open on [E] for players & cars!)
+      const isStone = kind === 'ext_gate_stone';
+      const frameM = isGhost ? ghostMatOk : (isStone
+        ? new THREE.MeshStandardMaterial({ map: getTex('stone'), normalMap: getNorm('stone'), color: 0x9ca3af, roughness: 0.88 })
+        : new THREE.MeshStandardMaterial({ map: getTex('wood'), normalMap: getNorm('wood'), color: 0x7c4a21, roughness: 0.86 }));
+      const leafM = isGhost ? ghostMatOk : (isStone
+        ? new THREE.MeshStandardMaterial({ map: getTex('metal'), normalMap: getNorm('metal'), color: 0x475569, roughness: 0.44, metalness: 0.72 })
+        : new THREE.MeshStandardMaterial({ map: getTex('wood'), normalMap: getNorm('wood'), color: 0x9a6432, roughness: 0.84 }));
+      const trimM = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({ color: isStone ? 0x1e293b : 0x4a2c12, roughness: 0.52, metalness: isStone ? 0.78 : 0.12 });
+      const GH = isStone ? 4.35 : 4.0;
+      // Heavy Left & Right Gate Pillars + Overhead Arch Crossbeam (4.6m clear car driveway!)
+      const pilL = new THREE.Mesh(new THREE.BoxGeometry(0.82, GH, 0.92), frameM); pilL.position.set(-2.59, GH / 2, 0);
+      const pilR = pilL.clone(); pilR.position.x = 2.59;
+      const lintel = new THREE.Mesh(new THREE.BoxGeometry(6.15, 0.62, 0.96), frameM); lintel.position.set(0, GH + 0.12, 0);
+      if (!isGhost) { pilL.castShadow = true; pilL.receiveShadow = true; pilR.castShadow = true; pilR.receiveShadow = true; lintel.castShadow = true; }
+      g.add(pilL, pilR, lintel);
+      // Left Pivoting Gate Leaf
+      doorPivot = new THREE.Group();
+      doorPivot.position.set(-2.18, 0, 0);
+      const leafL = new THREE.Mesh(new THREE.BoxGeometry(2.14, GH - 0.35, 0.22), leafM); leafL.position.set(1.07, (GH - 0.35) / 2, 0);
+      const barL = new THREE.Mesh(new THREE.BoxGeometry(2.10, 0.18, 0.28), trimM); barL.position.set(1.07, 1.85, 0);
+      if (!isGhost) { leafL.castShadow = true; leafL.receiveShadow = true; }
+      doorPivot.add(leafL, barL);
+      // Right Pivoting Gate Leaf
+      doorPivotR = new THREE.Group();
+      doorPivotR.position.set(2.18, 0, 0);
+      const leafR = new THREE.Mesh(new THREE.BoxGeometry(2.14, GH - 0.35, 0.22), leafM); leafR.position.set(-1.07, (GH - 0.35) / 2, 0);
+      const barR = new THREE.Mesh(new THREE.BoxGeometry(2.10, 0.18, 0.28), trimM); barR.position.set(-1.07, 1.85, 0);
+      if (!isGhost) { leafR.castShadow = true; leafR.receiveShadow = true; }
+      doorPivotR.add(leafR, barR);
+      if (pieceData && pieceData.codeLock && !isGhost) {
+        const lock = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.28, 0.30), new THREE.MeshStandardMaterial({ color: 0x111827 }));
+        lock.position.set(1.85, 1.45, 0);
+        const led = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.32), new THREE.MeshBasicMaterial({ color: pieceData.pin ? (canAccessPiece(pieceData) ? 0x22c55e : 0xef4444) : 0xfacc15 }));
+        led.position.set(1.85, 1.54, 0);
+        doorPivot.add(lock, led);
+      }
+      doorPivot.rotation.y = openDoor ? -Math.PI * 0.48 : 0;
+      doorPivotR.rotation.y = openDoor ? Math.PI * 0.48 : 0;
+      g.add(doorPivot, doorPivotR);
     }
     g.userData.doorPivot = doorPivot;
+    g.userData.doorPivotR = doorPivotR;
     return g;
   }
 
@@ -1578,8 +1742,25 @@ import {
       cols.push({ minX: wx - hx, maxX: wx + hx, minY: p.y, maxY: p.y + H, minZ: wz - hz, maxZ: wz + hz });
     } else if (p.kind === 'stairs') {
       cols.push({ minX: p.x - S / 2, maxX: p.x + S / 2, minY: p.y, maxY: p.y + H, minZ: p.z - S / 2, maxZ: p.z + S / 2, isStairs: true, rot: p.rot || 0 });
-    } else if (p.kind === 'tc' || p.kind === 'furnace' || p.kind === 'box' || p.kind === 'wb1' || p.kind === 'wb2' || p.kind === 'wb3' || p.kind === 'eng_wb' || p.kind === 'battery' || p.kind === 'windmill' || p.kind === 'solar_panel' || p.kind === 'auto_turret' || p.kind === 'planter_tarp' || p.kind === 'water_pump' || p.kind === 'water_purifier' || p.kind === 'sprinkler') {
-      const rx = (p.kind === 'wb1' || p.kind === 'wb2' || p.kind === 'wb3' || p.kind === 'eng_wb') ? 1.05 : 0.65;
+    } else if (p.kind === 'ext_wall_wood' || p.kind === 'ext_wall_stone') {
+      const horiz = Math.abs(Math.cos(ry)) > 0.5;
+      const hx = horiz ? 3.02 : 0.42, hz = horiz ? 0.42 : 3.02;
+      cols.push({ minX: p.x - hx, maxX: p.x + hx, minY: p.y, maxY: p.y + 4.3, minZ: p.z - hz, maxZ: p.z + hz });
+    } else if (p.kind === 'ext_gate_wood' || p.kind === 'ext_gate_stone') {
+      const horiz = Math.abs(Math.cos(ry)) > 0.5;
+      // Left & Right Heavy Gate Pillars (always solid)
+      [-2.58, 2.58].forEach((off) => {
+        const px = horiz ? p.x + off : p.x;
+        const pz = horiz ? p.z : p.z + off;
+        cols.push({ minX: px - 0.48, maxX: px + 0.48, minY: p.y, maxY: p.y + 4.4, minZ: pz - 0.48, maxZ: pz + 0.48 });
+      });
+      // Center Double Gate Leaves (solid only when closed — opens wide 4.4m drive-through when open!)
+      if (!p.open) {
+        const hx = horiz ? 2.2 : 0.28, hz = horiz ? 0.28 : 2.2;
+        cols.push({ minX: p.x - hx, maxX: p.x + hx, minY: p.y, maxY: p.y + 4.1, minZ: p.z - hz, maxZ: p.z + hz });
+      }
+    } else if (p.kind === 'tc' || p.kind === 'furnace' || p.kind === 'box' || p.kind === 'wb1' || p.kind === 'wb2' || p.kind === 'wb3' || p.kind === 'eng_wb' || p.kind === 'repair_bench' || p.kind === 'battery' || p.kind === 'windmill' || p.kind === 'solar_panel' || p.kind === 'auto_turret' || p.kind === 'planter_tarp' || p.kind === 'water_pump' || p.kind === 'water_purifier' || p.kind === 'sprinkler') {
+      const rx = (p.kind === 'wb1' || p.kind === 'wb2' || p.kind === 'wb3' || p.kind === 'eng_wb' || p.kind === 'repair_bench') ? 1.05 : 0.65;
       cols.push({ minX: p.x - rx, maxX: p.x + rx, minY: p.y, maxY: p.y + 1.4, minZ: p.z - 0.65, maxZ: p.z + 0.65 });
     }
     return cols;
@@ -1592,7 +1773,7 @@ import {
     mesh.position.set(data.x, data.y, data.z);
     mesh.rotation.y = (data.rot || 0) * (Math.PI / 2);
     buildsGroup.add(mesh);
-    const rec = Object.assign({}, data, { mesh, doorPivot: mesh.userData.doorPivot });
+    const rec = Object.assign({}, data, { mesh, doorPivot: mesh.userData.doorPivot, doorPivotR: mesh.userData.doorPivotR });
     if (rec.kind === 'box' && !Array.isArray(rec.slots)) rec.slots = new Array(18).fill(null);
     if (rec.kind === 'tc' && !Array.isArray(rec.slots)) rec.slots = new Array(12).fill(null);
     if (rec.kind === 'furnace') {
@@ -1807,6 +1988,11 @@ import {
 
   function applyDoorVisual(p) {
     if (!p || !p.doorPivot) return;
+    if (p.kind === 'ext_gate_wood' || p.kind === 'ext_gate_stone') {
+      p.doorPivot.rotation.y = p.open ? -Math.PI * 0.48 : 0;
+      if (p.doorPivotR) p.doorPivotR.rotation.y = p.open ? Math.PI * 0.48 : 0;
+      return;
+    }
     if (p.doorTier === 4) {
       p.doorPivot.rotation.y = 0;
       p.doorPivot.position.y = p.open ? 2.02 : 0;
@@ -2369,7 +2555,8 @@ import {
       return;
     }
     const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-    const dist = item.id === 'plan' ? 5.2 : 3.6;
+    const isExtFence = item.placeKind && item.placeKind.startsWith('ext_');
+    const dist = item.id === 'plan' ? 5.2 : (isExtFence ? 5.8 : 3.6);
     const tx = state.pos.x + fwd.x * dist;
     const tz = state.pos.z + fwd.z * dist;
 
@@ -2408,8 +2595,26 @@ import {
     } else {
       kind = item.placeKind;
       gx = tx; gz = tz;
+      if (isExtFence) {
+        const autoDir = ((Math.round(-state.yaw / (Math.PI / 2)) % 4) + 4) % 4;
+        rot = (autoDir + state.buildRot) % 4;
+        // Snap smoothly edge-to-edge (6.0m) beside neighboring compound walls or gates!
+        const horiz = Math.abs(Math.cos(rot * Math.PI / 2)) > 0.5;
+        const nearExt = Object.values(worldPieces).find((p) => p.kind && p.kind.startsWith('ext_') && Math.hypot(p.x - gx, p.z - gz) < 7.6);
+        if (nearExt) {
+          if (horiz && Math.abs(nearExt.z - gz) < 2.2) {
+            gz = nearExt.z;
+            gx = nearExt.x + (gx >= nearExt.x ? 6.0 : -6.0);
+          } else if (!horiz && Math.abs(nearExt.x - gx) < 2.2) {
+            gx = nearExt.x;
+            gz = nearExt.z + (gz >= nearExt.z ? 6.0 : -6.0);
+          }
+        }
+      }
       gy = Math.max(WATER_Y + 0.2, getGroundAt(gx, gz, state.pos.y));
-      buildBar.textContent = `📦 Установка: ${item.name} • Q — поворот • ЛКМ — поставить`;
+      buildBar.textContent = isExtFence
+        ? `🧱 Установка: ${item.name} (${item.placeHp || 500} HP) • Q — поворот • Автостыковка с заборами • ЛКМ — поставить`
+        : `📦 Установка: ${item.name} • Q — поворот • ЛКМ — поставить`;
     }
     buildBar.classList.remove('hidden');
 
@@ -3022,12 +3227,14 @@ import {
     const isSel = state.selectedRef && state.selectedRef.area === area && String(state.selectedRef.idx) === String(idx);
     const it = slotObj ? ITEMS[slotObj.id] : null;
     const qtyHtml = slotObj && slotObj.qty > 1 ? `<span class="slot-qty">×${slotObj.qty}</span>` : '';
-    const title = it ? `${it.name}${slotObj.qty > 1 ? ' ×' + slotObj.qty : ''}` : '';
+    const durHtml = renderDurBarHtml(slotObj);
+    const durNote = (slotObj && it && it.maxDur) ? ` • Прочность: ${Math.round(slotObj.dur ?? it.maxDur)}/${Math.round(slotObj.maxDur ?? it.maxDur)}` : '';
+    const title = it ? `${it.name}${slotObj.qty > 1 ? ' ×' + slotObj.qty : ''}${durNote}` : '';
     return `
       <div class="inv-slot ${extraClass} ${isSel ? 'selected' : ''} ${slotObj ? 'filled' : ''}"
            draggable="${slotObj ? 'true' : 'false'}"
            data-area="${area}" data-idx="${idx}" title="${escapeHtml(title)}">
-        ${slotObj ? `<div class="slot-art">${getItemSvg(slotObj.id)}</div><div class="slot-lbl">${escapeHtml(it?.name || '')}</div>${qtyHtml}` : phHtml}
+        ${slotObj ? `${durHtml}<div class="slot-art">${getItemSvg(slotObj.id)}</div><div class="slot-lbl">${escapeHtml(it?.name || '')}</div>${qtyHtml}` : phHtml}
       </div>
     `;
   }
@@ -4774,7 +4981,8 @@ import {
       const proj = vx * d.x + vy * d.y + vz * d.z;
       if (proj < 0.4 || proj > bestD) return;
       const perp = Math.hypot(vx - d.x * proj, vy - d.y * proj, vz - d.z * proj);
-      if (perp < 1.85) { bestD = proj; best = p; }
+      const hitR = (p.kind && p.kind.startsWith('ext_')) ? 3.2 : 1.85;
+      if (perp < hitR) { bestD = proj; best = p; }
     });
     return best;
   }
@@ -4957,9 +5165,11 @@ import {
         sfx.buildPlace(); state.fireCd = 0.25; updateHUD();
       } else {
         const pid = 'd_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
+        const deployHp = item.placeHp || 300;
+        const deployTier = item.placeKind === 'ext_wall_stone' || item.placeKind === 'ext_gate_stone' ? 2 : 1;
         const data = {
           id: pid, kind: item.placeKind, x: +ghostSnap.x.toFixed(2), y: +ghostSnap.y.toFixed(2), z: +ghostSnap.z.toFixed(2),
-          rot: ghostSnap.rot, tier: 1, hp: 300, maxHp: 300,
+          rot: ghostSnap.rot, tier: deployTier, hp: deployHp, maxHp: deployHp,
           ownerId: myId, teamId: state.teamId || null, open: false
         };
         if (item.placeKind === 'box') data.slots = new Array(18).fill(null);
@@ -4979,11 +5189,11 @@ import {
       return;
     }
 
-    // 2. CODE LOCK INSTALLATION ON DOOR / BOX / TC!
+    // 2. CODE LOCK INSTALLATION ON DOOR / COMPOUND GATE / BOX / TC!
     if (item.id === 'codelock') {
       const target = getAimedPiece(5.5);
-      if (!target || (target.kind !== 'doorway' && target.kind !== 'box' && target.kind !== 'tc')) {
-        addToast('Наведите Кодовый замок на Дверь, Сундук или Шкаф (TC)!', '', 'codelock'); return;
+      if (!target || (target.kind !== 'doorway' && target.kind !== 'ext_gate_wood' && target.kind !== 'ext_gate_stone' && target.kind !== 'box' && target.kind !== 'tc')) {
+        addToast('Наведите Кодовый замок на Дверь, Ворота, Сундук или Шкаф (TC)!', '', 'codelock'); return;
       }
       if (target.kind === 'doorway' && !(target.doorTier > 0)) {
         addToast('Сначала скрафтите и поставьте дверь (Деревянную/Железную/МВК) в проём!', 'red', 'door_wood'); return;
@@ -5037,6 +5247,12 @@ import {
     }
     if (item.isRocket) {
       if (state.reloading) return;
+      ensureSlotDur(slotObj);
+      if (item.maxDur && slotObj.dur <= 0) {
+        sfx.emptyClick(); state.fireCd = 0.35;
+        addToast(`🔧 ${item.name} сломана (0%)! Почините на Ремонтном верстаке [E]!`, 'red', item.id);
+        return;
+      }
       ensureSlotAmmo(slotObj);
       if (slotObj.ammo <= 0) {
         sfx.emptyClick();
@@ -5053,6 +5269,7 @@ import {
       const ammoId = slotObj.ammoId || getActiveAmmoId(item) || 'ammo_rocket';
       const rIt = ITEMS[ammoId] || ITEMS.ammo_rocket;
       slotObj.ammo = Math.max(0, slotObj.ammo - 1);
+      wearSlotDurability(slotObj, 3);
       state.fireCd = item.rate || 1.6;
       state.recoilT = 1.0;
       const o = camera.position;
@@ -5074,8 +5291,17 @@ import {
       return;
     }
 
-    // 3. WEAPONS, BOW, TOOLS & C4 RAIDING (PER-WEAPON MAGAZINES + REAL RELOAD + 12 AMMO VARIANTS!)
+    // 3. WEAPONS, BOW, TOOLS & C4 RAIDING (PER-WEAPON MAGAZINES + REAL RELOAD + DURABILITY WEAR + SOFT-SIDE WALL PICKING!)
     if (state.reloading) return;
+    if (item.maxDur) {
+      ensureSlotDur(slotObj);
+      if (slotObj.dur <= 0) {
+        sfx.emptyClick();
+        state.fireCd = 0.35;
+        addToast(`🔧 ${item.name} СЛОМАН (0%)! Почините на Ремонтном верстаке [E]!`, 'red', item.id);
+        return;
+      }
+    }
     let activeAmmo = null;
     if (item.mag && item.id !== 'bow') {
       ensureSlotAmmo(slotObj);
@@ -5094,6 +5320,9 @@ import {
       const ammoId = slotObj.ammoId || getActiveAmmoId(item) || item.ammoType || 'ammo_pistol';
       activeAmmo = ITEMS[ammoId] || null;
       slotObj.ammo = Math.max(0, slotObj.ammo - 1);
+      wearSlotDurability(slotObj, 1);
+    } else if (item.id === 'bow') {
+      wearSlotDurability(slotObj, 1);
     }
     state.fireCd = item.rate || 0.5;
     if (item.melee) state.swingT = 1.0;
@@ -5302,18 +5531,48 @@ import {
         }
       }
 
-      // Check Raiding Buildings, Doors & Windows (Explosive & Incendiary ammo deal real raid damage!)
+      // Check Raiding & AUTHENTIC RUST SOFT-SIDE WALL PICKING («Система выдалбливания стен»!)
       if (!hitP && !hitSomething && pi === 0) {
-        const bp = getAimedPiece(item.id === 'c4raid' ? 6.5 : (item.melee ? 4.5 : 42));
-        if (bp && (item.id === 'c4raid' || isExpAmmo || isIncAmmo || !canAccessPiece(bp))) {
-          const woodBonus = (isIncAmmo && (bp.tier || 0) <= 1) ? 1.8 : 1.0;
-          const rdmg = Math.round(item.raidDmg || (activeAmmo?.raidDmg ? activeAmmo.raidDmg * woodBonus : Math.max(6, (item.dmg || 15) * 0.45)));
+        const bp = getAimedPiece(item.id === 'c4raid' ? 6.5 : (item.melee ? 4.8 : 42));
+        const isPickableMelee = Boolean(item.melee && !item.throwable);
+        if (bp && (item.id === 'c4raid' || isExpAmmo || isIncAmmo || isPickableMelee || !canAccessPiece(bp))) {
+          const isSoftSide = isPickableMelee ? isHittingSoftSide(bp, camera.position) : false;
+          const bTier = bp.tier || 0;
+          let rdmg;
+          if (item.raidDmg) {
+            rdmg = Math.round(item.raidDmg);
+          } else if (activeAmmo?.raidDmg) {
+            const woodBonus = (isIncAmmo && bTier <= 1) ? 1.8 : 1.0;
+            rdmg = Math.round(activeAmmo.raidDmg * woodBonus);
+          } else if (isPickableMelee) {
+            const pickBase = item.pickDmg || Math.max(7, Math.round((item.dmg || 14) * 0.65));
+            const isWoodPiece = bTier === 1 || bp.kind === 'ext_wall_wood' || bp.kind === 'ext_gate_wood';
+            const isStonePiece = bTier === 2 || bp.kind === 'ext_wall_stone' || bp.kind === 'ext_gate_stone';
+            if (bTier === 0) {
+              rdmg = Math.max(25, pickBase * 2); // Солома ломается с любой стороны!
+            } else if (isSoftSide) {
+              if (isWoodPiece) rdmg = Math.round(pickBase * (item.id === 'hatchet' || item.isChainsaw ? 1.55 : 1.0));
+              else if (isStonePiece) rdmg = Math.round(pickBase * (item.id === 'pickaxe' || item.isJackhammer ? 1.30 : 0.72));
+              else rdmg = Math.max(4, Math.round(pickBase * 0.38)); // Металл / МВК
+            } else {
+              // Hard exterior side: tiny chip damage — encourages finding Soft Side or explosives!
+              rdmg = isWoodPiece ? 3 : (isStonePiece ? 2 : 1);
+            }
+            wearSlotDurability(slotObj, (item.isJackhammer || item.isChainsaw) ? 2 : 4);
+            if (item.isJackhammer) sfx.jackhammer();
+            else if (item.isChainsaw) sfx.chainsaw();
+            else if (isWoodPiece || bTier === 0) sfx.chopWood();
+            else sfx.mineRock();
+            showHitmarker(isSoftSide || bTier === 0);
+          } else {
+            rdmg = Math.max(2, Math.round((item.dmg || 15) * 0.12));
+          }
           hitSomething = true;
           if (isExpAmmo) {
             sfx.play('explode', 0.62);
             triggerDynamicFlash(bp.x, bp.y + 1.2, bp.z, 0xff6b1a, 5.5, 0.14);
           }
-          spawnHitSpark(bp.x, bp.y + 1.2, bp.z, (item.id === 'c4raid' || isExpAmmo || isIncAmmo) ? 0xf97316 : 0xfbbf24, isExpAmmo ? 0.65 : (isIncAmmo ? 0.36 : 0.18));
+          spawnHitSpark(bp.x, bp.y + 1.2, bp.z, (item.id === 'c4raid' || isExpAmmo || isIncAmmo) ? 0xf97316 : (isSoftSide ? 0x4ade80 : 0xfbbf24), isExpAmmo ? 0.65 : (isSoftSide ? 0.28 : 0.16));
           if (bp.kind === 'doorway' && bp.doorTier > 0) {
             bp.doorHp = (bp.doorHp || DOOR_DEFS[bp.doorTier]?.hp || 200) - rdmg;
             if (bp.doorHp <= 0) {
@@ -5323,7 +5582,7 @@ import {
               sfx.play('explode', 0.8); addToast('💥 Дверь выбита! Проём открыт!', 'green');
             } else {
               pub(`build/${bp.id}`, cleanPieceForNet(bp), true);
-              addToast(`Урон по двери (${DOOR_DEFS[bp.doorTier]?.name || 'Дверь'}): ${bp.doorHp}/${bp.doorMaxHp} HP`, '');
+              addToast(`Урон по двери (${DOOR_DEFS[bp.doorTier]?.name || 'Дверь'}): -${rdmg} → ${bp.doorHp}/${bp.doorMaxHp} HP`, '');
             }
           } else if (bp.kind === 'window' && bp.winTier > 0) {
             bp.winHp = (bp.winHp || WINDOW_DEFS[bp.winTier]?.hp || 250) - rdmg;
@@ -5334,16 +5593,17 @@ import {
               sfx.play('explode', 0.8); addToast('💥 Окно разбито!', 'green');
             } else {
               pub(`build/${bp.id}`, cleanPieceForNet(bp), true);
-              addToast(`Урон по окну (${WINDOW_DEFS[bp.winTier]?.name || 'Окно'}): ${bp.winHp}/${bp.winMaxHp} HP`, '');
+              addToast(`Урон по окну (${WINDOW_DEFS[bp.winTier]?.name || 'Окно'}): -${rdmg} → ${bp.winHp}/${bp.winMaxHp} HP`, '');
             }
           } else {
             bp.hp -= rdmg;
             if (bp.hp <= 0) {
               removeWorldPiece(bp.id); pub(`build/${bp.id}`, '', true);
-              sfx.play('explode', 0.8); addToast('💥 Постройка разрушена!', 'green');
+              sfx.play('explode', 0.8); addToast('💥 Стена/постройка раздолблена и разрушена!', 'green');
             } else {
               pub(`build/${bp.id}`, cleanPieceForNet(bp), true);
-              addToast(`Урон по постройке: ${bp.hp}/${bp.maxHp} HP`, '');
+              const sideLabel = isPickableMelee ? (bTier === 0 ? ' (Солома)' : (isSoftSide ? ' ⛏️ МЯГКАЯ СТОРОНА' : ' 🛡️ Крепкая сторона')) : '';
+              addToast(`Урон${sideLabel}: -${rdmg} → ${Math.max(0, Math.round(bp.hp))}/${bp.maxHp} HP`, isSoftSide ? 'green' : '');
             }
           }
         }
@@ -5360,8 +5620,120 @@ import {
       slotObj.qty--;
       if (slotObj.qty <= 0) state.hotbar[state.curSlot] = null;
       rebuildViewmodel();
+    } else if (item.melee && hitSomething && item.maxDur && !item.throwable) {
+      wearSlotDurability(slotObj, (item.isJackhammer || item.isChainsaw) ? 1 : 2);
     }
     updateHUD();
+  }
+
+  // Determines whether player is striking the vulnerable SOFT SIDE (interior/underside) vs HARD SIDE (exterior)!
+  function isHittingSoftSide(bp, eyePos) {
+    if (!bp || !eyePos) return false;
+    if (bp.kind === 'floor' || bp.kind === 'tri_floor') return eyePos.y < bp.y + 2.80;
+    if (bp.kind === 'foundation' || bp.kind === 'tri_foundation') return false;
+    const ry = (bp.rot || 0) * (Math.PI / 2);
+    const dx = eyePos.x - bp.x, dz = eyePos.z - bp.z;
+    const localZ = -dx * Math.sin(ry) + dz * Math.cos(ry);
+    if (bp.kind === 'wall' || bp.kind === 'doorway' || bp.kind === 'window') {
+      return localZ > (-GRID_STEP / 2 + 0.14);
+    }
+    if (bp.kind === 'ext_wall_wood' || bp.kind === 'ext_wall_stone' || bp.kind === 'ext_gate_wood' || bp.kind === 'ext_gate_stone') {
+      return localZ > 0;
+    }
+    return true;
+  }
+
+  // ==================== INTERACTIVE RUST REPAIR BENCH MODAL (REPAIR WORN/BROKEN TOOLS & WEAPONS!) ====================
+  function openRepairBenchModal() {
+    state.modalOpen = true; state.invOpen = false; state.mapOpen = false;
+    if (document.pointerLockElement) document.exitPointerLock();
+    const render = () => {
+      const entries = [];
+      state.hotbar.forEach((s, idx) => { if (s && ITEMS[s.id]?.maxDur) { ensureSlotDur(s); entries.push({ area: 'Хотбар #' + (idx + 1), slot: s }); } });
+      state.inv.forEach((s, idx) => { if (s && ITEMS[s.id]?.maxDur) { ensureSlotDur(s); entries.push({ area: 'Инвентарь #' + (idx + 1), slot: s }); } });
+      const damaged = entries.filter((e) => e.slot.dur < e.slot.maxDur);
+
+      const rowsHtml = entries.length ? entries.map((e, ri) => {
+        const it = ITEMS[e.slot.id];
+        const baseMax = it.maxDur;
+        const pct = Math.round((e.slot.dur / baseMax) * 100);
+        const capPct = Math.round((e.slot.maxDur / baseMax) * 100);
+        const needRepair = e.slot.dur < e.slot.maxDur;
+        const missingFrac = (e.slot.maxDur - e.slot.dur) / baseMax;
+        const cost = needRepair ? getRepairCost(e.slot.id, missingFrac) : null;
+        const canAff = cost ? Object.entries(cost).every(([k, v]) => countItem(k) >= v) : false;
+        const costStr = cost ? Object.entries(cost).map(([k, v]) => `<span style="color:${countItem(k) >= v ? '#86efac' : '#fca5a5'}">${ITEMS[k]?.name || k}: ${v}</span>`).join(' • ') : '<span style="color:#4ade80;">Полная прочность</span>';
+        const barCol = pct > 50 ? '#4ade80' : (pct > 20 ? '#facc15' : '#ef4444');
+        return `
+          <div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:rgba(15,23,42,0.78);border:1px solid ${e.slot.dur <= 0 ? 'rgba(239,68,68,0.65)' : 'rgba(255,255,255,0.10)'};">
+            <div style="width:44px;height:44px;flex-shrink:0;">${getItemSvg(e.slot.id)}</div>
+            <div style="flex:1;min-width:0;">
+              <div style="font-weight:850;font-size:13px;color:#f8fafc;">${escapeHtml(it.name)} <span style="font-size:10.5px;color:#94a3b8;font-weight:600;">(${e.area})</span></div>
+              <div style="height:7px;border-radius:4px;background:#0f172a;overflow:hidden;margin:4px 0;position:relative;">
+                <div style="position:absolute;right:0;top:0;bottom:0;width:${100 - capPct}%;background:rgba(185,28,28,0.72);"></div>
+                <div style="height:100%;width:${pct}%;background:${barCol};"></div>
+              </div>
+              <div style="font-size:11px;color:#cbd5e1;">Прочность: <b style="color:${barCol}">${Math.round(e.slot.dur)}/${Math.round(e.slot.maxDur)}</b> (потолок ${capPct}%) • ${costStr}</div>
+            </div>
+            ${needRepair
+              ? `<button type="button" class="btn ${canAff ? 'green' : 'sec'} sm" data-rep-idx="${ri}" ${canAff ? '' : 'disabled'}>🔧 Починить</button>`
+              : `<span style="font-size:11px;font-weight:800;color:#4ade80;padding:4px 8px;">✅ Целый</span>`}
+          </div>
+        `;
+      }).join('') : `<div style="text-align:center;color:#94a3b8;padding:24px;">У вас нет инструментов или оружия с износом.</div>`;
+
+      showModal(`
+        <div class="m-head">
+          <div class="logo" style="font-size:21px;">🔧 РЕМОНТНЫЙ ВЕРСТАК</div>
+          <div style="display:flex;gap:6px;">
+            ${damaged.length > 0 ? `<button type="button" class="btn green sm" id="rep-all">⚡ Починить всё (${damaged.length})</button>` : ''}
+            <button type="button" class="btn sec sm" id="rep-close">✕ Закрыть</button>
+          </div>
+        </div>
+        <div style="font-size:12px;color:#cbd5e1;margin-bottom:10px;">
+          Инструменты и оружие теряют прочность при добыче, стрельбе и выдалбливании стен. Как в Rust, каждый ремонт снижает максимальный потолок прочности на 12%.
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;max-height:420px;overflow-y:auto;">${rowsHtml}</div>
+      `, true);
+
+      const doRepairSlot = (slot) => {
+        const it = ITEMS[slot.id];
+        const missingFrac = (slot.maxDur - slot.dur) / it.maxDur;
+        const cost = getRepairCost(slot.id, missingFrac);
+        if (!cost || !Object.entries(cost).every(([k, v]) => countItem(k) >= v)) return false;
+        Object.entries(cost).forEach(([k, v]) => consumeItem(k, v));
+        slot.maxDur = Math.max(Math.round(it.maxDur * 0.35), Math.round(slot.maxDur * 0.88));
+        slot.dur = slot.maxDur;
+        return true;
+      };
+
+      document.getElementById('rep-close').onclick = () => closeModal();
+      const repAllBtn = document.getElementById('rep-all');
+      if (repAllBtn) {
+        repAllBtn.onclick = () => {
+          let fixed = 0;
+          damaged.forEach((e) => { if (doRepairSlot(e.slot)) fixed++; });
+          if (fixed > 0) {
+            sfx.upgrade();
+            addToast(`🔧 Починено предметов: ${fixed}!`, 'green', 'repair_bench');
+            updateHUD(); render();
+          } else {
+            addToast('Не хватает ресурсов для починки!', 'red');
+          }
+        };
+      }
+      modalBox.querySelectorAll('[data-rep-idx]').forEach((b) => {
+        b.onclick = () => {
+          const e = entries[Number(b.dataset.repIdx)];
+          if (e && doRepairSlot(e.slot)) {
+            sfx.upgrade();
+            addToast(`🔧 Починено: ${ITEMS[e.slot.id].name} (${Math.round(e.slot.dur)}/${Math.round(e.slot.maxDur)})!`, 'green', e.slot.id);
+            updateHUD(); render();
+          }
+        };
+      });
+    };
+    render();
   }
 
   function harvestNode(nd, item, hitWeakspot = false) {
@@ -5527,9 +5899,10 @@ import {
       if (d < bestD) { bestD = d; best = { type: 'bag', obj: b }; }
     });
     Object.values(worldPieces).forEach((p) => {
-      if (!['doorway','furnace','campfire','box','tc','wb1','wb2','wb3','eng_wb','elec_switch','auto_turret','planter_tarp','water_purifier'].includes(p.kind)) return;
+      if (!['doorway','ext_gate_wood','ext_gate_stone','repair_bench','furnace','campfire','box','tc','wb1','wb2','wb3','eng_wb','elec_switch','auto_turret','planter_tarp','water_purifier'].includes(p.kind)) return;
       const d = Math.hypot(p.x - state.pos.x, p.z - state.pos.z);
-      if (d < 4.1 && Math.abs(p.y - state.pos.y) < 2.8) { bestD = d; best = { type: 'piece', obj: p }; }
+      const maxD = (p.kind === 'ext_gate_wood' || p.kind === 'ext_gate_stone') ? 5.6 : 4.1;
+      if (d < maxD && Math.abs(p.y - state.pos.y) < 3.2) { bestD = d; best = { type: 'piece', obj: p }; }
     });
     // Cargo Ship Boarding Ladder & 4 Hackable 3:00 Locked Crates!
     if (cargoShip.active) {
@@ -5800,9 +6173,29 @@ import {
       sfx.loot();
       if (v.kind === 'shop') openOutpostShopModal(v.shopKey);
       else if (v.kind === 'eng_workbench') openEngineeringTechTreeModal();
+      else if (v.kind === 'repair_bench') openRepairBenchModal();
       else if (v.kind === 'workbench') openTechTreeModal(v.tier || 1);
     } else if (it.type === 'piece') {
       const p = it.obj;
+      if (p.kind === 'repair_bench') {
+        sfx.loot();
+        openRepairBenchModal();
+        return;
+      }
+      if (p.kind === 'ext_gate_wood' || p.kind === 'ext_gate_stone') {
+        if (!canAccessPiece(p)) {
+          if (p.codeLock && p.pin) { openCodeLockModal(p, 'enter'); return; }
+          addToast('🔒 Ворота заперты (только владелец/команда)!', 'red'); return;
+        }
+        p.open = !p.open;
+        applyDoorVisual(p);
+        p.colliders = computePieceColliders(p);
+        pub('door', { id: p.id, open: p.open });
+        pub(`build/${p.id}`, cleanPieceForNet(p), true);
+        sfx.door();
+        addToast(`${p.open ? '🔓 Ворота открыты!' : '🔒 Ворота закрыты!'}`, p.open ? 'green' : '', p.kind);
+        return;
+      }
       if (p.kind === 'eng_wb') {
         sfx.loot();
         openEngineeringTechTreeModal();
@@ -6558,7 +6951,7 @@ import {
     showModal(`
       <div class="m-head">
         <div>
-          <div class="logo">RUST ISLAND 3D <span style="font-size:12.5px;vertical-align:middle;padding:2px 8px;border-radius:6px;background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;-webkit-text-fill-color:#fde68a;">v20.4 • 🚧 В РАЗРАБОТКЕ</span></div>
+          <div class="logo">RUST ISLAND 3D <span style="font-size:12.5px;vertical-align:middle;padding:2px 8px;border-radius:6px;background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;-webkit-text-fill-color:#fde68a;">v21.0 • 🚧 В РАЗРАБОТКЕ</span></div>
           <div style="font-size:12px;color:#cbd5e1;font-weight:750;">⚓ Морской Порт (причал для КАРГО с трапами!) • 🗺️ Карта ×10 • 🌾 Фермерство + 💧 Шланг • 🚀 Космодром и 🚂 Ж/Д Депо</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -6732,8 +7125,10 @@ import {
       } else if (slotObj && slotObj.qty > 1) {
         badge = `<span class="hb-ammo">×${slotObj.qty}</span>`;
       }
+      const durHtml = renderDurBarHtml(slotObj);
       return `
         <button type="button" class="hb-slot ${state.curSlot === i ? 'active' : ''}" data-hb="${i}">
+          ${durHtml}
           <span class="hb-num">${i + 1}</span>
           <span class="hb-art">${it ? getItemSvg(it.id) : ''}</span>
           <span class="hb-name">${it ? escapeHtml(it.name) : ''}</span>
@@ -8124,7 +8519,14 @@ import {
         } else if (inter.type === 'vendor') {
           ipEl.textContent = inter.obj.kind === 'shop'
             ? `[E] Открыть ${inter.obj.label}`
-            : (inter.obj.kind === 'eng_workbench' ? `[E] ${inter.obj.label} — Изучить Электричество` : `[E] ${inter.obj.label} — Изучение чертежей`);
+            : (inter.obj.kind === 'repair_bench' ? `[E] ${inter.obj.label} — Починить инструменты и оружие` : (inter.obj.kind === 'eng_workbench' ? `[E] ${inter.obj.label} — Изучить Электричество` : `[E] ${inter.obj.label} — Изучение чертежей`));
+        } else if (inter.obj.kind === 'repair_bench') {
+          ipEl.textContent = '[E] 🔧 Ремонтный верстак — Починить изношенные инструменты и оружие';
+        } else if (inter.obj.kind === 'ext_gate_wood' || inter.obj.kind === 'ext_gate_stone') {
+          const gName = ITEMS[inter.obj.kind]?.name || 'Ворота';
+          ipEl.textContent = canAccessPiece(inter.obj)
+            ? `[E] ${inter.obj.open ? 'Закрыть' : 'Открыть'} (${gName}) — проезд для машин`
+            : (inter.obj.codeLock ? `🔐 [E] Ввести PIN-код (${gName})` : `🔒 ${gName} заперты`);
         } else if (inter.obj.kind === 'eng_wb') {
           ipEl.textContent = '[E] ⚡ Инженерный верстак — Изучать Электричество за Скрап';
         } else if (inter.obj.kind === 'elec_switch') {
@@ -8243,6 +8645,24 @@ import {
               ${protTc ? '🟢 Защита Шкафа TC (не гниёт)' : '🔴 ГНИЕНИЕ! Поставьте Шкаф (TC) и положите ресурсы'}
             </div>
             <div style="font-size:10px;color:#cbd5e1;margin-top:2px;">Зажмите <b>ПКМ</b> или <b>ЛКМ</b> — колесо выбора материала</div>
+          `;
+          hiEl.classList.remove('hidden');
+        } else hiEl.classList.add('hidden');
+      } else if (item && item.melee && !item.throwable && !state.modalOpen && !radialState.open) {
+        // Live Soft-Side / Hard-Side Wall Eco-Raiding Indicator («Система выдалбливания стен»)!
+        const tgt = getAimedPiece(4.8);
+        if (tgt && (STRUCTURAL_KINDS.has(tgt.kind) || (tgt.kind && tgt.kind.startsWith('ext_')))) {
+          const t = BUILD_TIERS[tgt.tier || 0] || BUILD_TIERS[0];
+          const nm = ITEMS[tgt.kind]?.name || BUILD_PIECES.find((b) => b.id === tgt.kind)?.name || tgt.kind;
+          const pct = Math.max(0, Math.min(100, (tgt.hp / tgt.maxHp) * 100));
+          const soft = isHittingSoftSide(tgt, camera.position);
+          const isTwig = (tgt.tier || 0) === 0;
+          hiEl.innerHTML = `
+            <div style="font-weight:900;color:#fde68a;">🧱 ${nm} • ${t.name} (${Math.ceil(tgt.hp)}/${tgt.maxHp} HP)</div>
+            <div class="hi-hp"><div style="width:${pct}%;"></div></div>
+            <div style="font-size:11px;font-weight:850;color:${(soft || isTwig) ? '#4ade80' : '#f87171'};">
+              ${isTwig ? '🪓 СОЛОМА — ломается с любой стороны!' : (soft ? '⛏️ МЯГКАЯ СТОРОНА — выдалбливание работает (высокий урон)!' : '🛡️ КРЕПКАЯ ВНЕШНЯЯ СТОРОНА — слабый урон (ищите мягкую сторону или C4)')}
+            </div>
           `;
           hiEl.classList.remove('hidden');
         } else hiEl.classList.add('hidden');
