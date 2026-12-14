@@ -106,11 +106,12 @@ export const ITEMS = {
   ceiling_light: { id: 'ceiling_light', name: 'Лампа',               cat: 'elec', stack: 6, placeKind: 'ceiling_light', engBench: true, bpCost: 35,  cost: { metal: 60, lowgrade: 10 }, desc: '💡 Электрическая лампа (2 rW) со сквозным выходом! Ярко освещает базу; лампы можно соединять цепочкой друг за другом.' },
   auto_turret:   { id: 'auto_turret',   name: 'Автотурель',          cat: 'elec', stack: 2, placeKind: 'auto_turret',   engBench: true, bpCost: 175, cost: { metal: 350, hqm: 20, gears: 4, spring: 2, tech_trash: 2 }, desc: '🤖 Автоматическая турель (требует 10 rW по проводу и 2 Старые микросхемы)! Откройте на [E] и вставьте ЛЮБОЕ огнестрельное оружие + патроны!' },
 
-  // ==================== RUST FARMING SYSTEM (CORN, MILLET, PUMPKINS, PLANTERS, PUMPS, PURIFIERS, SPRINKLERS!) ====================
+  // ==================== RUST FARMING SYSTEM (CORN, MILLET, PUMPKINS, PLANTERS, PUMPS, PURIFIERS, SPRINKLERS & HOSE TOOL!) ====================
+  hose_tool:      { id: 'hose_tool',      name: 'Шланг (Hose Tool)',   cat: 'farm', stack: 1, wbTier: 0, bpCost: 0, cost: { cloth: 35, metal: 30 },                  desc: '💧 Инструмент водопровода! ЛКМ по ВЫХОДУ (Насос / Опреснитель) → ЛКМ по ВХОДУ (Опреснитель / Разбрызгиватель) тянет 3D-шланг. ПКМ — срезать шланги.' },
   planter_tarp:   { id: 'planter_tarp',   name: 'Грядка из брезента',  cat: 'farm', stack: 4, placeKind: 'planter_tarp',   wbTier: 0, bpCost: 0,  cost: { wood: 220, cloth: 45 },                  desc: '🌱 Брезентовая грядка на 4 растения! Возьмите семена Кукурузы/Пшена/Тыквы и посадите [ЛКМ/E]. Поставьте рядом Разбрызгиватель для ×4 роста!' },
-  water_pump:     { id: 'water_pump',     name: 'Водяной насос',       cat: 'farm', stack: 2, placeKind: 'water_pump',     wbTier: 1, bpCost: 50, cost: { metal: 160, gears: 2, hqm: 5 },          desc: '💧 Насос качает воду (солёную у берега или грунтовую)! Соедините проводом/шлангом [Wire Tool] с Опреснителем → Разбрызгивателем!' },
-  water_purifier: { id: 'water_purifier', name: 'Опреснитель воды',    cat: 'farm', stack: 2, placeKind: 'water_purifier', wbTier: 1, bpCost: 50, cost: { metal: 130, wood: 100, cloth: 20 },      desc: '🧪 Опреснитель превращает солёную воду из Насоса в чистую пресную воду! Подаёт воду на Разбрызгиватель + [E] можно попить (+60 💧)!' },
-  sprinkler:      { id: 'sprinkler',      name: 'Разбрызгиватель',     cat: 'farm', stack: 4, placeKind: 'sprinkler',      wbTier: 1, bpCost: 40, cost: { metal: 90, hqm: 4, gears: 1 },           desc: '💦 Автополив! Подключите шлангом от Опреснителя (или поставьте рядом) — поливает все брезентовые грядки в радиусе 10м до 100% влажности!' },
+  water_pump:     { id: 'water_pump',     name: 'Водяной насос',       cat: 'farm', stack: 2, placeKind: 'water_pump',     wbTier: 1, bpCost: 50, cost: { metal: 160, gears: 2, hqm: 5 },          desc: '💧 Насос качает воду (+30 мл/с)! Соедините Шлангом (Hose Tool) с Опреснителем воды!' },
+  water_purifier: { id: 'water_purifier', name: 'Опреснитель воды',    cat: 'farm', stack: 2, placeKind: 'water_purifier', wbTier: 1, bpCost: 50, cost: { metal: 130, wood: 100, cloth: 20 },      desc: '🧪 Опреснитель превращает воду из Насоса в пресную! Соедините Шлангом (Hose Tool): Насос → Опреснитель → Разбрызгиватель. На [E] можно попить (+60 💧)!' },
+  sprinkler:      { id: 'sprinkler',      name: 'Разбрызгиватель',     cat: 'farm', stack: 4, placeKind: 'sprinkler',      wbTier: 1, bpCost: 40, cost: { metal: 90, hqm: 4, gears: 1 },           desc: '💦 Автополив! Подключите Шлангом (Hose Tool) от Опреснителя — поливает все брезентовые грядки в радиусе 11м до 100% влажности!' },
   corn:           { id: 'corn',           name: 'Кукуруза',            cat: 'farm', stack: 20, usable: 'corn',    desc: '🌽 Спелый початок кукурузы (находится в лесу и растёт на грядках): +26 сытости, +14 воды и +8 HP! Можно продать в Аванпосте.' },
   millet:         { id: 'millet',         name: 'Пшено',               cat: 'farm', stack: 30, usable: 'millet',  desc: '🌾 Золотое пшено (находится в лесу и растёт на грядках): +22 сытости и +6 HP! Выгодно продаётся за Скрап в Аванпосте.' },
   pumpkin:        { id: 'pumpkin',        name: 'Тыква',               cat: 'farm', stack: 20, usable: 'pumpkin', desc: '🎃 Большая спелая тыква (находится в лесу и растёт на грядках): +42 сытости, +22 воды и +15 HP!' },
@@ -207,7 +208,7 @@ export const CRAFT_LIST = [
   'win_wood', 'win_metal', 'win_glass', 'win_hqm',
   'codelock',
   'tc', 'bag', 'campfire', 'furnace', 'crate', 'wb1', 'wb2', 'wb3',
-  'planter_tarp', 'water_pump', 'water_purifier', 'sprinkler',
+  'hose_tool', 'planter_tarp', 'water_pump', 'water_purifier', 'sprinkler',
   'eng_wb', 'wire_tool', 'windmill', 'solar_panel', 'battery', 'splitter', 'elec_switch', 'ceiling_light', 'auto_turret',
   'car_carb_1', 'car_crank_1', 'car_piston_1', 'car_spark_1', 'car_valve_1',
   'car_carb_2', 'car_crank_2', 'car_piston_2', 'car_spark_2', 'car_valve_2',
@@ -362,6 +363,7 @@ export const OUTPOST_SHOPS = {
       { id: 'car_spark_2',  qty: 1,   price: 55 },
       { id: 'car_valve_2',  qty: 1,   price: 55 },
       { id: 'wb1',          qty: 1,   price: 80 },
+      { id: 'hose_tool',    qty: 1,   price: 20 },
       { id: 'planter_tarp', qty: 1,   price: 35 },
       { id: 'seed_corn',    qty: 4,   price: 20 },
       { id: 'seed_millet',  qty: 4,   price: 20 },
@@ -1357,6 +1359,15 @@ const ITEM_SHAPES = {
       <circle cx="32" cy="21" r="4" fill="#4ade80" stroke="#052e16" stroke-width="1.8"/>
       <rect x="26" y="29" width="12" height="17" rx="2" fill="#0f172a"/>
       <rect x="28" y="31" width="8" height="7" rx="1.5" fill="#dc2626"/>
+    </g>`,
+  hose_tool: `
+    <g>
+      <circle cx="30" cy="34" r="18" fill="none" stroke="#0369a1" stroke-width="8"/>
+      <circle cx="30" cy="34" r="18" fill="none" stroke="#38bdf8" stroke-width="4.2"/>
+      <circle cx="30" cy="34" r="11" fill="none" stroke="#0284c7" stroke-width="5"/>
+      <path d="M44 22 L54 14" stroke="#ca8a04" stroke-width="6" stroke-linecap="round"/>
+      <circle cx="56" cy="12" r="3" fill="#7dd3fc"/>
+      <rect x="38" y="45" width="12" height="7" rx="2" fill="#eab308" stroke="#422006" stroke-width="1.8"/>
     </g>`,
   planter_tarp: `
     <g>

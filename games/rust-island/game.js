@@ -6,7 +6,7 @@ import {
   SURVIVOR_SKINS, ARMOR_SLOT_DEFS, CAR_ENGINE_SLOTS, ITEMS, CRAFT_TABS, CRAFT_LIST, DOOR_DEFS, WINDOW_DEFS,
   BUILD_PIECES, BUILD_TIERS, MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE, OUTPOST_SHOPS, OUTPOST_SELL_OFFERS,
   rollCrateLoot, rollOilRigCrateLoot, rollAirdropLoot, rollHeliCrateLoot, rollScientistLoot, getRecycleYield, getItemSvg, getArmorSlotPlaceholderSvg
-} from './items.js?v=25';
+} from './items.js?v=26';
 import {
   ISLAND_SIZE, RING_ROAD_R, WATER_Y, getTerrainHeight, getBiomeAt,
   createTextureLibrary, createSkyEnvironment, createSkyDome, buildIslandWorld,
@@ -15,7 +15,7 @@ import {
   createBoarModel, createBearModel, createTreeXMarkerMesh, createOreSparkMarkerMesh,
   createPatrolHeliMesh, createHeliCrashCrateMesh, createDetailedHeliWreckMesh, createCargoShipMesh,
   mountArmorOnCharacter, styleHazmatRig, styleScientistModel, buildFirstPersonHands, buildFirstPersonItemMesh, createCharPreview3D
-} from './graphics.js?v=25';
+} from './graphics.js?v=26';
 
 (function () {
   // ==================== CONSTANTS & SINGLE GLOBAL SERVER (MAX 15 REAL PLAYERS, ZERO BOTS!) ====================
@@ -1918,8 +1918,9 @@ import {
     const dist = p0.distanceTo(p1);
     mid.y -= Math.min(1.4, dist * 0.14); // Natural Rust cable sag!
     const curve = new THREE.QuadraticBezierCurve3(p0, mid, p1);
-    const geo = new THREE.TubeGeometry(curve, 16, 0.026, 6, false);
-    const mat = new THREE.MeshBasicMaterial({ color: w.powered ? 0xfacc15 : 0x475569 });
+    const isHose = WATER_KINDS.has(a.kind) || WATER_KINDS.has(b.kind);
+    const geo = new THREE.TubeGeometry(curve, 16, isHose ? 0.044 : 0.026, 7, false);
+    const mat = new THREE.MeshBasicMaterial({ color: isHose ? (w.powered ? 0x38bdf8 : 0x0369a1) : (w.powered ? 0xfacc15 : 0x475569) });
     const mesh = new THREE.Mesh(geo, mat);
     wiresGroup.add(mesh);
     w.mesh = mesh; w.mat = mat;
@@ -1946,12 +1947,14 @@ import {
     Object.values(worldWires).forEach((w) => buildWireMesh(w));
   }
 
-  function getAimedElectricPiece(maxDist = 9.0) {
+  function getAimedElectricPiece(maxDist = 9.0, mode = 'all') {
     const o = camera.position;
     const d = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
     let best = null, bestD = maxDist;
     Object.values(worldPieces).forEach((p) => {
       if (!ELECTRIC_KINDS.has(p.kind)) return;
+      if (mode === 'water' && !WATER_KINDS.has(p.kind)) return;
+      if (mode === 'elec' && WATER_KINDS.has(p.kind)) return;
       const cy = p.kind === 'ceiling_light' ? p.y + 2.1 : (p.kind === 'windmill' ? p.y + 1.5 : p.y + 0.9);
       const vx = p.x - o.x, vy = cy - o.y, vz = p.z - o.z;
       const proj = vx * d.x + vy * d.y + vz * d.z;
@@ -2172,15 +2175,11 @@ import {
     const planters = allPieces.filter((p) => p.kind === 'planter_tarp');
     const wires = Object.values(worldWires);
 
-    const hasLink = (srcId, dstId, maxAutoR = 18) => {
-      if (wires.some((w) => w.fromId === srcId && w.toId === dstId)) return true;
-      const a = worldPieces[srcId], b = worldPieces[dstId];
-      return Boolean(a && b && Math.hypot(a.x - b.x, a.z - b.z) <= maxAutoR);
-    };
+    const hasLink = (srcId, dstId) => wires.some((w) => w.fromId === srcId && w.toId === dstId);
 
     pumps.forEach((pm) => { pm.waterOut = 30; });
     purifiers.forEach((pr) => {
-      const gotSalt = pumps.some((pm) => hasLink(pm.id, pr.id, 18));
+      const gotSalt = pumps.some((pm) => hasLink(pm.id, pr.id));
       pr.waterIn = gotSalt ? 30 : 0;
       if (gotSalt) {
         pr.freshWater = Math.min(1000, (pr.freshWater || 0) + fdt * 28);
@@ -2191,7 +2190,7 @@ import {
       }
     });
     sprinklers.forEach((sp) => {
-      const fed = purifiers.some((pr) => pr.freshWaterOut > 0 && hasLink(pr.id, sp.id, 18));
+      const fed = purifiers.some((pr) => pr.freshWaterOut > 0 && hasLink(pr.id, sp.id));
       sp.waterActive = fed;
       if (fed) {
         wires.forEach((w) => { if (w.toId === sp.id && worldPieces[w.fromId]?.kind === 'water_purifier') w.powered = true; });
@@ -4832,47 +4831,67 @@ import {
       state.fireCd = 0.35; updateHUD();
       return;
     }
-    if (item.id === 'wire_tool') {
+    if (item.id === 'wire_tool' || item.id === 'hose_tool') {
+      const isHose = item.id === 'hose_tool';
       state.fireCd = 0.25;
-      const tgt = getAimedElectricPiece(9.5);
+      const tgt = getAimedElectricPiece(9.5, isHose ? 'water' : 'elec');
       if (!tgt) {
         if (wireDraftFromId) {
           wireDraftFromId = null; wireDraftLine.visible = false;
-          addToast('⚡ Протяжка провода отменена', '');
+          addToast(isHose ? '💧 Протяжка шланга отменена' : '⚡ Протяжка провода отменена', '');
         } else {
-          addToast('⚡ Наведите на электроприбор (Ветряк / Аккумулятор / Выключатель / Лампу) и нажмите ЛКМ!', '', 'wire_tool');
+          addToast(
+            isHose
+              ? '💧 Наведите Шланг на Водяной насос / Опреснитель / Разбрызгиватель и нажмите ЛКМ!'
+              : '⚡ Наведите на электроприбор (Ветряк / Солн. панель / Аккумулятор / Выключатель / Лампу / Турель) и нажмите ЛКМ!',
+            '', item.id
+          );
         }
         return;
       }
       if (!wireDraftFromId) {
-        if (getMaxOutputs(tgt.kind) <= 0) { addToast('У этого прибора нет выхода!', 'red'); return; }
+        if (getMaxOutputs(tgt.kind) <= 0) { addToast(isHose ? 'У этого элемента водопровода нет выхода (только вход)!' : 'У этого прибора нет выхода!', 'red'); return; }
         const curOuts = Object.values(worldWires).filter((w) => w.fromId === tgt.id).length;
         if (curOuts >= getMaxOutputs(tgt.kind)) {
-          addToast(`У ${ITEMS[tgt.kind]?.name || tgt.kind} все выходы заняты (${curOuts}/${getMaxOutputs(tgt.kind)})! ПКМ — срезать провода.`, 'red');
+          addToast(`У ${ITEMS[tgt.kind]?.name || tgt.kind} все выходы заняты (${curOuts}/${getMaxOutputs(tgt.kind)})! ПКМ — срезать.`, 'red');
           return;
         }
         wireDraftFromId = tgt.id;
         sfx.equip();
-        addToast(`⚡ Провод от [${ITEMS[tgt.kind]?.name || tgt.kind}] → наведите на цель и нажмите ЛКМ (ПКМ — отмена)`, 'green', 'wire_tool');
+        addToast(
+          isHose
+            ? `💧 Шланг от [${ITEMS[tgt.kind]?.name || tgt.kind}] → наведите на цель (Опреснитель / Разбрызгиватель) и нажмите ЛКМ`
+            : `⚡ Провод от [${ITEMS[tgt.kind]?.name || tgt.kind}] → наведите на цель и нажмите ЛКМ (ПКМ — отмена)`,
+          'green', item.id
+        );
       } else {
         const src = worldPieces[wireDraftFromId];
         if (!src || src.id === tgt.id) {
           wireDraftFromId = null; wireDraftLine.visible = false;
-          addToast('⚡ Протяжка провода отменена', '');
+          addToast(isHose ? '💧 Протяжка шланга отменена' : '⚡ Протяжка провода отменена', '');
           return;
         }
-        if (!canAcceptInput(tgt.kind)) { addToast(`${ITEMS[tgt.kind]?.name || tgt.kind} не принимает входящий ток!`, 'red'); return; }
+        if (isHose && src.kind === 'water_pump' && tgt.kind === 'sprinkler') {
+          addToast('🧪 Сначала подключите Шланг от Насоса к Опреснителю, а затем от Опреснителя к Разбрызгивателю!', 'red', 'water_purifier');
+          return;
+        }
+        if (!canAcceptInput(tgt.kind)) { addToast(`${ITEMS[tgt.kind]?.name || tgt.kind} не принимает входящее подключение!`, 'red'); return; }
         const dup = Object.values(worldWires).some((w) => (w.fromId === src.id && w.toId === tgt.id) || (w.fromId === tgt.id && w.toId === src.id));
-        if (dup) { addToast('Эти приборы уже соединены проводом!', 'red'); wireDraftFromId = null; wireDraftLine.visible = false; return; }
+        if (dup) { addToast(isHose ? 'Эти узлы водопровода уже соединены шлангом!' : 'Эти приборы уже соединены проводом!', 'red'); wireDraftFromId = null; wireDraftLine.visible = false; return; }
         const curIns = Object.values(worldWires).filter((w) => w.toId === tgt.id).length;
-        if (curIns >= 1) { addToast(`Вход у ${ITEMS[tgt.kind]?.name || tgt.kind} уже занят! ПКМ — срезать старый провод.`, 'red'); return; }
-        const wid = 'w_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
+        if (curIns >= 1) { addToast(`Вход у ${ITEMS[tgt.kind]?.name || tgt.kind} уже занят! ПКМ — срезать старый.`, 'red'); return; }
+        const wid = (isHose ? 'h_' : 'w_') + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
         const wData = { id: wid, fromId: src.id, toId: tgt.id };
         upsertWorldWire(wData);
         pub(`wire/${wid}`, wData, true);
         wireDraftFromId = null; wireDraftLine.visible = false;
         sfx.buy();
-        addToast(`⚡ Провод подключён: ${ITEMS[src.kind]?.name} → ${ITEMS[tgt.kind]?.name}!`, 'green', 'wire_tool');
+        addToast(
+          isHose
+            ? `💧 Шланг подключён: ${ITEMS[src.kind]?.name} → ${ITEMS[tgt.kind]?.name}!`
+            : `⚡ Провод подключён: ${ITEMS[src.kind]?.name} → ${ITEMS[tgt.kind]?.name}!`,
+          'green', item.id
+        );
       }
       return;
     }
@@ -5806,7 +5825,7 @@ import {
           addToast('💧 Вы попили чистой пресной воды из Опреснителя (+60 жажды)!', 'green', 'water_purifier');
           updateHUD();
         } else {
-          addToast('🧪 В Опреснителе пока нет воды — поставьте рядом Водяной насос (или подключите шлангом Wire Tool)!', '', 'water_pump');
+          addToast('🧪 В Опреснителе нет воды — соедините Водяной насос → Опреснитель Шлангом (Hose Tool)!', '', 'hose_tool');
         }
       } else if (p.kind === 'planter_tarp') {
         if (!Array.isArray(p.plants)) p.plants = [null, null, null, null];
@@ -6417,8 +6436,8 @@ import {
     showModal(`
       <div class="m-head">
         <div>
-          <div class="logo">RUST ISLAND 3D <span style="font-size:12.5px;vertical-align:middle;padding:2px 8px;border-radius:6px;background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;-webkit-text-fill-color:#fde68a;">v20.0 • 🚧 В РАЗРАБОТКЕ</span></div>
-          <div style="font-size:12px;color:#cbd5e1;font-weight:750;">🗺️ Карта ×10 (8.8 км!) • 🚢 КАРГО (4 крейта по 3:00) • 🌾 Фермерство (Кукуруза/Пшено/Тыквы + Полив) • 🚀 Космодром и 🚂 Ж/Д Депо • 🚗 Новые модели авто и RHIB</div>
+          <div class="logo">RUST ISLAND 3D <span style="font-size:12.5px;vertical-align:middle;padding:2px 8px;border-radius:6px;background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;-webkit-text-fill-color:#fde68a;">v20.1 • 🚧 В РАЗРАБОТКЕ</span></div>
+          <div style="font-size:12px;color:#cbd5e1;font-weight:750;">🗺️ Карта ×10 (8.8 км!) • 🚢 КАРГО (4 крейта по 3:00) • 🌾 Фермерство + 💧 Шланг (Водопровод) • 🚀 Космодром и 🚂 Ж/Д Депо • 🚗 Новые авто и RHIB</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button type="button" class="btn sec sm" id="m-admin">🔐 Админ</button>
@@ -6663,19 +6682,20 @@ import {
         } else {
           addToast('Наведите киянку на стену/фундамент и зажмите ПКМ!', '', 'hammer');
         }
-      } else if (it && it.id === 'wire_tool') {
+      } else if (it && (it.id === 'wire_tool' || it.id === 'hose_tool')) {
+        const isHose = it.id === 'hose_tool';
         if (wireDraftFromId) {
           wireDraftFromId = null; wireDraftLine.visible = false;
-          addToast('⚡ Протяжка провода отменена', '');
+          addToast(isHose ? '💧 Протяжка шланга отменена' : '⚡ Протяжка провода отменена', '');
         } else {
-          const tgt = getAimedElectricPiece(9.5);
+          const tgt = getAimedElectricPiece(9.5, isHose ? 'water' : 'elec');
           if (tgt) {
             let cut = 0;
             Object.values(worldWires).forEach((w) => {
               if (w.fromId === tgt.id || w.toId === tgt.id) { removeWorldWire(w.id); pub(`wire/${w.id}`, '', true); cut++; }
             });
-            if (cut > 0) { sfx.equip(); addToast(`✂️ Срезано проводов: ${cut}`, 'green', 'wire_tool'); }
-            else addToast('К этому прибору не подключены провода', '');
+            if (cut > 0) { sfx.equip(); addToast(isHose ? `✂️ Срезано шлангов: ${cut}` : `✂️ Срезано проводов: ${cut}`, 'green', it.id); }
+            else addToast(isHose ? 'К этому узлу водопровода не подключены шланги' : 'К этому прибору не подключены провода', '');
           }
         }
       } else if (it && it.id === 'plan') {
@@ -7950,31 +7970,34 @@ import {
         } else ipEl.classList.add('hidden');
       }
 
-      // Live 3D Wire Drag Preview Line + Electric Device Inspector HUD!
-      if (item && item.id === 'wire_tool' && wireDraftFromId && worldPieces[wireDraftFromId] && !state.modalOpen) {
+      // Live 3D Wire / Water Hose Drag Preview Line + Electrician & Plumber Inspector HUD!
+      const isConnTool = item && (item.id === 'wire_tool' || item.id === 'hose_tool');
+      const isHoseTool = item && item.id === 'hose_tool';
+      if (isConnTool && wireDraftFromId && worldPieces[wireDraftFromId] && !state.modalOpen) {
         const p0 = getElecPortPos(worldPieces[wireDraftFromId], true);
         const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-        const aimedE = getAimedElectricPiece(9.5);
+        const aimedE = getAimedElectricPiece(9.5, isHoseTool ? 'water' : 'elec');
         const p1 = (aimedE && aimedE.id !== wireDraftFromId) ? getElecPortPos(aimedE, false) : camera.position.clone().addScaledVector(fwd, 3.6);
         wireDraftGeo.setFromPoints([p0, p1]);
+        wireDraftLine.material.color.setHex(isHoseTool ? 0x38bdf8 : 0xfacc15);
         wireDraftLine.visible = true;
       } else {
         wireDraftLine.visible = false;
-        if (!item || item.id !== 'wire_tool') wireDraftFromId = null;
+        if (!isConnTool) wireDraftFromId = null;
       }
 
-      // Hammer & Electrician Inspector HUD!
+      // Hammer, Electrician & Plumbing Hose Inspector HUD!
       const hiEl = document.getElementById('hammer-info');
-      if (item && item.id === 'wire_tool' && !state.modalOpen) {
-        const tgtE = getAimedElectricPiece(9.5);
+      if (isConnTool && !state.modalOpen) {
+        const tgtE = getAimedElectricPiece(9.5, isHoseTool ? 'water' : 'elec');
         if (tgtE) {
           const nm = ITEMS[tgtE.kind]?.name || tgtE.kind;
           let stats = `⚡ Вход: <b>${tgtE.powerIn || 0} rW</b>`;
           if (tgtE.kind === 'windmill') stats = `🌬️ Выработка: <b style="color:#4ade80;">${tgtE.powerOut || 0} rW</b>`;
           else if (tgtE.kind === 'solar_panel') stats = `☀️ Солнечная энергия: <b style="color:${(tgtE.powerOut || 0) > 0 ? '#4ade80' : '#94a3b8'};">${tgtE.powerOut || 0}/20 rW</b> ${(tgtE.powerOut || 0) > 0 ? '(день)' : '(ночь — подключите к Батарее!)'}`;
-          else if (tgtE.kind === 'water_pump') stats = `💧 Водяной насос: <b style="color:#38bdf8;">+30 мл/с</b> → подключите к Опреснителю`;
-          else if (tgtE.kind === 'water_purifier') stats = `🧪 Опреснитель: Вход <b>${tgtE.waterIn || 0} мл/с</b> • Пресная вода: <b style="color:#38bdf8;">${Math.round(tgtE.freshWater || 0)} мл</b>`;
-          else if (tgtE.kind === 'sprinkler') stats = `💦 Разбрызгиватель: ${tgtE.waterActive ? '<b style="color:#38bdf8;">ПОЛИВАЕТ ГРЯДКИ (11м)</b>' : '<b style="color:#f87171;">НЕТ ВОДЫ (нужен Опреснитель)</b>'}`;
+          else if (tgtE.kind === 'water_pump') stats = `💧 Водяной насос: <b style="color:#38bdf8;">+30 мл/с</b> → тяните Шланг к Опреснителю`;
+          else if (tgtE.kind === 'water_purifier') stats = `🧪 Опреснитель: Вход <b>${tgtE.waterIn || 0} мл/с</b> • Пресная вода: <b style="color:#38bdf8;">${Math.round(tgtE.freshWater || 0)} мл</b> → к Разбрызгивателю`;
+          else if (tgtE.kind === 'sprinkler') stats = `💦 Разбрызгиватель: ${tgtE.waterActive ? '<b style="color:#38bdf8;">ПОЛИВАЕТ ГРЯДКИ (11м)</b>' : '<b style="color:#f87171;">НЕТ ВОДЫ (подключите Шлангом от Опреснителя!)</b>'}`;
           else if (tgtE.kind === 'battery') stats = `🔋 Заряд: <b style="color:#fde047;">${Math.round(((tgtE.charge || 0) / 4000) * 100)}%</b> • Вход: +${tgtE.powerIn || 0} rW • Выход: ${tgtE.powerOut || 0}/100 rW`;
           else if (tgtE.kind === 'elec_switch') stats = `🔘 Состояние: ${tgtE.on !== false ? '<b style="color:#4ade80;">ВКЛ</b>' : '<b style="color:#f87171;">ВЫКЛ</b>'} • Вход: ${tgtE.powerIn || 0} rW`;
           else if (tgtE.kind === 'ceiling_light') stats = `💡 ${tgtE.lit ? '<b style="color:#fde047;">ГОРИТ (2 rW)</b>' : '<b style="color:#94a3b8;">НЕТ ТОКА</b>'} • Вход: ${tgtE.powerIn || 0} rW`;
@@ -7983,13 +8006,15 @@ import {
             stats = `🤖 Питание: <b style="color:${(tgtE.powerIn || 0) >= 10 ? '#4ade80' : '#f87171'};">${tgtE.powerIn || 0}/10 rW</b> • Оружие: <b>${gNm}</b>`;
           }
           hiEl.innerHTML = `
-            <div style="font-weight:900;color:#38bdf8;">⚡ ${nm}</div>
+            <div style="font-weight:900;color:#38bdf8;">${isHoseTool ? '💧' : '⚡'} ${nm}</div>
             <div style="font-size:11.5px;color:#e2e8f0;margin:2px 0;">${stats}</div>
-            <div style="font-size:10px;color:#fde68a;">${wireDraftFromId ? 'Нажмите <b>ЛКМ</b> чтобы подключить провод • <b>ПКМ</b> — отмена' : '<b>ЛКМ</b> — тянуть провод от прибора • <b>ПКМ</b> — срезать провода'}</div>
+            <div style="font-size:10px;color:#fde68a;">${wireDraftFromId ? (isHoseTool ? 'Нажмите <b>ЛКМ</b> чтобы подключить шланг • <b>ПКМ</b> — отмена' : 'Нажмите <b>ЛКМ</b> чтобы подключить провод • <b>ПКМ</b> — отмена') : (isHoseTool ? '<b>ЛКМ</b> — тянуть шланг • <b>ПКМ</b> — срезать шланги' : '<b>ЛКМ</b> — тянуть провод от прибора • <b>ПКМ</b> — срезать провода')}</div>
           `;
           hiEl.classList.remove('hidden');
         } else if (wireDraftFromId && worldPieces[wireDraftFromId]) {
-          hiEl.innerHTML = `<div style="font-weight:850;color:#facc15;">⚡ Провод от: ${ITEMS[worldPieces[wireDraftFromId].kind]?.name || 'Прибор'}</div><div style="font-size:10.5px;color:#cbd5e1;">Наведите на цель (Батарея / Выключатель / Разветвитель / Лампа) и нажмите <b>ЛКМ</b> • <b>ПКМ</b> — отмена</div>`;
+          hiEl.innerHTML = isHoseTool
+            ? `<div style="font-weight:850;color:#38bdf8;">💧 Шланг от: ${ITEMS[worldPieces[wireDraftFromId].kind]?.name || 'Водопровод'}</div><div style="font-size:10.5px;color:#cbd5e1;">Наведите на цель (Опреснитель / Разбрызгиватель) и нажмите <b>ЛКМ</b> • <b>ПКМ</b> — отмена</div>`
+            : `<div style="font-weight:850;color:#facc15;">⚡ Провод от: ${ITEMS[worldPieces[wireDraftFromId].kind]?.name || 'Прибор'}</div><div style="font-size:10.5px;color:#cbd5e1;">Наведите на цель (Батарея / Выключатель / Разветвитель / Лампа / Турель) и нажмите <b>ЛКМ</b> • <b>ПКМ</b> — отмена</div>`;
           hiEl.classList.remove('hidden');
         } else hiEl.classList.add('hidden');
       } else if (item && item.id === 'hammer' && !state.modalOpen && !radialState.open) {

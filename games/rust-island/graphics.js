@@ -2,7 +2,7 @@
 // 6 Detailed Glass-Windowed Interior Radtowns, Visible 3D Armor & Rust Survivalist 3D Preview
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE } from './items.js?v=25';
+import { MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE } from './items.js?v=26';
 
 export const ISLAND_SIZE = 8800; // -4400 .. +4400m (10x Larger — Massive 77.4 km² Rust Island!)
 export const RING_ROAD_R = 2450;
@@ -4055,6 +4055,19 @@ export function buildFirstPersonItemMesh(id, armorSlots, texLib) {
     const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.018, 0.16, 8), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
     tip.rotation.x = Math.PI / 2; tip.position.set(0.26, -0.14, -0.60);
     g.add(grip, spool, tip);
+  } else if (id === 'hose_tool') {
+    // 1st-person Plumbing Hose Tool (coiled glossy cyan water hose + brass connector nozzle!)
+    const hoseM = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.34, metalness: 0.22 });
+    const brassM = new THREE.MeshStandardMaterial({ color: 0xca8a04, roughness: 0.32, metalness: 0.85 });
+    const coil1 = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.022, 8, 16), hoseM);
+    coil1.position.set(0.24, -0.16, -0.48); coil1.rotation.y = 0.45;
+    const coil2 = new THREE.Mesh(new THREE.TorusGeometry(0.088, 0.020, 8, 16), hoseM);
+    coil2.position.set(0.27, -0.14, -0.51); coil2.rotation.y = 0.45;
+    const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.026, 0.18, 8), brassM);
+    nozzle.rotation.x = Math.PI / 2; nozzle.position.set(0.25, -0.10, -0.62);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.020, 8, 8), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+    tip.position.set(0.25, -0.10, -0.71);
+    g.add(coil1, coil2, nozzle, tip);
   } else if (id === 'rocket_launcher') {
     // Detailed 1st-Person Military RPG Rocket Launcher!
     const tubeM = new THREE.MeshStandardMaterial({ color: 0x3f6212, roughness: 0.44, metalness: 0.52 });
