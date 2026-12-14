@@ -2,7 +2,7 @@
 // 6 Detailed Glass-Windowed Interior Radtowns, Visible 3D Armor & Rust Survivalist 3D Preview
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE } from './items.js?v=13';
+import { MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE } from './items.js?v=14';
 
 export const ISLAND_SIZE = 2800; // -1400 .. +1400m (Massive 7.84 km² Rust Island!)
 export const RING_ROAD_R = 780;
@@ -650,19 +650,19 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     tGeo,
     new THREE.MeshStandardMaterial({
       vertexColors: true, map: tTex, normalMap: tNorm,
-      normalScale: new THREE.Vector2(1.35, 1.35), roughness: 0.92, metalness: 0.02
+      normalScale: new THREE.Vector2(1.48, 1.48), roughness: 0.90, metalness: 0.03
     })
   );
   terrain.receiveShadow = true;
   worldGroup.add(terrain);
 
   // 2. Vast Animated Shimmering Ocean + 36 Drifting 3D Sky Clouds for richer atmosphere!
-  const waterNorm = getTex('water_norm').clone(); waterNorm.needsUpdate = true; waterNorm.repeat.set(380, 380);
+  const waterNorm = getTex('water_norm').clone(); waterNorm.needsUpdate = true; waterNorm.repeat.set(420, 420);
   const oceanMesh = new THREE.Mesh(
     new THREE.PlaneGeometry(7600, 7600, 40, 40),
     new THREE.MeshStandardMaterial({
-      color: 0x075878, normalMap: waterNorm, normalScale: new THREE.Vector2(1.15, 1.15),
-      roughness: 0.07, metalness: 0.78, envMapIntensity: 1.95, transparent: true, opacity: 0.94
+      color: 0x065475, normalMap: waterNorm, normalScale: new THREE.Vector2(1.30, 1.30),
+      roughness: 0.06, metalness: 0.82, envMapIntensity: 2.15, transparent: true, opacity: 0.94
     })
   );
   oceanMesh.rotation.x = -Math.PI / 2;
@@ -2258,6 +2258,100 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
 }
 
 // ==================== SOFT SUN HALO SPRITE + DRIFTING ATMOSPHERIC PARTICLES ====================
+// ==================== DETAILED 3D RAID EXPLOSIVES: UPGRADED C4, DYNAMITE BUNDLE & FLYING ROCKET ====================
+export function createDetailedC4Mesh(scale = 1.0) {
+  const g = new THREE.Group();
+  const blockM = new THREE.MeshStandardMaterial({ color: 0xc2b280, roughness: 0.72, metalness: 0.08 });
+  const strapM = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.52, metalness: 0.45 });
+  const caseM  = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.35, metalness: 0.76 });
+  const wireR  = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4 });
+  const wireG  = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.4 });
+  // 4 Molded C4 Plastid Bricks wrapped in 2 heavy black tactical straps!
+  [-0.068, 0.068].forEach((ox) => {
+    [-0.045, 0.045].forEach((oz) => {
+      const br = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.082, 0.082), blockM);
+      br.position.set(ox, 0, oz); br.castShadow = true; g.add(br);
+    });
+  });
+  [-0.06, 0.06].forEach((sx) => {
+    const st = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.090, 0.184), strapM);
+    st.position.set(sx, 0, 0); g.add(st);
+  });
+  // Detonator Steel Module + Keypad + Glowing Digital Timer Screen + Blinking Armed LED + Antenna!
+  const mod = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.042, 0.12), caseM);
+  mod.position.set(0, 0.062, 0);
+  const scrCvs = document.createElement('canvas'); scrCvs.width = 96; scrCvs.height = 48;
+  const sg = scrCvs.getContext('2d');
+  sg.fillStyle = '#05080f'; sg.fillRect(0, 0, 96, 48);
+  sg.fillStyle = '#ef4444'; sg.font = '900 32px Consolas, monospace'; sg.textAlign = 'center'; sg.textBaseline = 'middle';
+  sg.fillText('0:04', 48, 26);
+  const scrTex = new THREE.CanvasTexture(scrCvs); scrTex.colorSpace = THREE.SRGBColorSpace;
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.095, 0.048), new THREE.MeshBasicMaterial({ map: scrTex }));
+  screen.rotation.x = -Math.PI / 2; screen.position.set(-0.015, 0.085, 0);
+  const ledMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+  const led = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 8), ledMat);
+  led.position.set(0.056, 0.088, -0.025);
+  const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.006, 0.14, 6), caseM);
+  ant.position.set(0.062, 0.145, 0.035);
+  // Colored Detonator Wires arcing into plastid!
+  const w1 = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.0055, 6, 12, Math.PI), wireR);
+  w1.position.set(-0.085, 0.055, 0.02); w1.rotation.z = 0.5;
+  const w2 = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.0055, 6, 12, Math.PI), wireG);
+  w2.position.set(0.085, 0.055, -0.02); w2.rotation.z = -0.5;
+  g.add(mod, screen, led, ant, w1, w2);
+  g.scale.setScalar(scale);
+  g.userData.ledMat = ledMat;
+  return g;
+}
+
+export function createDynamiteBundleMesh(scale = 1.0) {
+  const g = new THREE.Group();
+  const stickM = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.58, metalness: 0.05 });
+  const tapeM  = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.72 });
+  const fuseM  = new THREE.MeshStandardMaterial({ color: 0xd6c5a3, roughness: 0.9 });
+  [[0, 0], [-0.042, 0.024], [0.042, 0.024], [-0.042, -0.024], [0.042, -0.024]].forEach(([ox, oz]) => {
+    const st = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.24, 10), stickM);
+    st.position.set(ox, 0, oz); st.castShadow = true; g.add(st);
+  });
+  [-0.065, 0.065].forEach((ty) => {
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, 0.028, 12), tapeM);
+    band.position.y = ty; g.add(band);
+  });
+  const fuse = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.11, 6), fuseM);
+  fuse.position.set(0.02, 0.16, 0); fuse.rotation.z = -0.35;
+  const sparkMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+  const spark = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 6), sparkMat);
+  spark.position.set(0.045, 0.215, 0);
+  g.add(fuse, spark);
+  g.scale.setScalar(scale);
+  g.userData.spark = spark;
+  g.userData.sparkMat = sparkMat;
+  return g;
+}
+
+export function createFlyingRocketMesh(mod = 'std') {
+  const g = new THREE.Group();
+  const tipCol = mod === 'hv' ? 0x38bdf8 : (mod === 'inc' ? 0xf97316 : 0xdc2626);
+  const bodyM = new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.45, metalness: 0.55 });
+  const tipM  = new THREE.MeshStandardMaterial({ color: tipCol, roughness: 0.35, metalness: 0.45 });
+  const finM  = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.7 });
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.72, 10), bodyM);
+  body.rotation.x = Math.PI / 2;
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.082, 0.28, 10), tipM);
+  nose.rotation.x = -Math.PI / 2; nose.position.z = -0.48;
+  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.52, 8), new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.88 }));
+  flame.rotation.x = Math.PI / 2; flame.position.z = 0.58;
+  for (let i = 0; i < 4; i++) {
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.20, 0.16), finM);
+    fin.rotation.z = (i * Math.PI) / 2;
+    fin.position.z = 0.26;
+    g.add(fin);
+  }
+  g.add(body, nose, flame);
+  g.userData.flame = flame;
+  return g;
+}
+
 export function createSunHaloSprite() {
   const c = document.createElement('canvas'); c.width = 256; c.height = 256;
   const g = c.getContext('2d');
@@ -3055,7 +3149,7 @@ export function buildFirstPersonItemMesh(id, armorSlots, texLib) {
   rHand.position.set(0.28, -0.22, -0.45);
   rArm.add(rSleeve, rHand); g.add(rArm);
 
-  if (id === 'bow' || id === 'plan' || id === 'c4raid' || id === 'bandage') {
+  if (id === 'bow' || id === 'plan' || id === 'c4raid' || id === 'dynamite' || id === 'rocket_launcher' || id === 'bandage') {
     const lSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.050, 0.062, 0.42, 10), sleeveMat);
     lSleeve.rotation.set(1.12, 0, 0.25); lSleeve.position.set(-0.30, -0.34, -0.28);
     const lHand = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.088, 0.12), handMat);
@@ -3071,7 +3165,7 @@ export function buildFirstPersonItemMesh(id, armorSlots, texLib) {
     const rMat = new THREE.MeshStandardMaterial({ map: texLib.getTex('granite'), normalMap: texLib.getNorm('granite'), normalScale: new THREE.Vector2(1.5, 1.5), vertexColors: true, roughness: 0.88 });
     const m = new THREE.Mesh(createSculptedRockGeo(77, 0.118, 2), rMat);
     m.scale.set(1.18, 0.86, 0.96); m.position.set(0.26, -0.18, -0.49); g.add(m);
-  } else if (id === 'door_wood' || id === 'door_metal' || id === 'door_hqm' || id === 'win_wood' || id === 'win_metal' || id === 'win_glass' || id === 'win_hqm') {
+  } else if (id === 'door_wood' || id === 'door_metal' || id === 'door_garage' || id === 'door_hqm' || id === 'win_wood' || id === 'win_metal' || id === 'win_glass' || id === 'win_hqm') {
     const isWin = id.startsWith('win_');
     const dMat = (id === 'door_hqm' || id === 'win_hqm')
       ? new THREE.MeshStandardMaterial({ map: texLib.getTex('hqm_armor'), color: 0x4b5563, roughness: 0.32, metalness: 0.84 })
@@ -3122,12 +3216,33 @@ export function buildFirstPersonItemMesh(id, armorSlots, texLib) {
     const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.018, 0.16, 8), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
     tip.rotation.x = Math.PI / 2; tip.position.set(0.26, -0.14, -0.60);
     g.add(grip, spool, tip);
+  } else if (id === 'rocket_launcher') {
+    // Detailed 1st-Person Military RPG Rocket Launcher!
+    const tubeM = new THREE.MeshStandardMaterial({ color: 0x3f6212, roughness: 0.44, metalness: 0.52 });
+    const darkM = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.38, metalness: 0.72 });
+    const warM  = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.36, metalness: 0.42 });
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.92, 14), tubeM);
+    tube.rotation.x = Math.PI / 2; tube.position.set(0.22, -0.14, -0.48);
+    const flare = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.088, 0.16, 14), darkM);
+    flare.rotation.x = Math.PI / 2; flare.position.set(0.22, -0.14, -0.02);
+    const warhead = new THREE.Mesh(new THREE.ConeGeometry(0.072, 0.22, 12), warM);
+    warhead.rotation.x = -Math.PI / 2; warhead.position.set(0.22, -0.14, -1.02);
+    const sight = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.075, 0.09), darkM);
+    sight.position.set(0.15, -0.06, -0.58);
+    const grip1 = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.14, 0.055), darkM);
+    grip1.position.set(0.22, -0.24, -0.44); grip1.rotation.x = 0.2;
+    const grip2 = grip1.clone(); grip2.position.set(0.22, -0.24, -0.66); grip2.rotation.x = -0.1;
+    g.add(tube, flare, warhead, sight, grip1, grip2);
+  } else if (id === 'dynamite') {
+    const dyn = createDynamiteBundleMesh(0.95);
+    dyn.position.set(0.08, -0.16, -0.48);
+    dyn.rotation.set(0.28, -0.35, 0.18);
+    g.add(dyn);
   } else if (id === 'c4raid') {
-    const c4 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.16), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 }));
-    c4.position.set(0.08, -0.18, -0.48);
-    const led = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.035, 0.06), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
-    led.position.set(0.08, -0.11, -0.48);
-    g.add(c4, led);
+    const c4 = createDetailedC4Mesh(1.05);
+    c4.position.set(0.06, -0.18, -0.48);
+    c4.rotation.set(0.45, -0.22, 0.06);
+    g.add(c4);
   } else if (id === 'bandage' || id === 'syringe' || id === 'food_can' || id === 'water_bottle') {
     const col = id === 'bandage' ? 0xf8fafc : (id === 'syringe' ? 0xef4444 : (id === 'food_can' ? 0xdc2626 : 0x38bdf8));
     const obj = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.15, 10), new THREE.MeshStandardMaterial({ color: col, roughness: 0.45 }));

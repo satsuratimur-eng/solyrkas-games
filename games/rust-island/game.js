@@ -6,13 +6,14 @@ import {
   SURVIVOR_SKINS, ARMOR_SLOT_DEFS, ITEMS, CRAFT_TABS, CRAFT_LIST, DOOR_DEFS, WINDOW_DEFS,
   BUILD_PIECES, BUILD_TIERS, MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE, OUTPOST_SHOPS, OUTPOST_SELL_OFFERS,
   rollCrateLoot, rollOilRigCrateLoot, rollAirdropLoot, rollScientistLoot, getRecycleYield, getItemSvg, getArmorSlotPlaceholderSvg
-} from './items.js?v=13';
+} from './items.js?v=14';
 import {
   ISLAND_SIZE, RING_ROAD_R, WATER_Y, getTerrainHeight, getBiomeAt,
   createTextureLibrary, createSkyEnvironment, createSkyDome, buildIslandWorld,
   createSunHaloSprite, createMoonSprite, createNightStars, createAmbientParticles, createCargoPlaneMesh, createAirdropSupplyMesh,
+  createDetailedC4Mesh, createDynamiteBundleMesh, createFlyingRocketMesh,
   mountArmorOnCharacter, styleHazmatRig, styleScientistModel, buildFirstPersonHands, buildFirstPersonItemMesh, createCharPreview3D
-} from './graphics.js?v=13';
+} from './graphics.js?v=14';
 
 (function () {
   // ==================== CONSTANTS & SINGLE GLOBAL SERVER (MAX 15 REAL PLAYERS, ZERO BOTS!) ====================
@@ -415,7 +416,8 @@ import {
     boatFuelAcc: 0,
     adminUnlocked: false,
     godMode: false,
-    ammoChoice: { ammo_pistol: 'ammo_pistol', ammo_buckshot: 'ammo_buckshot', ammo_rifle: 'ammo_rifle' },
+    shakeT: 0,
+    ammoChoice: { ammo_pistol: 'ammo_pistol', ammo_buckshot: 'ammo_buckshot', ammo_rifle: 'ammo_rifle', ammo_rocket: 'ammo_rocket' },
     fireCd: 0,
     stepAcc: 0,
     geigerAcc: 0,
@@ -733,56 +735,93 @@ import {
       const dTier = pieceData ? (pieceData.doorTier || 0) : 0;
       if (dTier > 0) {
         doorPivot = new THREE.Group();
-        doorPivot.position.set(-0.6, 0, -S / 2 + T / 2);
-        const doorTexKey = dTier >= 3 ? 'hqm_armor' : (dTier === 2 ? 'metal' : 'wood');
+        const isGarage = dTier === 4;
+        doorPivot.position.set(isGarage ? 0 : -0.6, 0, -S / 2 + T / 2);
+        const doorTexKey = dTier === 3 ? 'hqm_armor' : ((dTier === 2 || isGarage) ? 'metal' : 'wood');
         const doorMat = isGhost ? ghostMatOk : new THREE.MeshStandardMaterial({
           map: getTex(doorTexKey), normalMap: getNorm(doorTexKey), normalScale: new THREE.Vector2(1.25, 1.25),
-          color: dTier >= 3 ? 0x3b4858 : (dTier === 2 ? 0x7b8a9c : 0x8d5c34),
-          roughness: dTier >= 3 ? 0.28 : (dTier === 2 ? 0.36 : 0.82),
-          metalness: dTier >= 3 ? 0.86 : (dTier === 2 ? 0.74 : 0.06)
+          color: dTier === 3 ? 0x3b4858 : (isGarage ? 0x64748b : (dTier === 2 ? 0x7b8a9c : 0x8d5c34)),
+          roughness: dTier === 3 ? 0.28 : ((dTier === 2 || isGarage) ? 0.36 : 0.82),
+          metalness: dTier === 3 ? 0.86 : ((dTier === 2 || isGarage) ? 0.74 : 0.06)
         });
-        const doorMesh = new THREE.Mesh(new THREE.BoxGeometry(1.18, 2.22, dTier >= 3 ? 0.16 : 0.11), doorMat);
-        doorMesh.position.set(0.59, 1.11, 0);
-        doorPivot.add(doorMesh);
-        if (!isGhost) {
-          doorMesh.castShadow = true; doorMesh.receiveShadow = true;
-          const trimMat = new THREE.MeshStandardMaterial({ color: dTier === 1 ? 0x4a2c12 : 0x1e293b, metalness: dTier === 1 ? 0.15 : 0.8, roughness: 0.4 });
-          if (dTier === 1) {
-            // Wooden Door cross-bars & iron hinges + handle
-            const bar1 = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.14, 0.14), trimMat); bar1.position.set(0.59, 1.72, 0);
-            const bar2 = bar1.clone(); bar2.position.y = 0.50;
-            const handle = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8, roughness: 0.3 }));
-            handle.position.set(1.02, 1.05, 0.08);
-            const handle2 = handle.clone(); handle2.position.z = -0.08;
-            doorPivot.add(bar1, bar2, handle, handle2);
-          } else if (dTier === 2) {
-            // Sheet Metal Door steel ribs & handle
-            [0.55, 1.12, 1.68].forEach((ry) => {
-              const rib = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.08, 0.14), trimMat);
-              rib.position.set(0.59, ry, 0); doorPivot.add(rib);
+        if (isGarage) {
+          // 🚪 AUTHENTIC RUST SECTIONAL GARAGE DOOR (Rolls vertically UP into overhead drum!)
+          const drumMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.42, metalness: 0.76 });
+          const drum = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.28, 0.32), drumMat);
+          drum.position.set(0, 2.34, -S / 2 + T / 2);
+          const railL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.26, 0.16), drumMat);
+          railL.position.set(-0.62, 1.13, -S / 2 + T / 2);
+          const railR = railL.clone(); railR.position.x = 0.62;
+          g.add(drum, railL, railR);
+
+          const shutter = new THREE.Mesh(new THREE.BoxGeometry(1.18, 2.20, 0.10), doorMat);
+          shutter.position.set(0, 1.10, 0);
+          if (!isGhost) { shutter.castShadow = true; shutter.receiveShadow = true; }
+          doorPivot.add(shutter);
+          if (!isGhost) {
+            // 4 horizontal sectional ribs + yellow safety bottom stripe + lift handle!
+            [0.44, 0.88, 1.32, 1.76].forEach((ry) => {
+              const seam = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.045, 0.125), drumMat);
+              seam.position.set(0, ry, 0); doorPivot.add(seam);
             });
-            const handle = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 0.18), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.25 }));
-            handle.position.set(1.00, 1.08, 0); doorPivot.add(handle);
-          } else if (dTier >= 3) {
-            // HQM Armored Bunker Door with horizontal armored viewport hatch & bolts!
-            const hatch = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.22, 0.21), new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.85, roughness: 0.25 }));
-            hatch.position.set(0.59, 1.56, 0);
-            const slit = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.06, 0.22), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
-            slit.position.set(0.59, 1.56, 0);
-            const bar = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.14, 0.19), trimMat); bar.position.set(0.59, 0.95, 0);
-            doorPivot.add(hatch, slit, bar);
+            const haz = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.16, 0.118), new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.45 }));
+            haz.position.set(0, 0.10, 0);
+            const grip = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.05, 0.16), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85 }));
+            grip.position.set(0, 0.28, 0);
+            doorPivot.add(haz, grip);
+            if (pieceData && pieceData.codeLock) {
+              const lock = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.26, 0.22), new THREE.MeshStandardMaterial({ color: 0x111827 }));
+              lock.position.set(0.46, 1.15, 0);
+              const hasPin = Boolean(pieceData.pin);
+              const led = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.24), new THREE.MeshBasicMaterial({ color: hasPin ? (canAccessPiece(pieceData) ? 0x22c55e : 0xef4444) : 0xfacc15 }));
+              led.position.set(0.46, 1.23, 0);
+              doorPivot.add(lock, led);
+            }
           }
-          if (pieceData && pieceData.codeLock) {
-            const lock = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.26, 0.22), new THREE.MeshStandardMaterial({ color: 0x111827 }));
-            lock.position.set(1.02, 1.15, 0);
-            const hasPin = Boolean(pieceData.pin);
-            const led = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.24), new THREE.MeshBasicMaterial({ color: hasPin ? (canAccessPiece(pieceData) ? 0x22c55e : 0xef4444) : 0xfacc15 }));
-            led.position.set(1.02, 1.23, 0);
-            doorPivot.add(lock, led);
+          doorPivot.position.y = openDoor ? 2.02 : 0;
+          doorPivot.scale.y = openDoor ? 0.12 : 1.0;
+          g.add(doorPivot);
+        } else {
+          const doorMesh = new THREE.Mesh(new THREE.BoxGeometry(1.18, 2.22, dTier === 3 ? 0.16 : 0.11), doorMat);
+          doorMesh.position.set(0.59, 1.11, 0);
+          doorPivot.add(doorMesh);
+          if (!isGhost) {
+            doorMesh.castShadow = true; doorMesh.receiveShadow = true;
+            const trimMat = new THREE.MeshStandardMaterial({ color: dTier === 1 ? 0x4a2c12 : 0x1e293b, metalness: dTier === 1 ? 0.15 : 0.8, roughness: 0.4 });
+            if (dTier === 1) {
+              const bar1 = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.14, 0.14), trimMat); bar1.position.set(0.59, 1.72, 0);
+              const bar2 = bar1.clone(); bar2.position.y = 0.50;
+              const handle = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8, roughness: 0.3 }));
+              handle.position.set(1.02, 1.05, 0.08);
+              const handle2 = handle.clone(); handle2.position.z = -0.08;
+              doorPivot.add(bar1, bar2, handle, handle2);
+            } else if (dTier === 2) {
+              [0.55, 1.12, 1.68].forEach((ry) => {
+                const rib = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.08, 0.14), trimMat);
+                rib.position.set(0.59, ry, 0); doorPivot.add(rib);
+              });
+              const handle = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 0.18), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.25 }));
+              handle.position.set(1.00, 1.08, 0); doorPivot.add(handle);
+            } else if (dTier === 3) {
+              const hatch = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.22, 0.21), new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.85, roughness: 0.25 }));
+              hatch.position.set(0.59, 1.56, 0);
+              const slit = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.06, 0.22), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+              slit.position.set(0.59, 1.56, 0);
+              const bar = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.14, 0.19), trimMat); bar.position.set(0.59, 0.95, 0);
+              doorPivot.add(hatch, slit, bar);
+            }
+            if (pieceData && pieceData.codeLock) {
+              const lock = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.26, 0.22), new THREE.MeshStandardMaterial({ color: 0x111827 }));
+              lock.position.set(1.02, 1.15, 0);
+              const hasPin = Boolean(pieceData.pin);
+              const led = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.24), new THREE.MeshBasicMaterial({ color: hasPin ? (canAccessPiece(pieceData) ? 0x22c55e : 0xef4444) : 0xfacc15 }));
+              led.position.set(1.02, 1.23, 0);
+              doorPivot.add(lock, led);
+            }
           }
+          doorPivot.rotation.y = openDoor ? -Math.PI * 0.48 : 0;
+          g.add(doorPivot);
         }
-        doorPivot.rotation.y = openDoor ? -Math.PI * 0.48 : 0;
-        g.add(doorPivot);
       }
     } else if (kind === 'window') {
       const sL = new THREE.Mesh(new THREE.BoxGeometry(0.95, H, T), mat); sL.position.set(-1.12, H / 2, -S / 2 + T / 2);
@@ -1219,6 +1258,49 @@ import {
     return -1;
   }
 
+  function applyDoorVisual(p) {
+    if (!p || !p.doorPivot) return;
+    if (p.doorTier === 4) {
+      p.doorPivot.rotation.y = 0;
+      p.doorPivot.position.y = p.open ? 2.02 : 0;
+      p.doorPivot.scale.y = p.open ? 0.12 : 1.0;
+    } else {
+      p.doorPivot.position.y = 0;
+      p.doorPivot.scale.y = 1.0;
+      p.doorPivot.rotation.y = p.open ? -Math.PI * 0.48 : 0;
+    }
+  }
+
+  function isPlayerInTeam(playerId, playerTeamId, teamId) {
+    if (!teamId) return false;
+    if (playerTeamId && playerTeamId === teamId) return true;
+    const t = teams[teamId];
+    return Boolean(t && t.members && t.members[playerId]);
+  }
+
+  function isTurretFriendly(turret, playerId, playerTeamId) {
+    if (!turret) return false;
+    if (playerId === turret.ownerId) return true;
+    if (Array.isArray(turret.auth) && turret.auth.includes(playerId)) return true;
+    if (turret.teamId && isPlayerInTeam(playerId, playerTeamId, turret.teamId)) return true;
+    // Also protect teammates of the turret's owner even if turret was placed before joining team!
+    if (turret.ownerId === myId && state.teamId && isPlayerInTeam(playerId, playerTeamId, state.teamId)) return true;
+    for (const tm of Object.values(teams)) {
+      if (tm && tm.members && tm.members[turret.ownerId] && tm.members[playerId]) return true;
+    }
+    return false;
+  }
+
+  function syncMyTeamOnPieces() {
+    if (!state.teamId) return;
+    Object.values(worldPieces).forEach((p) => {
+      if (p.ownerId === myId && p.teamId !== state.teamId) {
+        p.teamId = state.teamId;
+        pub(`build/${p.id}`, cleanPieceForNet(p), true);
+      }
+    });
+  }
+
   function updateAutoTurrets(dt) {
     Object.values(worldPieces).forEach((p) => {
       if (p.kind !== 'auto_turret' || !p.mesh) return;
@@ -1248,8 +1330,7 @@ import {
         if (!target) {
           Object.values(remotePlayers).forEach((rp) => {
             if (!rp.alive) return;
-            const isAuth = rp.id === p.ownerId || (p.teamId && rp.teamId === p.teamId) || (Array.isArray(p.auth) && p.auth.includes(rp.id));
-            if (isAuth) return;
+            if (isTurretFriendly(p, rp.id, rp.teamId)) return; // 100% NEVER shoots teammates!
             const d = Math.hypot(rp.x - p.x, rp.z - p.z);
             if (d < bestD && Math.abs(rp.y - p.y) < 12) { bestD = d; target = { type: 'player', obj: rp, x: rp.x, y: rp.y + 1.1, z: rp.z }; }
           });
@@ -1602,7 +1683,7 @@ import {
       return;
     }
     const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-    const dist = item.id === 'plan' ? 4.8 : 3.4;
+    const dist = item.id === 'plan' ? 5.2 : 3.6;
     const tx = state.pos.x + fwd.x * dist;
     const tz = state.pos.z + fwd.z * dist;
 
@@ -1612,9 +1693,32 @@ import {
       kind = bp.id;
       gx = Math.round(tx / GRID_STEP) * GRID_STEP;
       gz = Math.round(tz / GRID_STEP) * GRID_STEP;
-      const under = Object.values(worldPieces).find((p) => (p.kind === 'foundation' || p.kind === 'tri_foundation' || p.kind === 'floor' || p.kind === 'tri_floor') && Math.hypot(p.x - gx, p.z - gz) < 0.8);
-      gy = under ? ((under.kind === 'floor' || under.kind === 'tri_floor') ? under.y + 2.95 : under.y + 0.22) : Math.max(WATER_Y + 0.35, getTerrainHeight(gx, gz) + 0.2);
-      buildBar.textContent = `📐 Стройка: ${bp.name} (${bp.costWood} Дерева) • ПКМ / R — сменить деталь • Q — поворот • ЛКМ — построить`;
+      const allPieces = Object.values(worldPieces);
+      const isWallLike = (kind === 'wall' || kind === 'doorway' || kind === 'window');
+      const isFoundLike = (kind === 'foundation' || kind === 'tri_foundation');
+      const isFloorLike = (kind === 'floor' || kind === 'tri_floor');
+
+      // SMART RUST AUTO-SNAPPING:
+      // 1. Foundations auto-level to neighboring foundations so your base is ALWAYS perfectly flat on slopes!
+      // 2. Walls/Doorways/Windows auto-face the edge you are looking at (plus manual Q offset)!
+      // 3. Floors/Ceilings auto-snap smoothly to wall/foundation tops!
+      if (isFoundLike) {
+        const neighbor = allPieces.find((p) => (p.kind === 'foundation' || p.kind === 'tri_foundation') && Math.hypot(p.x - gx, p.z - gz) <= GRID_STEP * 1.18 && Math.hypot(p.x - gx, p.z - gz) > 0.5);
+        gy = neighbor ? neighbor.y : Math.max(WATER_Y + 0.35, getTerrainHeight(gx, gz) + 0.2);
+      } else {
+        const under = allPieces.find((p) => (p.kind === 'foundation' || p.kind === 'tri_foundation' || p.kind === 'floor' || p.kind === 'tri_floor') && Math.hypot(p.x - gx, p.z - gz) < 0.8);
+        if (under) {
+          gy = (under.kind === 'floor' || under.kind === 'tri_floor') ? under.y + 2.95 : under.y + 0.22;
+        } else {
+          const nearBase = allPieces.find((p) => (p.kind === 'foundation' || p.kind === 'tri_foundation') && Math.hypot(p.x - gx, p.z - gz) <= GRID_STEP * 1.15);
+          gy = nearBase ? (isFloorLike ? nearBase.y + 0.22 : nearBase.y + 0.22) : Math.max(WATER_Y + 0.35, getTerrainHeight(gx, gz) + 0.2);
+        }
+      }
+      if (isWallLike) {
+        const autoDir = ((Math.round(-state.yaw / (Math.PI / 2)) % 4) + 4) % 4;
+        rot = (autoDir + state.buildRot) % 4;
+      }
+      buildBar.textContent = `📐 [${(state.buildIdx % BUILD_PIECES.length) + 1}/${BUILD_PIECES.length}] ${bp.name} (${bp.costWood} Дерева) • ЛКМ — поставить • ПКМ/R/Колесо — сменить • Q — поворот`;
     } else {
       kind = item.placeKind;
       gx = tx; gz = tz;
@@ -1623,10 +1727,18 @@ import {
     }
     buildBar.classList.remove('hidden');
 
-    const blocked = MONUMENTS.some((m) => Math.hypot(gx - m.x, gz - m.z) < m.r + 3) ||
+    const dupExists = item.id === 'plan' && Object.values(worldPieces).some((p) => p.kind === kind && Math.hypot(p.x - gx, p.z - gz) < 0.4 && Math.abs(p.y - gy) < 0.5 && (p.rot || 0) === rot);
+    const blocked = dupExists || MONUMENTS.some((m) => Math.hypot(gx - m.x, gz - m.z) < m.r + 3) ||
                     Math.hypot(gx - OUTPOST_ZONE.x, gz - OUTPOST_ZONE.z) < OUTPOST_ZONE.r + 4;
     const m = makePieceGeometryGroup(kind, 0, true, false);
-    m.traverse((ch) => { if (ch.isMesh) ch.material = blocked ? ghostMatNo : ghostMatOk; });
+    const edgeMat = new THREE.LineBasicMaterial({ color: blocked ? 0xf87171 : 0x4ade80 });
+    m.traverse((ch) => {
+      if (ch.isMesh) {
+        ch.material = blocked ? ghostMatNo : ghostMatOk;
+        const wire = new THREE.LineSegments(new THREE.EdgesGeometry(ch.geometry), edgeMat);
+        ch.add(wire);
+      }
+    });
     m.position.set(gx, gy, gz);
     m.rotation.y = rot * (Math.PI / 2);
     ghostGroup.add(m);
@@ -2942,7 +3054,7 @@ import {
       } else if (ch === 'door' && msg.id && worldPieces[msg.id]) {
         const p = worldPieces[msg.id];
         p.open = Boolean(msg.open);
-        if (p.doorPivot) p.doorPivot.rotation.y = p.open ? -Math.PI * 0.48 : 0;
+        applyDoorVisual(p);
         p.colliders = computePieceColliders(p);
       } else if (ch === 'invite' && msg.to === myId) {
         state.pendingInvite = msg;
@@ -3091,14 +3203,31 @@ import {
       }
     });
 
+    // Always show ALL Teammates clearly on Map (M) with pulsing green marker, heading arrow & live distance!
     if (state.teamId) {
       Object.values(remotePlayers).forEach((rp) => {
-        if (!rp.alive || rp.teamId !== state.teamId) return;
+        if (!rp.alive || !isPlayerInTeam(rp.id, rp.teamId, state.teamId)) return;
         const px = toX(rp.x), py = toY(rp.z);
-        g.fillStyle = '#22c55e'; g.beginPath(); g.arc(px, py, 6.5, 0, Math.PI * 2); g.fill();
-        g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke();
-        g.font = 'bold 11px sans-serif'; g.fillStyle = '#bbf7d0'; g.textAlign = 'center';
-        g.fillText(rp.name, px, py - 12);
+        const distM = Math.round(Math.hypot(rp.x - state.pos.x, rp.z - state.pos.z));
+        // Pulsing green beacon halo
+        const pulse = 10 + Math.sin(performance.now() * 0.006) * 2.5;
+        g.fillStyle = 'rgba(34, 197, 94, 0.30)';
+        g.beginPath(); g.arc(px, py, pulse, 0, Math.PI * 2); g.fill();
+        // Teammate directional arrow
+        g.save(); g.translate(px, py); g.rotate(-rp.yaw);
+        g.fillStyle = '#22c55e'; g.strokeStyle = '#ffffff'; g.lineWidth = 2;
+        g.beginPath(); g.moveTo(0, -9); g.lineTo(6.5, 7); g.lineTo(0, 3.5); g.lineTo(-6.5, 7); g.closePath();
+        g.fill(); g.stroke(); g.restore();
+        // Crisp dark label pill with name & distance
+        const tagTxt = rp.teamTag ? `[${rp.teamTag}] ` : '';
+        const txt = `${tagTxt}${rp.name} (${distM}м)`;
+        g.font = 'bold 11px Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        const tw = g.measureText(txt).width + 10;
+        g.fillStyle = 'rgba(5, 22, 12, 0.85)';
+        g.fillRect(px - tw / 2, py - 24, tw, 15);
+        g.strokeStyle = '#4ade80'; g.lineWidth = 1.2;
+        g.strokeRect(px - tw / 2, py - 24, tw, 15);
+        g.fillStyle = '#86efac'; g.fillText(txt, px, py - 16.5);
       });
     }
 
@@ -3133,12 +3262,13 @@ import {
           <div style="font-weight:850;color:#fde68a;margin-bottom:4px;">Легенда карты:</div>
           <div style="font-size:11px;color:#cbd5e1;line-height:1.6;">
             ▲ Жёлтая стрелка — Вы<br/>
-            ● Зелёная точка — Тиммейты<br/>
+            🟢 Зелёная стрелка с меткой — Тиммейты (турели по ним не стреляют!)<br/>
+            🪂 Оранжевый круг / ✈️ — Самолёт и Аирдроп (Кевлар и воен. ганы)<br/>
             ● Голубая/Фиолет. — Спальник / База<br/>
-            ☢️ Салатовые круги — Радиация (только Сфера и Спутники)<br/>
-            🛢️ Красный круг в океане — Нефтянка (🟥 + 5 мин ящик с воен. ганами)<br/>
+            ☢️ Салатовые круги — Радиация (Сфера, Спутники, Электростанция)<br/>
+            🛢️ Красный круг в океане — Нефтянка (🟥 + 5 мин ящик с воен. ганами и Кевларом)<br/>
             🔵 Голубые точки у берега — Моторные лодки (на Топливе ТНК)<br/>
-            🟩/🟦/🟥 — Комнаты с картами доступа (Спутники → Аэродром → Нефтянка)
+            🟩/🟦/🟥 — Комнаты с картами доступа (Спутники → Аэродром / Электростанция → Нефтянка)
           </div>
         </div>
       </div>
@@ -3220,6 +3350,7 @@ import {
       const teamObj = { id: tid, name: nm, tag: tg, code, leaderId: myId, members: { [myId]: save.name } };
       teams[tid] = teamObj; state.teamId = tid;
       pub(`team/${tid}`, teamObj, true);
+      syncMyTeamOnPieces();
       addToast(`👥 Команда [${tg}] ${nm} создана! Код: ${code}`, 'green');
       refreshAllPlayerLabels(); openTeamModal();
     };
@@ -3249,6 +3380,7 @@ import {
     const t = teams[tid]; if (!t) return;
     t.members = t.members || {}; t.members[myId] = save.name;
     state.teamId = tid; pub(`team/${tid}`, t, true);
+    syncMyTeamOnPieces();
     addToast(`👥 Вы вступили в команду [${t.tag}] ${t.name}!`, 'green');
     refreshAllPlayerLabels();
   }
@@ -3277,6 +3409,260 @@ import {
     flashLight.position.set(x, y, z);
     flashLight.intensity = intensity;
     flashTimer = dur;
+  }
+
+  // ==================== PHYSICAL DESTRUCTION, 3D DEBRIS, STRUCTURAL COLLAPSE, FLYING ROCKETS & TIMED C4/DYNAMITE ====================
+  const activeRockets = [];
+  const activeExplosives = [];
+  const activeDebris = [];
+
+  function spawnDestructionDebris(x, y, z, colorHex = 0x8d5c34, count = 16, speed = 7.5) {
+    const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.78, metalness: colorHex === 0x64748b || colorHex === 0x3b4858 ? 0.65 : 0.1 });
+    for (let i = 0; i < count; i++) {
+      const sz = 0.14 + Math.random() * 0.28;
+      const m = new THREE.Mesh(new THREE.BoxGeometry(sz * 1.4, sz * 0.7, sz), mat);
+      m.position.set(x + (Math.random() - 0.5) * 1.6, y + 0.4 + Math.random() * 1.6, z + (Math.random() - 0.5) * 1.6);
+      m.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+      m.castShadow = true;
+      fxGroup.add(m);
+      const ang = Math.random() * Math.PI * 2;
+      const spd = (0.35 + Math.random() * 0.85) * speed;
+      activeDebris.push({
+        mesh: m,
+        vx: Math.cos(ang) * spd,
+        vy: 2.5 + Math.random() * (speed * 0.85),
+        vz: Math.sin(ang) * spd,
+        rx: (Math.random() - 0.5) * 10,
+        ry: (Math.random() - 0.5) * 10,
+        t: 0, dur: 2.0 + Math.random() * 1.4
+      });
+    }
+  }
+
+  function getPieceDebrisColor(p) {
+    if (!p) return 0x8d5c34;
+    const t = p.tier || 0;
+    if (t >= 4) return 0x3b4858; // HQM
+    if (t === 3) return 0x64748b; // Metal
+    if (t === 2) return 0x94a3b8; // Stone
+    return 0x8d5c34; // Wood / Twig
+  }
+
+  function collapseUnsupportedPieces(fx, fy, fz) {
+    // Structural stability: when a foundation is blown up, unsupported walls/floors directly atop it collapse!
+    const victims = Object.values(worldPieces).filter((p) =>
+      p.kind !== 'foundation' && p.kind !== 'tri_foundation' &&
+      Math.hypot(p.x - fx, p.z - fz) < 1.2 && p.y >= fy - 0.2 && p.y <= fy + 6.5
+    );
+    victims.forEach((vp) => {
+      spawnDestructionDebris(vp.x, vp.y + 1.1, vp.z, getPieceDebrisColor(vp), 10, 6.0);
+      removeWorldPiece(vp.id);
+      pub(`build/${vp.id}`, '', true);
+    });
+    if (victims.length > 0) addToast(`🏚️ Обрушилось конструкций без опоры: ${victims.length}!`, 'green');
+  }
+
+  function detonateExplosion(x, y, z, raidDmg = 500, splashR = 5.5, isBurn = false, sourceName = 'Взрыв') {
+    sfx.play('explode', 0.95);
+    triggerDynamicFlash(x, y + 0.8, z, isBurn ? 0xff5500 : 0xffaa33, 9.0, 0.28);
+    // Screen shake proportional to proximity!
+    const distMe = Math.hypot(state.pos.x - x, state.pos.y - y, state.pos.z - z);
+    if (distMe < 38) state.shakeT = Math.max(state.shakeT, Math.min(1.0, (1 - distMe / 38) * 1.15));
+
+    // Multi-layered Fireball + Expanding Shockwave Sphere + Dark Smoke!
+    const fireball = new THREE.Mesh(
+      new THREE.SphereGeometry(splashR * 0.42, 14, 12),
+      new THREE.MeshBasicMaterial({ color: isBurn ? 0xff4500 : 0xf97316, transparent: true, opacity: 0.92 })
+    );
+    fireball.position.set(x, y + 0.4, z);
+    fxGroup.add(fireball);
+    activeFx.push({ mesh: fireball, t: 0, dur: 0.42, grow: 2.2 });
+
+    const shock = new THREE.Mesh(
+      new THREE.SphereGeometry(splashR * 0.55, 14, 10),
+      new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.55, wireframe: true })
+    );
+    shock.position.set(x, y + 0.4, z);
+    fxGroup.add(shock);
+    activeFx.push({ mesh: shock, t: 0, dur: 0.30, grow: 2.8 });
+
+    spawnDestructionDebris(x, y + 0.2, z, isBurn ? 0xea580c : 0x475569, 14, 9.5);
+
+    // 1. Splash Destruction on ALL nearby Buildings, Doors, Garage Doors, Windows & Turrets!
+    let destroyedCnt = 0, damagedCnt = 0;
+    const snapPieces = Object.values(worldPieces);
+    snapPieces.forEach((bp) => {
+      if (!worldPieces[bp.id]) return;
+      const cy = bp.y + (bp.kind === 'foundation' || bp.kind === 'tri_foundation' ? 0.2 : 1.3);
+      const d = Math.hypot(bp.x - x, cy - y, bp.z - z);
+      if (d > splashR) return;
+      const falloff = Math.max(0.42, 1 - (d / splashR) * 0.58);
+      const woodMult = (isBurn && (bp.tier || 0) <= 1) ? 1.65 : 1.0;
+      const dmg = Math.round(raidDmg * falloff * woodMult);
+      damagedCnt++;
+
+      if (bp.kind === 'doorway' && bp.doorTier > 0) {
+        bp.doorHp = (bp.doorHp || DOOR_DEFS[bp.doorTier]?.hp || 200) - dmg;
+        if (bp.doorHp <= 0) {
+          spawnDestructionDebris(bp.x, bp.y + 1.2, bp.z, bp.doorTier === 1 ? 0x8d5c34 : 0x64748b, 18, 9.0);
+          bp.doorTier = 0; bp.doorHp = 0; bp.doorMaxHp = 0; bp.open = false; bp.codeLock = false; bp.pin = null;
+          const clean = cleanPieceForNet(bp); upsertWorldPiece(clean); pub(`build/${bp.id}`, clean, true);
+          destroyedCnt++;
+        } else {
+          pub(`build/${bp.id}`, cleanPieceForNet(bp), true);
+        }
+      } else if (bp.kind === 'window' && bp.winTier > 0) {
+        bp.winHp = (bp.winHp || WINDOW_DEFS[bp.winTier]?.hp || 250) - dmg;
+        if (bp.winHp <= 0) {
+          spawnDestructionDebris(bp.x, bp.y + 1.6, bp.z, 0x38bdf8, 14, 8.0);
+          bp.winTier = 0; bp.winHp = 0; bp.winMaxHp = 0;
+          const clean = cleanPieceForNet(bp); upsertWorldPiece(clean); pub(`build/${bp.id}`, clean, true);
+          destroyedCnt++;
+        } else {
+          pub(`build/${bp.id}`, cleanPieceForNet(bp), true);
+        }
+      } else {
+        bp.hp = (bp.hp || 100) - dmg;
+        if (bp.hp <= 0) {
+          const wasFoundation = bp.kind === 'foundation' || bp.kind === 'tri_foundation';
+          spawnDestructionDebris(bp.x, bp.y + 1.2, bp.z, getPieceDebrisColor(bp), 20, 9.5);
+          removeWorldPiece(bp.id); pub(`build/${bp.id}`, '', true);
+          destroyedCnt++;
+          if (wasFoundation) collapseUnsupportedPieces(bp.x, bp.y, bp.z);
+        } else {
+          pub(`build/${bp.id}`, cleanPieceForNet(bp), true);
+        }
+      }
+    });
+    if (destroyedCnt > 0) addToast(`💥 ${sourceName}: разрушено конструкций — ${destroyedCnt}!`, 'green');
+    else if (damagedCnt > 0) addToast(`💥 ${sourceName}: повреждено конструкций — ${damagedCnt} (-${raidDmg} HP)!`, '');
+
+    // 2. Splash Damage to Hostile Scientists!
+    for (const sc of scientists) {
+      if (!sc.alive) continue;
+      const d = Math.hypot(sc.x - x, sc.y + 1.0 - y, sc.z - z);
+      if (d < splashR + 2.5) damageScientist(sc, Math.round(180 * (1 - d / (splashR + 3.0))), false);
+    }
+
+    // 3. Splash Damage to Remote Enemy Players (respecting Safe Zone & Teammates!)
+    if (!isInSafeZone(x, z)) {
+      Object.values(remotePlayers).forEach((rp) => {
+        if (!rp.alive || isPlayerInTeam(rp.id, rp.teamId, state.teamId)) return;
+        const d = Math.hypot(rp.x - x, rp.y + 1.0 - y, rp.z - z);
+        if (d < splashR + 2.0) {
+          const pDmg = Math.round(145 * (1 - d / (splashR + 2.5)));
+          pub('hit', { victim: rp.id, dmg: pDmg, killerName: `${save.name} (${sourceName})`, melee: false });
+          showHitmarker(false);
+        }
+      });
+      // Self blast damage if standing too close!
+      if (distMe < splashR * 0.85) {
+        takeLocalDamage(Math.round(55 * (1 - distMe / splashR)), sourceName, 'bullet');
+      }
+    }
+  }
+
+  function updateDestructionAndExplosives(dt, now) {
+    // 1. Update Flying 3D RPG Rockets!
+    for (let i = activeRockets.length - 1; i >= 0; i--) {
+      const r = activeRockets[i];
+      r.t += dt;
+      r.vy -= (r.mod === 'hv' ? 2.2 : 6.8) * dt;
+      r.x += r.vx * dt; r.y += r.vy * dt; r.z += r.vz * dt;
+      r.mesh.position.set(r.x, r.y, r.z);
+      r.mesh.lookAt(r.x + r.vx, r.y + r.vy, r.z + r.vz);
+      r.mesh.rotateY(Math.PI);
+      if (r.mesh.userData.flame) r.mesh.userData.flame.scale.setScalar(0.85 + Math.random() * 0.45);
+      // Leave smoke trail puffs!
+      r.smokeAcc = (r.smokeAcc || 0) + dt;
+      if (r.smokeAcc > 0.03) {
+        r.smokeAcc = 0;
+        spawnHitSpark(r.x, r.y, r.z, r.mod === 'inc' ? 0xf97316 : 0xcbd5e1, 0.22);
+      }
+      let hit = r.y <= getGroundAt(r.x, r.z, r.y + 1.5) + 0.15 || r.t > 4.5;
+      if (!hit) {
+        for (const p of Object.values(worldPieces)) {
+          const cy = p.y + (p.kind === 'foundation' ? 0.2 : 1.4);
+          if (Math.hypot(p.x - r.x, p.z - r.z) < 1.8 && Math.abs(cy - r.y) < 1.7) { hit = true; break; }
+        }
+      }
+      if (!hit) {
+        for (const sc of scientists) {
+          if (sc.alive && Math.hypot(sc.x - r.x, sc.z - r.z) < 1.1 && Math.abs(sc.y + 1.0 - r.y) < 1.4) { hit = true; break; }
+        }
+      }
+      if (hit) {
+        fxGroup.remove(r.mesh);
+        activeRockets.splice(i, 1);
+        detonateExplosion(r.x, r.y, r.z, r.raidDmg, r.splashR, r.isBurn, r.label);
+      }
+    }
+
+    // 2. Update Sticky Timed C4 Charges & Thrown Dynamite Bundles!
+    for (let i = activeExplosives.length - 1; i >= 0; i--) {
+      const ex = activeExplosives[i];
+      if (!ex.stuck) {
+        ex.vy -= 16.0 * dt;
+        ex.x += ex.vx * dt; ex.y += ex.vy * dt; ex.z += ex.vz * dt;
+        ex.mesh.rotation.x += dt * 4.5;
+        const gY = getGroundAt(ex.x, ex.z, ex.y + 1.0);
+        let hitPiece = null;
+        for (const p of Object.values(worldPieces)) {
+          const cy = p.y + (p.kind === 'foundation' ? 0.2 : 1.4);
+          if (Math.hypot(p.x - ex.x, p.z - ex.z) < 1.65 && Math.abs(cy - ex.y) < 1.65) { hitPiece = p; break; }
+        }
+        if (hitPiece || ex.y <= gY + 0.14) {
+          ex.stuck = true;
+          if (!hitPiece) ex.y = gY + 0.14;
+          ex.mesh.rotation.set(hitPiece ? Math.PI / 2 : 0, Math.atan2(ex.vx, ex.vz), 0);
+          sfx.equip();
+        }
+        ex.mesh.position.set(ex.x, ex.y, ex.z);
+      }
+      ex.timer -= dt;
+      ex.beepAcc = (ex.beepAcc || 0) + dt;
+      const beepInterval = ex.kind === 'c4raid' ? Math.max(0.10, ex.timer * 0.22) : 0.22;
+      if (ex.beepAcc >= beepInterval) {
+        ex.beepAcc = 0;
+        if (ex.kind === 'c4raid') {
+          sfx.tone(1850, 1850, 0.055, 'square', 0.12);
+          if (ex.mesh.userData.ledMat) ex.mesh.userData.ledMat.color.setHex(0xffffff);
+        } else {
+          sfx.noise(0.08, 'highpass', 3200, 1800, 1.4, 0.10);
+          spawnHitSpark(ex.x, ex.y + 0.22, ex.z, 0xf97316, 0.12);
+        }
+      } else if (ex.kind === 'c4raid' && ex.mesh.userData.ledMat && ex.beepAcc > 0.06) {
+        ex.mesh.userData.ledMat.color.setHex(0xef4444);
+      }
+      if (ex.timer <= 0) {
+        fxGroup.remove(ex.mesh);
+        activeExplosives.splice(i, 1);
+        detonateExplosion(ex.x, ex.y, ex.z, ex.raidDmg, ex.splashR, false, ex.label);
+      }
+    }
+
+    // 3. Update Tumbling 3D Physical Destruction Debris!
+    for (let i = activeDebris.length - 1; i >= 0; i--) {
+      const db = activeDebris[i];
+      db.t += dt;
+      db.vy -= 18.5 * dt;
+      db.mesh.position.x += db.vx * dt;
+      db.mesh.position.y += db.vy * dt;
+      db.mesh.position.z += db.vz * dt;
+      db.mesh.rotation.x += db.rx * dt;
+      db.mesh.rotation.y += db.ry * dt;
+      const gy = getTerrainHeight(db.mesh.position.x, db.mesh.position.z) + 0.1;
+      if (db.mesh.position.y < gy) {
+        db.mesh.position.y = gy;
+        db.vy = Math.abs(db.vy) * 0.32;
+        db.vx *= 0.65; db.vz *= 0.65;
+      }
+      if (db.t >= db.dur) {
+        fxGroup.remove(db.mesh);
+        db.mesh.geometry.dispose();
+        activeDebris.splice(i, 1);
+      }
+    }
   }
 
   function getAimedPiece(maxDist = 5.5) {
@@ -3341,7 +3727,8 @@ import {
         addToast('Наведите дверь на Дверной проём (постройте его через План постройки)!', '', item.id); return;
       }
       if (tgt.doorTier > 0 && !canAccessPiece(tgt)) { addToast('В чужом проёме уже стоит дверь!', 'red'); return; }
-      if (tgt.doorTier >= item.doorTier) { addToast('В проёме уже стоит такая же или более прочная дверь!', ''); return; }
+      const curHp = DOOR_DEFS[tgt.doorTier]?.hp || 0;
+      if (tgt.doorTier === item.doorTier || curHp >= item.doorHp) { addToast('В проёме уже стоит такая же или более прочная дверь!', ''); return; }
       tgt.doorTier = item.doorTier;
       tgt.doorHp = item.doorHp;
       tgt.doorMaxHp = item.doorHp;
@@ -3469,6 +3856,59 @@ import {
       } else {
         addToast('Зажмите ПКМ или ЛКМ — откроется колесо выбора материала (Дерево/Камень/Металл)!', '', 'hammer');
       }
+      return;
+    }
+
+    // 2.8 THROWABLE TIMED EXPLOSIVES (C4 & DYNAMITE BUNDLE) + FLYING RPG ROCKETS!
+    if (item.throwable === 'c4raid' || item.throwable === 'dynamite') {
+      state.swingT = 1.0; state.fireCd = item.rate || 1.0;
+      const o = camera.position;
+      const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+      const isC4 = item.throwable === 'c4raid';
+      const mesh = isC4 ? createDetailedC4Mesh(1.45) : createDynamiteBundleMesh(1.45);
+      mesh.position.set(o.x + dir.x * 0.8, o.y - 0.1 + dir.y * 0.8, o.z + dir.z * 0.8);
+      fxGroup.add(mesh);
+      const throwSpd = isC4 ? 13.5 : 16.5;
+      activeExplosives.push({
+        kind: item.throwable, label: item.name, mesh,
+        x: mesh.position.x, y: mesh.position.y, z: mesh.position.z,
+        vx: dir.x * throwSpd, vy: dir.y * throwSpd + 2.8, vz: dir.z * throwSpd,
+        stuck: false, timer: item.fuseTime || 4.0,
+        raidDmg: item.raidDmg || 600, splashR: item.splashR || 5.5
+      });
+      sfx.bow();
+      addToast(isC4 ? '💣 Заряд C4 активирован! Отходите — взрыв через 4 сек!' : '🧨 Фитиль подожжён! Связка динамита взорвётся через 3.5 сек!', 'green', item.id);
+      slotObj.qty--;
+      if (slotObj.qty <= 0) state.hotbar[state.curSlot] = null;
+      rebuildViewmodel(); updateHUD();
+      return;
+    }
+    if (item.isRocket) {
+      const ammoId = getActiveAmmoId(item) || 'ammo_rocket';
+      if (countItem(ammoId) <= 0) {
+        addToast(`Нет ракет (${ITEMS[ammoId]?.name || 'Боевая ракета'})! Скрафтите в Tab или нажмите [R]`, 'red', ammoId);
+        state.fireCd = 0.4; return;
+      }
+      const rIt = ITEMS[ammoId] || ITEMS.ammo_rocket;
+      consumeItem(ammoId, 1);
+      state.fireCd = item.rate || 1.6;
+      state.recoilT = 1.0;
+      const o = camera.position;
+      const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+      const rMesh = createFlyingRocketMesh(rIt.ammoMod || 'std');
+      rMesh.position.set(o.x + dir.x * 1.1, o.y - 0.12 + dir.y * 1.1, o.z + dir.z * 1.1);
+      fxGroup.add(rMesh);
+      const spd = rIt.speed || 46;
+      activeRockets.push({
+        mesh: rMesh, mod: rIt.ammoMod || 'std', label: rIt.name,
+        x: rMesh.position.x, y: rMesh.position.y, z: rMesh.position.z,
+        vx: dir.x * spd, vy: dir.y * spd, vz: dir.z * spd,
+        raidDmg: rIt.raidDmg || 520, splashR: rIt.splashR || 5.8, isBurn: Boolean(rIt.burn), t: 0
+      });
+      sfx.play('explode', 0.55); sfx.noise(0.32, 'bandpass', 950, 260, 1.2, 0.35);
+      triggerDynamicFlash(o.x + dir.x * 1.2, o.y, o.z + dir.z * 1.2, 0xff7b29, 5.2, 0.14);
+      state.shakeT = Math.max(state.shakeT, 0.35);
+      updateHUD();
       return;
     }
 
@@ -3897,7 +4337,7 @@ import {
           addToast('🔒 Дверь заперта (только владелец/команда)!', 'red'); return;
         }
         p.open = !p.open;
-        if (p.doorPivot) p.doorPivot.rotation.y = p.open ? -Math.PI * 0.48 : 0;
+        applyDoorVisual(p);
         p.colliders = computePieceColliders(p);
         pub('door', { id: p.id, open: p.open });
         pub(`build/${p.id}`, cleanPieceForNet(p), true);
@@ -4458,8 +4898,8 @@ import {
     showModal(`
       <div class="m-head">
         <div>
-          <div class="logo">RUST ISLAND 3D <span style="font-size:12.5px;vertical-align:middle;padding:2px 8px;border-radius:6px;background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;-webkit-text-fill-color:#fde68a;">v12.0 • 🚧 В РАЗРАБОТКЕ</span></div>
-          <div style="font-size:12px;color:#cbd5e1;font-weight:750;">🏛️ Аванпост с 5 зданиями • 🤖 Электро-Автотурели (любое оружие) • 🔥💥⚡ Патроны HV/Зажиг./Разрыв. • ✈️ Аирдроп • 🖤 Кевлар</div>
+          <div class="logo">RUST ISLAND 3D <span style="font-size:12.5px;vertical-align:middle;padding:2px 8px;border-radius:6px;background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;-webkit-text-fill-color:#fde68a;">v13.0 • 🚧 В РАЗРАБОТКЕ</span></div>
+          <div style="font-size:12px;color:#cbd5e1;font-weight:750;">🚀 Ракетница и Динамит • 💣 Новый C4 и Разрушаемость • 🚪 Гаражная дверь • 👥 Тима на карте + защита турелей • 🏗️ Умная стройка</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button type="button" class="btn sec sm" id="m-admin">🔐 Админ</button>
@@ -5211,8 +5651,12 @@ import {
         camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 12);
         camera.updateProjectionMatrix();
       }
-      camera.position.set(state.pos.x, state.pos.y + 1.62, state.pos.z);
-      camera.rotation.set(state.pitch, state.yaw, 0, 'YXZ');
+      if (state.shakeT > 0) state.shakeT = Math.max(0, state.shakeT - dt * 2.4);
+      const shk = state.shakeT * state.shakeT * 0.24;
+      const sxOff = shk ? (Math.random() - 0.5) * shk : 0;
+      const syOff = shk ? (Math.random() - 0.5) * shk : 0;
+      camera.position.set(state.pos.x + sxOff, state.pos.y + 1.62 + syOff, state.pos.z);
+      camera.rotation.set(state.pitch + syOff * 0.15, state.yaw + sxOff * 0.15, 0, 'YXZ');
 
       // Smooth Separated Viewmodel: Crisp Damped Gun Recoil + ADS Lerp (ZERO Jitter / ZERO Wild Swing!)
       state.swingT = Math.max(0, state.swingT - dt * 4.5);
@@ -5579,6 +6023,7 @@ import {
     if (oilRigBeacon) oilRigBeacon.visible = Math.floor(now / 600) % 2 === 0;
     simulateElectricity(dt, now);
     updateAutoTurrets(dt);
+    updateDestructionAndExplosives(dt, now);
     updateAirdrops(dt, now);
 
     // Active Interactive Recycler Processing Tick (every 2.0s: grinds input[0..5] -> output[6..11]!)
@@ -5636,7 +6081,10 @@ import {
     for (let i = activeFx.length - 1; i >= 0; i--) {
       const f = activeFx[i]; f.t += dt;
       if (f.t >= f.dur) { fxGroup.remove(f.mesh); activeFx.splice(i, 1); }
-      else if (f.mesh.material) f.mesh.material.opacity = 1 - f.t / f.dur;
+      else {
+        if (f.grow) f.mesh.scale.setScalar(1 + (f.t / f.dur) * f.grow);
+        if (f.mesh.material) f.mesh.material.opacity = Math.max(0, 1 - f.t / f.dur);
+      }
     }
 
     // Render Live 3D Character Preview when Tab Inventory is open!

@@ -50,6 +50,10 @@ export const ITEMS = {
   ammo_rifle_hv:     { id: 'ammo_rifle_hv',     name: '5.56мм Скоростные (HV)',  cat: 'ammo', stack: 250,  wbTier: 2, bpCost: 140, craftQty: 20, ammoBase: 'ammo_rifle',    ammoMod: 'hv',  dmgMult: 1.14, rangeMult: 1.48, spreadMult: 0.55, cost: { metal: 50, gunpowder: 55 }, desc: '⚡ Скоростные 5.56мм (HV): снайперская точность, +48% дальности и +14% урона!' },
   ammo_rifle_inc:    { id: 'ammo_rifle_inc',    name: '5.56мм Зажигательные',    cat: 'ammo', stack: 250,  wbTier: 2, bpCost: 160, craftQty: 18, ammoBase: 'ammo_rifle',    ammoMod: 'inc', dmgMult: 1.24, rangeMult: 0.96, spreadMult: 1.04, burn: true, raidDmg: 16, cost: { metal: 45, gunpowder: 45, sulfur: 20, lowgrade: 12 }, desc: '🔥 Зажигательные 5.56мм: +24% урона, вспышка пламени и дополнительный урон по дереву!' },
   ammo_rifle_exp:    { id: 'ammo_rifle_exp',    name: '5.56мм Разрывные',        cat: 'ammo', stack: 250,  wbTier: 3, bpCost: 300, craftQty: 12, ammoBase: 'ammo_rifle',    ammoMod: 'exp', dmgMult: 1.38, rangeMult: 0.94, spreadMult: 1.06, explosive: true, raidDmg: 32, cost: { metal: 50, gunpowder: 65, sulfur: 45 }, desc: '💥 Разрывные 5.56мм (легенда рейдов Rust!): взрываются при попадании, сносят двери, окна и стены!' },
+  // ROCKETS FOR ROCKET LAUNCHER (STANDARD / HV / INCENDIARY)
+  ammo_rocket:       { id: 'ammo_rocket',       name: 'Боевая ракета',           cat: 'ammo', stack: 12,   wbTier: 3, bpCost: 250, craftQty: 2,  ammoBase: 'ammo_rocket',   ammoMod: 'std', dmgMult: 1.0,  rangeMult: 1.0,  explosive: true, raidDmg: 520, splashR: 5.8, speed: 46, cost: { metal: 120, gunpowder: 180, lowgrade: 30, gears: 1 }, desc: '🚀 Боевая ракета для Ракетницы (520 сплеш-урона в радиусе 5.8м! Сносит сразу несколько стен и дверей).' },
+  ammo_rocket_hv:    { id: 'ammo_rocket_hv',    name: 'Скоростная ракета HV',    cat: 'ammo', stack: 12,   wbTier: 2, bpCost: 150, craftQty: 2,  ammoBase: 'ammo_rocket',   ammoMod: 'hv',  dmgMult: 1.25, rangeMult: 1.6,  explosive: true, raidDmg: 260, splashR: 4.5, speed: 78, cost: { metal: 80, gunpowder: 110 }, desc: '⚡ Скоростная ракета HV: летит почти по прямой в 1.7× быстрее! Идеальна против турелей и врагов.' },
+  ammo_rocket_inc:   { id: 'ammo_rocket_inc',   name: 'Зажигательная ракета',    cat: 'ammo', stack: 12,   wbTier: 3, bpCost: 225, craftQty: 2,  ammoBase: 'ammo_rocket',   ammoMod: 'inc', dmgMult: 1.15, rangeMult: 0.95, explosive: true, burn: true, raidDmg: 360, splashR: 6.2, speed: 42, cost: { metal: 90, gunpowder: 130, lowgrade: 60 }, desc: '🔥 Зажигательная ракета: огромный огненный взрыв (6.2м) и разрушительный урон по дереву!' },
 
   // ==================== TOOLS & BUILDING ====================
   rock:    { id: 'rock',    name: 'Камень-орудие', cat: 'tool',  stack: 1, dmg: 14, rate: 0.62, range: 3.5, gatherW: 16, gatherS: 14, melee: true, desc: 'Стартовый камень для добычи дерева и руды.' },
@@ -59,9 +63,10 @@ export const ITEMS = {
   plan:    { id: 'plan',    name: 'План постройки',cat: 'build', stack: 1, cost: { wood: 40 }, desc: 'Строительство базы по сетке 3.2м (ПКМ/R — деталь, Q — поворот).' },
   hammer:   { id: 'hammer',   name: 'Киянка',        cat: 'build', stack: 1, cost: { wood: 80 }, desc: 'Зажмите ПКМ/ЛКМ на стене — колесо выбора материала (Дерево/Камень/Металл/МВК), ремонт и снос!' },
   codelock:   { id: 'codelock',   name: 'Кодовый замок',    cat: 'build', stack: 5, wbTier: 0, bpCost: 0,   cost: { metal: 100, gears: 1 }, desc: 'Нажмите ЛКМ на установленную дверь/сундук/шкаф, чтобы задать 4-значный PIN-код!' },
-  door_wood:  { id: 'door_wood',  name: 'Деревянная дверь', cat: 'door',  stack: 2, wbTier: 0, bpCost: 0,   doorTier: 1, doorHp: 200,  cost: { wood: 300 }, desc: 'Отдельная дверь (200 HP). Наведите на пустой Дверной проём и нажмите ЛКМ для установки!' },
-  door_metal: { id: 'door_metal', name: 'Железная дверь',   cat: 'door',  stack: 2, wbTier: 1, bpCost: 0,   doorTier: 2, doorHp: 600,  cost: { metal: 150 }, desc: 'Листовая железная дверь (600 HP, Верстак Ур.1). Ставится в Дверной проём (ЛКМ)!' },
-  door_hqm:   { id: 'door_hqm',   name: 'МВК дверь',        cat: 'door',  stack: 2, wbTier: 3, bpCost: 250, doorTier: 3, doorHp: 2200, cost: { hqm: 20, gears: 5 }, desc: 'Бронированная бункерная МВК-дверь со смотровым люком (2200 HP, Верстак Ур.3)!' },
+  door_wood:   { id: 'door_wood',   name: 'Деревянная дверь', cat: 'door', stack: 2, wbTier: 0, bpCost: 0,   doorTier: 1, doorHp: 200,  cost: { wood: 300 }, desc: 'Отдельная дверь (200 HP). Наведите на пустой Дверной проём и нажмите ЛКМ для установки!' },
+  door_metal:  { id: 'door_metal',  name: 'Железная дверь',   cat: 'door', stack: 2, wbTier: 1, bpCost: 0,   doorTier: 2, doorHp: 600,  cost: { metal: 150 }, desc: 'Листовая железная дверь (600 HP, Верстак Ур.1). Ставится в Дверной проём (ЛКМ)!' },
+  door_garage: { id: 'door_garage', name: 'Гаражная дверь',   cat: 'door', stack: 2, wbTier: 2, bpCost: 125, doorTier: 4, doorHp: 900,  cost: { metal: 300, gears: 3 }, desc: '🚪 Секционная стальная гаражная дверь Rust (900 HP, Верстак Ур.2 + 3 Шестерни)! На [E] поднимается вверх под потолок!' },
+  door_hqm:    { id: 'door_hqm',    name: 'МВК дверь',        cat: 'door', stack: 2, wbTier: 3, bpCost: 250, doorTier: 3, doorHp: 2200, cost: { hqm: 20, gears: 5 }, desc: 'Бронированная бункерная МВК-дверь со смотровым люком (2200 HP, Верстак Ур.3)!' },
   win_wood:   { id: 'win_wood',   name: 'Деревянное окно',  cat: 'window_item', stack: 4, wbTier: 0, bpCost: 0,   winTier: 1, winHp: 250,  cost: { wood: 150 }, desc: 'Деревянные оконные решётки (250 HP). Наведите на Оконный проём и нажмите ЛКМ!' },
   win_metal:  { id: 'win_metal',  name: 'Железное окно',    cat: 'window_item', stack: 4, wbTier: 1, bpCost: 0,   winTier: 2, winHp: 600,  cost: { metal: 120 }, desc: 'Сварные железные решётки в окно (600 HP, Верстак Ур.1). Ставится в Оконный проём (ЛКМ)!' },
   win_glass:  { id: 'win_glass',  name: 'Бронестекло',      cat: 'window_item', stack: 4, wbTier: 2, bpCost: 125, winTier: 3, winHp: 900,  cost: { metal: 150, hqm: 10 }, desc: 'Укреплённое прозрачное пулестойкое окно (900 HP, Верстак Ур.2). Ставится в Оконный проём!' },
@@ -93,8 +98,10 @@ export const ITEMS = {
   shotgun:  { id: 'shotgun',  name: 'Дробовик',      cat: 'weapon', stack: 1, wbTier: 1, bpCost: 125, dmg: 19, pellets: 7, rate: 0.80, range: 50, mag: 6, ammoType: 'ammo_buckshot', auto: false, spread: 0.056, glb: 'gun_shotgun', vmRotY: Math.PI, vmScale: 0.86, sfx: 'nova', cost: { metal: 220, hqm: 8, gears: 2, spring: 2, scrap: 60 }, desc: 'Помповый дробовик (7 дробин) • Калибр: Дробь 12 кал. (Верстак Ур.1).' },
   smg:      { id: 'smg',      name: 'Custom SMG',    cat: 'weapon', stack: 1, wbTier: 2, bpCost: 150, dmg: 25, rate: 0.092, range: 98, mag: 24, ammoType: 'ammo_pistol',   auto: true,  spread: 0.030, glb: 'gun_smg', vmRotY: 0, vmScale: 0.62, sfx: 'mp9', cost: { metal: 260, hqm: 16, gears: 2, spring: 2, scrap: 95 }, desc: 'Скорострельный ПП • Калибр: 9мм пистолетные (Верстак Ур.2).' },
   ak47:     { id: 'ak47',     name: 'Автомат АК-47', cat: 'weapon', stack: 1, wbTier: 3, bpCost: 350, dmg: 39, rate: 0.112, range: 145, mag: 30, ammoType: 'ammo_rifle',   auto: true,  spread: 0.019, glb: 'gun_ak47', vmRotY: Math.PI, vmScale: 0.84, sfx: 'ak47', cost: { metal: 420, wood: 140, hqm: 50, gears: 3, spring: 4, scrap: 180 }, desc: 'Крайне редкий штурмовой автомат Rust • Калибр: 5.56мм винтовочные (Верстак Ур.3)!' },
-  bolt:     { id: 'bolt',     name: 'Болтовка',      cat: 'weapon', stack: 1, wbTier: 3, bpCost: 350, dmg: 90, rate: 1.22, range: 220, mag: 4,  ammoType: 'ammo_rifle',   auto: false, spread: 0.004, scoped: true, glb: 'gun_bolt', vmRotY: Math.PI / 2, vmScale: 0.94, sfx: 'awp', cost: { metal: 450, hqm: 35, spring: 3, scrap: 180 }, desc: 'Снайперская винтовка Bolt Action • Калибр: 5.56мм винтовочные (Верстак Ур.3).' },
-  c4raid:   { id: 'c4raid',   name: 'Заряд C4',      cat: 'weapon', stack: 5, wbTier: 3, bpCost: 450, dmg: 260, rate: 1.0, range: 6.5, raidDmg: 480, melee: true, consumable: true, cost: { gunpowder: 120, hqm: 15, gears: 3, cloth: 30 }, desc: 'Рейд-взрывчатка: сносит стены и МВК-двери (нужны Порох, МВК и Шестерни)!' },
+  bolt:            { id: 'bolt',            name: 'Болтовка',        cat: 'weapon', stack: 1, wbTier: 3, bpCost: 350, dmg: 90,  rate: 1.22, range: 220, mag: 4,  ammoType: 'ammo_rifle',  auto: false, spread: 0.004, scoped: true, glb: 'gun_bolt', vmRotY: Math.PI / 2, vmScale: 0.94, sfx: 'awp', cost: { metal: 450, hqm: 35, spring: 3, scrap: 180 }, desc: 'Снайперская винтовка Bolt Action • Калибр: 5.56мм винтовочные (Верстак Ур.3).' },
+  rocket_launcher: { id: 'rocket_launcher', name: 'Ракетница (RPG)', cat: 'weapon', stack: 1, wbTier: 3, bpCost: 400, dmg: 150, rate: 1.60, range: 150, mag: 1,  ammoType: 'ammo_rocket', auto: false, spread: 0.008, isRocket: true, cost: { metal: 500, hqm: 40, gears: 6, spring: 3 }, desc: '🚀 Мощная рейд-ракетница (Верстак Ур.3)! Стреляет Боевыми / HV / Зажигательными ракетами со сплеш-разрушением стен!' },
+  dynamite:        { id: 'dynamite',        name: 'Связка динамита', cat: 'weapon', stack: 8, wbTier: 1, bpCost: 125, dmg: 135, rate: 0.95, range: 18,  raidDmg: 280, splashR: 4.4, fuseTime: 3.5, throwable: 'dynamite', melee: true, consumable: true, cost: { gunpowder: 75, cloth: 20, metal: 40 }, desc: '🧨 Бросковая связка динамита (Верстак Ур.1)! Прилипает к стене/двери, горит 3.5с и взрывается (280 рейд-урона по области)!' },
+  c4raid:          { id: 'c4raid',          name: 'Заряд C4',        cat: 'weapon', stack: 5, wbTier: 3, bpCost: 450, dmg: 320, rate: 1.10, range: 10,  raidDmg: 1150, splashR: 6.5, fuseTime: 4.0, throwable: 'c4raid', melee: true, consumable: true, cost: { gunpowder: 120, hqm: 15, gears: 3, cloth: 30 }, desc: '💣 Мощнейший заряд C4 с таймером 4с! Прилипает к стене/двери и разносит постройки в радиусе 6.5м (1150 рейд-урона)!' },
 
   // RARE UNCRAFTABLE MILITARY-GRADE WEAPONS — DROP EXCLUSIVELY ON THE OFFSHORE OIL RIG!
   m4:            { id: 'm4',            name: 'LR-300 (Военная)',  cat: 'weapon', stack: 1, uncraftable: true, dmg: 37, rate: 0.092, range: 155, mag: 30,  ammoType: 'ammo_rifle',  auto: true,  spread: 0.011, glb: 'gun_m4',   vmRotY: Math.PI,     vmScale: 0.82, sfx: 'm4a1s', desc: '🎖️ ВОЕННОЕ ОРУЖИЕ (НЕ КРАФТИТСЯ) • Калибр: 5.56мм • Выбивается ТОЛЬКО на Нефтянке!' },
@@ -147,7 +154,7 @@ export const CRAFT_TABS = [
 
 export const CRAFT_LIST = [
   'hatchet', 'pickaxe', 'torch', 'plan', 'hammer',
-  'door_wood', 'door_metal', 'door_hqm',
+  'door_wood', 'door_metal', 'door_garage', 'door_hqm',
   'win_wood', 'win_metal', 'win_glass', 'win_hqm',
   'codelock',
   'tc', 'bag', 'campfire', 'furnace', 'crate', 'wb1', 'wb2', 'wb3',
@@ -156,7 +163,8 @@ export const CRAFT_LIST = [
   'ammo_pistol', 'ammo_pistol_hv', 'ammo_pistol_inc', 'ammo_pistol_exp',
   'ammo_buckshot', 'ammo_buckshot_hv', 'ammo_buckshot_inc', 'ammo_buckshot_exp',
   'ammo_rifle', 'ammo_rifle_hv', 'ammo_rifle_inc', 'ammo_rifle_exp',
-  'bow', 'revolver', 'shotgun', 'smg', 'ak47', 'bolt', 'c4raid',
+  'ammo_rocket', 'ammo_rocket_hv', 'ammo_rocket_inc',
+  'bow', 'revolver', 'shotgun', 'smg', 'ak47', 'bolt', 'rocket_launcher', 'dynamite', 'c4raid',
   'burlap_headwrap', 'wood_helmet', 'coffee_helmet', 'metal_facemask',
   'burlap_shirt', 'wood_chest', 'roadsign_jacket', 'metal_chest',
   'burlap_pants', 'roadsign_kilt', 'boots', 'tact_gloves', 'hazmat',
@@ -164,9 +172,10 @@ export const CRAFT_LIST = [
 ];
 
 export const DOOR_DEFS = {
-  1: { id: 'door_wood',  name: 'Деревянная дверь', hp: 200,  tex: 'wood',      resKey: 'wood'  },
-  2: { id: 'door_metal', name: 'Железная дверь',   hp: 600,  tex: 'metal',     resKey: 'metal' },
-  3: { id: 'door_hqm',   name: 'МВК дверь',        hp: 2200, tex: 'hqm_armor', resKey: 'hqm'   }
+  1: { id: 'door_wood',   name: 'Деревянная дверь', hp: 200,  tex: 'wood',      resKey: 'wood'  },
+  2: { id: 'door_metal',  name: 'Железная дверь',   hp: 600,  tex: 'metal',     resKey: 'metal' },
+  3: { id: 'door_hqm',    name: 'МВК дверь',        hp: 2200, tex: 'hqm_armor', resKey: 'hqm'   },
+  4: { id: 'door_garage', name: 'Гаражная дверь',   hp: 900,  tex: 'metal',     resKey: 'metal', isGarage: true }
 };
 
 export const WINDOW_DEFS = {
@@ -207,7 +216,10 @@ export function getRecycleYield(itemId) {
     ammo_rifle:        { metal: 2, gunpowder: 1 },
     ammo_rifle_hv:     { metal: 2, gunpowder: 2 },
     ammo_rifle_inc:    { metal: 2, gunpowder: 2, sulfur: 1 },
-    ammo_rifle_exp:    { metal: 2, gunpowder: 3, sulfur: 2 }
+    ammo_rifle_exp:    { metal: 2, gunpowder: 3, sulfur: 2 },
+    ammo_rocket:       { metal: 40, gunpowder: 60, lowgrade: 10 },
+    ammo_rocket_hv:    { metal: 25, gunpowder: 40 },
+    ammo_rocket_inc:   { metal: 30, gunpowder: 45, lowgrade: 20 }
   };
   if (special[itemId]) return special[itemId];
   const it = ITEMS[itemId];
@@ -1220,6 +1232,58 @@ const ITEM_SHAPES = {
       `).join('')}
       <rect x="8" y="53" width="48" height="9" rx="2" fill="#7f1d1d"/>
       <text x="32" y="60.5" text-anchor="middle" fill="#fef08a" font-size="7.0" font-weight="900">5.56 💥</text>
+    </g>`,
+  door_garage: `
+    <g>
+      <rect x="11" y="9" width="42" height="46" rx="3" fill="#475569" stroke="#0f172a" stroke-width="2.6"/>
+      <rect x="11" y="9" width="42" height="7" fill="#1e293b"/>
+      <line x1="12" y1="22" x2="52" y2="22" stroke="#1e293b" stroke-width="2.4"/>
+      <line x1="12" y1="31" x2="52" y2="31" stroke="#1e293b" stroke-width="2.4"/>
+      <line x1="12" y1="40" x2="52" y2="40" stroke="#1e293b" stroke-width="2.4"/>
+      <rect x="13" y="47" width="38" height="6" fill="#eab308"/>
+      <path d="M16 47 L22 53 M26 47 L32 53 M36 47 L42 53" stroke="#0f172a" stroke-width="2.4"/>
+      <rect x="27" y="42" width="10" height="3" rx="1" fill="#e2e8f0"/>
+    </g>`,
+  rocket_launcher: `
+    <g>
+      <rect x="6" y="22" width="42" height="12" rx="3" fill="#3f6212" stroke="#1a2e05" stroke-width="2.4"/>
+      <polygon points="48,20 59,28 48,36" fill="#dc2626" stroke="#450a0a" stroke-width="2.2" stroke-linejoin="round"/>
+      <rect x="3" y="20" width="6" height="16" rx="1.5" fill="#334155" stroke="#0f172a" stroke-width="2"/>
+      <rect x="24" y="14" width="12" height="8" rx="1.5" fill="#1e293b" stroke="#0f172a" stroke-width="1.8"/>
+      <path d="M22 34 L19 46 H26 L28 34 Z" fill="#1e293b" stroke="#0f172a" stroke-width="2"/>
+      <path d="M36 34 L38 44 H44 L41 34 Z" fill="#334155" stroke="#0f172a" stroke-width="1.8"/>
+    </g>`,
+  dynamite: `
+    <g>
+      ${[18, 27, 36].map((x) => `<rect x="${x}" y="18" width="10" height="36" rx="2.5" fill="#dc2626" stroke="#450a0a" stroke-width="2.2"/>`).join('')}
+      <rect x="16" y="26" width="32" height="6" rx="1" fill="#1e293b"/>
+      <rect x="16" y="41" width="32" height="6" rx="1" fill="#1e293b"/>
+      <path d="M32 18 C32 10 42 8 46 12" fill="none" stroke="#d6c5a3" stroke-width="2.8" stroke-linecap="round"/>
+      <circle cx="47" cy="12" r="4.5" fill="#f97316"/>
+      <circle cx="47" cy="12" r="2.2" fill="#fef08a"/>
+    </g>`,
+  ammo_rocket: `
+    <g>
+      <path d="M12 48 L42 18 L48 24 L18 54 Z" fill="#4d7c0f" stroke="#1a2e05" stroke-width="2.2"/>
+      <path d="M40 16 L54 10 L48 24 Z" fill="#dc2626" stroke="#450a0a" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M10 42 L16 48 L8 56 Z" fill="#334155" stroke="#0f172a" stroke-width="2"/>
+      <path d="M22 54 L16 48 L12 58 Z" fill="#334155" stroke="#0f172a" stroke-width="2"/>
+    </g>`,
+  ammo_rocket_hv: `
+    <g>
+      <path d="M12 48 L42 18 L48 24 L18 54 Z" fill="#475569" stroke="#0f172a" stroke-width="2.2"/>
+      <path d="M40 16 L55 9 L48 24 Z" fill="#38bdf8" stroke="#082f49" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M10 42 L16 48 L8 56 Z" fill="#1e293b" stroke="#0f172a" stroke-width="2"/>
+      <rect x="26" y="46" width="30" height="10" rx="2" fill="#0c4a6e"/>
+      <text x="41" y="54" text-anchor="middle" fill="#7dd3fc" font-size="8" font-weight="900">HV</text>
+    </g>`,
+  ammo_rocket_inc: `
+    <g>
+      <path d="M12 48 L42 18 L48 24 L18 54 Z" fill="#7c2d12" stroke="#431407" stroke-width="2.2"/>
+      <path d="M40 16 L54 10 L48 24 Z" fill="#f97316" stroke="#7c2d12" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M10 42 L16 48 L8 56 Z" fill="#431407" stroke="#1c1917" stroke-width="2"/>
+      <circle cx="48" cy="48" r="7" fill="#f97316"/>
+      <circle cx="48" cy="48" r="3.5" fill="#fef08a"/>
     </g>`,
   auto_turret: `
     <g>
