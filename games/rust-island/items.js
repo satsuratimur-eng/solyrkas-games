@@ -641,6 +641,23 @@ export function rollScientistLoot() {
   return slots;
 }
 
+export function rollHeavyScientistLoot() {
+  const slots = new Array(8).fill(null);
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const rInt = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  let idx = 0;
+  const push = (id, qty = 1) => { if (idx < 8) slots[idx++] = { id, qty }; };
+  push('scrap', rInt(35, 65));
+  push('hqm', rInt(8, 18));
+  push('tech_trash', rInt(2, 4));
+  push(Math.random() < 0.5 ? 'gears' : 'spring', rInt(2, 3));
+  push(pick(['ammo_rifle', 'ammo_rifle_inc', 'ammo_rifle_exp', 'ammo_rifle_hv']), rInt(18, 36));
+  push('syringe', rInt(2, 3));
+  if (Math.random() < 0.45) push(Math.random() < 0.45 ? 'card_red' : 'card_blue', 1);
+  if (Math.random() < 0.22) push(pick(['mil_helm', 'mil_vest', 'mil_shirt', 'mil_pants', 'gun_mp5', 'gun_m4']), 1);
+  return slots;
+}
+
 // ==================== CRISP ILLUSTRATED RUST-STYLE SVG ITEM ARTWORK ====================
 const svgCache = {};
 

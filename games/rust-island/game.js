@@ -5,8 +5,8 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import {
   SURVIVOR_SKINS, ARMOR_SLOT_DEFS, CAR_ENGINE_SLOTS, ITEMS, CRAFT_TABS, CRAFT_LIST, DOOR_DEFS, WINDOW_DEFS,
   BUILD_PIECES, BUILD_TIERS, MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE, HARBOR_DOCK, OUTPOST_SHOPS, OUTPOST_SELL_OFFERS,
-  rollCrateLoot, rollOilRigCrateLoot, rollAirdropLoot, rollHeliCrateLoot, rollScientistLoot, getRecycleYield, getItemSvg, getArmorSlotPlaceholderSvg
-} from './items.js?v=28';
+  rollCrateLoot, rollOilRigCrateLoot, rollAirdropLoot, rollHeliCrateLoot, rollScientistLoot, rollHeavyScientistLoot, getRecycleYield, getItemSvg, getArmorSlotPlaceholderSvg
+} from './items.js?v=29';
 import {
   ISLAND_SIZE, RING_ROAD_R, WATER_Y, getTerrainHeight, getBiomeAt,
   createTextureLibrary, createSkyEnvironment, createSkyDome, buildIslandWorld,
@@ -14,8 +14,8 @@ import {
   createDetailedC4Mesh, createDynamiteBundleMesh, createFlyingRocketMesh,
   createBoarModel, createBearModel, createTreeXMarkerMesh, createOreSparkMarkerMesh,
   createPatrolHeliMesh, createHeliCrashCrateMesh, createDetailedHeliWreckMesh, createCargoShipMesh,
-  mountArmorOnCharacter, styleHazmatRig, styleScientistModel, buildFirstPersonHands, buildFirstPersonItemMesh, createCharPreview3D
-} from './graphics.js?v=28';
+  mountArmorOnCharacter, styleHazmatRig, styleScientistModel, styleHeavyScientistModel, buildFirstPersonHands, buildFirstPersonItemMesh, createCharPreview3D
+} from './graphics.js?v=29';
 
 (function () {
   // ==================== CONSTANTS & SINGLE GLOBAL SERVER (MAX 15 REAL PLAYERS, ZERO BOTS!) ====================
@@ -715,8 +715,9 @@ import {
     rust_survivor:  './models/rust_survivor.glb',
     rust_raider:    './models/rust_raider.glb',
     rust_scavenger: './models/rust_scavenger.glb',
-    scientist:      './models/rust_scientist.glb',
-    scientist_npc:  '../strike-force/models/ct_sas.glb',
+    scientist:            './models/rust_scientist.glb',
+    scientist_npc:        '../strike-force/models/ct_sas.glb',
+    heavy_scientist_npc:  '../strike-force/models/ct_gign.glb',
     // All 9 firearms have their OWN distinct 3D .glb model!
     gun_revolver:   './models/weapons/gun_revolver.glb',
     gun_shotgun:    '../strike-force/models/w_nova.glb',
@@ -754,7 +755,7 @@ import {
         rebuildLocalCharacter();
         charPreview3D.rebuild(save.skin, state.armorSlots, loadedModels);
       }
-      if (key === 'scientist_npc') rebuildAllScientistMeshes();
+      if (key === 'scientist_npc' || key === 'heavy_scientist_npc') rebuildAllScientistMeshes();
       Object.values(remotePlayers).forEach((rp) => {
         if (!rp.hasRealModel && rp.skin === key) upgradeRemoteMesh(rp);
       });
@@ -763,6 +764,7 @@ import {
   SURVIVOR_SKINS.forEach((s) => ensureModel(s.id));
   ensureModel('scientist');
   ensureModel('scientist_npc');
+  ensureModel('heavy_scientist_npc');
 
   // ==================== UNIFIED SLOT-BASED PLAYER & WORLD STATE ====================
   const myId = 'rust_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
@@ -3479,16 +3481,19 @@ import {
   function buildScientistMesh(sci) {
     if (sci.mesh) sciGroup.remove(sci.mesh);
     const root = new THREE.Group();
-    const label = makePlayerNameSprite('☢️ УЧЁНЫЙ', false);
-    label.scale.set(2.1, 0.44, 1); label.position.y = 2.15;
+    const isHeavy = Boolean(sci.isHeavy);
+    const label = makePlayerNameSprite(isHeavy ? '💀 ТЯЖЁЛЫЙ УЧЁНЫЙ' : '☢️ УЧЁНЫЙ', false, isHeavy);
+    label.scale.set(isHeavy ? 2.65 : 2.1, isHeavy ? 0.50 : 0.44, 1); label.position.y = isHeavy ? 2.34 : 2.15;
     root.add(label);
 
-    if (loadedModels.scientist_npc) {
-      const gltf = loadedModels.scientist_npc;
+    const npcGltf = isHeavy ? (loadedModels.heavy_scientist_npc || loadedModels.scientist_npc) : loadedModels.scientist_npc;
+    if (npcGltf) {
+      const gltf = npcGltf;
       const model = SkeletonUtils.clone(gltf.scene);
-      model.scale.setScalar(0.97);
+      model.scale.setScalar(isHeavy ? 1.07 : 0.97);
       model.rotation.y = Math.PI;
-      styleScientistModel(model, texLib);
+      if (isHeavy) styleHeavyScientistModel(model, texLib);
+      else styleScientistModel(model, texLib);
       root.add(model);
       sci.hazModel = null;
 
@@ -3527,10 +3532,12 @@ import {
       sci.actions = actions;
       sci.curAnim = 'idle';
     } else {
-      const bm = new THREE.MeshStandardMaterial({ map: getTex('sci_blue'), color: 0x2563eb, roughness: 0.4 });
-      const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.30, 0.94, 6, 10), bm); b.position.y = 0.92; b.castShadow = true;
-      const h = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), bm); h.position.y = 1.66;
-      const v = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.10, 0.12), new THREE.MeshBasicMaterial({ color: 0x22d3ee })); v.position.set(0, 1.66, -0.14);
+      const bm = isHeavy
+        ? new THREE.MeshStandardMaterial({ map: getTex('hqm_armor'), color: 0x1e242c, roughness: 0.35, metalness: 0.72 })
+        : new THREE.MeshStandardMaterial({ map: getTex('sci_blue'), color: 0x2563eb, roughness: 0.4 });
+      const b = new THREE.Mesh(new THREE.CapsuleGeometry(isHeavy ? 0.36 : 0.30, isHeavy ? 1.02 : 0.94, 6, 10), bm); b.position.y = isHeavy ? 0.98 : 0.92; b.castShadow = true;
+      const h = new THREE.Mesh(new THREE.SphereGeometry(isHeavy ? 0.21 : 0.18, 10, 8), bm); h.position.y = isHeavy ? 1.78 : 1.66;
+      const v = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.10, 0.12), new THREE.MeshBasicMaterial({ color: isHeavy ? 0xef4444 : 0x22d3ee })); v.position.set(0, isHeavy ? 1.78 : 1.66, -0.15);
       root.add(b, h, v);
       sci.hazModel = null;
       sci.mixer = null; sci.actions = null; sci.curAnim = 'idle';
@@ -3547,13 +3554,14 @@ import {
 
   (scientistSpawnPoints || []).forEach((sp, i) => {
     const sy = sp.deckY !== undefined ? sp.deckY : getTerrainHeight(sp.x, sp.z);
+    const isHeavy = sp.mon === 'Нефтянка';
     const sc = {
-      id: 'sci_' + i, mon: sp.mon,
+      id: 'sci_' + i, mon: sp.mon, isHeavy,
       homeX: sp.homeX, homeZ: sp.homeZ,
       deckY: sp.deckY, patrolR: sp.patrolR || 14,
       x: sp.x, y: sy, z: sp.z, yaw: Math.random() * Math.PI * 2,
       patrolAng: Math.random() * Math.PI * 2,
-      hp: sp.mon === 'Нефтянка' ? 210 : 150, maxHp: sp.mon === 'Нефтянка' ? 210 : 150,
+      hp: isHeavy ? 360 : 150, maxHp: isHeavy ? 360 : 150,
       alive: true, respawnT: 0,
       shootCd: 1.2 + Math.random(), burstLeft: 0,
       mesh: null, mixer: null, actions: null, curAnim: 'idle'
@@ -3564,24 +3572,39 @@ import {
 
   function damageScientist(sci, dmg, isHead) {
     if (!sci || !sci.alive) return;
-    sci.hp -= dmg;
+    // Heavy Oil Rig & Cargo Scientists wear ballistic armor plates (-15% body damage; headshots pierce cleanly!)
+    const finalDmg = (sci.isHeavy && !isHead) ? Math.max(1, Math.round(dmg * 0.85)) : dmg;
+    sci.hp -= finalDmg;
     sfx.play(isHead ? 'headshot' : 'hit', 0.85);
     showHitmarker(isHead);
     if (sci.hp <= 0) {
-      sci.alive = false; sci.respawnT = sci.mon === 'Нефтянка' ? 660 : 160; // Oil Rig scientists respawn every 11 min!
+      sci.alive = false;
+      // Oil Rig (25 min = 1500s) & Cargo Ship (20 min = 1200s) Heavy Scientists respawn MUCH slower than Radtown bots (160s)!
+      sci.respawnT = sci.onCargo ? 1200 : (sci.mon === 'Нефтянка' ? 1500 : 160);
       if (sci.mesh) sci.mesh.visible = false;
       sfx.play('death', 0.8);
-      // Drop inspectable 8-slot Blue Scientist Loot Bag!
+      // Drop inspectable 8-slot Loot Bag (Crimson Armored Pack for Heavy Scientists, Blue Pack for Regular!)
       const bid = 'scibag_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 4);
-      const slots = rollScientistLoot();
+      const slots = sci.isHeavy ? rollHeavyScientistLoot() : rollScientistLoot();
       const m = new THREE.Mesh(
-        new THREE.BoxGeometry(0.76, 0.44, 0.58),
-        new THREE.MeshStandardMaterial({ map: getTex('sci_blue'), color: 0x2563eb, roughness: 0.45 })
+        new THREE.BoxGeometry(sci.isHeavy ? 0.84 : 0.76, sci.isHeavy ? 0.50 : 0.44, sci.isHeavy ? 0.64 : 0.58),
+        sci.isHeavy
+          ? new THREE.MeshStandardMaterial({ map: getTex('hqm_armor'), color: 0x7f1d1d, roughness: 0.36, metalness: 0.55 })
+          : new THREE.MeshStandardMaterial({ map: getTex('sci_blue'), color: 0x2563eb, roughness: 0.45 })
       );
-      m.position.set(sci.x, sci.y + 0.22, sci.z); m.castShadow = true;
+      m.position.set(sci.x, sci.y + 0.24, sci.z); m.castShadow = true;
       nodesGroup.add(m);
-      lootBags[bid] = { id: bid, ownerName: `Учёный (${sci.mon})`, x: sci.x, y: sci.y, z: sci.z, slots, mesh: m, localOnly: true };
-      addToast(`☢️ Учёный уничтожен! Обыщите синий рюкзак [E] — МВК, компоненты и редкий лут!`, 'green', 'mil_rifle_kit');
+      lootBags[bid] = {
+        id: bid,
+        ownerName: sci.isHeavy ? `💀 Тяжёлый Учёный (${sci.mon})` : `Учёный (${sci.mon})`,
+        x: sci.x, y: sci.y, z: sci.z, slots, mesh: m, localOnly: true
+      };
+      addToast(
+        sci.isHeavy
+          ? `💀 Тяжёлый Учёный (${sci.mon}) уничтожен! Обыщите тёмно-красный бронерюкзак [E] — элитный лут, МВК и микросхемы!`
+          : `☢️ Учёный уничтожен! Обыщите синий рюкзак [E] — МВК, компоненты и редкий лут!`,
+        'green', 'mil_rifle_kit'
+      );
     }
   }
 
@@ -3824,15 +3847,15 @@ import {
   }
 
   // ==================== REMOTE 3D PLAYERS (WITH VISIBLE 3D ARMOR — ZERO BOTS!) ====================
-  function makePlayerNameSprite(text, isMate) {
-    const c = document.createElement('canvas'); c.width = 256; c.height = 54;
+  function makePlayerNameSprite(text, isMate, isElite = false) {
+    const c = document.createElement('canvas'); c.width = isElite ? 320 : 256; c.height = 54;
     const g = c.getContext('2d');
-    g.fillStyle = isMate ? 'rgba(6, 40, 18, 0.84)' : 'rgba(14, 16, 20, 0.78)';
-    g.fillRect(6, 6, 244, 42);
-    g.strokeStyle = isMate ? '#4ade80' : '#f97316'; g.lineWidth = 3; g.strokeRect(6, 6, 244, 42);
-    g.fillStyle = isMate ? '#86efac' : '#f8fafc';
+    g.fillStyle = isElite ? 'rgba(42, 6, 10, 0.90)' : (isMate ? 'rgba(6, 40, 18, 0.84)' : 'rgba(14, 16, 20, 0.78)');
+    g.fillRect(6, 6, c.width - 12, 42);
+    g.strokeStyle = isElite ? '#ef4444' : (isMate ? '#4ade80' : '#f97316'); g.lineWidth = 3; g.strokeRect(6, 6, c.width - 12, 42);
+    g.fillStyle = isElite ? '#fecaca' : (isMate ? '#86efac' : '#f8fafc');
     g.font = '850 22px Inter, Segoe UI, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(text.slice(0, 16), 128, 28);
+    g.fillText(text.slice(0, isElite ? 22 : 16), c.width / 2, 28);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: !isMate }));
     sp.scale.set(2.3, 0.48, 1); sp.position.y = 2.24;
@@ -6535,7 +6558,7 @@ import {
     showModal(`
       <div class="m-head">
         <div>
-          <div class="logo">RUST ISLAND 3D <span style="font-size:12.5px;vertical-align:middle;padding:2px 8px;border-radius:6px;background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;-webkit-text-fill-color:#fde68a;">v20.3 • 🚧 В РАЗРАБОТКЕ</span></div>
+          <div class="logo">RUST ISLAND 3D <span style="font-size:12.5px;vertical-align:middle;padding:2px 8px;border-radius:6px;background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;-webkit-text-fill-color:#fde68a;">v20.4 • 🚧 В РАЗРАБОТКЕ</span></div>
           <div style="font-size:12px;color:#cbd5e1;font-weight:750;">⚓ Морской Порт (причал для КАРГО с трапами!) • 🗺️ Карта ×10 • 🌾 Фермерство + 💧 Шланг • 🚀 Космодром и 🚂 Ж/Д Депо</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -7463,7 +7486,7 @@ import {
       return { ...cv, state: 'locked', timer: 180, slots: null };
     });
 
-    // Spawn 6 Hostile Gas-Mask Scientists Guarding the Cargo Ship Deck!
+    // Spawn 6 Elite Heavy Armored Scientists Guarding the Cargo Ship Deck (330 HP, M249 LMG, 20-min respawn)!
     const sciOffsets = [
       [-1.8, 22], [2.2, 16], [-1.5, 4], [1.8, -10], [-2.5, -15], [3.5, -16]
     ];
@@ -7472,13 +7495,13 @@ import {
       const wp = cargoLocalToWorld(lx, 4.75, lz);
       const sc = {
         id: 'cg_sci_' + Date.now().toString(36) + '_' + idx,
-        mon: 'Карго', onCargo: true,
+        mon: 'Карго', onCargo: true, isHeavy: true,
         cargoLx: lx, cargoLz: lz,
         homeX: wp.x, homeZ: wp.z, deckY: 4.75, patrolR: 4,
         x: wp.x, y: 4.75, z: wp.z, yaw: Math.random() * Math.PI * 2,
         patrolAng: Math.random() * Math.PI * 2,
-        hp: 190, maxHp: 190, alive: true, respawnT: 99999,
-        shootCd: 1.2 + Math.random(), burstLeft: 0,
+        hp: 330, maxHp: 330, alive: true, respawnT: 1200,
+        shootCd: 1.0 + Math.random(), burstLeft: 0,
         mesh: null, mixer: null, actions: null, curAnim: 'idle'
       };
       scientists.push(sc);
@@ -8341,33 +8364,41 @@ import {
         continue;
       }
       const distToMe = state.phase === 'playing' ? Math.hypot(state.pos.x - sc.x, state.pos.z - sc.z) : 999;
-      const inRange = state.phase === 'playing' && distToMe < 38 && Math.abs(state.pos.y - sc.y) < 18 && !isInSafeZone(state.pos.x, state.pos.z);
+      const detectR = sc.isHeavy ? 48 : 38;
+      const inRange = state.phase === 'playing' && distToMe < detectR && Math.abs(state.pos.y - sc.y) < 18 && !isInSafeZone(state.pos.x, state.pos.z);
       const canSeeMe = inRange && hasLineOfSight(sc.x, sc.y + 1.52, sc.z, state.pos.x, state.pos.y + 1.35, state.pos.z);
       let wantAnim = 'idle';
 
       if (canSeeMe) {
         const dx = state.pos.x - sc.x, dz = state.pos.z - sc.z;
         sc.yaw = Math.atan2(-dx, -dz);
-        if (distToMe > 18) {
-          const spd = 4.2;
+        if (distToMe > (sc.isHeavy ? 15 : 18)) {
+          const spd = sc.isHeavy ? 3.9 : 4.2;
           sc.x += (dx / distToMe) * spd * dt;
           sc.z += (dz / distToMe) * spd * dt;
           wantAnim = 'run';
         }
         sc.shootCd -= dt;
         if (sc.shootCd <= 0) {
-          sc.shootCd = sc.burstLeft > 0 ? 0.16 : (1.35 + Math.random() * 0.7);
-          sc.burstLeft = sc.burstLeft > 0 ? sc.burstLeft - 1 : 2;
-          const ox = sc.x, oy = sc.y + 1.48, oz = sc.z;
-          const spr = 1.4;
+          if (sc.isHeavy) {
+            // Heavy Armored Scientist fires heavy 5-round M249 LMG bursts with higher accuracy & 17 dmg!
+            sc.shootCd = sc.burstLeft > 0 ? 0.13 : (1.15 + Math.random() * 0.55);
+            sc.burstLeft = sc.burstLeft > 0 ? sc.burstLeft - 1 : 4;
+          } else {
+            sc.shootCd = sc.burstLeft > 0 ? 0.16 : (1.35 + Math.random() * 0.7);
+            sc.burstLeft = sc.burstLeft > 0 ? sc.burstLeft - 1 : 2;
+          }
+          const ox = sc.x, oy = sc.y + 1.52, oz = sc.z;
+          const spr = sc.isHeavy ? 1.05 : 1.4;
           const ex = state.pos.x + (Math.random() - 0.5) * spr;
-          const ey = state.pos.y + 1.1 + (Math.random() - 0.5) * 0.8;
+          const ey = state.pos.y + 1.1 + (Math.random() - 0.5) * 0.75;
           const ez = state.pos.z + (Math.random() - 0.5) * spr;
           spawnTracer(ox, oy, oz, ex, ey, ez);
-          sfx.shoot('mp9', distToMe);
-          // Hit chance scales with distance!
-          if (Math.random() < Math.max(0.22, 0.65 - distToMe * 0.012)) {
-            takeLocalDamage(11, `Учёный (${sc.mon})`, 'bullet');
+          sfx.shoot(sc.isHeavy ? 'ak47' : 'mp9', distToMe);
+          // Hit chance scales with distance (Heavy Scientists are deadlier with their M249!)
+          const hitProb = sc.isHeavy ? Math.max(0.28, 0.74 - distToMe * 0.011) : Math.max(0.22, 0.65 - distToMe * 0.012);
+          if (Math.random() < hitProb) {
+            takeLocalDamage(sc.isHeavy ? 17 : 11, sc.isHeavy ? `💀 Тяжёлый Учёный (${sc.mon})` : `Учёный (${sc.mon})`, 'bullet');
           }
         }
       } else {

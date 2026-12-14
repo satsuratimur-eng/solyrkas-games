@@ -2,7 +2,7 @@
 // 6 Detailed Glass-Windowed Interior Radtowns, Visible 3D Armor & Rust Survivalist 3D Preview
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE, HARBOR_DOCK } from './items.js?v=28';
+import { MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE, HARBOR_DOCK } from './items.js?v=29';
 
 export const ISLAND_SIZE = 8800; // -4400 .. +4400m (10x Larger — Massive 77.4 km² Rust Island!)
 export const RING_ROAD_R = 2450;
@@ -3552,6 +3552,89 @@ export function styleScientistModel(modelRoot, texLib) {
   const laser = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 6), cyanM);
   laser.position.set(0.028, 0.02, 0.24);
   gunWrap.add(rec, bar, sup, mag, stock, laser);
+  modelRoot.add(gunWrap);
+}
+
+// ==================== HEAVY ARMORED ELITE SCIENTIST (OIL RIG & CARGO SHIP — DARK PLATE ARMOR + RED VISOR + M249 LMG!) ====================
+export function styleHeavyScientistModel(modelRoot, texLib) {
+  if (!modelRoot) return;
+  modelRoot.traverse((ch) => {
+    if (!ch.isMesh) return;
+    ch.castShadow = true;
+    ch.receiveShadow = true;
+    ch.frustumCulled = false;
+    const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
+    const upgraded = mats.map((m) => {
+      if (!m) return m;
+      const mn = (m.name || ch.name || '').toLowerCase();
+      if (mn.includes('glass') || mn.includes('visor') || mn.includes('goggle')) {
+        return new THREE.MeshStandardMaterial({
+          color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 1.25,
+          roughness: 0.06, metalness: 0.92, envMapIntensity: 1.85
+        });
+      }
+      const nm = m.clone();
+      // Intimidating Obsidian-Gunmetal Heavy Ballistic Suit (distinct from blue regular Scientists!)
+      nm.color = new THREE.Color(0x2d333d);
+      if (nm.emissive) { nm.emissive = new THREE.Color(0x28060a); nm.emissiveIntensity = 0.24; }
+      if (nm.roughness !== undefined) nm.roughness = 0.38;
+      if (nm.metalness !== undefined) nm.metalness = 0.42;
+      if (nm.envMapIntensity !== undefined) nm.envMapIntensity = 1.45;
+      return nm;
+    });
+    ch.material = Array.isArray(ch.material) ? upgraded : upgraded[0];
+  });
+
+  const armorM  = new THREE.MeshStandardMaterial({ map: texLib ? texLib.getTex('hqm_armor') : null, color: 0x1e242c, roughness: 0.32, metalness: 0.82 });
+  const crimM   = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.42, metalness: 0.48 });
+  const redLedM = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+  const darkM   = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.45, metalness: 0.65 });
+
+  // Heavy Ballistic Plate Carrier (Front & Back) + Armored Shoulder Pauldrons + Glowing Red Visor Strip!
+  const chestPlate = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.36, 0.10), armorM);
+  chestPlate.position.set(0, 1.24, 0.16); chestPlate.castShadow = true;
+  const chestStripe = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.055, 0.115), crimM);
+  chestStripe.position.set(0, 1.32, 0.16);
+  const visorGlow = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.068, 0.06), redLedM);
+  visorGlow.position.set(0, 1.63, 0.145);
+  [-0.25, 0.25].forEach((sx) => {
+    const paul = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.18, 0.22), armorM);
+    paul.position.set(sx, 1.40, 0.01); paul.rotation.z = sx < 0 ? 0.24 : -0.24; paul.castShadow = true;
+    const pBand = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.04, 0.23), crimM);
+    pBand.position.set(sx, 1.36, 0.01); pBand.rotation.z = sx < 0 ? 0.24 : -0.24;
+    modelRoot.add(paul, pBand);
+  });
+  modelRoot.add(chestPlate, chestStripe, visorGlow);
+
+  // Heavy Armored Ammo-Feed Backpack + Dual Crimson Cylinders + Tactical Beacon Antenna!
+  const packWrap = new THREE.Group();
+  packWrap.position.set(0, 1.22, -0.23);
+  const packBox = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.42, 0.18), armorM);
+  packBox.castShadow = true;
+  const packTrim = new THREE.Mesh(new THREE.BoxGeometry(0.37, 0.07, 0.19), crimM);
+  packTrim.position.y = 0.10;
+  const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.012, 0.52, 6), darkM);
+  ant.position.set(-0.14, 0.42, 0);
+  const antLed = new THREE.Mesh(new THREE.SphereGeometry(0.024, 6, 6), redLedM);
+  antLed.position.set(-0.14, 0.68, 0);
+  packWrap.add(packBox, packTrim, ant, antLed);
+  modelRoot.add(packWrap);
+
+  // Heavy M249 SAW Light Machine Gun (Box Ammo Drum, Ventilated Barrel Shroud, Bipod & Red Tactical Laser!)
+  const gunWrap = new THREE.Group();
+  gunWrap.position.set(-0.16, 1.26, 0.42);
+  const rec = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.13, 0.56), darkM); rec.castShadow = true;
+  const shroud = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.085, 0.34), armorM);
+  shroud.position.set(0, 0.015, 0.40);
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.50, 8), darkM);
+  barrel.rotation.x = Math.PI / 2; barrel.position.set(0, 0.015, 0.52);
+  const boxMag = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.17, 0.15), new THREE.MeshStandardMaterial({ color: 0x365314, roughness: 0.65, metalness: 0.35 }));
+  boxMag.position.set(-0.02, -0.11, 0.06);
+  const stock = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.11, 0.26), darkM);
+  stock.position.set(0, -0.01, -0.36);
+  const laser = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 6), redLedM);
+  laser.position.set(0.044, 0.02, 0.42);
+  gunWrap.add(rec, shroud, barrel, boxMag, stock, laser);
   modelRoot.add(gunWrap);
 }
 
