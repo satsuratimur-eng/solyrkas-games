@@ -19,10 +19,83 @@ namespace RustIsland.Combat
         private float _fireCooldown;
         private bool _reloading;
         private float _reloadTimer;
+        private AudioSource _audio;
+        private Transform _vmRoot;
+        private string _vmItemId = "";
+        private float _vmKick;
+
+        private void Start()
+        {
+            _audio = gameObject.AddComponent<AudioSource>();
+            _audio.spatialBlend = 0f;
+            if (PlayerCamera != null)
+            {
+                var vm = new GameObject("FirstPersonViewmodel");
+                vm.transform.SetParent(PlayerCamera.transform, false);
+                vm.transform.localPosition = new Vector3(0.32f, -0.26f, 0.52f);
+                _vmRoot = vm.transform;
+            }
+        }
+
+        private void PlayClip(string name, float vol = 0.75f)
+        {
+            if (_audio == null) return;
+            var clip = Resources.Load<AudioClip>("Sounds/" + name);
+            if (clip != null) _audio.PlayOneShot(clip, vol);
+        }
+
+        private void SyncViewmodel(ItemSlot slot)
+        {
+            if (_vmRoot == null) return;
+            string id = (slot != null && !slot.IsEmpty) ? slot.ItemId : "";
+            if (id != _vmItemId)
+            {
+                _vmItemId = id;
+                for (int i = _vmRoot.childCount - 1; i >= 0; i--) Destroy(_vmRoot.GetChild(i).gameObject);
+                if (!string.IsNullOrEmpty(id))
+                {
+                    Shader sh = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+                    if (id == "rock")
+                    {
+                        var rock = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                        Destroy(rock.GetComponent<Collider>());
+                        rock.transform.SetParent(_vmRoot, false);
+                        rock.transform.localScale = new Vector3(0.16f, 0.12f, 0.18f);
+                        rock.GetComponent<Renderer>().sharedMaterial = new Material(sh) { color = new Color(0.55f, 0.56f, 0.58f) };
+                    }
+                    else if (id == "torch")
+                    {
+                        var stick = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                        Destroy(stick.GetComponent<Collider>());
+                        stick.transform.SetParent(_vmRoot, false);
+                        stick.transform.localScale = new Vector3(0.05f, 0.24f, 0.05f);
+                        stick.transform.localRotation = Quaternion.Euler(22f, 0f, -12f);
+                        stick.GetComponent<Renderer>().sharedMaterial = new Material(sh) { color = new Color(0.38f, 0.24f, 0.14f) };
+                        var fl = new GameObject("TorchLight");
+                        fl.transform.SetParent(stick.transform, false);
+                        fl.transform.localPosition = new Vector3(0f, 1.15f, 0f);
+                        var lt = fl.AddComponent<Light>();
+                        lt.type = LightType.Point; lt.color = new Color(1f, 0.62f, 0.22f); lt.range = 14f; lt.intensity = 3.2f;
+                    }
+                    else
+                    {
+                        var gun = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                        Destroy(gun.GetComponent<Collider>());
+                        gun.transform.SetParent(_vmRoot, false);
+                        gun.transform.localScale = new Vector3(0.07f, 0.11f, 0.54f);
+                        gun.GetComponent<Renderer>().sharedMaterial = new Material(sh) { color = new Color(0.18f, 0.20f, 0.23f) };
+                    }
+                }
+            }
+            _vmKick = Mathf.Lerp(_vmKick, 0f, Time.deltaTime * 12f);
+            _vmRoot.localPosition = new Vector3(0.32f, -0.26f + Mathf.Sin(Time.time * 2.2f) * 0.006f, 0.52f - _vmKick * 0.11f);
+            _vmRoot.localRotation = Quaternion.Euler(-_vmKick * 18f, 0f, 0f);
+        }
 
         private void Update()
         {
             if (Inventory == null || PlayerCamera == null) return;
+            SyncViewmodel(Inventory.ActiveSlot);
             if (_fireCooldown > 0f) _fireCooldown -= Time.deltaTime;
 
             if (_reloading)
@@ -99,6 +172,12 @@ namespace RustIsland.Combat
             }
 
             _fireCooldown = def.FireRate;
+            _vmKick = 1f;
+            if (!def.IsMelee)
+            {
+                string sfx = def.Id == "ak47" ? "ak47" : (def.Id == "m4" || def.Id == "m249" ? "m4a1s" : (def.Id == "shotgun" ? "nova" : (def.Id == "revolver" ? "deagle" : (def.Id == "bolt" || def.Id == "l96" ? "awp" : "mp9"))));
+                PlayClip(sfx, 0.72f);
+            }
             var ammoDef = RustItemDatabase.Get(slot.LoadedAmmoId);
             float dmgMult = ammoDef != null ? ammoDef.DamageMult : 1f;
             float range = def.Range * (ammoDef != null ? ammoDef.RangeMult : 1f);
@@ -108,6 +187,28 @@ namespace RustIsland.Combat
             {
                 Vector3 dir = PlayerCamera.transform.forward + Random.insideUnitSphere * def.Spread;
                 if (!Physics.Raycast(PlayerCamera.transform.position, dir.normalized, out RaycastHit hit, range)) continue;
+
+                // 0. Resource Node Harvesting (Pine Trees & Stone/Ore Boulders)
+                if (def.IsMelee && p == 0)
+                {
+                    string hName = hit.collider.transform.root != null ? hit.collider.transform.root.name : hit.collider.name;
+                    if (hit.collider.transform.parent != null && hit.collider.transform.parent.name.StartsWith("PineTree_"))
+                    {
+                        int wood = Mathf.RoundToInt(Mathf.Max(30f, def.GatherWood * 3.5f));
+                        Inventory.AddItem("wood", wood);
+                        PlayClip("hit", 0.55f);
+                        continue;
+                    }
+                    if (hit.collider.name.StartsWith("ResourceRock_"))
+                    {
+                        int st = Mathf.RoundToInt(Mathf.Max(28f, def.GatherStone * 3.5f));
+                        Inventory.AddItem("stone", st);
+                        Inventory.AddItem("metal_ore", st / 3);
+                        Inventory.AddItem("sulfur_ore", st / 4);
+                        PlayClip("hit", 0.60f);
+                        continue;
+                    }
+                }
 
                 // 1. Scientists / Heavy Scientists
                 var sci = hit.collider.GetComponentInParent<ScientistAI>();

@@ -9,3 +9,9 @@ downloads/strike-force/
 Thumbs.db
 
 RustIsland3D-PC/
+RustIsland3D-Unity-PC/
+unity-rust-island/Library/
+unity-rust-island/Temp/
+unity-rust-island/Logs/
+unity-rust-island/UserSettings/
+unity-rust-island/obj/
