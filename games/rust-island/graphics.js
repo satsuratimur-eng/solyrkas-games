@@ -2,7 +2,7 @@
 // 6 Detailed Glass-Windowed Interior Radtowns, Visible 3D Armor & Rust Survivalist 3D Preview
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE, HARBOR_DOCK, ROAD_LINKS, distToRoadNetwork } from './items.js?v=33';
+import { MONUMENTS, OUTPOST_ZONE, OIL_RIG_ZONE, HARBOR_DOCK, ROAD_LINKS, distToRoadNetwork } from './items.js?v=34';
 
 export const ISLAND_SIZE = 8800; // -4400 .. +4400m (10x Larger — Massive 77.4 km² Rust Island!)
 export const RING_ROAD_R = 2450;
@@ -769,11 +769,10 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
 
         const d = Math.hypot(vx, vz);
         const biome = getBiomeAt(vx, vz);
-        const onRingRoad = Math.abs(d - RING_ROAD_R) < 9.5 && vy > 1.5;
-        const onCrossRoad = (Math.abs(vx) < 7.5 || Math.abs(vz) < 7.5) && d < RING_ROAD_R + 10 && vy > 1.5;
+        const onAnyRoad = distToRoadNetwork(vx, vz, RING_ROAD_R) < 9.8 && vy > 1.5;
         const microVar = (Math.sin(vx * 0.05) * Math.cos(vz * 0.06)) * 0.055;
         if (vy < 1.8) tmpC.copy(cSand);
-        else if (onRingRoad || onCrossRoad) tmpC.copy(cRoad);
+        else if (onAnyRoad) tmpC.copy(cRoad);
         else if (vy > 24.5) tmpC.copy(biome === 'snow' ? cSnow : cRock);
         else if (biome === 'snow') tmpC.copy(cSnow).lerp(cRock, Math.max(0, Math.min(0.4, (vy - 15) / 16)));
         else if (biome === 'desert') tmpC.copy(cDesert).lerp(cSand, 0.25);
@@ -793,13 +792,14 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
   }
   worldGroup.add(terrainGroup);
 
-  // 2. Vast Animated Shimmering Ocean (18x18km for 10x Map & Cargo Ship!) + 60 Drifting 3D Sky Clouds!
-  const waterNorm = getTex('water_norm').clone(); waterNorm.needsUpdate = true; waterNorm.repeat.set(560, 560);
+  // 2. Vast Physical Clearcoat Animated Shimmering Ocean (18x18km for 10x Map & Cargo Ship!) + 60 Volumetric 3D Sky Clouds!
+  const waterNorm = getTex('water_norm').clone(); waterNorm.needsUpdate = true; waterNorm.repeat.set(620, 620);
   const oceanMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(18000, 18000, 48, 48),
-    new THREE.MeshStandardMaterial({
-      color: 0x074b69, normalMap: waterNorm, normalScale: new THREE.Vector2(0.75, 0.75),
-      roughness: 0.10, metalness: 0.72, envMapIntensity: 1.85, transparent: true, opacity: 0.94
+    new THREE.PlaneGeometry(18000, 18000, 64, 64),
+    new THREE.MeshPhysicalMaterial({
+      color: 0x064463, normalMap: waterNorm, normalScale: new THREE.Vector2(0.88, 0.88),
+      roughness: 0.07, metalness: 0.22, clearcoat: 1.0, clearcoatRoughness: 0.06,
+      reflectivity: 1.0, envMapIntensity: 2.35, transparent: true, opacity: 0.94
     })
   );
   oceanMesh.rotation.x = -Math.PI / 2;
@@ -2420,15 +2420,17 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     } else {
       const fMat1 = biome === 'snow' ? snowPineMat : pineMat1;
       const fMat2 = biome === 'snow' ? snowPineMat : pineMat2;
-      const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.20 * sc, 0.38 * sc, 4.4 * sc, 8), barkMat);
-      tr.position.y = 2.2 * sc; tr.castShadow = true; tr.receiveShadow = true;
-      const c1 = new THREE.Mesh(new THREE.ConeGeometry(2.35 * sc, 3.3 * sc, 9), fMat1);
-      c1.position.y = 4.0 * sc; c1.castShadow = true; c1.receiveShadow = true;
-      const c2 = new THREE.Mesh(new THREE.ConeGeometry(1.75 * sc, 2.9 * sc, 9), fMat2);
-      c2.position.y = 5.7 * sc; c2.castShadow = true;
-      const c3 = new THREE.Mesh(new THREE.ConeGeometry(1.15 * sc, 2.3 * sc, 8), fMat1);
-      c3.position.y = 7.2 * sc; c3.castShadow = true;
-      g.add(tr, c1, c2, c3);
+      const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * sc, 0.44 * sc, 5.2 * sc, 9), barkMat);
+      tr.position.y = 2.6 * sc; tr.castShadow = true; tr.receiveShadow = true;
+      const c1 = new THREE.Mesh(new THREE.ConeGeometry(2.65 * sc, 2.7 * sc, 11), fMat1);
+      c1.position.y = 3.5 * sc; c1.castShadow = true; c1.receiveShadow = true;
+      const c2 = new THREE.Mesh(new THREE.ConeGeometry(2.15 * sc, 2.6 * sc, 11), fMat2);
+      c2.position.y = 5.0 * sc; c2.castShadow = true; c2.receiveShadow = true;
+      const c3 = new THREE.Mesh(new THREE.ConeGeometry(1.55 * sc, 2.4 * sc, 10), fMat1);
+      c3.position.y = 6.4 * sc; c3.castShadow = true;
+      const c4 = new THREE.Mesh(new THREE.ConeGeometry(0.95 * sc, 2.0 * sc, 9), fMat2);
+      c4.position.y = 7.7 * sc; c4.castShadow = true;
+      g.add(tr, c1, c2, c3, c4);
     }
     g.position.set(tx, ty - 0.15, tz);
     g.rotation.y = rand() * Math.PI * 2;
@@ -2854,20 +2856,130 @@ export function buildIslandWorld({ worldGroup, nodesGroup, worldColliders, resou
     ci++;
   }
 
-  const grassGeo = new THREE.ConeGeometry(0.24, 0.68, 4);
-  grassGeo.translate(0, 0.31, 0);
-  const grassMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.86, flatShading: true });
-  const bushGeo = new THREE.DodecahedronGeometry(0.72, 1);
-  bushGeo.translate(0, 0.32, 0);
-  const bushMat = new THREE.MeshStandardMaterial({ map: getTex('pine_needles'), color: 0xffffff, roughness: 0.88, flatShading: true });
-  const flowerGeo = new THREE.OctahedronGeometry(0.19, 0);
-  flowerGeo.translate(0, 0.18, 0);
-  const flowerMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.65, flatShading: true });
-  const groveTrunkGeo = new THREE.CylinderGeometry(0.18, 0.34, 4.4, 7);
-  groveTrunkGeo.translate(0, 2.2, 0);
-  const groveCrownGeo = new THREE.ConeGeometry(2.35, 6.2, 8);
-  groveCrownGeo.translate(0, 5.4, 0);
-  const groveCrownMat = new THREE.MeshStandardMaterial({ map: getTex('pine_needles'), color: 0xffffff, roughness: 0.86, flatShading: true });
+  // REALISTIC ORGANIC MULTI-BLADE GRASS, RADIATING FERN BUSHES & 4-TIER CONIFER PINE GEOMETRIES (ZERO PRIMITIVE PYRAMIDS!)
+  const createRealisticGrassGeo = () => {
+    const pos = [], nrm = [], col = [], idx = [];
+    const blades = 6;
+    for (let b = 0; b < blades; b++) {
+      const a = (b / blades) * Math.PI * 2 + (b % 2) * 0.28;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      const px = -sa, pz = ca;
+      const h = 0.42 + (b % 3) * 0.14;
+      const w = 0.055;
+      const lean = 0.16 + (b % 2) * 0.09;
+      const off = 0.06;
+      const bx = ca * off, bz = sa * off;
+      const base = b * 5;
+      // 5 vertices per curved blade: rootL, rootR, midL, midR, tip
+      pos.push(
+        bx - px * w, 0.0, bz - pz * w,
+        bx + px * w, 0.0, bz + pz * w,
+        bx + ca * (lean * 0.45) - px * (w * 0.65), h * 0.52, bz + sa * (lean * 0.45) - pz * (w * 0.65),
+        bx + ca * (lean * 0.45) + px * (w * 0.65), h * 0.52, bz + sa * (lean * 0.45) + pz * (w * 0.65),
+        bx + ca * lean, h, bz + sa * lean
+      );
+      for (let k = 0; k < 5; k++) nrm.push(ca * 0.35, 0.90, sa * 0.35);
+      // Root-to-tip AO gradient (dark earthy roots -> sunlit bright tips!)
+      col.push(
+        0.52, 0.58, 0.46,  0.52, 0.58, 0.46,
+        0.84, 0.90, 0.78,  0.84, 0.90, 0.78,
+        1.10, 1.14, 0.96
+      );
+      idx.push(base, base + 1, base + 2, base + 1, base + 3, base + 2, base + 2, base + 3, base + 4);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.setIndex(idx);
+    return geo;
+  };
+
+  const createRealisticBushGeo = () => {
+    const pos = [], nrm = [], col = [], idx = [];
+    const fronds = 8;
+    for (let f = 0; f < fronds; f++) {
+      const a = (f / fronds) * Math.PI * 2 + (f % 2) * 0.18;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      const px = -sa, pz = ca;
+      const len = 0.75 + (f % 3) * 0.22;
+      const hMid = 0.48 + (f % 2) * 0.22;
+      const hTip = 0.24 + (f % 3) * 0.14;
+      const w = 0.28;
+      const base = f * 5;
+      pos.push(
+        -px * 0.08, 0.05, -pz * 0.08,
+         px * 0.08, 0.05,  pz * 0.08,
+        ca * (len * 0.55) - px * w, hMid, sa * (len * 0.55) - pz * w,
+        ca * (len * 0.55) + px * w, hMid, sa * (len * 0.55) + pz * w,
+        ca * len, hTip, sa * len
+      );
+      for (let k = 0; k < 5; k++) nrm.push(ca * 0.3, 0.92, sa * 0.3);
+      col.push(
+        0.48, 0.54, 0.44,  0.48, 0.54, 0.44,
+        0.86, 0.94, 0.80,  0.86, 0.94, 0.80,
+        1.04, 1.10, 0.92
+      );
+      idx.push(base, base + 1, base + 2, base + 1, base + 3, base + 2, base + 2, base + 3, base + 4);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.setIndex(idx);
+    return geo;
+  };
+
+  const createRealisticPineGeo = () => {
+    const pos = [], uvs = [], col = [], idx = [];
+    const tiers = [
+      { yBot: 2.0, yTop: 4.9, rBot: 2.65, segs: 12, shade: 0.72 },
+      { yBot: 3.6, yTop: 6.4, rBot: 2.15, segs: 12, shade: 0.86 },
+      { yBot: 5.1, yTop: 7.7, rBot: 1.55, segs: 10, shade: 0.98 },
+      { yBot: 6.5, yTop: 9.0, rBot: 0.92, segs: 8,  shade: 1.10 }
+    ];
+    let vOff = 0;
+    tiers.forEach((tr) => {
+      const tipIdx = vOff;
+      pos.push(0, tr.yTop, 0);
+      uvs.push(0.5, 1.0);
+      col.push(tr.shade * 1.06, tr.shade * 1.10, tr.shade * 0.98);
+      vOff++;
+      for (let i = 0; i <= tr.segs; i++) {
+        const a = (i / tr.segs) * Math.PI * 2;
+        // Organic scalloped conifer bough radius variation!
+        const jitter = (i % 2 === 0 ? 1.08 : 0.84);
+        const r = tr.rBot * jitter;
+        const droop = (i % 2 === 0 ? -0.22 : 0.08);
+        pos.push(Math.cos(a) * r, tr.yBot + droop, Math.sin(a) * r);
+        uvs.push(i / tr.segs * 3, 0);
+        col.push(tr.shade * 0.82, tr.shade * 0.88, tr.shade * 0.78);
+        vOff++;
+      }
+      for (let i = 0; i < tr.segs; i++) {
+        idx.push(tipIdx, tipIdx + 1 + i + 1, tipIdx + 1 + i);
+      }
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    return geo;
+  };
+
+  const grassGeo = createRealisticGrassGeo();
+  const grassMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.82, side: THREE.DoubleSide });
+  const bushGeo = createRealisticBushGeo();
+  const bushMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.84, side: THREE.DoubleSide });
+  const flowerGeo = new THREE.OctahedronGeometry(0.16, 1);
+  flowerGeo.translate(0, 0.24, 0);
+  const flowerMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.58 });
+  const groveTrunkGeo = new THREE.CylinderGeometry(0.15, 0.38, 5.2, 8);
+  groveTrunkGeo.translate(0, 2.6, 0);
+  const groveCrownGeo = createRealisticPineGeo();
+  const groveCrownMat = new THREE.MeshStandardMaterial({ map: getTex('pine_needles'), normalMap: getNorm('pine_needles'), color: 0xffffff, vertexColors: true, roughness: 0.84, side: THREE.DoubleSide });
   const rockInstGeo = createSculptedRockGeo(909, 0.72, 2);
   const cliffGeo = createSculptedRockGeo(444, 3.8, 3);
 
