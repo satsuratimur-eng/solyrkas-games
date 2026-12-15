@@ -20,9 +20,12 @@ using RustIsland.UI;
 namespace RustIsland.EditorTools
 {
     /// <summary>
-    /// One-click Unity Editor & Headless CLI Builder:
-    /// Configures URP Pipeline Asset, builds the complete Ultra URP Rust Island 3D scene,
-    /// textured 8800m Terrain, Post-Processing Volume, Ocean, Player + HUD, and compiles Windows x64 EXE.
+    /// RTX 4090 ULTRA Unity 6 URP Scene & Build Pipeline:
+    /// - 4096x4096 4-Cascade Soft Shadows (tight bias, 320m distance)
+    /// - Real Screen Space Ambient Occlusion (SSAO) RendererFeature for contact shadows under EVERY object
+    /// - 4-Biome 512x512 Normal-Mapped PBR Unity Terrain (Grass, Sand, Cliff Rock, Snow)
+    /// - Realtime Sky ReflectionProbe + Procedural Skybox + SMAA High + RenderScale 1.0 (zero blur)
+    /// - Compiles standalone Windows x64 EXE
     /// </summary>
     public static class RustIslandSceneBuilder
     {
@@ -33,60 +36,140 @@ namespace RustIsland.EditorTools
             if (!AssetDatabase.IsValidFolder("Assets/Settings"))
                 AssetDatabase.CreateFolder("Assets", "Settings");
 
+            string rdPath = "Assets/Settings/RustIsland_URPRenderer.asset";
             string rpPath = "Assets/Settings/RustIsland_URPAsset.asset";
-            var urpAsset = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(rpPath);
-            if (urpAsset == null)
-            {
-                var rendererData = ScriptableObject.CreateInstance<UniversalRendererData>();
-                AssetDatabase.CreateAsset(rendererData, "Assets/Settings/RustIsland_URPRenderer.asset");
 
-                urpAsset = UniversalRenderPipelineAsset.Create(rendererData);
-                urpAsset.shadowDistance = 360f;
-                urpAsset.shadowCascadeCount = 4;
-                urpAsset.supportsHDR = true;
-                urpAsset.msaaSampleCount = 4;
-                AssetDatabase.CreateAsset(urpAsset, rpPath);
-                AssetDatabase.SaveAssets();
+            // Always rebuild fresh Ultra URP Asset so 4K shadows & SSAO settings are guaranteed!
+            if (AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(rpPath) != null)
+                AssetDatabase.DeleteAsset(rpPath);
+            if (AssetDatabase.LoadAssetAtPath<UniversalRendererData>(rdPath) != null)
+                AssetDatabase.DeleteAsset(rdPath);
+
+            var rendererData = ScriptableObject.CreateInstance<UniversalRendererData>();
+            AssetDatabase.CreateAsset(rendererData, rdPath);
+
+            // Attach Screen Space Ambient Occlusion (SSAO) for rich contact shadows under EVERY object!
+            try
+            {
+                Type ssaoType = typeof(UniversalRendererData).Assembly.GetType("UnityEngine.Rendering.Universal.ScreenSpaceAmbientOcclusion");
+                if (ssaoType != null)
+                {
+                    var ssao = ScriptableObject.CreateInstance(ssaoType) as ScriptableRendererFeature;
+                    if (ssao != null)
+                    {
+                        ssao.name = "UltraSSAO_ContactShadows";
+                        AssetDatabase.AddObjectToAsset(ssao, rendererData);
+                        var soSsao = new SerializedObject(ssao);
+                        var settingsProp = soSsao.FindProperty("m_Settings");
+                        if (settingsProp != null)
+                        {
+                            var pInt = settingsProp.FindPropertyRelative("Intensity"); if (pInt != null) pInt.floatValue = 0.92f;
+                            var pRad = settingsProp.FindPropertyRelative("Radius");    if (pRad != null) pRad.floatValue = 0.55f;
+                            var pDir = settingsProp.FindPropertyRelative("DirectLightingStrength"); if (pDir != null) pDir.floatValue = 0.35f;
+                            var pDown = settingsProp.FindPropertyRelative("Downsample"); if (pDown != null) pDown.boolValue = false;
+                        }
+                        soSsao.ApplyModifiedPropertiesWithoutUndo();
+
+                        var soRd = new SerializedObject(rendererData);
+                        var feats = soRd.FindProperty("m_RendererFeatures");
+                        var fMap  = soRd.FindProperty("m_RendererFeatureMap");
+                        if (feats != null)
+                        {
+                            int idx = feats.arraySize;
+                            feats.InsertArrayElementAtIndex(idx);
+                            feats.GetArrayElementAtIndex(idx).objectReferenceValue = ssao;
+                            if (fMap != null)
+                            {
+                                fMap.InsertArrayElementAtIndex(idx);
+                                fMap.GetArrayElementAtIndex(idx).longValue = ssao.GetInstanceID();
+                            }
+                        }
+                        soRd.ApplyModifiedPropertiesWithoutUndo();
+                    }
+                }
             }
+            catch (Exception ex) { Debug.LogWarning("SSAO optional setup note: " + ex.Message); }
+
+            var urpAsset = UniversalRenderPipelineAsset.Create(rendererData);
+            urpAsset.renderScale = 1.0f;
+            urpAsset.shadowDistance = 320f;
+            urpAsset.shadowCascadeCount = 4;
+            urpAsset.cascade4Split = new Vector3(0.06f, 0.18f, 0.45f);
+            urpAsset.supportsHDR = true;
+            urpAsset.msaaSampleCount = 4;
+            urpAsset.supportsCameraDepthTexture = true;
+            urpAsset.supportsCameraOpaqueTexture = true;
+
+            // Force 4096x4096 Main Light Shadow Map, 2048 Additional Light Shadows & High Soft Shadows!
+            var so = new SerializedObject(urpAsset);
+            SetIntProp(so, "m_MainLightShadowmapResolution", 4096);
+            SetIntProp(so, "m_AdditionalLightsShadowmapResolution", 2048);
+            SetIntProp(so, "m_AdditionalLightsRenderingMode", 1); // PerPixel
+            SetBoolProp(so, "m_MainLightShadowsSupported", true);
+            SetBoolProp(so, "m_AdditionalLightShadowsSupported", true);
+            SetBoolProp(so, "m_SoftShadowsSupported", true);
+            SetIntProp(so, "m_SoftShadowQuality", 3); // High
+            SetFloatProp(so, "m_ShadowDepthBias", 0.22f);
+            SetFloatProp(so, "m_ShadowNormalBias", 0.40f);
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            AssetDatabase.CreateAsset(urpAsset, rpPath);
+            AssetDatabase.SaveAssets();
 
             GraphicsSettings.defaultRenderPipeline = urpAsset;
             QualitySettings.renderPipeline = urpAsset;
+            QualitySettings.anisotropicFiltering = AnisotropicFiltering.ForceEnable;
+            QualitySettings.globalTextureMipmapLimit = 0;
+            QualitySettings.shadows = UnityEngine.ShadowQuality.All;
+            QualitySettings.shadowResolution = UnityEngine.ShadowResolution.VeryHigh;
         }
 
-        private static TerrainLayer CreateProceduralGrassLayer()
+        private static void SetIntProp(SerializedObject so, string name, int val) { var p = so.FindProperty(name); if (p != null) p.intValue = val; }
+        private static void SetBoolProp(SerializedObject so, string name, bool val) { var p = so.FindProperty(name); if (p != null) p.boolValue = val; }
+        private static void SetFloatProp(SerializedObject so, string name, float val) { var p = so.FindProperty(name); if (p != null) p.floatValue = val; }
+
+        private static TerrainLayer CreatePBRTerrainLayer(string kind, string assetName, float tileMeters, float smoothness)
         {
-            if (!AssetDatabase.IsValidFolder("Assets/Settings"))
-                AssetDatabase.CreateFolder("Assets", "Settings");
+            if (!AssetDatabase.IsValidFolder("Assets/Settings/Terrain"))
+                AssetDatabase.CreateFolder("Assets/Settings", "Terrain");
 
-            string layerPath = "Assets/Settings/IslandGrassLayer.terrainlayer";
-            var existing = AssetDatabase.LoadAssetAtPath<TerrainLayer>(layerPath);
-            if (existing != null) return existing;
+            string albRel = $"Assets/Settings/Terrain/{assetName}_Albedo.png";
+            string nrmRel = $"Assets/Settings/Terrain/{assetName}_Normal.png";
+            string lyrRel = $"Assets/Settings/Terrain/{assetName}.terrainlayer";
 
-            var tex = new Texture2D(256, 256, TextureFormat.RGBA32, true);
-            var rng = new System.Random(1337);
-            for (int y = 0; y < 256; y++)
-            {
-                for (int x = 0; x < 256; x++)
-                {
-                    float n = Mathf.PerlinNoise(x * 0.08f, y * 0.08f) * 0.65f + (float)rng.NextDouble() * 0.35f;
-                    Color c = Color.Lerp(new Color(0.14f, 0.28f, 0.11f), new Color(0.24f, 0.40f, 0.16f), n);
-                    tex.SetPixel(x, y, c);
-                }
-            }
-            tex.Apply();
-            File.WriteAllBytes(Path.Combine(Application.dataPath, "Settings/IslandGrassAlbedo.png"), tex.EncodeToPNG());
+            UltraPBRTexturesAndMeshes.CreatePBRTexturePair(kind, 512, out var alb, out var nrm);
+            File.WriteAllBytes(Path.Combine(Application.dataPath, $"Settings/Terrain/{assetName}_Albedo.png"), alb.EncodeToPNG());
+            File.WriteAllBytes(Path.Combine(Application.dataPath, $"Settings/Terrain/{assetName}_Normal.png"), nrm.EncodeToPNG());
             AssetDatabase.Refresh();
 
-            var importedTex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Settings/IslandGrassAlbedo.png");
+            var nrmImp = AssetImporter.GetAtPath(nrmRel) as TextureImporter;
+            if (nrmImp != null)
+            {
+                nrmImp.textureType = TextureImporterType.NormalMap;
+                nrmImp.anisoLevel = 16;
+                nrmImp.SaveAndReimport();
+            }
+            var albImp = AssetImporter.GetAtPath(albRel) as TextureImporter;
+            if (albImp != null)
+            {
+                albImp.anisoLevel = 16;
+                albImp.textureCompression = TextureImporterCompression.CompressedHQ;
+                albImp.SaveAndReimport();
+            }
+
+            if (AssetDatabase.LoadAssetAtPath<TerrainLayer>(lyrRel) != null)
+                AssetDatabase.DeleteAsset(lyrRel);
+
             var layer = new TerrainLayer
             {
-                diffuseTexture = importedTex,
-                tileSize = new Vector2(18f, 18f),
-                smoothness = 0.08f,
+                diffuseTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(albRel),
+                normalMapTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(nrmRel),
+                normalScale = 1.25f,
+                tileSize = new Vector2(tileMeters, tileMeters),
+                smoothness = smoothness,
                 metallic = 0f
             };
-            AssetDatabase.CreateAsset(layer, layerPath);
-            AssetDatabase.SaveAssets();
+            AssetDatabase.CreateAsset(layer, lyrRel);
             return layer;
         }
 
@@ -96,7 +179,7 @@ namespace RustIsland.EditorTools
             EnsureURPPipelineAsset();
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-            // 1. Create or load RealisticAssetCatalog for AAA model overrides
+            // 1. RealisticAssetCatalog
             if (!AssetDatabase.IsValidFolder("Assets/Resources"))
                 AssetDatabase.CreateFolder("Assets", "Resources");
             string catPath = "Assets/Resources/RealisticAssetCatalog.asset";
@@ -108,21 +191,33 @@ namespace RustIsland.EditorTools
                 AssetDatabase.SaveAssets();
             }
 
-            // 2. Ultra URP Sun + Moon + Global Post-Processing Volume + Physical Ocean
+            // 2. Ultra URP Sun + Moon + ReflectionProbe + Global Post Volume + Ocean
             var envRoot = new GameObject("Environment_URP");
             var sunObj = new GameObject("SunLight_Directional");
             sunObj.transform.SetParent(envRoot.transform);
             var sun = sunObj.AddComponent<Light>();
             sun.type = LightType.Directional;
             sun.shadows = LightShadows.Soft;
-            sun.intensity = 2.65f;
-            sunObj.transform.rotation = Quaternion.Euler(44f, 38f, 0f);
+            sun.shadowResolution = LightShadowResolution.VeryHigh;
+            sun.shadowStrength = 0.92f;
+            sun.intensity = 3.25f;
+            sunObj.transform.rotation = Quaternion.Euler(34f, 42f, 0f);
 
             var moonObj = new GameObject("MoonLight_Directional");
             moonObj.transform.SetParent(envRoot.transform);
             var moon = moonObj.AddComponent<Light>();
             moon.type = LightType.Directional;
             moon.intensity = 0f;
+
+            var probeObj = new GameObject("SkyReflectionProbe");
+            probeObj.transform.SetParent(envRoot.transform);
+            probeObj.transform.position = new Vector3(0f, 35f, 3420f);
+            var probe = probeObj.AddComponent<ReflectionProbe>();
+            probe.mode = ReflectionProbeMode.Realtime;
+            probe.refreshMode = ReflectionProbeRefreshMode.OnAwake;
+            probe.resolution = 512;
+            probe.size = new Vector3(12000f, 1200f, 12000f);
+            probe.intensity = 1.25f;
 
             var volObj = new GameObject("URP_GlobalPostVolume");
             volObj.transform.SetParent(envRoot.transform);
@@ -134,28 +229,35 @@ namespace RustIsland.EditorTools
             ocean.transform.SetParent(envRoot.transform);
             ocean.transform.position = new Vector3(0f, WorldConfigAndMonuments.WaterY, 0f);
             ocean.transform.localScale = new Vector3(1800f, 1f, 1800f);
-            Shader litSh = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-            var oceanMat = new Material(litSh) { color = new Color(0.06f, 0.30f, 0.48f, 0.94f) };
-            if (oceanMat.HasProperty("_Smoothness")) oceanMat.SetFloat("_Smoothness", 0.92f);
-            if (oceanMat.HasProperty("_Metallic")) oceanMat.SetFloat("_Metallic", 0.12f);
-            AssetDatabase.CreateAsset(oceanMat, "Assets/Settings/OceanWaterMat.mat");
-            ocean.GetComponent<Renderer>().sharedMaterial = oceanMat;
 
             var atmo = envRoot.AddComponent<DayNightAtmosphereURP>();
             atmo.SunLight = sun;
             atmo.MoonLight = moon;
             atmo.GlobalPostVolume = vol;
             atmo.OceanRenderer = ocean.GetComponent<Renderer>();
+            atmo.SkyReflectionProbe = probe;
 
-            // 3. Textured 8800x8800m Unity Terrain + Procedural World Generator
+            // 3. 4-Biome Normal-Mapped PBR Terrain (8800x8800m) + Procedural World Generator
             var worldRoot = new GameObject("RustIslandWorld");
             Terrain terrain = ProceduralIslandGenerator.BuildUnityTerrain(worldRoot.transform);
-            terrain.terrainData.terrainLayers = new[] { CreateProceduralGrassLayer() };
-            AssetDatabase.CreateAsset(terrain.terrainData, "Assets/Settings/RustIslandTerrainData.asset");
+            terrain.terrainData.terrainLayers = new[]
+            {
+                CreatePBRTerrainLayer("grass", "Layer0_ForestGrass", 16f, 0.08f),
+                CreatePBRTerrainLayer("sand",  "Layer1_BeachSand",   14f, 0.12f),
+                CreatePBRTerrainLayer("rock",  "Layer2_CliffRock",   20f, 0.18f),
+                CreatePBRTerrainLayer("snow",  "Layer3_AlpineSnow",  18f, 0.25f)
+            };
+            ProceduralIslandGenerator.Paint4BiomeSplatmap(terrain.terrainData);
+
+            string tdPath = "Assets/Settings/RustIslandTerrainData.asset";
+            if (AssetDatabase.LoadAssetAtPath<TerrainData>(tdPath) != null)
+                AssetDatabase.DeleteAsset(tdPath);
+            AssetDatabase.CreateAsset(terrain.terrainData, tdPath);
+
             var gen = worldRoot.AddComponent<ProceduralIslandGenerator>();
             gen.AssetCatalog = catalog;
 
-            // 4. First-Person Survivor Rig + Full Playable In-Game HUD
+            // 4. First-Person Survivor Rig + Sharp SMAA High Camera + HUD
             var player = new GameObject("LocalSurvivor_FPS");
             float spawnY = WorldConfigAndMonuments.GetTerrainHeight(0f, 3420f) + 1.5f;
             player.transform.position = new Vector3(0f, spawnY, 3420f);
@@ -172,10 +274,15 @@ namespace RustIsland.EditorTools
             camObj.transform.localPosition = new Vector3(0f, 1.64f, 0f);
             var cam = camObj.AddComponent<Camera>();
             cam.nearClipPlane = 0.04f;
-            cam.farClipPlane = 2400f;
+            cam.farClipPlane = 2600f;
+            cam.allowHDR = true;
+            cam.allowMSAA = true;
             cam.clearFlags = CameraClearFlags.Skybox;
             var urpCam = camObj.AddComponent<UniversalAdditionalCameraData>();
             urpCam.renderPostProcessing = true;
+            urpCam.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+            urpCam.antialiasingQuality = AntialiasingQuality.High;
+            urpCam.renderShadows = true;
             camObj.AddComponent<AudioListener>();
             fps.CameraPivot = camObj.transform;
             wep.PlayerCamera = cam;
@@ -203,7 +310,7 @@ namespace RustIsland.EditorTools
             EditorSceneManager.SaveScene(scene, MainScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(MainScenePath, true) };
             AssetDatabase.SaveAssets();
-            Debug.Log("[Rust Island 3D] Complete Ultra URP Scene saved to " + MainScenePath);
+            Debug.Log("[Rust Island 3D] RTX ULTRA Unity 6 URP Scene saved to " + MainScenePath);
         }
 
         [MenuItem("Rust Island/2. Build Windows 64-bit PC EXE")]
@@ -213,15 +320,15 @@ namespace RustIsland.EditorTools
 
             PlayerSettings.companyName = "Solyrkas Games";
             PlayerSettings.productName = "Rust Island 3D Unity";
-            PlayerSettings.bundleVersion = "22.0";
+            PlayerSettings.bundleVersion = "23.0";
             PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
             PlayerSettings.defaultIsNativeResolution = true;
             PlayerSettings.runInBackground = true;
 
             string projectRoot = Directory.GetParent(Application.dataPath).FullName;
-            string outDir = Path.Combine(Directory.GetParent(projectRoot).FullName, "RustIsland3D-Unity-PC");
+            string outDir = Path.Combine(Directory.GetParent(projectRoot).FullName, "RustIsland3D-Unity-Ultra-PC");
             Directory.CreateDirectory(outDir);
-            string exePath = Path.Combine(outDir, "RustIsland3D_Unity.exe");
+            string exePath = Path.Combine(outDir, "RustIsland3D_Unity_Ultra.exe");
 
             var opts = new BuildPlayerOptions
             {
@@ -239,7 +346,7 @@ namespace RustIsland.EditorTools
                 return;
             }
 
-            Debug.Log("[Rust Island 3D] Windows x64 Build SUCCEEDED: " + exePath + " (" + report.summary.totalSize + " bytes)");
+            Debug.Log("[Rust Island 3D] RTX ULTRA Windows x64 Build SUCCEEDED: " + exePath + " (" + report.summary.totalSize + " bytes)");
         }
     }
 }

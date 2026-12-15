@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 using RustIsland.Core;
 using RustIsland.Player;
 using RustIsland.Building;
@@ -7,9 +9,8 @@ using RustIsland.AI;
 namespace RustIsland.Combat
 {
     /// <summary>
-    /// Handles all 9 Firearms (Magazines, [R] Reload, [T] 12 Ammo Variants, Recoil),
-    /// Melee Tools (Tree X / Ore Spark Weakspot Harvesting, Chainsaw/Jackhammer),
-    /// Soft-Side / Hard-Side Wall Eco-Raiding («выдалбливание стен»), Durability Wear, C4, Dynamite & RPG Rockets.
+    /// Handles all 9 Firearms (Real GLB 3D Weapon Viewmodels, Magazines, [R] Reload, [T] 12 Ammo Variants, Recoil),
+    /// Sculpted Rock & Flaming Torch with Spark Particles, Harvesting, Soft-Side Wall Raiding, Durability & Explosives.
     /// </summary>
     public class WeaponAndToolController : MonoBehaviour
     {
@@ -24,6 +25,19 @@ namespace RustIsland.Combat
         private string _vmItemId = "";
         private float _vmKick;
 
+        private static readonly Dictionary<string, string> WeaponGlbMap = new Dictionary<string, string>
+        {
+            { "ak47",     "Models/w_ak47" },
+            { "m4",       "Models/w_m4a1" },
+            { "m249",     "Models/gun_m249" },
+            { "shotgun",  "Models/w_nova" },
+            { "smg",      "Models/w_mp9" },
+            { "mp5",      "Models/gun_mp5" },
+            { "revolver", "Models/gun_revolver" },
+            { "bolt",     "Models/gun_bolt" },
+            { "l96",      "Models/w_awp" }
+        };
+
         private void Start()
         {
             _audio = gameObject.AddComponent<AudioSource>();
@@ -32,12 +46,12 @@ namespace RustIsland.Combat
             {
                 var vm = new GameObject("FirstPersonViewmodel");
                 vm.transform.SetParent(PlayerCamera.transform, false);
-                vm.transform.localPosition = new Vector3(0.32f, -0.26f, 0.52f);
+                vm.transform.localPosition = new Vector3(0.30f, -0.25f, 0.50f);
                 _vmRoot = vm.transform;
             }
         }
 
-        private void PlayClip(string name, float vol = 0.75f)
+        private void PlayClip(string name, float vol = 0.78f)
         {
             if (_audio == null) return;
             var clip = Resources.Load<AudioClip>("Sounds/" + name);
@@ -53,43 +67,94 @@ namespace RustIsland.Combat
                 _vmItemId = id;
                 for (int i = _vmRoot.childCount - 1; i >= 0; i--) Destroy(_vmRoot.GetChild(i).gameObject);
                 if (!string.IsNullOrEmpty(id))
-                {
-                    Shader sh = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-                    if (id == "rock")
-                    {
-                        var rock = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                        Destroy(rock.GetComponent<Collider>());
-                        rock.transform.SetParent(_vmRoot, false);
-                        rock.transform.localScale = new Vector3(0.16f, 0.12f, 0.18f);
-                        rock.GetComponent<Renderer>().sharedMaterial = new Material(sh) { color = new Color(0.55f, 0.56f, 0.58f) };
-                    }
-                    else if (id == "torch")
-                    {
-                        var stick = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                        Destroy(stick.GetComponent<Collider>());
-                        stick.transform.SetParent(_vmRoot, false);
-                        stick.transform.localScale = new Vector3(0.05f, 0.24f, 0.05f);
-                        stick.transform.localRotation = Quaternion.Euler(22f, 0f, -12f);
-                        stick.GetComponent<Renderer>().sharedMaterial = new Material(sh) { color = new Color(0.38f, 0.24f, 0.14f) };
-                        var fl = new GameObject("TorchLight");
-                        fl.transform.SetParent(stick.transform, false);
-                        fl.transform.localPosition = new Vector3(0f, 1.15f, 0f);
-                        var lt = fl.AddComponent<Light>();
-                        lt.type = LightType.Point; lt.color = new Color(1f, 0.62f, 0.22f); lt.range = 14f; lt.intensity = 3.2f;
-                    }
-                    else
-                    {
-                        var gun = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                        Destroy(gun.GetComponent<Collider>());
-                        gun.transform.SetParent(_vmRoot, false);
-                        gun.transform.localScale = new Vector3(0.07f, 0.11f, 0.54f);
-                        gun.GetComponent<Renderer>().sharedMaterial = new Material(sh) { color = new Color(0.18f, 0.20f, 0.23f) };
-                    }
-                }
+                    BuildHeldVisual(id);
             }
             _vmKick = Mathf.Lerp(_vmKick, 0f, Time.deltaTime * 12f);
-            _vmRoot.localPosition = new Vector3(0.32f, -0.26f + Mathf.Sin(Time.time * 2.2f) * 0.006f, 0.52f - _vmKick * 0.11f);
-            _vmRoot.localRotation = Quaternion.Euler(-_vmKick * 18f, 0f, 0f);
+            float walkBob = (Mathf.Abs(Input.GetAxisRaw("Horizontal")) + Mathf.Abs(Input.GetAxisRaw("Vertical"))) > 0.1f
+                ? Mathf.Sin(Time.time * 9.5f) * 0.012f
+                : Mathf.Sin(Time.time * 2.0f) * 0.004f;
+            _vmRoot.localPosition = new Vector3(0.30f, -0.25f + walkBob, 0.50f - _vmKick * 0.12f);
+            _vmRoot.localRotation = Quaternion.Euler(-_vmKick * 16f, 0f, 0f);
+        }
+
+        private void BuildHeldVisual(string id)
+        {
+            // 1. Try loading real imported 3D .glb weapon model!
+            if (WeaponGlbMap.TryGetValue(id, out string resPath))
+            {
+                var prefab = Resources.Load<GameObject>(resPath);
+                if (prefab != null)
+                {
+                    var inst = Instantiate(prefab, _vmRoot);
+                    inst.transform.localPosition = new Vector3(0.02f, -0.04f, 0.14f);
+                    bool isCustomGun = resPath.Contains("gun_");
+                    inst.transform.localRotation = Quaternion.Euler(0f, isCustomGun ? 180f : 90f, 0f);
+                    inst.transform.localScale = Vector3.one * (isCustomGun ? 0.52f : 0.72f);
+                    foreach (var c in inst.GetComponentsInChildren<Collider>(true)) Destroy(c);
+                    UltraPBRTexturesAndMeshes.ForceAllShadows(inst);
+                    return;
+                }
+            }
+
+            if (id == "rock")
+            {
+                // Sculpted jagged flint rock (zero primitive sphere!)
+                var rock = new GameObject("SculptedFlintRock");
+                rock.transform.SetParent(_vmRoot, false);
+                rock.transform.localScale = new Vector3(0.11f, 0.09f, 0.13f);
+                rock.transform.localRotation = Quaternion.Euler(14f, 28f, -10f);
+                rock.AddComponent<MeshFilter>().sharedMesh = UltraPBRTexturesAndMeshes.GetSculptedBoulderMesh(7);
+                var r = rock.AddComponent<MeshRenderer>();
+                r.sharedMaterial = UltraPBRTexturesAndMeshes.GetPBRMaterial("rock", new Color(0.88f, 0.87f, 0.85f), 0.22f, 0.05f, 2f);
+                r.shadowCastingMode = ShadowCastingMode.On;
+                r.receiveShadows = true;
+            }
+            else if (id == "torch")
+            {
+                // Sculpted bark handle + wrapped fuel head + glowing embers + dynamic fire light
+                var torch = new GameObject("SculptedTorch");
+                torch.transform.SetParent(_vmRoot, false);
+                torch.transform.localRotation = Quaternion.Euler(22f, 0f, -12f);
+
+                var handle = new GameObject("Handle");
+                handle.transform.SetParent(torch.transform, false);
+                handle.transform.localScale = new Vector3(0.06f, 0.036f, 0.06f);
+                handle.AddComponent<MeshFilter>().sharedMesh = UltraPBRTexturesAndMeshes.GetSculptedConiferTrunkMesh();
+                var hr = handle.AddComponent<MeshRenderer>();
+                hr.sharedMaterial = UltraPBRTexturesAndMeshes.GetPBRMaterial("bark", Color.white, 0.12f, 0f, 1f);
+
+                var head = new GameObject("CharredHead");
+                head.transform.SetParent(torch.transform, false);
+                head.transform.localPosition = new Vector3(0f, 0.42f, 0f);
+                head.transform.localScale = new Vector3(0.055f, 0.07f, 0.055f);
+                head.AddComponent<MeshFilter>().sharedMesh = UltraPBRTexturesAndMeshes.GetSculptedBoulderMesh(3);
+                var headMat = new Material(UltraPBRTexturesAndMeshes.LitShader) { color = new Color(1f, 0.46f, 0.10f) };
+                if (headMat.HasProperty("_EmissionColor")) { headMat.EnableKeyword("_EMISSION"); headMat.SetColor("_EmissionColor", new Color(4.5f, 1.6f, 0.25f)); }
+                head.AddComponent<MeshRenderer>().sharedMaterial = headMat;
+
+                var fl = new GameObject("TorchLight");
+                fl.transform.SetParent(head.transform, false);
+                fl.transform.localPosition = new Vector3(0f, 0.8f, 0f);
+                var lt = fl.AddComponent<Light>();
+                lt.type = LightType.Point;
+                lt.color = new Color(1f, 0.58f, 0.18f);
+                lt.range = 16f;
+                lt.intensity = 4.2f;
+                lt.shadows = LightShadows.Soft;
+            }
+            else
+            {
+                // Detailed metallic tool/weapon fallback
+                var gun = new GameObject("ToolMesh");
+                gun.transform.SetParent(_vmRoot, false);
+                var body = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                Destroy(body.GetComponent<Collider>());
+                body.transform.SetParent(gun.transform, false);
+                body.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                body.transform.localScale = new Vector3(0.055f, 0.26f, 0.055f);
+                body.GetComponent<Renderer>().sharedMaterial = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", Color.white, 0.65f, 0.82f, 2f);
+                UltraPBRTexturesAndMeshes.ForceAllShadows(gun);
+            }
         }
 
         private void Update()
@@ -128,6 +193,7 @@ namespace RustIsland.Combat
 
             _reloading = true;
             _reloadTimer = def.ReloadTime;
+            PlayClip("clipin", 0.65f);
         }
 
         private void FinishReload()
@@ -145,12 +211,12 @@ namespace RustIsland.Combat
             {
                 slot.LoadedAmmo += load;
                 slot.LoadedAmmoId = ammoId;
+                PlayClip("boltpull", 0.65f);
             }
         }
 
         private void UseActiveItem(ItemSlot slot, ItemDef def)
         {
-            // Block broken items at 0% durability -> must repair at Repair Bench!
             if (def.MaxDurability > 0 && slot.Durability <= 0f) return;
 
             if (def.IsThrowableExplosive)
@@ -176,7 +242,7 @@ namespace RustIsland.Combat
             if (!def.IsMelee)
             {
                 string sfx = def.Id == "ak47" ? "ak47" : (def.Id == "m4" || def.Id == "m249" ? "m4a1s" : (def.Id == "shotgun" ? "nova" : (def.Id == "revolver" ? "deagle" : (def.Id == "bolt" || def.Id == "l96" ? "awp" : "mp9"))));
-                PlayClip(sfx, 0.72f);
+                PlayClip(sfx, 0.78f);
             }
             var ammoDef = RustItemDatabase.Get(slot.LoadedAmmoId);
             float dmgMult = ammoDef != null ? ammoDef.DamageMult : 1f;
@@ -188,15 +254,13 @@ namespace RustIsland.Combat
                 Vector3 dir = PlayerCamera.transform.forward + Random.insideUnitSphere * def.Spread;
                 if (!Physics.Raycast(PlayerCamera.transform.position, dir.normalized, out RaycastHit hit, range)) continue;
 
-                // 0. Resource Node Harvesting (Pine Trees & Stone/Ore Boulders)
                 if (def.IsMelee && p == 0)
                 {
-                    string hName = hit.collider.transform.root != null ? hit.collider.transform.root.name : hit.collider.name;
                     if (hit.collider.transform.parent != null && hit.collider.transform.parent.name.StartsWith("PineTree_"))
                     {
                         int wood = Mathf.RoundToInt(Mathf.Max(30f, def.GatherWood * 3.5f));
                         Inventory.AddItem("wood", wood);
-                        PlayClip("hit", 0.55f);
+                        PlayClip("hit", 0.60f);
                         continue;
                     }
                     if (hit.collider.name.StartsWith("ResourceRock_"))
@@ -205,29 +269,26 @@ namespace RustIsland.Combat
                         Inventory.AddItem("stone", st);
                         Inventory.AddItem("metal_ore", st / 3);
                         Inventory.AddItem("sulfur_ore", st / 4);
-                        PlayClip("hit", 0.60f);
+                        PlayClip("hit", 0.65f);
                         continue;
                     }
                 }
 
-                // 1. Scientists / Heavy Scientists
                 var sci = hit.collider.GetComponentInParent<ScientistAI>();
                 if (sci != null)
                 {
                     bool head = hit.point.y > sci.transform.position.y + 1.48f;
                     sci.TakeDamage(def.Damage * dmgMult * (head ? 1.8f : 1f), head);
+                    PlayClip(head ? "headshot" : "hit", 0.75f);
                     continue;
                 }
 
-                // 2. Soft-Side / Hard-Side Wall Eco-Raiding («Система выдалбливания стен»)
                 var bp = hit.collider.GetComponentInParent<BuildingPiece>();
                 if (bp != null && p == 0)
                 {
                     float wallDmg = 0f;
                     if (ammoDef != null && ammoDef.RaidDamage > 0f)
-                    {
                         wallDmg = ammoDef.RaidDamage;
-                    }
                     else if (def.IsMelee)
                     {
                         bool soft = bp.IsHittingSoftSide(PlayerCamera.transform.position);
@@ -252,6 +313,7 @@ namespace RustIsland.Combat
         private System.Collections.IEnumerator DetonateDelayed(Vector3 pos, float fuse, float raidDmg, float splash)
         {
             yield return new WaitForSeconds(fuse);
+            PlayClip("explode", 0.92f);
             BuildingSystem.Instance?.ExplodeSplash(pos, raidDmg, splash);
         }
     }
