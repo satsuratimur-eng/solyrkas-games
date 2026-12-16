@@ -244,13 +244,57 @@ namespace RustIsland.Core
             FpsController.IsInVehicle = false;
         }
 
+        private bool FindInteractableHit(out RaycastHit bestHit)
+        {
+            bestHit = default;
+            Ray ray = new Ray(PlayerCamera.transform.position, PlayerCamera.transform.forward);
+            var hits = Physics.SphereCastAll(ray, 0.28f, 6.2f, ~0, QueryTriggerInteraction.Collide);
+            System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+
+            Transform playerRoot = FpsController != null ? FpsController.transform : null;
+            for (int i = 0; i < hits.Length; i++)
+            {
+                var col = hits[i].collider;
+                if (col == null) continue;
+                if (playerRoot != null && col.transform.root == playerRoot) continue;
+                // Prefer actual interactive targets even if slightly behind a grass/frame collider
+                if (col.GetComponentInParent<LootContainer>() != null
+                    || col.GetComponentInParent<MiningQuarryStation>() != null
+                    || col.GetComponentInParent<FurnaceAndCampfire>() != null
+                    || col.GetComponentInParent<RecyclerStation>() != null
+                    || col.GetComponentInParent<OutpostVendingMachine>() != null
+                    || col.GetComponentInParent<RepairBenchStation>() != null
+                    || col.GetComponentInParent<KeycardDoor>() != null
+                    || col.GetComponentInParent<BuildingPiece>() != null
+                    || col.GetComponentInParent<RustModularCar>() != null
+                    || col.GetComponentInParent<RhibMotorboat>() != null
+                    || col.GetComponentInParent<ElectricNode>() != null
+                    || col.GetComponentInParent<TarpPlanterBox>() != null
+                    || col.GetComponentInParent<WildCropNode>() != null)
+                {
+                    bestHit = hits[i];
+                    return true;
+                }
+            }
+            return false;
+        }
+
         private void UpdateInteractionRaycast()
         {
             CurrentPromptText = "";
             if (PlayerCamera == null || FpsController.ControlsLocked || ActiveCar != null || ActiveBoat != null) return;
 
-            if (!Physics.Raycast(PlayerCamera.transform.position, PlayerCamera.transform.forward, out RaycastHit hit, 5.2f))
+            if (!FindInteractableHit(out RaycastHit hit))
                 return;
+
+            // 0. Mining Quarry (HQM / Sulfur / Metal — Diesel Fuel)
+            var quarry = hit.collider.GetComponentInParent<MiningQuarryStation>();
+            if (quarry != null)
+            {
+                CurrentPromptText = $"[E] {quarry.DisplayName} (Дизель: {quarry.DieselLoaded} • {(quarry.IsRunning ? "РАБОТАЕТ" : "ОСТАНОВЛЕН")})";
+                if (Input.GetKeyDown(KeyCode.E)) Hud?.OpenQuarry(quarry);
+                return;
+            }
 
             // 1. Loot Container / Hackable Crate
             var lc = hit.collider.GetComponentInParent<LootContainer>();
@@ -597,24 +641,25 @@ namespace RustIsland.Core
             var root = new GameObject("Outpost_Interactive_Stations").transform;
             root.SetParent(transform, false);
             Vector3 c = WorldConfigAndMonuments.OutpostCenter;
-            float y = WorldConfigAndMonuments.GetTerrainHeight(c.x, c.z) + 0.3f;
+            float y = WorldConfigAndMonuments.GetTerrainHeight(c.x, c.z) + 0.14f;
 
-            // 1. Real 19K-tri Outpost Scrap Vending Machines!
-            var vm1 = Real3DModelSpawner.SpawnNormalized("Models/Real3D/prop_vending", "Outpost_Vending_Tools", root,
-                new Vector3(c.x - 10f, y, c.z + 4f), Quaternion.identity, 2.35f, FitAxis.HeightY);
-            vm1.AddComponent<OutpostVendingMachine>();
-            ProceduralIslandGenerator.AttachToSector(vm1, vm1.transform.position);
+            // 1. 4 Real 19K-tri Outpost Scrap Vending Machines (Tools, Gear/Cards, Diesel/Farming, Ammo/Meds!)
+            string[] titles = { "Автомат: Инструменты и Ресурсы", "Автомат: Дизель и Фермерство", "Автомат: Оружие и Патроны", "Автомат: Карты доступа и Защита" };
+            for (int vi = 0; vi < 4; vi++)
+            {
+                var vm = Real3DModelSpawner.SpawnNormalized("Models/Real3D/prop_vending", $"Outpost_Vending_{vi}", root,
+                    new Vector3(c.x - 10f + vi * 2.4f, y, c.z + 5f), Quaternion.identity, 2.35f, FitAxis.HeightY);
+                var shop = vm.AddComponent<OutpostVendingMachine>();
+                shop.ShopTitle = titles[vi];
+                ProceduralIslandGenerator.AttachToSector(vm, vm.transform.position);
+            }
 
-            var vm2 = Real3DModelSpawner.SpawnNormalized("Models/Real3D/prop_vending", "Outpost_Vending_Gear", root,
-                new Vector3(c.x - 7.2f, y, c.z + 4f), Quaternion.identity, 2.35f, FitAxis.HeightY);
-            var v2 = vm2.AddComponent<OutpostVendingMachine>();
-            v2.ShopTitle = "Магазин снаряжения и карт";
-            ProceduralIslandGenerator.AttachToSector(vm2, vm2.transform.position);
+            // 2. Detailed Multi-Part 3D Industrial Recycler, Real Tool Chest Repair Bench, Workbenches & Furnace
+            var recGo = MonumentArchitectureBuilder.BuildDetailedRecycler3D(root, new Vector3(c.x + 8f, y, c.z + 4f), "Outpost_Recycler");
+            ProceduralIslandGenerator.AttachToSector(recGo, recGo.transform.position);
 
-            // 2. Public Recycler, Real Tool Chest Repair Bench, Workbenches & Furnace
-            SpawnStationBox(root, new Vector3(c.x + 8f, y + 1.0f, c.z + 4f), new Vector3(2.2f, 1.9f, 1.6f), new Color(0.68f, 0.48f, 0.14f), "Outpost_Recycler").AddComponent<RecyclerStation>();
             var repGo = Real3DModelSpawner.SpawnNormalized("PolyHaven/Props/metal_tool_chest/metal_tool_chest", "Outpost_RepairBench", root,
-                new Vector3(c.x + 12f, y, c.z + 4f), Quaternion.identity, 1.45f, FitAxis.HeightY);
+                new Vector3(c.x + 12.5f, y, c.z + 4f), Quaternion.identity, 1.45f, FitAxis.HeightY);
             repGo.AddComponent<RepairBenchStation>();
             ProceduralIslandGenerator.AttachToSector(repGo, repGo.transform.position);
 
@@ -622,6 +667,22 @@ namespace RustIsland.Core
             wb.Tier = 2;
             var fur = SpawnStationBox(root, new Vector3(c.x + 6f, y + 0.9f, c.z - 6f), new Vector3(1.4f, 1.8f, 1.4f), new Color(0.45f, 0.34f, 0.28f), "Outpost_Furnace").AddComponent<FurnaceAndCampfire>();
             fur.IsFurnace = true;
+
+            // 3. 6 Peaceful Patrolling Outpost Guards protecting the Safe Zone!
+            for (int gi = 0; gi < 6; gi++)
+            {
+                float a = gi * Mathf.PI * 2f / 6f;
+                Vector3 gPos = new Vector3(c.x + Mathf.Cos(a) * 26f, y, c.z + Mathf.Sin(a) * 26f);
+                var guard = Real3DModelSpawner.SpawnNormalized(
+                    gi % 2 == 0 ? "Models/Real3D/char_heavy_sci" : "Models/Real3D/char_scientist",
+                    $"OutpostPeacefulGuard_{gi}", root, gPos, Quaternion.identity, 1.86f, FitAxis.HeightY, 0f, true
+                );
+                var ai = guard.AddComponent<ScientistAI>();
+                ai.Tier = ScientistTier.PeacefulOutpostGuard;
+                ai.MonumentName = "Аванпост";
+                ai.PatrolRadius = 9f;
+                ProceduralIslandGenerator.AttachToSector(guard, gPos);
+            }
         }
 
         private void BuildMonumentLootAndKeycardRooms()
@@ -648,7 +709,8 @@ namespace RustIsland.Core
                     SpawnBarrel(root, pos, b % 2 == 0);
                 }
 
-                SpawnStationBox(root, new Vector3(m.X - 15f, y + 0.95f, m.Z - 10f), new Vector3(2.2f, 1.8f, 1.5f), new Color(0.68f, 0.48f, 0.14f), $"Recycler_{m.Id}").AddComponent<RecyclerStation>();
+                var recGo = MonumentArchitectureBuilder.BuildDetailedRecycler3D(root, new Vector3(m.X - 15f, y - 0.20f, m.Z - 10f), $"Recycler_{m.Id}");
+                ProceduralIslandGenerator.AttachToSector(recGo, recGo.transform.position);
 
                 // Keycard Puzzle Door
                 string reqCard = m.CardTag.Contains("RED") ? "card_red" : (m.CardTag.Contains("BLUE") ? "card_blue" : "card_green");
@@ -753,15 +815,28 @@ namespace RustIsland.Core
         private void BuildPatrolHeliRig()
         {
             if (EventsManager == null) return;
-            // Real 19K-tri Military Attack Patrol Helicopter GLB!
+            // Massive 32m Stealth Matte-BLACK Military Attack Patrol Helicopter GLB!
             var heli = Real3DModelSpawner.SpawnNormalized(
                 "Models/Real3D/veh_patrol_heli", "PatrolHelicopter", null,
-                Vector3.zero, Quaternion.identity, 14.5f, FitAxis.LengthZ, 0f, true, true
+                Vector3.zero, Quaternion.identity, 32.0f, FitAxis.LengthZ, 0f, true, true
             );
+
+            Material stealthBlack = UltraPBRTexturesAndMeshes.NewLitMaterial();
+            stealthBlack.color = new Color(0.07f, 0.08f, 0.09f, 1f);
+            if (stealthBlack.HasProperty("_Metallic")) stealthBlack.SetFloat("_Metallic", 0.55f);
+            if (stealthBlack.HasProperty("_Smoothness")) stealthBlack.SetFloat("_Smoothness", 0.36f);
+            foreach (var r in heli.GetComponentsInChildren<Renderer>(true))
+                r.sharedMaterial = stealthBlack;
+
+            // Menacing Red Strobe Light underneath fuselage
+            var strobe = new GameObject("HeliStrobeLight").AddComponent<Light>();
+            strobe.transform.SetParent(heli.transform, false);
+            strobe.transform.localPosition = new Vector3(0f, -3.5f, 0f);
+            strobe.type = LightType.Point; strobe.color = Color.red; strobe.range = 65f; strobe.intensity = 18f;
 
             var src = heli.AddComponent<AudioSource>();
             src.clip = RealisticAudioManager.Instance?.GetClip("heli_rotor");
-            src.loop = true; src.spatialBlend = 1f; src.maxDistance = 460f; src.volume = 0.85f;
+            src.loop = true; src.spatialBlend = 1f; src.maxDistance = 680f; src.volume = 0.85f;
             if (src.clip != null) src.Play();
 
             heli.SetActive(false);
@@ -926,11 +1001,17 @@ namespace RustIsland.Core
                 Quaternion.identity, isMil ? 1.25f : 1.05f, FitAxis.MaxDim, 0f, true
             );
             if (localSpace) go.transform.localPosition = pos;
+            var bc = go.GetComponent<BoxCollider>();
+            if (bc != null)
+            {
+                bc.size = new Vector3(Mathf.Max(1.15f, bc.size.x), Mathf.Max(0.95f, bc.size.y), Mathf.Max(1.15f, bc.size.z));
+                bc.center = new Vector3(0f, bc.size.y * 0.5f, 0f);
+            }
             var lc = go.AddComponent<LootContainer>();
             lc.DisplayName = label;
             lc.Tier = tier;
             lc.IsHackableLocked = hackable;
-            lc.EnsurePopulated();
+            lc.PopulateLoot();
             if (!localSpace && tier != LootTier.Airdrop)
                 ProceduralIslandGenerator.AttachToSector(go, pos);
             return go;

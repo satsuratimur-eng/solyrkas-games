@@ -141,6 +141,7 @@ namespace RustIsland.Core
             Reg(new ItemDef { Id = "cloth", DisplayName = "Ткань", Category = ItemCategory.Resource, MaxStack = 1000 });
             Reg(new ItemDef { Id = "leather", DisplayName = "Кожа", Category = ItemCategory.Resource, MaxStack = 500 });
             Reg(new ItemDef { Id = "lowgrade", DisplayName = "Топливо (ТНК)", Category = ItemCategory.Resource, MaxStack = 500 });
+            Reg(new ItemDef { Id = "diesel_fuel", DisplayName = "Дизельное топливо", Category = ItemCategory.Resource, MaxStack = 20 });
             Reg(new ItemDef { Id = "scrap", DisplayName = "Скрап", Category = ItemCategory.Resource, MaxStack = 1000 });
             Reg(new ItemDef { Id = "gears", DisplayName = "Шестерни", Category = ItemCategory.Resource, MaxStack = 50 });
             Reg(new ItemDef { Id = "spring", DisplayName = "Пружина", Category = ItemCategory.Resource, MaxStack = 50 });

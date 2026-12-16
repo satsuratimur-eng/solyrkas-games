@@ -154,12 +154,16 @@ namespace RustIsland.Core
         public void UpdateCoastalAmbient(Vector3 playerPos)
         {
             if (_ambientOcean == null || _ambientWind == null) return;
-            // Louder ocean waves near the shoreline, louder wind higher on ridges!
-            float h = WorldConfigAndMonuments.GetTerrainHeight(playerPos.x, playerPos.z);
-            float coastFactor = Mathf.Clamp01(1f - (h - 1f) / 14f);
+            // Ocean waves are heard ONLY near the shoreline (< 170m from coast), completely silent inland!
+            float r = Mathf.Sqrt(playerPos.x * playerPos.x + playerPos.z * playerPos.z);
+            float coastR = WorldConfigAndMonuments.GetCoastRadius(Mathf.Atan2(playerPos.z, playerPos.x));
+            float distInland = coastR - r; // <= 0 means over ocean/shore, > 0 means inland
+            float shoreFactor = distInland <= 0f ? 1f : Mathf.Clamp01(1f - distInland / 170f);
+            shoreFactor = shoreFactor * shoreFactor;
+
             float ambScale = AmbientVolume * MasterVolume;
-            _ambientOcean.volume = Mathf.Lerp(0.06f, 0.28f, coastFactor) * ambScale;
-            _ambientWind.volume  = Mathf.Lerp(0.10f, 0.20f, 1f - coastFactor) * ambScale;
+            _ambientOcean.volume = 0.30f * shoreFactor * ambScale;
+            _ambientWind.volume  = Mathf.Lerp(0.08f, 0.19f, 1f - shoreFactor) * ambScale;
         }
     }
 }

@@ -456,16 +456,16 @@ namespace RustIsland.Core
             roadRoot.SetParent(transform, false);
             Material roadMat = BuildHighContrastAsphaltRoadMaterial();
 
-            const int ringSegs = 160;
+            const int ringSegs = 200;
             for (int c = 0; c < ringSegs; c++)
             {
-                var pts = new Vector3[17];
-                for (int s = 0; s <= 16; s++)
+                var pts = new Vector3[21];
+                for (int s = 0; s <= 20; s++)
                 {
-                    float ang = ((c * 16 + s) / (float)(ringSegs * 16)) * Mathf.PI * 2f;
+                    float ang = ((c * 20 + s) / (float)(ringSegs * 20)) * Mathf.PI * 2f;
                     float px = Mathf.Cos(ang) * WorldConfigAndMonuments.RingRoadRadius;
                     float pz = Mathf.Sin(ang) * WorldConfigAndMonuments.RingRoadRadius;
-                    pts[s] = new Vector3(px, WorldConfigAndMonuments.GetTerrainHeight(px, pz) + 0.34f, pz);
+                    pts[s] = new Vector3(px, WorldConfigAndMonuments.GetTerrainHeight(px, pz) + 0.14f, pz);
                 }
                 CreateRoadRibbonMesh(roadRoot, $"RingRoad_{c}", pts, 6.2f, roadMat);
             }
@@ -474,17 +474,17 @@ namespace RustIsland.Core
             {
                 var lk = WorldConfigAndMonuments.RoadLinks[li];
                 float len = Mathf.Sqrt((lk.X1 - lk.X0) * (lk.X1 - lk.X0) + (lk.Z1 - lk.Z0) * (lk.Z1 - lk.Z0));
-                int chunks = Mathf.Max(1, Mathf.CeilToInt(len / 75f));
+                int chunks = Mathf.Max(1, Mathf.CeilToInt(len / 56f));
                 for (int c = 0; c < chunks; c++)
                 {
                     float f0 = c / (float)chunks, f1 = (c + 1) / (float)chunks;
-                    var pts = new Vector3[17];
-                    for (int s = 0; s <= 16; s++)
+                    var pts = new Vector3[21];
+                    for (int s = 0; s <= 20; s++)
                     {
-                        float f = Mathf.Lerp(f0, f1, s / 16f);
+                        float f = Mathf.Lerp(f0, f1, s / 20f);
                         float px = Mathf.Lerp(lk.X0, lk.X1, f);
                         float pz = Mathf.Lerp(lk.Z0, lk.Z1, f);
-                        pts[s] = new Vector3(px, WorldConfigAndMonuments.GetTerrainHeight(px, pz) + 0.34f, pz);
+                        pts[s] = new Vector3(px, WorldConfigAndMonuments.GetTerrainHeight(px, pz) + 0.14f, pz);
                     }
                     CreateRoadRibbonMesh(roadRoot, $"Highway_{li}_{c}", pts, lk.HalfWidth, roadMat);
                 }
@@ -501,10 +501,12 @@ namespace RustIsland.Core
             mr.shadowCastingMode = ShadowCastingMode.Off;
             mr.receiveShadows = true;
 
+            // 5-vertex cross-section with deep grounded earth embankment skirts (-1.6m into ground!)
+            // so the asphalt hugs every terrain contour and NEVER floats in midair!
             int n = pts.Length;
-            var verts = new Vector3[n * 3];
-            var uvs = new Vector2[n * 3];
-            var tris = new int[(n - 1) * 12];
+            var verts = new Vector3[n * 5];
+            var uvs = new Vector2[n * 5];
+            var tris = new int[(n - 1) * 24];
             float vAcc = 0f;
 
             for (int i = 0; i < n; i++)
@@ -514,25 +516,43 @@ namespace RustIsland.Core
                 Vector3 right = Vector3.Cross(Vector3.up, fwd).normalized;
                 if (i > 0) vAcc += Vector3.Distance(pts[i], pts[i - 1]) / 12f;
 
-                Vector3 lp = p - right * halfW;
-                Vector3 rp = p + right * halfW;
-                lp.y = Mathf.Max(WorldConfigAndMonuments.GetTerrainHeight(lp.x, lp.z), p.y - 0.12f) + 0.28f;
-                rp.y = Mathf.Max(WorldConfigAndMonuments.GetTerrainHeight(rp.x, rp.z), p.y - 0.12f) + 0.28f;
+                Vector3 lOuter = p - right * (halfW + 1.35f);
+                Vector3 lp     = p - right * halfW;
+                Vector3 rp     = p + right * halfW;
+                Vector3 rOuter = p + right * (halfW + 1.35f);
 
-                verts[i * 3 + 0] = lp;
-                verts[i * 3 + 1] = p + Vector3.up * 0.12f;
-                verts[i * 3 + 2] = rp;
-                uvs[i * 3 + 0] = new Vector2(0f, vAcc);
-                uvs[i * 3 + 1] = new Vector2(0.5f, vAcc);
-                uvs[i * 3 + 2] = new Vector2(1f, vAcc);
+                float ly = WorldConfigAndMonuments.GetTerrainHeight(lp.x, lp.z);
+                float cy = WorldConfigAndMonuments.GetTerrainHeight(p.x, p.z);
+                float ry = WorldConfigAndMonuments.GetTerrainHeight(rp.x, rp.z);
+
+                lOuter.y = ly - 1.65f;
+                lp.y     = ly + 0.11f;
+                p.y      = cy + 0.15f;
+                rp.y     = ry + 0.11f;
+                rOuter.y = ry - 1.65f;
+
+                int v = i * 5;
+                verts[v + 0] = lOuter;
+                verts[v + 1] = lp;
+                verts[v + 2] = p;
+                verts[v + 3] = rp;
+                verts[v + 4] = rOuter;
+
+                uvs[v + 0] = new Vector2(0.01f, vAcc);
+                uvs[v + 1] = new Vector2(0.04f, vAcc);
+                uvs[v + 2] = new Vector2(0.50f, vAcc);
+                uvs[v + 3] = new Vector2(0.96f, vAcc);
+                uvs[v + 4] = new Vector2(0.99f, vAcc);
 
                 if (i < n - 1)
                 {
-                    int b = i * 3, t = i * 12;
-                    tris[t + 0] = b;     tris[t + 1] = b + 3; tris[t + 2] = b + 1;
-                    tris[t + 3] = b + 1; tris[t + 4] = b + 3; tris[t + 5] = b + 4;
-                    tris[t + 6] = b + 1; tris[t + 7] = b + 4; tris[t + 8] = b + 2;
-                    tris[t + 9] = b + 2; tris[t + 10] = b + 4; tris[t + 11] = b + 5;
+                    int t = i * 24;
+                    for (int s = 0; s < 4; s++)
+                    {
+                        int a = v + s, b = v + s + 1, c = v + 5 + s, d = v + 5 + s + 1;
+                        tris[t + s * 6 + 0] = a; tris[t + s * 6 + 1] = c; tris[t + s * 6 + 2] = b;
+                        tris[t + s * 6 + 3] = b; tris[t + s * 6 + 4] = c; tris[t + s * 6 + 5] = d;
+                    }
                 }
             }
 
@@ -588,9 +608,9 @@ namespace RustIsland.Core
             if (tireMat.HasProperty("_Smoothness")) tireMat.SetFloat("_Smoothness", 0.18f);
             Material rimMat = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", Color.white, 0.78f, 0.88f, 1f);
 
-            for (int i = 0; i < 190; i++)
+            for (int i = 0; i < 65; i++)
             {
-                float ang = (i / 190f) * Mathf.PI * 2f + 0.01f;
+                float ang = (i / 65f) * Mathf.PI * 2f + 0.01f;
                 float r = WorldConfigAndMonuments.RingRoadRadius + (i % 2 == 0 ? 8.2f : -8.2f);
                 SpawnCar(root, Mathf.Cos(ang) * r, Mathf.Sin(ang) * r, -ang * Mathf.Rad2Deg, carMesh, carMats[i % carMats.Length], tireMat, rimMat, rng);
             }
@@ -598,8 +618,8 @@ namespace RustIsland.Core
             {
                 float dx = lk.X1 - lk.X0, dz = lk.Z1 - lk.Z0;
                 float len = Mathf.Sqrt(dx * dx + dz * dz);
-                if (len < 120f) continue;
-                int count = Mathf.Max(1, Mathf.FloorToInt(len / 85f));
+                if (len < 160f) continue;
+                int count = Mathf.Max(1, Mathf.FloorToInt(len / 260f));
                 float nx = -dz / len, nz = dx / len;
                 float yaw = Mathf.Atan2(dx, dz) * Mathf.Rad2Deg;
                 for (int k = 1; k <= count; k++)

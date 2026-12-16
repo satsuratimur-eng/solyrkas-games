@@ -20,6 +20,9 @@ namespace RustIsland.Core
             bool previewMap = false;
             bool previewInv = false;
             bool previewRoad = false;
+            bool previewOutpost = false;
+            bool previewLaunch = false;
+            bool previewQuarry = false;
             for (int i = 0; i < args.Length; i++)
             {
                 if (i < args.Length - 1 && string.Equals(args[i], "-capture-preview", StringComparison.OrdinalIgnoreCase))
@@ -32,11 +35,32 @@ namespace RustIsland.Core
                     previewInv = true;
                 else if (string.Equals(args[i], "-preview-road", StringComparison.OrdinalIgnoreCase))
                     previewRoad = true;
+                else if (string.Equals(args[i], "-preview-outpost", StringComparison.OrdinalIgnoreCase))
+                    previewOutpost = true;
+                else if (string.Equals(args[i], "-preview-launch", StringComparison.OrdinalIgnoreCase))
+                    previewLaunch = true;
+                else if (string.Equals(args[i], "-preview-quarry", StringComparison.OrdinalIgnoreCase))
+                    previewQuarry = true;
             }
             if (string.IsNullOrEmpty(outPath)) yield break;
 
             // Let all Start() world generators, 4K HDRI reflection probe, and GPU grass initialize cleanly
             yield return new WaitForSeconds(2.5f);
+
+            void Tp(float x, float z, float yaw)
+            {
+                var fps = FindFirstObjectByType<Player.FirstPersonController>();
+                if (fps == null) return;
+                var cc = fps.GetComponent<CharacterController>();
+                if (cc != null) cc.enabled = false;
+                fps.transform.position = new Vector3(x, WorldConfigAndMonuments.GetTerrainHeight(x, z) + 1.2f, z);
+                fps.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+                if (cc != null) cc.enabled = true;
+            }
+
+            if (previewOutpost) { Tp(120f, 1790f, 6f); yield return new WaitForSeconds(0.8f); }
+            if (previewLaunch)  { Tp(1420f, -2362f, 0f); yield return new WaitForSeconds(0.8f); }
+            if (previewQuarry)  { Tp(-620f, -1452f, 0f); yield return new WaitForSeconds(0.8f); }
 
             if (previewRoad)
             {

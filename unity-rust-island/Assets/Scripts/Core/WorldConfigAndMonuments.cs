@@ -39,7 +39,7 @@ namespace RustIsland.Core
         public const int SectorGridCount = 9;
         public const float SectorSize = IslandSize / SectorGridCount;
 
-        public static readonly Vector3 OutpostCenter = new Vector3(120f, 0f, 1480f);
+        public static readonly Vector3 OutpostCenter = new Vector3(120f, 0f, 1820f);
         public const float OutpostRadius = 76f;
 
         public static readonly Vector3 OilRigCenter = new Vector3(4150f, 0f, -2950f);
@@ -60,7 +60,10 @@ namespace RustIsland.Core
             new MonumentDef { Id = "lighthouse",  Name = "Маяк",           X = -3320, Z =   -90, Radius = 28, Radiation = 0.00f, CardTag = "GREEN",      HasScientists = false },
             new MonumentDef { Id = "launch_site", Name = "Космодром",      X =  1420, Z = -2320, Radius = 62, Radiation = 1.15f, CardTag = "RED",        HasScientists = true  },
             new MonumentDef { Id = "trainyard",   Name = "Ж/Д Депо",       X = -1580, Z =   420, Radius = 54, Radiation = 0.45f, CardTag = "BLUE->RED",  HasScientists = true  },
-            new MonumentDef { Id = "harbor",      Name = "Морской Порт",   X =  3740, Z =     0, Radius = 64, Radiation = 0.00f, CardTag = "GREEN->BLUE",HasScientists = false }
+            new MonumentDef { Id = "harbor",      Name = "Морской Порт",   X =  3740, Z =     0, Radius = 64, Radiation = 0.00f, CardTag = "GREEN->BLUE",HasScientists = false },
+            new MonumentDef { Id = "quarry_hqm",    Name = "МВК Карьер",      X =  -620, Z = -1420, Radius = 36, Radiation = 0.00f, CardTag = "DIESEL",     HasScientists = false },
+            new MonumentDef { Id = "quarry_sulfur", Name = "Серный Карьер",   X =  1260, Z =   740, Radius = 36, Radiation = 0.00f, CardTag = "DIESEL",     HasScientists = false },
+            new MonumentDef { Id = "quarry_metal",  Name = "Железный Карьер", X = -1120, Z =   960, Radius = 36, Radiation = 0.00f, CardTag = "DIESEL",     HasScientists = false }
         };
 
         public static readonly RoadLink[] RoadLinks =
@@ -69,7 +72,7 @@ namespace RustIsland.Core
             new RoadLink(-2450,     0,  2450,     0, 5.8f),
             new RoadLink( 2450,     0,  3684,     0, 5.8f),
             new RoadLink(    0, -2450,     0,  2450, 5.8f),
-            new RoadLink(    0,  1480,    78,  1480, 5.4f),
+            new RoadLink(    0,  1820,    78,  1820, 5.4f),
             new RoadLink(-2272,  -908, -1950,  -780, 5.2f),
             new RoadLink(-1950,  -780, -1580,   420, 5.0f),
             new RoadLink(-1580,   420, -1580,     0, 5.2f),
@@ -78,11 +81,15 @@ namespace RustIsland.Core
             new RoadLink( 2072, -1308,  1980, -1250, 5.2f),
             new RoadLink( 1980, -1250,  1980,     0, 5.0f),
             new RoadLink( 1894,  1552,  2050,  1680, 5.4f),
-            new RoadLink(  195,  1480,  2004,  1680, 5.0f),
+            new RoadLink(  195,  1820,  2004,  1680, 5.0f),
             new RoadLink(-1920,  1517, -2050,  1620, 5.4f),
-            new RoadLink(    0,  1480, -2014,  1620, 5.0f),
+            new RoadLink(    0,  1820, -2014,  1620, 5.0f),
             // Northern Coastal Spur Road connecting Spawn Coast Bluff directly to Ring Road & Outpost!
-            new RoadLink(   26,  3195,     0,  2450, 5.6f)
+            new RoadLink(   26,  3195,     0,  2450, 5.6f),
+            // Quarry Access Roads (HQM Quarry, Sulfur Quarry, Metal Quarry)
+            new RoadLink(    0, -1420,  -620, -1420, 5.2f),
+            new RoadLink( 1260,     0,  1260,   740, 5.2f),
+            new RoadLink(-1120,  1550, -1120,   960, 5.2f)
         };
 
         public static void GetSectorCoords(float x, float z, out int col, out int row)

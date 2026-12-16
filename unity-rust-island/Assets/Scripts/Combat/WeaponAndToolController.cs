@@ -29,15 +29,28 @@ namespace RustIsland.Combat
 
         public bool IsReloading => _reloading;
         public bool IsAiming => _isAiming;
+        public bool IsScopedAiming => _isAiming && _activeIsScoped;
+        public string ActiveEmoteName => _activeEmoteTimer > 0f ? _activeEmoteLabel : "";
 
         private float _fireCooldown;
         private bool _reloading;
         private float _reloadTimer;
         private bool _isAiming;
+        private bool _activeIsScoped;
+        private float _meleeSwingTimer;
         private Transform _vmRoot;
         private string _vmItemId = "";
         private float _vmKick;
         private Vector2 _swayOffset;
+
+        // First-Person Player Emote Rig
+        private GameObject _emoteRig;
+        private Transform _emoteLeftHand;
+        private Transform _emoteRightHand;
+        private string _activeEmoteId = "";
+        private string _activeEmoteLabel = "";
+        private float _activeEmoteTimer;
+        private float _activeEmoteDuration = 2.6f;
 
         private readonly Dictionary<int, int> _treeHp = new Dictionary<int, int>();
         private readonly Dictionary<int, int> _rockHp = new Dictionary<int, int>();
@@ -58,18 +71,18 @@ namespace RustIsland.Combat
             public Vector3 AdsOffset;
         }
 
-        // Exact verified glTFast bounds & forward barrel alignment for every .glb firearm!
+        // Exact verified glTFast bounds & clean lower-center ADS sight offsets so iron sights NEVER block the crosshair!
         private static readonly Dictionary<string, WeaponRigSpec> WeaponGlbMap = new Dictionary<string, WeaponRigSpec>
         {
-            { "ak47",     new WeaponRigSpec { ResourcePath = "Models/w_ak47",       YawDeg =   0f, TargetLength = 0.82f, TwoHanded = true,  HipOffset = new Vector3(0.24f, -0.22f, 0.44f), AdsOffset = new Vector3(0.0f, -0.135f, 0.34f) } },
-            { "m4",       new WeaponRigSpec { ResourcePath = "Models/w_m4a1",       YawDeg =   0f, TargetLength = 0.80f, TwoHanded = true,  HipOffset = new Vector3(0.24f, -0.22f, 0.44f), AdsOffset = new Vector3(0.0f, -0.140f, 0.34f) } },
-            { "shotgun",  new WeaponRigSpec { ResourcePath = "Models/w_nova",       YawDeg =   0f, TargetLength = 0.86f, TwoHanded = true,  HipOffset = new Vector3(0.24f, -0.22f, 0.46f), AdsOffset = new Vector3(0.0f, -0.130f, 0.36f) } },
-            { "smg",      new WeaponRigSpec { ResourcePath = "Models/w_mp9",        YawDeg =   0f, TargetLength = 0.50f, TwoHanded = true,  HipOffset = new Vector3(0.23f, -0.21f, 0.42f), AdsOffset = new Vector3(0.0f, -0.135f, 0.33f) } },
-            { "l96",      new WeaponRigSpec { ResourcePath = "Models/w_awp",        YawDeg =   0f, TargetLength = 0.96f, TwoHanded = true,  HipOffset = new Vector3(0.25f, -0.22f, 0.48f), AdsOffset = new Vector3(0.0f, -0.145f, 0.34f) } },
-            { "m249",     new WeaponRigSpec { ResourcePath = "Models/gun_m249",     YawDeg = -90f, TargetLength = 0.90f, TwoHanded = true,  HipOffset = new Vector3(0.25f, -0.23f, 0.46f), AdsOffset = new Vector3(0.0f, -0.145f, 0.36f) } },
-            { "mp5_mil",  new WeaponRigSpec { ResourcePath = "Models/gun_mp5",      YawDeg = -90f, TargetLength = 0.56f, TwoHanded = true,  HipOffset = new Vector3(0.23f, -0.21f, 0.42f), AdsOffset = new Vector3(0.0f, -0.135f, 0.34f) } },
-            { "bolt",     new WeaponRigSpec { ResourcePath = "Models/gun_bolt",     YawDeg =  90f, TargetLength = 0.94f, TwoHanded = true,  HipOffset = new Vector3(0.24f, -0.22f, 0.47f), AdsOffset = new Vector3(0.0f, -0.140f, 0.34f) } },
-            { "revolver", new WeaponRigSpec { ResourcePath = "Models/gun_revolver", YawDeg =  90f, TargetLength = 0.32f, TwoHanded = false, HipOffset = new Vector3(0.22f, -0.20f, 0.42f), AdsOffset = new Vector3(0.0f, -0.125f, 0.36f) } }
+            { "ak47",     new WeaponRigSpec { ResourcePath = "Models/w_ak47",       YawDeg =   0f, TargetLength = 0.82f, TwoHanded = true,  HipOffset = new Vector3(0.24f, -0.22f, 0.44f), AdsOffset = new Vector3(0.0f, -0.188f, 0.36f) } },
+            { "m4",       new WeaponRigSpec { ResourcePath = "Models/w_m4a1",       YawDeg =   0f, TargetLength = 0.80f, TwoHanded = true,  HipOffset = new Vector3(0.24f, -0.22f, 0.44f), AdsOffset = new Vector3(0.0f, -0.192f, 0.36f) } },
+            { "shotgun",  new WeaponRigSpec { ResourcePath = "Models/w_nova",       YawDeg =   0f, TargetLength = 0.86f, TwoHanded = true,  HipOffset = new Vector3(0.24f, -0.22f, 0.46f), AdsOffset = new Vector3(0.0f, -0.182f, 0.38f) } },
+            { "smg",      new WeaponRigSpec { ResourcePath = "Models/w_mp9",        YawDeg =   0f, TargetLength = 0.50f, TwoHanded = true,  HipOffset = new Vector3(0.23f, -0.21f, 0.42f), AdsOffset = new Vector3(0.0f, -0.186f, 0.35f) } },
+            { "l96",      new WeaponRigSpec { ResourcePath = "Models/w_awp",        YawDeg =   0f, TargetLength = 0.96f, TwoHanded = true,  HipOffset = new Vector3(0.25f, -0.22f, 0.48f), AdsOffset = new Vector3(0.0f, -0.195f, 0.36f) } },
+            { "m249",     new WeaponRigSpec { ResourcePath = "Models/gun_m249",     YawDeg = -90f, TargetLength = 0.90f, TwoHanded = true,  HipOffset = new Vector3(0.25f, -0.23f, 0.46f), AdsOffset = new Vector3(0.0f, -0.195f, 0.38f) } },
+            { "mp5_mil",  new WeaponRigSpec { ResourcePath = "Models/gun_mp5",      YawDeg = -90f, TargetLength = 0.56f, TwoHanded = true,  HipOffset = new Vector3(0.23f, -0.21f, 0.42f), AdsOffset = new Vector3(0.0f, -0.186f, 0.36f) } },
+            { "bolt",     new WeaponRigSpec { ResourcePath = "Models/gun_bolt",     YawDeg =  90f, TargetLength = 0.94f, TwoHanded = true,  HipOffset = new Vector3(0.24f, -0.22f, 0.47f), AdsOffset = new Vector3(0.0f, -0.192f, 0.36f) } },
+            { "revolver", new WeaponRigSpec { ResourcePath = "Models/gun_revolver", YawDeg =  90f, TargetLength = 0.32f, TwoHanded = false, HipOffset = new Vector3(0.22f, -0.20f, 0.42f), AdsOffset = new Vector3(0.0f, -0.168f, 0.38f) } }
         };
 
         private void Start()
@@ -86,35 +99,149 @@ namespace RustIsland.Combat
                 _vmRoot = vm.transform;
             }
             BuildHarvestWeakspotMarkers();
+            BuildEmoteRig();
+        }
+
+        private void BuildEmoteRig()
+        {
+            if (PlayerCamera == null) return;
+            _emoteRig = new GameObject("FirstPersonEmoteHands");
+            _emoteRig.transform.SetParent(PlayerCamera.transform, false);
+            Material skinMat = UltraPBRTexturesAndMeshes.NewLitMaterial(); skinMat.color = new Color(0.76f, 0.58f, 0.45f);
+            Material armMat  = UltraPBRTexturesAndMeshes.NewLitMaterial(); armMat.color  = new Color(0.74f, 0.56f, 0.43f);
+
+            Transform MakeHand(string n, float sx)
+            {
+                var h = new GameObject(n).transform;
+                h.SetParent(_emoteRig.transform, false);
+                var palm = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                Destroy(palm.GetComponent<Collider>());
+                palm.transform.SetParent(h, false);
+                palm.transform.localScale = new Vector3(0.09f, 0.11f, 0.055f);
+                palm.GetComponent<Renderer>().sharedMaterial = skinMat;
+
+                var arm = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+                Destroy(arm.GetComponent<Collider>());
+                arm.transform.SetParent(h, false);
+                arm.transform.localPosition = new Vector3(sx * 0.08f, -0.22f, -0.14f);
+                arm.transform.localRotation = Quaternion.Euler(26f, 0f, sx * -14f);
+                arm.transform.localScale = new Vector3(0.075f, 0.22f, 0.075f);
+                arm.GetComponent<Renderer>().sharedMaterial = armMat;
+                return h;
+            }
+            _emoteLeftHand  = MakeHand("EmoteLeft", -1f);
+            _emoteRightHand = MakeHand("EmoteRight", 1f);
+            _emoteRig.SetActive(false);
+        }
+
+        public void PlayEmote(string emoteId, string label)
+        {
+            _activeEmoteId = emoteId;
+            _activeEmoteLabel = label;
+            _activeEmoteTimer = _activeEmoteDuration;
+            Hud?.ShowToast($"Эмоция: {label}!", 2.4f);
+            if (emoteId == "clap") RealisticAudioManager.Instance?.Play2D("hit", 0.65f, 1.3f, 1.5f);
+            else RealisticAudioManager.Instance?.Play2D("clipout", 0.45f, 1.1f, 1.25f);
+        }
+
+        private void UpdateEmoteAnimation()
+        {
+            if (_emoteRig == null) return;
+            if (_activeEmoteTimer <= 0f)
+            {
+                if (_emoteRig.activeSelf) _emoteRig.SetActive(false);
+                return;
+            }
+            _activeEmoteTimer -= Time.deltaTime;
+            if (!_emoteRig.activeSelf) _emoteRig.SetActive(true);
+            float t = _activeEmoteDuration - _activeEmoteTimer;
+
+            switch (_activeEmoteId)
+            {
+                case "wave":
+                    _emoteLeftHand.gameObject.SetActive(false);
+                    _emoteRightHand.gameObject.SetActive(true);
+                    _emoteRightHand.localPosition = new Vector3(0.24f + Mathf.Sin(t * 11f) * 0.10f, 0.02f, 0.46f);
+                    _emoteRightHand.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(t * 11f) * 32f);
+                    break;
+                case "handsup":
+                    _emoteLeftHand.gameObject.SetActive(true);
+                    _emoteRightHand.gameObject.SetActive(true);
+                    _emoteLeftHand.localPosition  = new Vector3(-0.28f, 0.12f + Mathf.Sin(t * 4f) * 0.02f, 0.44f);
+                    _emoteRightHand.localPosition = new Vector3( 0.28f, 0.12f + Mathf.Sin(t * 4f) * 0.02f, 0.44f);
+                    _emoteLeftHand.localRotation = _emoteRightHand.localRotation = Quaternion.identity;
+                    break;
+                case "point":
+                    _emoteLeftHand.gameObject.SetActive(false);
+                    _emoteRightHand.gameObject.SetActive(true);
+                    _emoteRightHand.localPosition = new Vector3(0.14f, -0.06f, 0.56f + Mathf.Sin(t * 6f) * 0.03f);
+                    _emoteRightHand.localRotation = Quaternion.Euler(75f, 0f, 0f);
+                    break;
+                case "clap":
+                    _emoteLeftHand.gameObject.SetActive(true);
+                    _emoteRightHand.gameObject.SetActive(true);
+                    float gap = 0.04f + Mathf.Abs(Mathf.Sin(t * 10f)) * 0.16f;
+                    _emoteLeftHand.localPosition  = new Vector3(-gap, -0.06f, 0.46f);
+                    _emoteRightHand.localPosition = new Vector3( gap, -0.06f, 0.46f);
+                    _emoteLeftHand.localRotation  = Quaternion.Euler(0f, 70f, 0f);
+                    _emoteRightHand.localRotation = Quaternion.Euler(0f, -70f, 0f);
+                    break;
+                case "salute":
+                    _emoteLeftHand.gameObject.SetActive(false);
+                    _emoteRightHand.gameObject.SetActive(true);
+                    _emoteRightHand.localPosition = new Vector3(0.18f, 0.14f, 0.36f);
+                    _emoteRightHand.localRotation = Quaternion.Euler(12f, -35f, 42f);
+                    break;
+                default: // dance
+                    _emoteLeftHand.gameObject.SetActive(true);
+                    _emoteRightHand.gameObject.SetActive(true);
+                    _emoteLeftHand.localPosition  = new Vector3(-0.22f, -0.02f + Mathf.Sin(t * 9f) * 0.12f, 0.45f);
+                    _emoteRightHand.localPosition = new Vector3( 0.22f, -0.02f - Mathf.Sin(t * 9f) * 0.12f, 0.45f);
+                    _emoteLeftHand.localRotation  = Quaternion.Euler(0f, 0f, Mathf.Sin(t * 9f) * 25f);
+                    _emoteRightHand.localRotation = Quaternion.Euler(0f, 0f, -Mathf.Sin(t * 9f) * 25f);
+                    break;
+            }
         }
 
         private void BuildHarvestWeakspotMarkers()
         {
-            // 1. Real Visible Rust Red Paint X-Cross Marker on Tree Trunks!
+            // 1. BOLD High-Visibility Rust Red Paint X-Cross Marker placed 12cm OUTSIDE actual trunk bark!
             _treeXMarker = new GameObject("RustTree_RedXCross");
             var redMat = UltraPBRTexturesAndMeshes.NewLitMaterial();
-            redMat.color = new Color(1f, 0.10f, 0.08f);
-            if (redMat.HasProperty("_EmissionColor")) { redMat.EnableKeyword("_EMISSION"); redMat.SetColor("_EmissionColor", new Color(2.8f, 0.16f, 0.12f)); }
+            redMat.color = new Color(1f, 0.06f, 0.05f);
+            if (redMat.HasProperty("_EmissionColor")) { redMat.EnableKeyword("_EMISSION"); redMat.SetColor("_EmissionColor", new Color(4.8f, 0.22f, 0.16f)); }
+            var darkMat = UltraPBRTexturesAndMeshes.NewLitMaterial();
+            darkMat.color = new Color(0.08f, 0.02f, 0.02f);
             for (int b = 0; b < 2; b++)
             {
+                var bg = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                Destroy(bg.GetComponent<Collider>());
+                bg.transform.SetParent(_treeXMarker.transform, false);
+                bg.transform.localPosition = new Vector3(0f, 0f, 0.02f);
+                bg.transform.localRotation = Quaternion.Euler(0f, 0f, b == 0 ? 45f : -45f);
+                bg.transform.localScale = new Vector3(0.74f, 0.16f, 0.04f);
+                bg.GetComponent<Renderer>().sharedMaterial = darkMat;
+
                 var bar = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 Destroy(bar.GetComponent<Collider>());
                 bar.transform.SetParent(_treeXMarker.transform, false);
                 bar.transform.localRotation = Quaternion.Euler(0f, 0f, b == 0 ? 45f : -45f);
-                bar.transform.localScale = new Vector3(0.46f, 0.085f, 0.04f);
+                bar.transform.localScale = new Vector3(0.68f, 0.115f, 0.05f);
                 bar.GetComponent<Renderer>().sharedMaterial = redMat;
             }
+            var xLt = _treeXMarker.AddComponent<Light>();
+            xLt.type = LightType.Point; xLt.color = new Color(1f, 0.15f, 0.10f); xLt.range = 3.5f; xLt.intensity = 3.5f;
             _treeXMarker.SetActive(false);
 
-            // 2. Real Visible Glowing Golden-White Ore Spark Marker on Resource Rocks!
+            // 2. Bright Pulsing Golden-White Ore Spark Marker placed 12cm OUTSIDE actual rock surface!
             _rockSparkMarker = new GameObject("RustRock_OreSparkSpot");
             var sparkMat = UltraPBRTexturesAndMeshes.NewLitMaterial();
-            sparkMat.color = new Color(1f, 0.92f, 0.45f);
-            if (sparkMat.HasProperty("_EmissionColor")) { sparkMat.EnableKeyword("_EMISSION"); sparkMat.SetColor("_EmissionColor", new Color(6.5f, 4.6f, 1.4f)); }
+            sparkMat.color = new Color(1f, 0.96f, 0.55f);
+            if (sparkMat.HasProperty("_EmissionColor")) { sparkMat.EnableKeyword("_EMISSION"); sparkMat.SetColor("_EmissionColor", new Color(8.5f, 6.2f, 1.8f)); }
             var core = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             Destroy(core.GetComponent<Collider>());
             core.transform.SetParent(_rockSparkMarker.transform, false);
-            core.transform.localScale = Vector3.one * 0.20f;
+            core.transform.localScale = Vector3.one * 0.28f;
             core.GetComponent<Renderer>().sharedMaterial = sparkMat;
             for (int r = 0; r < 3; r++)
             {
@@ -122,14 +249,11 @@ namespace RustIsland.Combat
                 Destroy(ray.GetComponent<Collider>());
                 ray.transform.SetParent(_rockSparkMarker.transform, false);
                 ray.transform.localRotation = Quaternion.Euler(r * 60f, r * 45f, r * 30f);
-                ray.transform.localScale = new Vector3(0.55f, 0.045f, 0.045f);
+                ray.transform.localScale = new Vector3(0.75f, 0.065f, 0.065f);
                 ray.GetComponent<Renderer>().sharedMaterial = sparkMat;
             }
             var lt = _rockSparkMarker.AddComponent<Light>();
-            lt.type = LightType.Point;
-            lt.color = new Color(1f, 0.86f, 0.35f);
-            lt.range = 4.5f;
-            lt.intensity = 5.5f;
+            lt.type = LightType.Point; lt.color = new Color(1f, 0.88f, 0.35f); lt.range = 5.5f; lt.intensity = 7.5f;
             _rockSparkMarker.SetActive(false);
         }
 
@@ -144,7 +268,7 @@ namespace RustIsland.Combat
                 return;
             }
 
-            if (Physics.Raycast(PlayerCamera.transform.position, PlayerCamera.transform.forward, out RaycastHit hit, 7.5f))
+            if (Physics.Raycast(PlayerCamera.transform.position, PlayerCamera.transform.forward, out RaycastHit hit, 9.5f))
             {
                 Transform treeRoot = FindNamedParent(hit.collider.transform, "PineTree_") ?? FindNamedParent(hit.collider.transform, "CoastalTree_");
                 if (treeRoot != null)
@@ -157,8 +281,13 @@ namespace RustIsland.Combat
                     }
                     float ang = _treeCrossAngles[tid];
                     Vector3 outDir = new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang));
+                    // Measure actual trunk surface radius via inward raycast so Red X is ALWAYS 12cm OUTSIDE the bark!
+                    Vector3 targetPos = treeRoot.position + Vector3.up * 1.42f + outDir * 0.72f;
+                    if (Physics.Raycast(treeRoot.position + Vector3.up * 1.42f + outDir * 2.0f, -outDir, out RaycastHit barkHit, 2.2f))
+                        targetPos = barkHit.point + outDir * 0.12f;
+
                     _treeXMarker.SetActive(true);
-                    _treeXMarker.transform.position = treeRoot.position + Vector3.up * 1.38f + outDir * 0.42f;
+                    _treeXMarker.transform.position = targetPos;
                     _treeXMarker.transform.rotation = Quaternion.LookRotation(-outDir);
                     _rockSparkMarker.SetActive(false);
                     return;
@@ -170,9 +299,14 @@ namespace RustIsland.Combat
                     if (!_rockSparkOffsets.ContainsKey(rid))
                         _rockSparkOffsets[rid] = (hit.point - hit.collider.bounds.center).normalized;
                     Vector3 sparkDir = _rockSparkOffsets[rid];
-                    float rad = hit.collider.bounds.extents.magnitude * 0.62f;
+                    Vector3 center = hit.collider.bounds.center;
+                    float rad = hit.collider.bounds.extents.magnitude + 0.18f;
+                    Vector3 sPos = center + sparkDir * rad;
+                    if (Physics.Raycast(center + sparkDir * (rad + 2f), -sparkDir, out RaycastHit rockHit, rad + 2.5f))
+                        sPos = rockHit.point + rockHit.normal * 0.12f;
+
                     _rockSparkMarker.SetActive(true);
-                    _rockSparkMarker.transform.position = hit.collider.bounds.center + sparkDir * rad;
+                    _rockSparkMarker.transform.position = sPos;
                     _rockSparkMarker.transform.Rotate(0f, 180f * Time.deltaTime, 90f * Time.deltaTime);
                     _treeXMarker.SetActive(false);
                     return;
@@ -212,14 +346,45 @@ namespace RustIsland.Combat
                 baseAds = spec.AdsOffset;
             }
 
+            bool hideVm = IsScopedAiming || _activeEmoteTimer > 0f;
+            if (_vmRoot.gameObject.activeSelf != !hideVm) _vmRoot.gameObject.SetActive(!hideVm);
+            if (hideVm) return;
+
+            // Dramatic visible Rust melee swing arc (wind-up -> fast downward smash across center screen -> return!)
+            Vector3 swingOffset = Vector3.zero;
+            Vector3 swingEuler = Vector3.zero;
+            if (_meleeSwingTimer > 0f)
+            {
+                _meleeSwingTimer = Mathf.Max(0f, _meleeSwingTimer - Time.deltaTime);
+                float p = 1f - (_meleeSwingTimer / 0.38f); // 0..1
+                if (p < 0.25f)
+                {
+                    float u = p / 0.25f;
+                    swingOffset = Vector3.Lerp(Vector3.zero, new Vector3(0.11f, 0.12f, -0.05f), u);
+                    swingEuler  = Vector3.Lerp(Vector3.zero, new Vector3(-24f, 14f, -18f), u);
+                }
+                else if (p < 0.58f)
+                {
+                    float u = (p - 0.25f) / 0.33f;
+                    swingOffset = Vector3.Lerp(new Vector3(0.11f, 0.12f, -0.05f), new Vector3(-0.20f, -0.10f, 0.18f), u);
+                    swingEuler  = Vector3.Lerp(new Vector3(-24f, 14f, -18f), new Vector3(42f, -26f, 28f), u);
+                }
+                else
+                {
+                    float u = (p - 0.58f) / 0.42f;
+                    swingOffset = Vector3.Lerp(new Vector3(-0.20f, -0.10f, 0.18f), Vector3.zero, u);
+                    swingEuler  = Vector3.Lerp(new Vector3(42f, -26f, 28f), Vector3.zero, u);
+                }
+            }
+
             Vector3 targetPos = (_isAiming && def != null && def.MagazineSize > 0 ? baseAds : baseHip)
-                + new Vector3(_swayOffset.x, walkBob + _swayOffset.y, -_vmKick * (_isAiming ? 0.045f : 0.09f));
-            _vmRoot.localPosition = Vector3.Lerp(_vmRoot.localPosition, targetPos, Time.deltaTime * 14f);
+                + swingOffset + new Vector3(_swayOffset.x, walkBob + _swayOffset.y, -_vmKick * (_isAiming ? 0.045f : 0.09f));
+            _vmRoot.localPosition = Vector3.Lerp(_vmRoot.localPosition, targetPos, Time.deltaTime * (_meleeSwingTimer > 0f ? 28f : 14f));
 
             float reloadPitch = _reloading ? 26f : 0f;
             float reloadRoll  = _reloading ? -18f : 0f;
-            Quaternion targetRot = Quaternion.Euler(-_vmKick * (_isAiming ? 7f : 14f) + reloadPitch, 0f, reloadRoll);
-            _vmRoot.localRotation = Quaternion.Slerp(_vmRoot.localRotation, targetRot, Time.deltaTime * 14f);
+            Quaternion targetRot = Quaternion.Euler(-_vmKick * (_isAiming ? 6f : 14f) + reloadPitch + swingEuler.x, swingEuler.y, reloadRoll + swingEuler.z);
+            _vmRoot.localRotation = Quaternion.Slerp(_vmRoot.localRotation, targetRot, Time.deltaTime * (_meleeSwingTimer > 0f ? 28f : 14f));
         }
 
         private void AttachFirstPersonHands(Transform parent, bool twoHanded, Vector3 rightHandPos, Vector3 leftHandPos)
@@ -414,12 +579,16 @@ namespace RustIsland.Combat
             var def = (slot != null && !slot.IsEmpty) ? RustItemDatabase.Get(slot.ItemId) : null;
 
             bool blocked = FpsController != null && (FpsController.ControlsLocked || FpsController.IsInVehicle);
+            bool prevAim = _isAiming;
+            _activeIsScoped = def != null && def.IsScoped;
             _isAiming = !blocked && def != null && def.MagazineSize > 0 && Input.GetMouseButton(1);
-            float targetFov = _isAiming ? (def.IsScoped ? 22f : Mathf.Min(48f, BaseFov * 0.66f)) : BaseFov;
-            PlayerCamera.fieldOfView = Mathf.Lerp(PlayerCamera.fieldOfView, targetFov, Time.deltaTime * 12f);
+            if (_isAiming && !prevAim && _activeIsScoped) RealisticAudioManager.Instance?.Play2D("zoom", 0.65f);
+            float targetFov = _isAiming ? (_activeIsScoped ? 16f : Mathf.Min(50f, BaseFov * 0.68f)) : BaseFov;
+            PlayerCamera.fieldOfView = Mathf.Lerp(PlayerCamera.fieldOfView, targetFov, Time.deltaTime * 14f);
 
             SyncViewmodel(slot, def);
             UpdateHarvestMarkers(def);
+            UpdateEmoteAnimation();
             if (_fireCooldown > 0f) _fireCooldown -= Time.deltaTime;
             if (blocked) return;
 
@@ -564,7 +733,8 @@ namespace RustIsland.Combat
             }
 
             _fireCooldown = def.FireRate;
-            _vmKick = def.IsMelee ? 0.55f : 1.0f;
+            _vmKick = def.IsMelee ? 0.35f : 1.0f;
+            if (def.IsMelee && !def.IsChainsaw && !def.IsJackhammer) _meleeSwingTimer = 0.38f;
 
             // 4. Realistic Gunshot / Tool SFX
             if (def.IsRocketLauncher)

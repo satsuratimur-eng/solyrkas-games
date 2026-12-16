@@ -277,6 +277,8 @@ namespace RustIsland.Systems
             new ShopOffer("jackhammer", 1, 150),
             new ShopOffer("chainsaw", 1, 125),
             new ShopOffer("lowgrade", 60, 25),
+            new ShopOffer("diesel_fuel", 1, 120),
+            new ShopOffer("diesel_fuel", 3, 320),
             new ShopOffer("gears", 3, 45),
             new ShopOffer("spring", 2, 45),
             new ShopOffer("tech_trash", 2, 80),
@@ -381,5 +383,90 @@ namespace RustIsland.Systems
     {
         public int Tier = 1; // 1, 2, 3
         public bool IsEngineeringBench = false;
+    }
+
+    public enum QuarryKind { HQM, Sulfur, Metal }
+
+    /// <summary>
+    /// Working Rust Industrial Mining Quarry (HQM / Sulfur / Metal):
+    /// Requires Diesel Fuel (bought at Outpost for Scrap) -> produces huge Ore + Stone yields!
+    /// </summary>
+    public class MiningQuarryStation : MonoBehaviour
+    {
+        public QuarryKind Kind = QuarryKind.HQM;
+        public string DisplayName = "МВК Карьер";
+        public int DieselLoaded = 0;
+        public bool IsRunning = false;
+        public float CycleProgress = 0f;
+        public ItemSlot[] OutputSlots = new ItemSlot[8];
+        public Light BeaconLight;
+
+        private AudioSource _engineAudio;
+        private float _yieldTick;
+
+        private void Start()
+        {
+            _engineAudio = gameObject.AddComponent<AudioSource>();
+            _engineAudio.spatialBlend = 1f;
+            _engineAudio.maxDistance = 85f;
+            _engineAudio.loop = true;
+            _engineAudio.volume = 0.55f;
+            _engineAudio.clip = RealisticAudioManager.Instance?.GetClip("recycler");
+        }
+
+        public void Toggle()
+        {
+            if (!IsRunning && DieselLoaded <= 0) return;
+            IsRunning = !IsRunning;
+            if (BeaconLight != null) BeaconLight.enabled = IsRunning;
+            if (_engineAudio != null && _engineAudio.clip != null)
+            {
+                if (IsRunning) _engineAudio.Play();
+                else _engineAudio.Stop();
+            }
+        }
+
+        private void Update()
+        {
+            if (BeaconLight != null) BeaconLight.enabled = IsRunning;
+            if (!IsRunning) return;
+            if (DieselLoaded <= 0 && CycleProgress <= 0f) { Toggle(); return; }
+
+            if (CycleProgress <= 0f && DieselLoaded > 0)
+            {
+                DieselLoaded--;
+                CycleProgress = 25f;
+            }
+
+            CycleProgress -= Time.deltaTime;
+            _yieldTick += Time.deltaTime;
+            if (_yieldTick >= 2.5f)
+            {
+                _yieldTick = 0f;
+                if (Kind == QuarryKind.HQM) { AddOutput("hqm_ore", 5); AddOutput("stone", 60); }
+                else if (Kind == QuarryKind.Sulfur) { AddOutput("sulfur_ore", 100); AddOutput("stone", 60); }
+                else { AddOutput("metal_ore", 100); AddOutput("stone", 60); }
+            }
+        }
+
+        private void AddOutput(string id, int qty)
+        {
+            for (int i = 0; i < OutputSlots.Length; i++)
+            {
+                if (OutputSlots[i] != null && OutputSlots[i].ItemId == id)
+                {
+                    OutputSlots[i].Quantity += qty;
+                    return;
+                }
+            }
+            for (int i = 0; i < OutputSlots.Length; i++)
+            {
+                if (OutputSlots[i] == null || OutputSlots[i].IsEmpty)
+                {
+                    OutputSlots[i] = ItemSlot.Create(id, qty);
+                    return;
+                }
+            }
+        }
     }
 }

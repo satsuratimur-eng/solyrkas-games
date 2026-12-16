@@ -4,9 +4,11 @@ using RustIsland.Core;
 namespace RustIsland.Player
 {
     /// <summary>
-    /// Live 3D Player Character & Fitted Armor Studio (renders to a 512x640 RenderTexture)
-    /// displayed both on the Main Menu and inside the [Tab] Inventory screen.
-    /// Uses real 19K-tri PBR Soldier/Survivor GLB + dynamically fitted 3D Armor (Vest, Gas Mask/Helmet, Hazmat tint).
+    /// Live 3D Player Character Studio (512x640 RenderTexture) shown in Main Menu & [Tab] Inventory:
+    /// - Naked Base Model: Real 19,882-tri Bare-Chested Survivor in ONLY Underwear/Trunks (char_naked_player.glb)
+    /// - Dynamically dresses the character cleanly with ZERO clipping as you equip any of the 7 armor slots:
+    ///   Head (Combat Helmet / Mask), Chest (Tactical Vest / Metal / Roadsign / Wood), Shirt, Legs, Boots, Gloves,
+    ///   Hazmat NBC Suit (char_scientist.glb), or Full Military Camo Uniform (char_player.glb)!
     /// </summary>
     public class PlayerAvatarPreviewRig : MonoBehaviour
     {
@@ -14,18 +16,23 @@ namespace RustIsland.Player
         public RenderTexture PreviewTexture { get; private set; }
 
         private Transform _avatarPivot;
-        private GameObject _vestObj;
+        private GameObject _nakedBody;
+        private GameObject _hazmatBody;
+        private GameObject _fullMilBody;
+
+        private GameObject _helmetObj;
         private GameObject _maskObj;
-        private GameObject _helmetCap;
-        private Renderer[] _bodyRenderers;
-        private Color[] _origColors;
+        private GameObject _vestObj;
+        private GameObject _shirtLayer;
+        private GameObject _pantsLayer;
+        private GameObject _bootsLayer;
+        private GameObject _glovesLayer;
+
         private Camera _studioCam;
         private InventoryAndDurability _inv;
+        private float _lastRequestedTime = -10f;
 
-        private void Awake()
-        {
-            Instance = this;
-        }
+        private void Awake() => Instance = this;
 
         private void Start()
         {
@@ -40,8 +47,8 @@ namespace RustIsland.Player
 
             var studioRoot = new GameObject("PlayerAvatarStudio_Isolated");
             studioRoot.transform.position = new Vector3(0f, -650f, 0f);
+            Vector3 origin = studioRoot.transform.position;
 
-            // Studio Backdrop Pedestal
             var ped = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             Destroy(ped.GetComponent<Collider>());
             ped.transform.SetParent(studioRoot.transform, false);
@@ -54,53 +61,86 @@ namespace RustIsland.Player
             _avatarPivot = new GameObject("AvatarPivot").transform;
             _avatarPivot.SetParent(studioRoot.transform, false);
 
-            // Real 19K-tri Tactical Survivor Player Character GLB facing directly toward the camera!
-            var playerModel = Real3DModelSpawner.SpawnNormalized(
-                "Models/Real3D/char_player", "SurvivorCharacter_3D", _avatarPivot,
-                studioRoot.transform.position, Quaternion.identity,
-                1.82f, FitAxis.HeightY, 0f, false
+            // 1. Default Naked Survivor in Underwear/Trunks (19,882 tris!)
+            _nakedBody = Real3DModelSpawner.SpawnNormalized(
+                "Models/Real3D/char_naked_player", "NakedSurvivor_Underwear", _avatarPivot,
+                origin, Quaternion.identity, 1.82f, FitAxis.HeightY, 0f, false
             );
-            _bodyRenderers = playerModel.GetComponentsInChildren<Renderer>(true);
-            _origColors = new Color[_bodyRenderers.Length];
-            for (int i = 0; i < _bodyRenderers.Length; i++)
-                _origColors[i] = _bodyRenderers[i].sharedMaterial != null ? _bodyRenderers[i].sharedMaterial.color : Color.white;
 
-            // Real 19K-tri Fitted 3D Tactical Vest Attachment (toggled live when equipping Chest armor!)
+            // 2. Full Hazmat NBC Suit swap (ZERO clipping!)
+            _hazmatBody = Real3DModelSpawner.SpawnNormalized(
+                "Models/Real3D/char_scientist", "Equipped_HazmatSuit", _avatarPivot,
+                origin, Quaternion.identity, 1.82f, FitAxis.HeightY, 0f, false
+            );
+            _hazmatBody.SetActive(false);
+
+            // 3. Full Military Desert Camo Uniform swap (when military shirt+pants equipped!)
+            _fullMilBody = Real3DModelSpawner.SpawnNormalized(
+                "Models/Real3D/char_player", "Equipped_FullMilitary", _avatarPivot,
+                origin, Quaternion.identity, 1.82f, FitAxis.HeightY, 0f, false
+            );
+            _fullMilBody.SetActive(false);
+
+            // 4. Tailored Individual 3D Armor Attachments fitted cleanly onto the Naked Survivor!
+            _helmetObj = Real3DModelSpawner.SpawnNormalized(
+                "Models/Real3D/armor_helmet", "Equipped_CombatHelmet", _avatarPivot,
+                origin + new Vector3(0f, 1.60f, 0.01f), Quaternion.identity, 0.27f, FitAxis.HeightY, 0f, false
+            );
+            _helmetObj.SetActive(false);
+
+            _maskObj = Real3DModelSpawner.SpawnNormalized(
+                "Models/Real3D/armor_gasmask", "Equipped_GasMask", _avatarPivot,
+                origin + new Vector3(0f, 1.54f, 0.07f), Quaternion.identity, 0.24f, FitAxis.HeightY, 0f, false
+            );
+            _maskObj.SetActive(false);
+
             _vestObj = Real3DModelSpawner.SpawnNormalized(
                 "Models/Real3D/armor_vest", "Equipped_TacticalVest", _avatarPivot,
-                studioRoot.transform.position + new Vector3(0f, 1.00f, 0.01f),
-                Quaternion.identity, 0.56f, FitAxis.HeightY, 0f, false
+                origin + new Vector3(0f, 0.96f, 0.01f), Quaternion.identity, 0.54f, FitAxis.HeightY, 0f, false
             );
             _vestObj.SetActive(false);
 
-            // Real 19K-tri Fitted 3D Gas Mask / Tactical Headgear Attachment (toggled live when equipping Head/Suit armor!)
-            _maskObj = Real3DModelSpawner.SpawnNormalized(
-                "Models/Real3D/armor_gasmask", "Equipped_GasMask", _avatarPivot,
-                studioRoot.transform.position + new Vector3(0f, 1.54f, 0.05f),
-                Quaternion.identity, 0.28f, FitAxis.HeightY, 0f, false
-            );
-            _maskObj.SetActive(false);
+            // Tailored non-clipping 3D Shirt / Pants / Boots / Gloves layers around limbs
+            _shirtLayer = BuildLimbClothing(_avatarPivot, "Equipped_Shirt", new[] {
+                (new Vector3(0f, 1.24f, 0f),     new Vector3(0.40f, 0.29f, 0.26f)),
+                (new Vector3(-0.27f, 1.24f, 0f), new Vector3(0.14f, 0.22f, 0.14f)),
+                (new Vector3( 0.27f, 1.24f, 0f), new Vector3(0.14f, 0.22f, 0.14f))
+            }, new Color(0.55f, 0.48f, 0.36f));
+            _shirtLayer.SetActive(false);
+
+            _pantsLayer = BuildLimbClothing(_avatarPivot, "Equipped_Pants", new[] {
+                (new Vector3(-0.11f, 0.56f, 0f), new Vector3(0.17f, 0.38f, 0.17f)),
+                (new Vector3( 0.11f, 0.56f, 0f), new Vector3(0.17f, 0.38f, 0.17f))
+            }, new Color(0.46f, 0.42f, 0.32f));
+            _pantsLayer.SetActive(false);
+
+            _bootsLayer = BuildLimbClothing(_avatarPivot, "Equipped_Boots", new[] {
+                (new Vector3(-0.11f, 0.11f, 0.03f), new Vector3(0.13f, 0.13f, 0.22f)),
+                (new Vector3( 0.11f, 0.11f, 0.03f), new Vector3(0.13f, 0.13f, 0.22f))
+            }, new Color(0.14f, 0.13f, 0.12f));
+            _bootsLayer.SetActive(false);
+
+            _glovesLayer = BuildLimbClothing(_avatarPivot, "Equipped_Gloves", new[] {
+                (new Vector3(-0.32f, 0.88f, 0.03f), new Vector3(0.10f, 0.10f, 0.12f)),
+                (new Vector3( 0.32f, 0.88f, 0.03f), new Vector3(0.10f, 0.10f, 0.12f))
+            }, new Color(0.15f, 0.15f, 0.14f));
+            _glovesLayer.SetActive(false);
 
             // Studio Key & Rim Lighting
             var keyLt = new GameObject("StudioKeyLight").AddComponent<Light>();
             keyLt.transform.SetParent(studioRoot.transform, false);
             keyLt.transform.localPosition = new Vector3(1.8f, 2.5f, 2.2f);
-            keyLt.type = LightType.Point;
-            keyLt.color = new Color(1f, 0.96f, 0.90f);
-            keyLt.range = 12f; keyLt.intensity = 9.5f;
+            keyLt.type = LightType.Point; keyLt.color = new Color(1f, 0.96f, 0.90f); keyLt.range = 12f; keyLt.intensity = 9.5f;
 
             var rimLt = new GameObject("StudioRimLight").AddComponent<Light>();
             rimLt.transform.SetParent(studioRoot.transform, false);
             rimLt.transform.localPosition = new Vector3(-2.0f, 2.0f, -1.8f);
-            rimLt.type = LightType.Point;
-            rimLt.color = new Color(0.55f, 0.78f, 1f);
-            rimLt.range = 12f; rimLt.intensity = 6.5f;
+            rimLt.type = LightType.Point; rimLt.color = new Color(0.55f, 0.78f, 1f); rimLt.range = 12f; rimLt.intensity = 6.5f;
 
-            // Dedicated Studio Camera rendering directly into PreviewTexture
             var camGo = new GameObject("StudioAvatarCamera");
             camGo.transform.SetParent(studioRoot.transform, false);
             camGo.transform.localPosition = new Vector3(0f, 1.02f, 2.55f);
-            camGo.transform.LookAt(studioRoot.transform.position + new Vector3(0f, 0.96f, 0f));
+            camGo.transform.LookAt(origin + new Vector3(0f, 0.96f, 0f));
             _studioCam = camGo.AddComponent<Camera>();
             _studioCam.clearFlags = CameraClearFlags.SolidColor;
             _studioCam.backgroundColor = new Color(0.08f, 0.11f, 0.14f, 1f);
@@ -108,10 +148,27 @@ namespace RustIsland.Player
             _studioCam.nearClipPlane = 0.1f;
             _studioCam.farClipPlane = 12f;
             _studioCam.targetTexture = PreviewTexture;
-            _studioCam.enabled = true; // Active while Main Menu or Inventory is open
+            _studioCam.enabled = true;
         }
 
-        private float _lastRequestedTime = -10f;
+        private GameObject BuildLimbClothing(Transform parent, string name, (Vector3 pos, Vector3 scale)[] parts, Color col)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var mat = UltraPBRTexturesAndMeshes.NewLitMaterial();
+            mat.color = col;
+            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.12f);
+            foreach (var p in parts)
+            {
+                var c = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+                Destroy(c.GetComponent<Collider>());
+                c.transform.SetParent(go.transform, false);
+                c.transform.localPosition = p.pos;
+                c.transform.localScale = p.scale;
+                c.GetComponent<Renderer>().sharedMaterial = mat;
+            }
+            return go;
+        }
 
         private void LateUpdate()
         {
@@ -120,7 +177,7 @@ namespace RustIsland.Player
             _studioCam.enabled = visible;
             if (visible)
             {
-                _avatarPivot.Rotate(0f, 16f * Time.unscaledDeltaTime, 0f, Space.Self);
+                _avatarPivot.Rotate(0f, 15f * Time.unscaledDeltaTime, 0f, Space.Self);
                 SyncEquippedArmorVisuals();
             }
         }
@@ -140,23 +197,42 @@ namespace RustIsland.Player
             if (_inv == null) _inv = FindFirstObjectByType<InventoryAndDurability>();
             if (_inv == null) return;
 
+            bool hasSuit  = _inv.Armor.TryGetValue(ArmorSlotType.Suit,  out var st) && st != null && !st.IsEmpty;
+            bool hasHead  = _inv.Armor.TryGetValue(ArmorSlotType.Head,  out var hd) && hd != null && !hd.IsEmpty;
             bool hasChest = _inv.Armor.TryGetValue(ArmorSlotType.Chest, out var ch) && ch != null && !ch.IsEmpty;
-            bool hasHead  = _inv.Armor.TryGetValue(ArmorSlotType.Head, out var hd) && hd != null && !hd.IsEmpty;
-            bool hasSuit  = _inv.Armor.TryGetValue(ArmorSlotType.Suit, out var st) && st != null && !st.IsEmpty;
+            bool hasShirt = _inv.Armor.TryGetValue(ArmorSlotType.Shirt, out var sh) && sh != null && !sh.IsEmpty;
+            bool hasLegs  = _inv.Armor.TryGetValue(ArmorSlotType.Legs,  out var lg) && lg != null && !lg.IsEmpty;
+            bool hasFeet  = _inv.Armor.TryGetValue(ArmorSlotType.Feet,  out var ft) && ft != null && !ft.IsEmpty;
+            bool hasHands = _inv.Armor.TryGetValue(ArmorSlotType.Hands, out var hn) && hn != null && !hn.IsEmpty;
 
-            if (_vestObj != null) _vestObj.SetActive(hasChest);
-            if (_maskObj != null) _maskObj.SetActive(hasHead || hasSuit);
+            bool fullMilSet = !hasSuit && hasShirt && hasLegs && sh.ItemId == "mil_shirt" && lg.ItemId == "kevlar_pants";
 
-            // Tint character uniform subtly for Hazmat Suit vs Tactical Military Gear
-            if (_bodyRenderers != null)
-            {
-                Color mult = hasSuit ? new Color(0.85f, 0.92f, 1.0f) : Color.white;
-                for (int i = 0; i < _bodyRenderers.Length; i++)
-                {
-                    if (_bodyRenderers[i] != null && _bodyRenderers[i].material != null)
-                        _bodyRenderers[i].material.color = _origColors[i] * mult;
-                }
-            }
+            _hazmatBody.SetActive(hasSuit);
+            _fullMilBody.SetActive(fullMilSet);
+            _nakedBody.SetActive(!hasSuit && !fullMilSet);
+
+            // Attachments shown cleanly ONLY on the naked base model (zero double-stacking/clipping!)
+            bool showIndividual = !hasSuit && !fullMilSet;
+            _helmetObj.SetActive(showIndividual && hasHead);
+            _maskObj.SetActive(showIndividual && hasHead && hd.ItemId == "metal_facemask");
+            _vestObj.SetActive(showIndividual && hasChest);
+            _shirtLayer.SetActive(showIndividual && hasShirt);
+            _pantsLayer.SetActive(showIndividual && hasLegs);
+            _bootsLayer.SetActive(showIndividual && hasFeet);
+            _glovesLayer.SetActive(showIndividual && hasHands);
+
+            // Tint fitted clothing to match Burlap / Wood / Roadsign / Military Camo cleanly
+            if (showIndividual && hasShirt)
+                TintChildren(_shirtLayer, sh.ItemId == "mil_shirt" ? new Color(0.72f, 0.65f, 0.46f) : new Color(0.56f, 0.46f, 0.34f));
+            if (showIndividual && hasLegs)
+                TintChildren(_pantsLayer, lg.ItemId == "kevlar_pants" ? new Color(0.66f, 0.59f, 0.42f) : new Color(0.46f, 0.38f, 0.28f));
+        }
+
+        private void TintChildren(GameObject root, Color col)
+        {
+            if (root == null) return;
+            foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+                if (r != null && r.material != null) r.material.color = col;
         }
     }
 }

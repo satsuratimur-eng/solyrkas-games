@@ -63,10 +63,12 @@ namespace RustIsland.UI
 
         // Interactive Station Modals
         private LootContainer _activeLoot;
+        private MiningQuarryStation _activeQuarry;
         private FurnaceAndCampfire _activeFurnace;
         private RecyclerStation _activeRecycler;
         private OutpostVendingMachine _activeShop;
         private bool _showRepairBench;
+        private bool _showEmotes;
         private BuildingPiece _activeCodeLock;
         private string _codeLockInput = "";
         private RustModularCar _activeCarHood;
@@ -74,6 +76,10 @@ namespace RustIsland.UI
         private BuildingPiece _activeHammerTarget;
         private bool _showDeathScreen;
         private string _deathKiller = "";
+        private int _adminTab = 0; // 0 = Quick Kits & Events, 1 = Full Any-Item Catalog!
+        private string _adminSearch = "";
+        private Vector2 _adminItemScroll;
+        private Texture2D _sniperScopeTex;
 
         // Team Roster (synced to Map & Auto-Turrets)
         public readonly List<string> TeamMembers = new List<string>();
@@ -97,6 +103,43 @@ namespace RustIsland.UI
             _whiteTex.SetPixel(0, 0, Color.white);
             _whiteTex.Apply();
             BuildEventIconTextures();
+            BuildSniperScopeTexture();
+        }
+
+        private void BuildSniperScopeTexture()
+        {
+            const int res = 512;
+            _sniperScopeTex = new Texture2D(res, res, TextureFormat.RGBA32, false);
+            var px = new Color[res * res];
+            float half = res * 0.5f;
+            float lensR = res * 0.44f;
+            for (int y = 0; y < res; y++)
+            for (int x = 0; x < res; x++)
+            {
+                float dx = x - half, dy = y - half;
+                float d = Mathf.Sqrt(dx * dx + dy * dy);
+                if (d > lensR)
+                {
+                    px[y * res + x] = new Color(0f, 0f, 0f, 0.98f);
+                }
+                else if (d > lensR - 8f)
+                {
+                    float rim = (d - (lensR - 8f)) / 8f;
+                    px[y * res + x] = new Color(0f, 0f, 0f, rim * 0.95f);
+                }
+                else
+                {
+                    bool hLine = Mathf.Abs(dy) < 1.2f;
+                    bool vLine = Mathf.Abs(dx) < 1.2f;
+                    bool tick = (Mathf.Abs(dx) < 8f && Mathf.Abs(dy) > 18f && Mathf.Abs(dy) < lensR * 0.7f && ((int)Mathf.Abs(dy) % 28 < 2))
+                             || (Mathf.Abs(dy) < 8f && Mathf.Abs(dx) > 18f && Mathf.Abs(dx) < lensR * 0.7f && ((int)Mathf.Abs(dx) % 28 < 2));
+                    if (d < 3.5f) px[y * res + x] = new Color(1f, 0.15f, 0.12f, 0.95f); // Illuminated red center dot
+                    else if (hLine || vLine || tick) px[y * res + x] = new Color(0.02f, 0.02f, 0.02f, 0.92f);
+                    else px[y * res + x] = new Color(0f, 0f, 0f, 0f);
+                }
+            }
+            _sniperScopeTex.SetPixels(px);
+            _sniperScopeTex.Apply();
         }
 
         private void BuildEventIconTextures()
@@ -298,8 +341,9 @@ namespace RustIsland.UI
 
         public void CloseAllModals()
         {
-            _showMainMenu = _showSettings = _showInventory = _showMap = _showPause = _showAdmin = _showTeam = _showRepairBench = false;
+            _showMainMenu = _showSettings = _showInventory = _showMap = _showPause = _showAdmin = _showTeam = _showRepairBench = _showEmotes = false;
             _activeLoot = null;
+            _activeQuarry = null;
             _activeFurnace = null;
             _activeRecycler = null;
             _activeShop = null;
@@ -309,6 +353,8 @@ namespace RustIsland.UI
             _activeHammerTarget = null;
             SyncCursor();
         }
+
+        public void OpenQuarry(MiningQuarryStation q)   { CloseAllModals(); _activeQuarry = q; SyncCursor(); }
 
         public void OpenLootContainer(LootContainer lc)
         {
@@ -330,8 +376,8 @@ namespace RustIsland.UI
         public void ForceOpenInventoryForPreview()      { CloseAllModals(); _showInventory = true; }
 
         private bool AnyMenuOpen =>
-            _showMainMenu || _showSettings || _showInventory || _showMap || _showPause || _showAdmin || _showTeam || _showRepairBench || _showDeathScreen
-            || _activeLoot != null || _activeFurnace != null || _activeRecycler != null || _activeShop != null
+            _showMainMenu || _showSettings || _showInventory || _showMap || _showPause || _showAdmin || _showTeam || _showRepairBench || _showEmotes || _showDeathScreen
+            || _activeLoot != null || _activeQuarry != null || _activeFurnace != null || _activeRecycler != null || _activeShop != null
             || _activeCodeLock != null || _activeCarHood != null || _activeTurret != null || _activeHammerTarget != null;
 
         private void SyncCursor()
@@ -369,6 +415,13 @@ namespace RustIsland.UI
                 bool next = !_showTeam;
                 CloseAllModals();
                 _showTeam = next;
+                SyncCursor();
+            }
+            if (Input.GetKeyDown(KeyCode.B))
+            {
+                bool next = !_showEmotes;
+                CloseAllModals();
+                _showEmotes = next;
                 SyncCursor();
             }
             if (Input.GetKeyDown(KeyCode.F8))
@@ -417,12 +470,14 @@ namespace RustIsland.UI
 
             if (_showDeathScreen) DrawDeathModal();
             else if (_showSettings) DrawSettingsModal(false);
+            else if (_showEmotes) DrawEmotesModal();
             else if (_showInventory) DrawInventoryAndCraft();
             else if (_showMap) DrawIslandMap();
             else if (_showTeam) DrawTeamModal();
             else if (_showPause) DrawPauseMenu();
             else if (_showAdmin) DrawAdminModal();
             else if (_activeLoot != null) DrawSplitLootModal();
+            else if (_activeQuarry != null) DrawQuarryModal();
             else if (_activeFurnace != null) DrawFurnaceModal();
             else if (_activeRecycler != null) DrawRecyclerModal();
             else if (_activeShop != null) DrawShopModal();
@@ -445,8 +500,30 @@ namespace RustIsland.UI
 
         private void DrawCrosshair()
         {
+            if (WeaponController != null && WeaponController.IsScopedAiming && _sniperScopeTex != null)
+            {
+                // Full 8x Tactical Sniper Scope Overlay with Black Sidebars + Mil-Dot Lens!
+                float s = Screen.height;
+                float lx = (Screen.width - s) * 0.5f;
+                DrawRect(new Rect(0, 0, lx, Screen.height), new Color(0f, 0f, 0f, 0.98f));
+                DrawRect(new Rect(lx + s, 0, Screen.width - (lx + s), Screen.height), new Color(0f, 0f, 0f, 0.98f));
+                GUI.DrawTexture(new Rect(lx, 0, s, s), _sniperScopeTex, ScaleMode.StretchToFill);
+                return;
+            }
+
             float cx = Screen.width * 0.5f, cy = Screen.height * 0.5f;
-            DrawRect(new Rect(cx - 1.5f, cy - 1.5f, 3f, 3f), new Color(1f, 1f, 1f, 0.78f));
+            if (WeaponController != null && WeaponController.IsAiming)
+            {
+                // Crisp precision illuminated ADS sight dot & fine iron-sight brackets!
+                DrawRect(new Rect(cx - 2f, cy - 2f, 4f, 4f), new Color(1f, 0.25f, 0.18f, 0.95f));
+                DrawRect(new Rect(cx - 14f, cy - 0.5f, 8f, 1.5f), new Color(1f, 1f, 1f, 0.72f));
+                DrawRect(new Rect(cx + 6f,  cy - 0.5f, 8f, 1.5f), new Color(1f, 1f, 1f, 0.72f));
+                DrawRect(new Rect(cx - 0.5f, cy + 6f,  1.5f, 8f), new Color(1f, 1f, 1f, 0.72f));
+            }
+            else
+            {
+                DrawRect(new Rect(cx - 1.5f, cy - 1.5f, 3f, 3f), new Color(1f, 1f, 1f, 0.80f));
+            }
         }
 
         private void DrawCenterPrompts()
@@ -623,8 +700,8 @@ namespace RustIsland.UI
         private void DrawFpsAndInfo()
         {
             GUI.Label(new Rect(Screen.width - 130f, Screen.height - 30f, 118f, 22f), $"{Mathf.RoundToInt(_fpsSmooth)} FPS", _fpsStyle);
-            GUI.Label(new Rect(12f, Screen.height - 26f, 560f, 20f),
-                "Tab Инвентарь/Крафт • E Взаимодействие • M Карта • P Команда • R Перезарядка • T Патроны • F8 Админ", _smallLabel);
+            GUI.Label(new Rect(12f, Screen.height - 26f, 650f, 20f),
+                "Tab Инвентарь • E Действие • B Эмоции • M Карта • P Команда • R Перезарядка • T Патроны • F8 Админ", _smallLabel);
         }
 
         private void DrawToast()
@@ -1403,11 +1480,82 @@ namespace RustIsland.UI
             if (GUI.Button(new Rect(r.x + 40, r.y + 268, 280, 40), "Выйти на рабочий стол")) Application.Quit();
         }
 
+        private void DrawEmotesModal()
+        {
+            Rect r = new Rect(Screen.width * 0.5f - 220f, Screen.height * 0.5f - 145f, 440f, 290f);
+            DrawRect(r, new Color(0.06f, 0.08f, 0.11f, 0.96f));
+            GUI.Label(new Rect(r.x + 18, r.y + 12, 320, 26), "ЭМОЦИИ ИГРОКА (B — закрыть)", _titleStyle);
+            if (GUI.Button(new Rect(r.x + r.width - 94, r.y + 10, 80, 24), "Закрыть")) CloseAllModals();
+
+            var emotes = new[] {
+                ("wave",    "Помахать рукой"),
+                ("handsup", "Руки вверх (Сдаюсь)"),
+                ("point",   "Указать вперёд"),
+                ("clap",    "Аплодировать"),
+                ("dance",   "Танец победы"),
+                ("salute",  "Воинское приветствие")
+            };
+            for (int i = 0; i < emotes.Length; i++)
+            {
+                Rect br = new Rect(r.x + 18 + (i % 2) * 206, r.y + 54 + (i / 2) * 68, 196, 56);
+                if (GUI.Button(br, emotes[i].Item2))
+                {
+                    WeaponController?.PlayEmote(emotes[i].Item1, emotes[i].Item2);
+                    CloseAllModals();
+                }
+            }
+        }
+
+        private void DrawQuarryModal()
+        {
+            Rect r = new Rect(Screen.width * 0.5f - 280f, Screen.height * 0.5f - 210f, 560f, 420f);
+            DrawRect(r, new Color(0.08f, 0.08f, 0.07f, 0.96f));
+            GUI.Label(new Rect(r.x + 16, r.y + 12, 420, 26), $"{_activeQuarry.DisplayName}  |  Дизель: {_activeQuarry.DieselLoaded} боч.", _titleStyle);
+            if (GUI.Button(new Rect(r.x + r.width - 96, r.y + 10, 82, 24), "Закрыть")) CloseAllModals();
+
+            string oreLabel = _activeQuarry.Kind == QuarryKind.HQM ? "МВК руда + Камень" : (_activeQuarry.Kind == QuarryKind.Sulfur ? "Серная руда + Камень" : "Железная руда + Камень");
+            GUI.Label(new Rect(r.x + 16, r.y + 44, 520, 22), $"Добывает: {oreLabel}  •  Ваш Дизель (покупается в Аванпосте): {Inventory.CountItem("diesel_fuel")}", _smallLabel);
+
+            if (GUI.Button(new Rect(r.x + 16, r.y + 74, 240, 36), "+ Загрузить 1 Дизельное топливо"))
+            {
+                if (Inventory.ConsumeItem("diesel_fuel", 1))
+                {
+                    _activeQuarry.DieselLoaded++;
+                    RealisticAudioManager.Instance?.Play2D("water_splash", 0.6f);
+                    ShowToast("Дизель загружен в карьер!");
+                }
+                else ShowToast("Нет Дизельного топлива! Купите его в Аванпосте за скрап!");
+            }
+            if (GUI.Button(new Rect(r.x + 270, r.y + 74, 270, 36), _activeQuarry.IsRunning ? "ОСТАНОВИТЬ КАРЬЕР" : "ЗАПУСТИТЬ КАРЬЕР"))
+            {
+                if (!_activeQuarry.IsRunning && _activeQuarry.DieselLoaded <= 0) ShowToast("Сначала загрузите Дизельное топливо!");
+                else _activeQuarry.Toggle();
+            }
+
+            GUI.Label(new Rect(r.x + 16, r.y + 124, 400, 22), "Добытая руда (клик — забрать в инвентарь):", _smallLabel);
+            for (int i = 0; i < _activeQuarry.OutputSlots.Length; i++)
+            {
+                int col = i % 4, row = i / 4;
+                Rect sr = new Rect(r.x + 16 + col * 134, r.y + 150 + row * 92, 126, 84);
+                DrawRect(sr, new Color(0.14f, 0.16f, 0.18f, 0.95f));
+                var st = _activeQuarry.OutputSlots[i];
+                if (st != null && !st.IsEmpty)
+                {
+                    if (GUI.Button(sr, $"{RustItemDatabase.Get(st.ItemId)?.DisplayName ?? st.ItemId}\nx{st.Quantity}"))
+                    {
+                        Inventory.AddItem(st.ItemId, st.Quantity);
+                        _activeQuarry.OutputSlots[i] = null;
+                        RealisticAudioManager.Instance?.Play2D("clipin", 0.55f);
+                    }
+                }
+            }
+        }
+
         private void DrawAdminModal()
         {
-            Rect r = new Rect(Screen.width * 0.5f - 250f, Screen.height * 0.5f - 230f, 500f, 460f);
+            Rect r = new Rect(Screen.width * 0.5f - 300f, Screen.height * 0.5f - 265f, 600f, 530f);
             DrawRect(r, new Color(0.06f, 0.08f, 0.10f, 0.96f));
-            GUI.Label(new Rect(r.x + 18, r.y + 12, 360, 26), "АДМИН-ДОСТУП (F8 — закрыть)", _titleStyle);
+            GUI.Label(new Rect(r.x + 18, r.y + 12, 420, 26), "АДМИН-ДОСТУП (F8 — закрыть)", _titleStyle);
             if (GUI.Button(new Rect(r.x + r.width - 96, r.y + 10, 82, 24), "Закрыть")) CloseAllModals();
 
             if (!_adminUnlocked)
@@ -1422,20 +1570,52 @@ namespace RustIsland.UI
                 return;
             }
 
-            _adminScroll = GUI.BeginScrollView(new Rect(r.x + 14, r.y + 46, r.width - 28, r.height - 58), _adminScroll, new Rect(0, 0, r.width - 48, 490));
+            // Admin Mode Tabs: Quick Kits/Events/Teleports OR Full Any-Item Spawner!
+            if (GUI.Button(new Rect(r.x + 16, r.y + 44, 278, 30), _adminTab == 0 ? "[Наборы, Ивенты и Телепорты]" : "Наборы, Ивенты и Телепорты")) _adminTab = 0;
+            if (GUI.Button(new Rect(r.x + 304, r.y + 44, 280, 30), _adminTab == 1 ? "[ВЫДАТЬ ЛЮБОЙ ПРЕДМЕТ (ВСЕ)]" : "ВЫДАТЬ ЛЮБОЙ ПРЕДМЕТ (ВСЕ)")) _adminTab = 1;
+
+            if (_adminTab == 1)
+            {
+                GUI.Label(new Rect(r.x + 16, r.y + 82, 70, 24), "Поиск:");
+                _adminSearch = GUI.TextField(new Rect(r.x + 76, r.y + 80, 340, 26), _adminSearch, 30);
+                var filtered = new List<ItemDef>();
+                string q = (_adminSearch ?? "").Trim().ToLowerInvariant();
+                foreach (var kv in RustItemDatabase.All)
+                {
+                    if (string.IsNullOrEmpty(q) || kv.Value.DisplayName.ToLowerInvariant().Contains(q) || kv.Key.ToLowerInvariant().Contains(q))
+                        filtered.Add(kv.Value);
+                }
+
+                _adminItemScroll = GUI.BeginScrollView(new Rect(r.x + 14, r.y + 114, r.width - 28, r.height - 128), _adminItemScroll, new Rect(0, 0, r.width - 48, filtered.Count * 38));
+                for (int i = 0; i < filtered.Count; i++)
+                {
+                    var d = filtered[i];
+                    Rect row = new Rect(0, i * 38, r.width - 52, 34);
+                    DrawRect(row, new Color(0.11f, 0.14f, 0.18f, 0.95f));
+                    GUI.Label(new Rect(8, row.y + 6, 265, 22), $"{d.DisplayName} ({d.Id})", _smallLabel);
+                    if (GUI.Button(new Rect(280, row.y + 4, 58, 26), "+1"))    { Inventory.AddItem(d.Id, 1, true);    ShowToast($"+1 {d.DisplayName}"); }
+                    if (GUI.Button(new Rect(342, row.y + 4, 62, 26), "+10"))   { Inventory.AddItem(d.Id, 10, true);   ShowToast($"+10 {d.DisplayName}"); }
+                    if (GUI.Button(new Rect(408, row.y + 4, 66, 26), "+100"))  { Inventory.AddItem(d.Id, 100, false); ShowToast($"+100 {d.DisplayName}"); }
+                    if (GUI.Button(new Rect(478, row.y + 4, 68, 26), "+1000")) { Inventory.AddItem(d.Id, 1000, false);ShowToast($"+1000 {d.DisplayName}"); }
+                }
+                GUI.EndScrollView();
+                return;
+            }
+
+            _adminScroll = GUI.BeginScrollView(new Rect(r.x + 14, r.y + 82, r.width - 28, r.height - 96), _adminScroll, new Rect(0, 0, r.width - 48, 560));
             int y = 0;
             void BtnPair(string l1, Action a1, string l2, Action a2)
             {
-                if (GUI.Button(new Rect(0, y, 220, 34), l1)) a1();
-                if (GUI.Button(new Rect(230, y, 220, 34), l2)) a2();
+                if (GUI.Button(new Rect(0, y, 270, 34), l1)) a1();
+                if (GUI.Button(new Rect(280, y, 270, 34), l2)) a2();
                 y += 40;
             }
 
-            BtnPair("+10000 Всех ресурсов", () => {
+            BtnPair("+10000 Ресурсов + 20 Дизеля", () => {
                 Inventory.AddItem("wood", 10000); Inventory.AddItem("stone", 10000); Inventory.AddItem("metal", 10000);
                 Inventory.AddItem("sulfur", 5000); Inventory.AddItem("hqm", 2000); Inventory.AddItem("scrap", 5000);
-                Inventory.AddItem("lowgrade", 500); Inventory.AddItem("cloth", 500); Inventory.AddItem("gears", 30); Inventory.AddItem("spring", 30); Inventory.AddItem("tech_trash", 30);
-                ShowToast("Полный пакет ресурсов выдан!");
+                Inventory.AddItem("lowgrade", 500); Inventory.AddItem("diesel_fuel", 20); Inventory.AddItem("cloth", 500); Inventory.AddItem("gears", 30); Inventory.AddItem("spring", 30); Inventory.AddItem("tech_trash", 30);
+                ShowToast("Полный пакет ресурсов и Дизеля выдан!");
             }, "Военный сет + AK / M249 / L96", () => {
                 Inventory.AddItem("ak47", 1, true); Inventory.AddItem("m249", 1, true); Inventory.AddItem("l96", 1, true);
                 Inventory.AddItem("ammo_rifle", 256); Inventory.AddItem("ammo_rifle_exp", 128);
@@ -1474,14 +1654,16 @@ namespace RustIsland.UI
             }, "Вызвать: Аирдроп", () => { WorldGameplayDirector.Instance?.TriggerAirdropEvent(); });
 
             BtnPair("Вызвать: КАРГО (в Порт!)", () => { WorldGameplayDirector.Instance?.TriggerCargoEvent(true); },
-                    "Вызвать: Патрульный вертолёт", () => { WorldGameplayDirector.Instance?.TriggerPatrolHeliEvent(); });
+                    "Вызвать: Чёрный Патрульный вертолёт", () => { WorldGameplayDirector.Instance?.TriggerPatrolHeliEvent(); });
 
-            BtnPair("Телепорт: Аванпост", () => TeleportTo(120f, 1480f),
-                    "Телепорт: Морской Порт", () => TeleportTo(3740f, 0f));
-            BtnPair("Телепорт: Нефтянка (RED)", () => TeleportTo(4126f, -2950f, 12.5f),
+            BtnPair("Телепорт: Аванпост (2 эт.)", () => TeleportTo(120f, 1795f),
+                    "Телепорт: Космодром (Ракета)", () => TeleportTo(1420f, -2285f));
+            BtnPair("Телепорт: МВК Карьер", () => TeleportTo(-620f, -1385f),
+                    "Телепорт: Серный Карьер", () => TeleportTo(1260f, 775f));
+            BtnPair("Телепорт: Железный Карьер", () => TeleportTo(-1120f, 995f),
+                    "Телепорт: Нефтянка (RED)", () => TeleportTo(4126f, -2950f, 12.5f));
+            BtnPair("Телепорт: Морской Порт", () => TeleportTo(3740f, 0f),
                     "Телепорт: Сфера (Dome)", () => TeleportTo(0f, -245f));
-            BtnPair("Телепорт: Аэродром", () => TeleportTo(2050f, 1620f),
-                    "Телепорт: Космодром", () => TeleportTo(1420f, -2260f));
 
             GUI.EndScrollView();
         }

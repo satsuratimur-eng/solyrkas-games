@@ -124,9 +124,10 @@ namespace RustIsland.AI
         private void TickPatrolHeli(float dt)
         {
             if (!PatrolHeliActive || PatrolHeliTransform == null) return;
-            _heliAngle += dt * 0.08f;
-            PatrolHeliTransform.position = new Vector3(Mathf.Cos(_heliAngle) * 1850f, 68f, Mathf.Sin(_heliAngle) * 1850f);
-            PatrolHeliTransform.rotation = Quaternion.LookRotation(new Vector3(-Mathf.Sin(_heliAngle), 0f, Mathf.Cos(_heliAngle))) * Quaternion.Euler(8f, 0f, -12f);
+            // Slow, ominous heavy gunship patrol (4x slower & closer over the island so players can track & shoot it down!)
+            _heliAngle += dt * 0.020f;
+            PatrolHeliTransform.position = new Vector3(Mathf.Cos(_heliAngle) * 1180f, 76f, Mathf.Sin(_heliAngle) * 1180f);
+            PatrolHeliTransform.rotation = Quaternion.LookRotation(new Vector3(-Mathf.Sin(_heliAngle), 0f, Mathf.Cos(_heliAngle))) * Quaternion.Euler(6f, 0f, -10f);
 
             var player = FindFirstObjectByType<PlayerVitals>();
             if (player == null || player.Health <= 0f) return;

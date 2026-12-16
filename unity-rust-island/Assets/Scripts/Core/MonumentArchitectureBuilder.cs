@@ -1,23 +1,17 @@
 using UnityEngine;
 using UnityEngine.Rendering;
+using RustIsland.Systems;
 
 namespace RustIsland.Core
 {
     /// <summary>
-    /// High-Detail Multi-Form Architectural Monument Builder for Rust Island 3D (Unity 6):
-    /// Replaces primitive boxes with authentic multi-part Rust architecture + real 19K-tri GLB landmarks:
-    /// - Geodesic Skeletal Dome with spiral catwalks & tanks
-    /// - Fenced Outpost Peaceful Town (Watchtowers, Sandbags, Glass Trading Hall, Workshop, Refinery)
-    /// - Oxum Gas Station (Canopy, 4 Fuel Pumps, Glazed Store, Garage Bay, Sign Tower)
-    /// - Supermarket (Sloped Facade, Checkout Aisles, Shelves, Loading Dock)
-    /// - Satellite Array (3x Real 19K-tri Satellite Dishes + Control Bunker)
-    /// - Airfield (160m Marked Runway, 3 Arched Hangars, Glazed ATC Tower, Real Water Tower)
-    /// - Power Plant (2 Hyperbolic Hourglass Cooling Towers, Turbine Hall, Transformers)
-    /// - Launch Site (Real 46m Atlas V Rocket on Steel Gantry Tower + Sloped Assembly Hall)
-    /// - Train Yard (Steel Truss Shed, Rail Tracks, Freight Cars, Overhead Crane, Real Water Tower)
-    /// - Lighthouse (Real 28m 19K-tri Lighthouse GLB + Rotating Beacon + Keeper Cottage)
-    /// - Marine Harbor (Concrete Wharf, 2 Gantry Cranes, Stacks of Real 40ft Shipping Containers)
-    /// - Offshore Oil Rig (4-Deck Steel Platform, 38m Drilling Derrick, Helipad 'H', Open Stairwells, Flare Flame)
+    /// Full Architectural Monument, Interior, 2-Story Outpost, Quarry & Detailed Recycler Builder:
+    /// - ZERO gaps between walls and ceilings (every room has sealed flat ceiling soffits overlapping walls!)
+    /// - Real walkable furnished interiors in EVERY RT (Server Racks, Metal Shelving, Desks, Warm Interior Lamps, Open Doorways, Stairs)
+    /// - Vertical 22m Multistage Space Rocket on Launch Site
+    /// - 2-Story Walkable Outpost Buildings + Stairs + Balconies + Vending Halls
+    /// - 3 Working Industrial Mining Quarries (HQM, Sulfur, Metal) using 19K-tri Bucket Wheel Excavators
+    /// - Detailed Multi-Part 3D Industrial Recycler (Hopper, Shredder Rollers, Conveyor Chute, Generator, Control Box, Status Lamp)
     /// </summary>
     public static class MonumentArchitectureBuilder
     {
@@ -28,51 +22,223 @@ namespace RustIsland.Core
             root.transform.SetParent(parent, false);
             root.transform.position = new Vector3(m.X, y, m.Z);
 
-            // Concrete foundation apron
-            MakeBox(root.transform, "ConcreteApron", new Vector3(0f, -0.15f, 0f), new Vector3(m.Radius * 1.45f, 0.7f, m.Radius * 1.45f), concMat);
+            // Solid grounded concrete foundation pad overlapping down into terrain (-1.4m) so it NEVER floats
+            MakeBox(root.transform, "ConcreteApron", new Vector3(0f, -0.65f, 0f), new Vector3(m.Radius * 1.48f, 1.55f, m.Radius * 1.48f), concMat);
 
             switch (m.Id)
             {
-                case "dome":        BuildGeodesicDome(root.transform, concMat, steelMat, redSteel); break;
-                case "gas":         BuildGasStation(root.transform, concMat, steelMat, redSteel, blueSteel, glassMat); break;
-                case "market":      BuildSupermarket(root.transform, concMat, steelMat, blueSteel, glassMat); break;
-                case "satellite":   BuildSatelliteArray(root.transform, concMat, steelMat, redSteel); break;
-                case "airfield":    BuildAirfield(root.transform, concMat, steelMat, redSteel, glassMat); break;
-                case "powerplant":  BuildPowerPlant(root.transform, concMat, steelMat, redSteel, glassMat); break;
-                case "launch_site": BuildLaunchSite(root.transform, concMat, steelMat, redSteel, glassMat); break;
-                case "trainyard":   BuildTrainYard(root.transform, concMat, steelMat, redSteel, blueSteel); break;
-                case "lighthouse":  BuildLighthouse(root.transform, concMat, redSteel, glassMat); break;
-                case "harbor":      BuildHarbor(root.transform, concMat, steelMat, redSteel); break;
-                default:            BuildSupermarket(root.transform, concMat, steelMat, blueSteel, glassMat); break;
+                case "dome":          BuildGeodesicDome(root.transform, concMat, steelMat, redSteel); break;
+                case "gas":           BuildGasStation(root.transform, concMat, steelMat, redSteel, blueSteel, glassMat); break;
+                case "market":        BuildSupermarket(root.transform, concMat, steelMat, blueSteel, glassMat); break;
+                case "satellite":     BuildSatelliteArray(root.transform, concMat, steelMat, redSteel, glassMat); break;
+                case "airfield":      BuildAirfield(root.transform, concMat, steelMat, redSteel, glassMat); break;
+                case "powerplant":    BuildPowerPlant(root.transform, concMat, steelMat, redSteel, glassMat); break;
+                case "launch_site":   BuildLaunchSite(root.transform, concMat, steelMat, redSteel, glassMat); break;
+                case "trainyard":     BuildTrainYard(root.transform, concMat, steelMat, redSteel, blueSteel, glassMat); break;
+                case "lighthouse":    BuildLighthouse(root.transform, concMat, steelMat, redSteel, glassMat); break;
+                case "harbor":        BuildHarbor(root.transform, concMat, steelMat, redSteel, glassMat); break;
+                case "quarry_hqm":    BuildMiningQuarry(root.transform, QuarryKind.HQM,    "МВК Карьер",      concMat, steelMat, redSteel); break;
+                case "quarry_sulfur": BuildMiningQuarry(root.transform, QuarryKind.Sulfur, "Серный Карьер",   concMat, steelMat, redSteel); break;
+                case "quarry_metal":  BuildMiningQuarry(root.transform, QuarryKind.Metal,  "Железный Карьер", concMat, steelMat, redSteel); break;
+                default:              BuildSupermarket(root.transform, concMat, steelMat, blueSteel, glassMat); break;
             }
 
-            // Real 19K-tri Shipping Containers & Concrete Barriers around every RT!
-            Real3DModelSpawner.SpawnNormalized("Models/Real3D/prop_container", "RT_Container_0", root.transform,
-                root.transform.TransformPoint(new Vector3(m.Radius * 0.48f, 0.15f, m.Radius * 0.34f)),
-                Quaternion.Euler(0f, 18f, 0f), 9.6f, FitAxis.LengthZ);
-            Real3DModelSpawner.SpawnNormalized("PolyHaven/Props/concrete_road_barrier/concrete_road_barrier", "RT_Barrier_0", root.transform,
-                root.transform.TransformPoint(new Vector3(-m.Radius * 0.55f, 0.15f, m.Radius * 0.50f)),
-                Quaternion.Euler(0f, 45f, 0f), 2.8f, FitAxis.LengthZ);
+            if (!m.Id.StartsWith("quarry_"))
+            {
+                Real3DModelSpawner.SpawnNormalized("Models/Real3D/prop_container", "RT_Container_0", root.transform,
+                    root.transform.TransformPoint(new Vector3(m.Radius * 0.48f, 0.12f, m.Radius * 0.36f)),
+                    Quaternion.Euler(0f, 18f, 0f), 9.6f, FitAxis.LengthZ);
+                Real3DModelSpawner.SpawnNormalized("PolyHaven/Props/concrete_road_barrier/concrete_road_barrier", "RT_Barrier_0", root.transform,
+                    root.transform.TransformPoint(new Vector3(-m.Radius * 0.54f, 0.12f, m.Radius * 0.48f)),
+                    Quaternion.Euler(0f, 45f, 0f), 2.8f, FitAxis.LengthZ);
+            }
 
             UltraPBRTexturesAndMeshes.ForceAllShadows(root);
             return root;
         }
 
+        /// <summary>
+        /// Builds a watertight, zero-gap furnished room with open walkable doorway, glass windows,
+        /// solid overlapping ceiling slab, interior shelving, server racks, desk & warm ceiling light!
+        /// </summary>
+        private static GameObject BuildFurnishedRoom(
+            Transform parent, string name, Vector3 localOrigin, float w, float h, float d,
+            Material wallMat, Material roofMat, Material trimMat, Material glassMat, bool pitchedRoof = true, bool addSecondFloor = false)
+        {
+            var rm = new GameObject(name);
+            rm.transform.SetParent(parent, false);
+            rm.transform.localPosition = localOrigin;
+
+            float wt = 0.45f;
+            // Solid floor slab
+            MakeBox(rm.transform, "Floor", new Vector3(0f, 0.12f, 0f), new Vector3(w, 0.24f, d), wallMat);
+
+            // Back, Left, Right full-height sealed walls (extend slightly into floor & ceiling so ZERO gaps!)
+            MakeBox(rm.transform, "WallBack",  new Vector3(0f, h * 0.5f, -d * 0.5f + wt * 0.5f), new Vector3(w, h + 0.30f, wt), wallMat);
+            MakeBox(rm.transform, "WallLeft",  new Vector3(-w * 0.5f + wt * 0.5f, h * 0.5f, 0f), new Vector3(wt, h + 0.30f, d), wallMat);
+            MakeBox(rm.transform, "WallRight", new Vector3(w * 0.5f - wt * 0.5f, h * 0.5f, 0f),  new Vector3(wt, h + 0.30f, d), wallMat);
+
+            // Front Wall with clean Walkable Open Doorway (center 2.6m wide x 2.9m tall) + Glazed Windows on left & right!
+            float sideW = (w - 2.6f) * 0.5f;
+            float frontZ = d * 0.5f - wt * 0.5f;
+            MakeBox(rm.transform, "FrontL_Low",  new Vector3(-w * 0.5f + sideW * 0.5f, 0.65f, frontZ), new Vector3(sideW, 1.3f, wt), wallMat);
+            MakeBox(rm.transform, "FrontL_Top",  new Vector3(-w * 0.5f + sideW * 0.5f, h - 0.55f, frontZ), new Vector3(sideW, 1.15f, wt), wallMat);
+            MakeBox(rm.transform, "FrontL_Win",  new Vector3(-w * 0.5f + sideW * 0.5f, 2.2f, frontZ), new Vector3(Mathf.Max(1f, sideW - 0.5f), Mathf.Max(1f, h - 2.3f), 0.14f), glassMat);
+
+            MakeBox(rm.transform, "FrontR_Low",  new Vector3(w * 0.5f - sideW * 0.5f, 0.65f, frontZ), new Vector3(sideW, 1.3f, wt), wallMat);
+            MakeBox(rm.transform, "FrontR_Top",  new Vector3(w * 0.5f - sideW * 0.5f, h - 0.55f, frontZ), new Vector3(sideW, 1.15f, wt), wallMat);
+            MakeBox(rm.transform, "FrontR_Win",  new Vector3(w * 0.5f - sideW * 0.5f, 2.2f, frontZ), new Vector3(Mathf.Max(1f, sideW - 0.5f), Mathf.Max(1f, h - 2.3f), 0.14f), glassMat);
+
+            // Header lintel above doorway so doorway connects solidly to ceiling with ZERO gap!
+            float lintelH = Mathf.Max(0.45f, h - 2.95f);
+            MakeBox(rm.transform, "DoorLintel", new Vector3(0f, 2.95f + lintelH * 0.5f, frontZ), new Vector3(2.8f, lintelH + 0.18f, wt), trimMat);
+
+            // Flat sealed ceiling soffit overlapping walls on all 4 sides -> ZERO SKY GAPS EVER!
+            MakeBox(rm.transform, "SealedCeiling", new Vector3(0f, h + 0.18f, 0f), new Vector3(w + 0.7f, 0.45f, d + 0.7f), roofMat);
+
+            if (pitchedRoof && !addSecondFloor)
+            {
+                // Clean A-frame architectural gable cap ON TOP of the sealed flat ceiling!
+                var slopeL = MakeBox(rm.transform, "RoofSlopeL", new Vector3(-w * 0.25f, h + 1.05f, 0f), new Vector3(w * 0.56f, 0.30f, d + 1.1f), trimMat);
+                slopeL.transform.localRotation = Quaternion.Euler(0f, 0f, 16f);
+                var slopeR = MakeBox(rm.transform, "RoofSlopeR", new Vector3(w * 0.25f, h + 1.05f, 0f), new Vector3(w * 0.56f, 0.30f, d + 1.1f), trimMat);
+                slopeR.transform.localRotation = Quaternion.Euler(0f, 0f, -16f);
+            }
+
+            // Furnished Interior Props: Industrial Metal Shelving, Server Rack, Work Desk & Warm Hanging Ceiling Light!
+            Real3DModelSpawner.SpawnNormalized("Models/Real3D/prop_shelf", "InteriorShelf", rm.transform,
+                rm.transform.TransformPoint(new Vector3(-w * 0.34f, 0.24f, -d * 0.30f)), rm.transform.rotation, 2.3f, FitAxis.HeightY);
+            Real3DModelSpawner.SpawnNormalized("Models/Real3D/prop_server", "InteriorServer", rm.transform,
+                rm.transform.TransformPoint(new Vector3(w * 0.34f, 0.24f, -d * 0.30f)), rm.transform.rotation, 2.2f, FitAxis.HeightY);
+            MakeBox(rm.transform, "WorkDesk", new Vector3(0f, 0.62f, -d * 0.28f), new Vector3(2.6f, 0.85f, 1.1f), trimMat);
+
+            var lampLt = new GameObject("InteriorWarmLight").AddComponent<Light>();
+            lampLt.transform.SetParent(rm.transform, false);
+            lampLt.transform.localPosition = new Vector3(0f, h - 0.55f, 0f);
+            lampLt.type = LightType.Point;
+            lampLt.color = new Color(1f, 0.86f, 0.62f);
+            lampLt.range = Mathf.Max(w, d) * 1.15f;
+            lampLt.intensity = 5.5f;
+
+            // Optional Walkable 2nd Story with Exterior Steel Staircase & Balcony Railing!
+            if (addSecondFloor)
+            {
+                var floor2 = BuildFurnishedRoom(rm.transform, "SecondFloor", new Vector3(0f, h + 0.35f, 0f), w * 0.92f, h * 0.92f, d * 0.88f, wallMat, roofMat, trimMat, glassMat, true, false);
+                // Front Balcony Deck + Railings
+                MakeBox(rm.transform, "BalconyDeck", new Vector3(0f, h + 0.36f, d * 0.5f + 1.1f), new Vector3(w + 0.8f, 0.28f, 2.4f), roofMat);
+                MakeBox(rm.transform, "BalconyRail", new Vector3(0f, h + 1.35f, d * 0.5f + 2.2f), new Vector3(w + 0.8f, 0.14f, 0.14f), trimMat);
+                // Exterior Walkable Steel Staircase up the right side to the 2nd floor!
+                int steps = 12;
+                for (int s = 0; s < steps; s++)
+                {
+                    float f = (s + 1) / (float)steps;
+                    MakeBox(rm.transform, $"Stair_{s}",
+                        new Vector3(w * 0.5f + 1.15f, f * (h + 0.32f), -d * 0.35f + f * (d * 0.88f)),
+                        new Vector3(2.1f, 0.22f, 0.62f), trimMat);
+                }
+            }
+
+            return rm;
+        }
+
+        /// <summary>
+        /// Detailed Multi-Part 3D Industrial Rust Recycler (NO plain rectangle!):
+        /// Heavy steel frame, angled loading hopper with hazard stripes, dual shredder rollers,
+        /// conveyor discharge chute, real 19K-tri Generator motor housing & glowing status beacon!
+        /// </summary>
+        public static GameObject BuildDetailedRecycler3D(Transform parent, Vector3 worldPos, string name)
+        {
+            var root = new GameObject(name);
+            root.transform.SetParent(parent, false);
+            root.transform.position = worldPos;
+
+            Material steel  = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", new Color(0.32f, 0.35f, 0.38f), 0.48f, 0.72f, 2f);
+            Material hazard = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", new Color(0.86f, 0.60f, 0.10f), 0.36f, 0.45f, 2f);
+            Material dark   = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", new Color(0.14f, 0.15f, 0.17f), 0.42f, 0.65f, 2f);
+
+            // Base Steel Chassis + 4 Heavy Legs
+            MakeBox(root.transform, "Chassis", new Vector3(0f, 0.65f, 0f), new Vector3(2.4f, 0.95f, 1.7f), steel);
+            for (int lx = -1; lx <= 1; lx += 2)
+            for (int lz = -1; lz <= 1; lz += 2)
+                MakeBox(root.transform, "Leg", new Vector3(lx * 1.05f, 0.25f, lz * 0.72f), new Vector3(0.24f, 0.50f, 0.24f), dark);
+
+            // Flared Angled Yellow/Steel Top Loading Hopper Funnel + Dual Shredder Drums inside!
+            var hopL = MakeBox(root.transform, "HopperL", new Vector3(-0.62f, 1.48f, 0f), new Vector3(0.14f, 0.85f, 1.45f), hazard);
+            hopL.transform.localRotation = Quaternion.Euler(0f, 0f, 22f);
+            var hopR = MakeBox(root.transform, "HopperR", new Vector3(0.62f, 1.48f, 0f), new Vector3(0.14f, 0.85f, 1.45f), hazard);
+            hopR.transform.localRotation = Quaternion.Euler(0f, 0f, -22f);
+            MakeBox(root.transform, "HopperF", new Vector3(0f, 1.45f, 0.68f), new Vector3(1.55f, 0.75f, 0.14f), hazard);
+            MakeBox(root.transform, "HopperB", new Vector3(0f, 1.45f, -0.68f), new Vector3(1.55f, 0.75f, 0.14f), hazard);
+
+            for (int r = -1; r <= 1; r += 2)
+            {
+                var roller = MakeCyl(root.transform, $"ShredderRoller_{r}", new Vector3(r * 0.24f, 1.15f, 0f), new Vector3(0.32f, 0.62f, 0.32f), dark);
+                roller.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            }
+
+            // Side Discharge Conveyor Chute + Real 19K-tri Generator Drive Unit!
+            var chute = MakeBox(root.transform, "OutputChute", new Vector3(1.52f, 0.78f, 0f), new Vector3(1.1f, 0.20f, 0.85f), dark);
+            chute.transform.localRotation = Quaternion.Euler(0f, 0f, -18f);
+            Real3DModelSpawner.SpawnNormalized("Models/Real3D/prop_generator", "RecyclerDriveMotor", root.transform,
+                worldPos + new Vector3(-1.35f, 0f, 0f), Quaternion.identity, 1.15f, FitAxis.MaxDim, 0f, false);
+
+            // Control Panel Box + Glowing Power Lamp
+            MakeBox(root.transform, "ControlPanel", new Vector3(0f, 1.05f, 0.96f), new Vector3(0.65f, 0.55f, 0.22f), dark);
+            var beacon = MakeSphere(root.transform, "StatusLamp", new Vector3(0.18f, 1.24f, 1.06f), Vector3.one * 0.14f, hazard);
+            var bMat = UltraPBRTexturesAndMeshes.NewLitMaterial();
+            bMat.color = new Color(0.2f, 0.95f, 0.35f);
+            if (bMat.HasProperty("_EmissionColor")) { bMat.EnableKeyword("_EMISSION"); bMat.SetColor("_EmissionColor", new Color(0.6f, 2.8f, 0.8f)); }
+            beacon.GetComponent<Renderer>().sharedMaterial = bMat;
+
+            // Single clean BoxCollider for effortless [E] targeting
+            var bc = root.AddComponent<BoxCollider>();
+            bc.center = new Vector3(0f, 1.0f, 0f);
+            bc.size = new Vector3(3.2f, 2.0f, 2.0f);
+            root.AddComponent<RecyclerStation>();
+            UltraPBRTexturesAndMeshes.ForceAllShadows(root);
+            return root;
+        }
+
+        private static void BuildMiningQuarry(Transform root, QuarryKind kind, string label, Material conc, Material steel, Material red)
+        {
+            // Industrial Excavation Pit Rim + Real 19,892-tri Giant Bucket Wheel Excavator Rig + Diesel Engine Tank + Ore Hopper!
+            MakeBox(root.transform, "PitDeck", new Vector3(0f, 0.22f, 0f), new Vector3(28f, 0.5f, 28f), conc);
+            Real3DModelSpawner.SpawnNormalized("Models/Real3D/prop_quarry_rig", $"QuarryExcavator_{kind}", root,
+                root.TransformPoint(new Vector3(0f, 0.45f, -3f)), Quaternion.Euler(0f, 25f, 0f), 22.0f, FitAxis.MaxDim, 0f, true);
+
+            // Diesel Generator Control House (interact with [E] to load Diesel & collect Ore!)
+            var ctrl = Real3DModelSpawner.SpawnNormalized("Models/Real3D/prop_generator", $"QuarryEngine_{kind}", root,
+                root.TransformPoint(new Vector3(11f, 0.45f, 9f)), Quaternion.identity, 2.8f, FitAxis.MaxDim, 0f, true);
+            var q = ctrl.AddComponent<MiningQuarryStation>();
+            q.Kind = kind;
+            q.DisplayName = label;
+
+            var bLt = new GameObject("QuarryBeaconLight").AddComponent<Light>();
+            bLt.transform.SetParent(ctrl.transform, false);
+            bLt.transform.localPosition = new Vector3(0f, 3.2f, 0f);
+            bLt.type = LightType.Point; bLt.color = new Color(1f, 0.62f, 0.12f); bLt.range = 24f; bLt.intensity = 8f; bLt.enabled = false;
+            q.BeaconLight = bLt;
+
+            // Quarry Operator Hut (Furnished Interior!)
+            BuildFurnishedRoom(root, "QuarryOperatorHut", new Vector3(-12f, 0.35f, 10f), 7.5f, 3.8f, 6.5f, conc, steel, red, steel, true, false);
+            // Color-coded Ore Stockpile Mound
+            Color oreTint = kind == QuarryKind.HQM ? new Color(0.32f, 0.46f, 0.58f) : (kind == QuarryKind.Sulfur ? new Color(0.86f, 0.78f, 0.20f) : new Color(0.56f, 0.34f, 0.24f));
+            var oreMat = UltraPBRTexturesAndMeshes.GetPBRMaterial("rock", oreTint, 0.22f, 0.35f, 2f);
+            MakeSphere(root, "OreStockpile", new Vector3(10f, 0.8f, -10f), new Vector3(7.5f, 3.4f, 7.5f), oreMat);
+        }
+
         private static void BuildGeodesicDome(Transform root, Material conc, Material steel, Material rust)
         {
-            // Support pillars + base ring
             for (int i = 0; i < 12; i++)
             {
                 float a = i * Mathf.PI * 2f / 12f;
                 MakeCyl(root, $"DomePillar_{i}", new Vector3(Mathf.Cos(a) * 16.5f, 3.2f, Mathf.Sin(a) * 16.5f), new Vector3(1.1f, 3.2f, 1.1f), conc);
             }
-            // Geodesic rib arches + equatorial structural rings (real architectural dome!)
             for (int r = 0; r < 6; r++)
             {
-                float yaw = r * 30f;
                 var arch = new GameObject($"DomeArch_{r}").transform;
                 arch.SetParent(root, false);
-                arch.localRotation = Quaternion.Euler(0f, yaw, 0f);
+                arch.localRotation = Quaternion.Euler(0f, r * 30f, 0f);
                 for (int s = 0; s < 14; s++)
                 {
                     float t = -Mathf.PI * 0.45f + (s / 13f) * Mathf.PI * 0.90f;
@@ -81,7 +247,6 @@ namespace RustIsland.Core
                     strut.transform.localRotation = Quaternion.Euler(0f, 0f, -t * Mathf.Rad2Deg);
                 }
             }
-            // Inner oil sphere tank + top loot platform + spiral climb catwalks
             MakeSphere(root, "InnerOilSphere", new Vector3(0f, 16.5f, 0f), new Vector3(26f, 24f, 26f), steel);
             MakeCyl(root, "TopPlatform", new Vector3(0f, 31.2f, 0f), new Vector3(11.5f, 0.5f, 11.5f), steel);
             for (int st = 0; st < 28; st++)
@@ -91,189 +256,150 @@ namespace RustIsland.Core
                 var cat = MakeBox(root, $"Catwalk_{st}", new Vector3(Mathf.Cos(ang) * r, 2.2f + st * 1.04f, Mathf.Sin(ang) * r), new Vector3(3.2f, 0.28f, 3.8f), steel);
                 cat.transform.localRotation = Quaternion.Euler(14f, -ang * Mathf.Rad2Deg, 0f);
             }
+            // Furnished Pump Control Room at Dome base!
+            BuildFurnishedRoom(root, "DomeControlRoom", new Vector3(-20f, 0.1f, 12f), 9f, 4.0f, 7.5f, conc, steel, rust, steel, true, false);
         }
 
         private static void BuildGasStation(Transform root, Material conc, Material steel, Material red, Material blue, Material glass)
         {
-            // Main Convenience Store with sloped roof, glass storefront & interior counter
-            MakeBox(root, "StoreBackWall",  new Vector3(-7f, 2.6f, -6f), new Vector3(15f, 5.2f, 0.45f), conc);
-            MakeBox(root, "StoreLeftWall",  new Vector3(-14.3f, 2.6f, -1f), new Vector3(0.45f, 5.2f, 10.4f), conc);
-            MakeBox(root, "StoreRightWall", new Vector3(0.3f, 2.6f, -1f), new Vector3(0.45f, 5.2f, 10.4f), conc);
-            MakeBox(root, "StoreGlassFront",new Vector3(-9.5f, 2.5f, 4.1f), new Vector3(9.4f, 3.6f, 0.14f), glass);
-            var roof = MakeBox(root, "StoreSlopedRoof", new Vector3(-7f, 5.5f, -0.5f), new Vector3(16.2f, 0.55f, 12.2f), red);
-            roof.transform.localRotation = Quaternion.Euler(6f, 0f, 0f);
-            // Interior counter & shelves
-            MakeBox(root, "CashCounter", new Vector3(-11f, 0.7f, -2.5f), new Vector3(4.5f, 1.2f, 1.1f), blue);
-            MakeBox(root, "ShelfRow1",   new Vector3(-5f, 1.1f, -2.0f), new Vector3(1.1f, 2.2f, 5.2f), steel);
+            // Watertight Furnished Convenience Store (ZERO wall-roof gap!) + Garage Bay
+            BuildFurnishedRoom(root, "OxumStore", new Vector3(-8f, 0.1f, -2f), 15f, 4.4f, 11f, conc, steel, red, glass, true, false);
 
-            // Forecourt Fuel Canopy on 4 Steel Columns + 4 Red Fuel Pumps!
-            MakeBox(root, "FuelCanopy", new Vector3(9f, 5.8f, 4f), new Vector3(14f, 0.85f, 16f), red);
+            // Forecourt Fuel Canopy on 4 Steel Columns + 4 Red Fuel Pumps + Sign Tower
+            MakeBox(root, "FuelCanopy", new Vector3(10f, 5.4f, 3f), new Vector3(14f, 0.85f, 16f), red);
             for (int px = -1; px <= 1; px += 2)
             for (int pz = -1; pz <= 1; pz += 2)
             {
-                MakeCyl(root, "CanopyCol", new Vector3(9f + px * 5.2f, 2.9f, 4f + pz * 5.8f), new Vector3(0.55f, 2.9f, 0.55f), steel);
-                MakeBox(root, "FuelPump",  new Vector3(9f + px * 3.2f, 1.1f, 4f + pz * 4.0f), new Vector3(0.95f, 2.1f, 0.75f), red);
+                MakeCyl(root, "CanopyCol", new Vector3(10f + px * 5.2f, 2.7f, 3f + pz * 5.8f), new Vector3(0.55f, 2.7f, 0.55f), steel);
+                MakeBox(root, "FuelPump",  new Vector3(10f + px * 3.2f, 1.1f, 3f + pz * 4.0f), new Vector3(0.95f, 2.1f, 0.75f), red);
             }
-            // Tall Oxum Sign Tower
-            MakeCyl(root, "SignPole", new Vector3(18f, 6.5f, 14f), new Vector3(0.42f, 6.5f, 0.42f), steel);
-            MakeBox(root, "SignBoard", new Vector3(18f, 12.2f, 14f), new Vector3(4.2f, 2.4f, 0.45f), red);
+            MakeCyl(root, "SignPole", new Vector3(19f, 6.5f, 14f), new Vector3(0.42f, 6.5f, 0.42f), steel);
+            MakeBox(root, "SignBoard", new Vector3(19f, 12.2f, 14f), new Vector3(4.2f, 2.4f, 0.45f), red);
         }
 
         private static void BuildSupermarket(Transform root, Material conc, Material steel, Material blue, Material glass)
         {
-            // Sloped-front retail hall with open front doorway, glass panels, shelving aisles & rear dock
-            MakeBox(root, "MarketBack",  new Vector3(0f, 3.2f, -9f), new Vector3(24f, 6.4f, 0.5f), conc);
-            MakeBox(root, "MarketLeft",  new Vector3(-11.8f, 3.2f, 0f), new Vector3(0.5f, 6.4f, 18.4f), conc);
-            MakeBox(root, "MarketRight", new Vector3(11.8f, 3.2f, 0f), new Vector3(0.5f, 6.4f, 18.4f), conc);
-            MakeBox(root, "FrontGlassL", new Vector3(-7.2f, 2.6f, 9.1f), new Vector3(8.4f, 4.2f, 0.14f), glass);
-            MakeBox(root, "FrontGlassR", new Vector3(7.2f, 2.6f, 9.1f), new Vector3(8.4f, 4.2f, 0.14f), glass);
-            MakeBox(root, "EntranceAwning", new Vector3(0f, 5.2f, 10.6f), new Vector3(25.2f, 1.3f, 3.4f), blue);
-            MakeBox(root, "MarketRoof",  new Vector3(0f, 6.6f, 0f), new Vector3(24.8f, 0.6f, 19.2f), steel);
-            // Rooftop HVAC units
-            MakeBox(root, "HVAC_1", new Vector3(-5f, 7.6f, -3f), new Vector3(3.2f, 1.5f, 2.8f), steel);
-            MakeBox(root, "HVAC_2", new Vector3(6f, 7.6f, 2f),   new Vector3(2.8f, 1.3f, 2.4f), steel);
-            // Interior Shopping Aisles
-            for (int a = -1; a <= 1; a++)
-                MakeBox(root, $"Aisle_{a}", new Vector3(a * 5.8f, 1.3f, -1.5f), new Vector3(1.2f, 2.4f, 10.5f), steel);
+            // Full Furnished Retail Hall (ZERO gaps!) + Entrance Awning + Rooftop HVAC
+            BuildFurnishedRoom(root, "SupermarketHall", new Vector3(0f, 0.1f, 0f), 22f, 5.2f, 16f, conc, steel, blue, glass, false, false);
+            MakeBox(root, "EntranceAwning", new Vector3(0f, 4.2f, 9.6f), new Vector3(23f, 0.9f, 3.2f), blue);
+            MakeBox(root, "HVAC_1", new Vector3(-5f, 6.2f, -3f), new Vector3(3.2f, 1.4f, 2.8f), steel);
+            MakeBox(root, "HVAC_2", new Vector3(6f, 6.2f, 2f),   new Vector3(2.8f, 1.2f, 2.4f), steel);
         }
 
-        private static void BuildSatelliteArray(Transform root, Material conc, Material steel, Material red)
+        private static void BuildSatelliteArray(Transform root, Material conc, Material steel, Material red, Material glass)
         {
-            // 3 Real 19K-tri Satellite Dish Antennas!
-            Vector3[] dishPts = { new Vector3(-16f, 0.2f, -10f), new Vector3(15f, 0.2f, -12f), new Vector3(0f, 0.2f, 16f) };
+            Vector3[] dishPts = { new Vector3(-16f, 0.12f, -10f), new Vector3(15f, 0.12f, -12f), new Vector3(0f, 0.12f, 16f) };
             for (int i = 0; i < dishPts.Length; i++)
-            {
                 Real3DModelSpawner.SpawnNormalized("Models/Real3D/prop_satellite", $"SatDish_{i}", root,
                     root.TransformPoint(dishPts[i]), Quaternion.Euler(0f, i * 115f + 25f, 0f), 15.5f, FitAxis.HeightY);
-            }
-            // Central Control Bunker + Sandbag perimeter
-            MakeBox(root, "ControlBunker", new Vector3(0f, 2.2f, -1f), new Vector3(11f, 4.2f, 8f), conc);
-            MakeBox(root, "BunkerRoof",    new Vector3(0f, 4.5f, -1f), new Vector3(12f, 0.5f, 9f), steel);
-            MakeCyl(root, "RadioMast",     new Vector3(4f, 9.5f, -1f), new Vector3(0.35f, 9.5f, 0.35f), red);
-            Real3DModelSpawner.SpawnNormalized("Models/Real3D/prop_sandbag", "SatSandbag", root,
-                root.TransformPoint(new Vector3(-7f, 0.2f, 6f)), Quaternion.Euler(0f, 35f, 0f), 4.2f, FitAxis.LengthZ);
+
+            BuildFurnishedRoom(root, "SatelliteServerBunker", new Vector3(0f, 0.1f, -1f), 11f, 4.2f, 8.5f, conc, steel, red, glass, false, false);
+            MakeCyl(root, "RadioMast", new Vector3(5.2f, 9.5f, -1f), new Vector3(0.35f, 9.5f, 0.35f), red);
         }
 
         private static void BuildAirfield(Transform root, Material conc, Material steel, Material red, Material glass)
         {
-            // Long Marked Asphalt Runway
-            MakeBox(root, "RunwayStrip", new Vector3(0f, 0.22f, -26f), new Vector3(136f, 0.35f, 18f), steel);
+            MakeBox(root, "RunwayStrip", new Vector3(0f, 0.16f, -26f), new Vector3(136f, 0.32f, 18f), steel);
             for (int i = -4; i <= 4; i++)
-                MakeBox(root, $"RunwayDash_{i}", new Vector3(i * 14f, 0.42f, -26f), new Vector3(7.5f, 0.06f, 0.65f), conc);
+                MakeBox(root, $"RunwayDash_{i}", new Vector3(i * 14f, 0.34f, -26f), new Vector3(7.5f, 0.06f, 0.65f), conc);
 
-            // 3 Arched Barrel-Roof Aircraft Hangars!
+            // 3 Sealed Arched Aircraft Hangars (overlapping arch panels + back gable wall so ZERO gaps!)
             for (int h = -1; h <= 1; h++)
             {
                 var hang = new GameObject($"ArchedHangar_{h}").transform;
                 hang.SetParent(root, false);
-                hang.localPosition = new Vector3(h * 26f, 0.2f, 14f);
-                MakeBox(hang, "WallL", new Vector3(-9.5f, 4.2f, 0f), new Vector3(0.6f, 8.4f, 22f), steel);
-                MakeBox(hang, "WallR", new Vector3(9.5f, 4.2f, 0f),  new Vector3(0.6f, 8.4f, 22f), steel);
-                MakeBox(hang, "WallB", new Vector3(0f, 4.2f, 10.8f), new Vector3(19.6f, 8.4f, 0.6f), steel);
-                // Multi-segment curved barrel vault roof!
-                for (int seg = 0; seg < 7; seg++)
+                hang.localPosition = new Vector3(h * 26f, 0.1f, 14f);
+                MakeBox(hang, "WallL", new Vector3(-9.4f, 4.4f, 0f), new Vector3(0.65f, 8.8f, 22f), steel);
+                MakeBox(hang, "WallR", new Vector3(9.4f, 4.4f, 0f),  new Vector3(0.65f, 8.8f, 22f), steel);
+                MakeBox(hang, "WallB", new Vector3(0f, 5.4f, 10.8f), new Vector3(19.6f, 10.8f, 0.65f), steel);
+                for (int seg = 0; seg < 9; seg++)
                 {
-                    float a = -60f + seg * 20f;
+                    float a = -64f + seg * 16f;
                     float rad = a * Mathf.Deg2Rad;
-                    var panel = MakeBox(hang, $"Arch_{seg}", new Vector3(Mathf.Sin(rad) * 10.2f, 7.6f + Mathf.Cos(rad) * 3.8f, 0f), new Vector3(3.6f, 0.45f, 22.4f), red);
+                    var panel = MakeBox(hang, $"Arch_{seg}", new Vector3(Mathf.Sin(rad) * 10.4f, 7.6f + Mathf.Cos(rad) * 3.6f, 0f), new Vector3(3.8f, 0.55f, 22.6f), red);
                     panel.transform.localRotation = Quaternion.Euler(0f, 0f, -a * 0.45f);
                 }
+                Real3DModelSpawner.SpawnNormalized("Models/Real3D/prop_shelf", $"HangarShelf_{h}", hang,
+                    hang.TransformPoint(new Vector3(-7f, 0.15f, 5f)), Quaternion.identity, 2.4f, FitAxis.HeightY);
             }
 
-            // Multi-story ATC Control Tower with 360-deg Angled Glass Cab + Real Water Tower
-            MakeBox(root, "ATC_Shaft",  new Vector3(-38f, 9.0f, 14f), new Vector3(7.2f, 18f, 7.2f), conc);
-            MakeBox(root, "ATC_Cab",    new Vector3(-38f, 20.2f, 14f), new Vector3(10.8f, 4.2f, 10.8f), glass);
-            MakeBox(root, "ATC_Roof",   new Vector3(-38f, 22.8f, 14f), new Vector3(12.2f, 0.7f, 12.2f), red);
+            // 2-Story Furnished ATC Control Tower + Real Water Tower!
+            BuildFurnishedRoom(root, "ATC_Tower", new Vector3(-38f, 0.1f, 14f), 9.5f, 4.4f, 9.5f, conc, steel, red, glass, false, true);
             Real3DModelSpawner.SpawnNormalized("Models/Real3D/prop_water_tower", "AirfieldWaterTower", root,
-                root.TransformPoint(new Vector3(42f, 0.2f, 16f)), Quaternion.identity, 18f, FitAxis.HeightY);
+                root.TransformPoint(new Vector3(42f, 0.12f, 16f)), Quaternion.identity, 18f, FitAxis.HeightY);
         }
 
         private static void BuildPowerPlant(Transform root, Material conc, Material steel, Material red, Material glass)
         {
-            // 2 Iconic Hyperbolic Hourglass Cooling Towers!
             for (int t = -1; t <= 1; t += 2)
             {
                 var tower = new GameObject($"CoolingTower_{t}").transform;
                 tower.SetParent(root, false);
-                tower.localPosition = new Vector3(t * 22f, 0.2f, -14f);
+                tower.localPosition = new Vector3(t * 22f, 0.12f, -14f);
                 for (int ring = 0; ring < 9; ring++)
                 {
-                    float f = ring / 8f; // 0..1
+                    float f = ring / 8f;
                     float radius = 12.5f - Mathf.Sin(f * Mathf.PI * 0.85f) * 4.2f;
-                    MakeCyl(tower, $"Ring_{ring}", new Vector3(0f, 1.8f + ring * 3.6f, 0f), new Vector3(radius * 2f, 1.9f, radius * 2f), conc);
+                    MakeCyl(tower, $"Ring_{ring}", new Vector3(0f, 1.8f + ring * 3.5f, 0f), new Vector3(radius * 2f, 2.0f, radius * 2f), conc);
                 }
             }
-            // Turbine Hall with pitched roof & high-voltage transformer bay
-            MakeBox(root, "TurbineHall", new Vector3(0f, 6.2f, 16f), new Vector3(32f, 12.4f, 16f), conc);
-            MakeBox(root, "Clerestory",  new Vector3(0f, 10.2f, 7.9f), new Vector3(26f, 2.4f, 0.16f), glass);
-            MakeBox(root, "TurbineRoof", new Vector3(0f, 12.9f, 16f), new Vector3(33.5f, 0.7f, 17.5f), steel);
+            // Furnished 2-Story Turbine Control Hall!
+            BuildFurnishedRoom(root, "TurbineControlHall", new Vector3(0f, 0.1f, 16f), 20f, 4.8f, 14f, conc, steel, red, glass, false, true);
             for (int i = 0; i < 4; i++)
-                MakeCyl(root, $"Transformer_{i}", new Vector3(-14f + i * 9f, 2.6f, 3f), new Vector3(2.8f, 2.6f, 2.8f), red);
+                MakeCyl(root, $"Transformer_{i}", new Vector3(-14f + i * 9f, 2.6f, 2f), new Vector3(2.8f, 2.6f, 2.8f), red);
         }
 
         private static void BuildLaunchSite(Transform root, Material conc, Material steel, Material red, Material glass)
         {
-            // Launch Pad + Real 46m Atlas V Rocket GLB + Red Steel Gantry Lattice Tower!
-            MakeBox(root, "BlastPad", new Vector3(0f, 1.8f, 0f), new Vector3(26f, 3.6f, 26f), conc);
-            Real3DModelSpawner.SpawnNormalized("Models/prop_rocket", "LaunchRocket_AtlasV", root,
-                root.TransformPoint(new Vector3(0f, 3.6f, 0f)), Quaternion.identity, 44f, FitAxis.HeightY);
+            // Launch Pad + VERTICAL 22m Multistage Space Rocket (100% upright!) + Steel Gantry Lattice Tower
+            MakeBox(root, "BlastPad", new Vector3(0f, 1.2f, 0f), new Vector3(24f, 2.6f, 24f), conc);
+            Real3DModelSpawner.SpawnNormalized("Models/Real3D/prop_space_rocket", "LaunchRocket_Vertical", root,
+                root.TransformPoint(new Vector3(0f, 2.5f, 0f)), Quaternion.identity, 22.0f, FitAxis.HeightY, 0f, true);
 
-            // Red Steel Gantry Tower beside Rocket
-            for (int lvl = 0; lvl < 10; lvl++)
+            for (int lvl = 0; lvl < 6; lvl++)
             {
-                float y = 4.5f + lvl * 4.2f;
-                MakeBox(root, $"GantryFloor_{lvl}", new Vector3(11f, y, 0f), new Vector3(6.8f, 0.35f, 6.8f), red);
+                float y = 3.2f + lvl * 3.6f;
+                MakeBox(root, $"GantryFloor_{lvl}", new Vector3(8.5f, y, 0f), new Vector3(5.6f, 0.35f, 5.6f), red);
                 for (int cx = -1; cx <= 1; cx += 2)
                 for (int cz = -1; cz <= 1; cz += 2)
-                    MakeBox(root, "GantryCol", new Vector3(11f + cx * 3.0f, y + 2.1f, cz * 3.0f), new Vector3(0.45f, 4.2f, 0.45f), red);
+                    MakeBox(root, "GantryCol", new Vector3(8.5f + cx * 2.5f, y + 1.8f, cz * 2.5f), new Vector3(0.42f, 3.6f, 0.42f), red);
             }
-            // Cobalt Vehicle Assembly Building (VAB)
-            MakeBox(root, "Cobalt_VAB", new Vector3(-34f, 13f, -12f), new Vector3(24f, 26f, 30f), conc);
-            MakeBox(root, "VAB_Window", new Vector3(-21.9f, 18f, -12f), new Vector3(0.16f, 6f, 18f), glass);
-            MakeBox(root, "VAB_Roof",   new Vector3(-34f, 26.5f, -12f), new Vector3(25.5f, 0.9f, 31.5f), steel);
+            // Furnished 2-Story Cobalt Assembly & Red Card Office!
+            BuildFurnishedRoom(root, "Cobalt_VAB_Hall", new Vector3(-30f, 0.1f, -10f), 18f, 4.8f, 16f, conc, steel, red, glass, false, true);
         }
 
-        private static void BuildTrainYard(Transform root, Material conc, Material steel, Material red, Material blue)
+        private static void BuildTrainYard(Transform root, Material conc, Material steel, Material red, Material blue, Material glass)
         {
-            // Railroad Tracks + 3 Parked 3D Freight Railcars + Locomotive Repair Shed + Overhead Crane + Water Tower
             for (int tr = -1; tr <= 1; tr++)
             {
-                MakeBox(root, $"RailL_{tr}", new Vector3(tr * 9f - 1.2f, 0.32f, 0f), new Vector3(0.22f, 0.22f, 68f), steel);
-                MakeBox(root, $"RailR_{tr}", new Vector3(tr * 9f + 1.2f, 0.32f, 0f), new Vector3(0.22f, 0.22f, 68f), steel);
+                MakeBox(root, $"RailL_{tr}", new Vector3(tr * 9f - 1.2f, 0.24f, 0f), new Vector3(0.22f, 0.22f, 68f), steel);
+                MakeBox(root, $"RailR_{tr}", new Vector3(tr * 9f + 1.2f, 0.24f, 0f), new Vector3(0.22f, 0.22f, 68f), steel);
             }
-            // Freight Railcars on tracks
-            MakeBox(root, "Locomotive", new Vector3(-9f, 2.4f, 12f), new Vector3(3.4f, 4.2f, 14f), red);
-            MakeBox(root, "Boxcar_1",   new Vector3(0f, 2.2f, -10f), new Vector3(3.3f, 3.8f, 12f), blue);
-            MakeBox(root, "Boxcar_2",   new Vector3(9f, 2.2f, 4f),   new Vector3(3.3f, 3.8f, 12f), steel);
+            MakeBox(root, "Locomotive", new Vector3(-9f, 2.2f, 12f), new Vector3(3.4f, 4.0f, 14f), red);
+            MakeBox(root, "Boxcar_1",   new Vector3(0f, 2.0f, -10f), new Vector3(3.3f, 3.6f, 12f), blue);
+            MakeBox(root, "Boxcar_2",   new Vector3(9f, 2.0f, 4f),   new Vector3(3.3f, 3.6f, 12f), steel);
 
-            // Steel Repair Shed & Overhead Gantry Bridge
-            MakeBox(root, "ShedRoof", new Vector3(0f, 11.5f, -14f), new Vector3(26f, 0.7f, 22f), steel);
-            for (int px = -1; px <= 1; px += 2)
-            for (int pz = -1; pz <= 1; pz += 2)
-                MakeBox(root, "ShedPillar", new Vector3(px * 12.2f, 5.8f, -14f + pz * 9.5f), new Vector3(0.9f, 11.4f, 0.9f), conc);
-
+            // Furnished 2-Story Switchyard Office + Water Tower!
+            BuildFurnishedRoom(root, "TrainYardOffice", new Vector3(22f, 0.1f, 8f), 12f, 4.2f, 10f, conc, steel, red, glass, true, true);
             Real3DModelSpawner.SpawnNormalized("Models/Real3D/prop_water_tower", "TrainYardWaterTower", root,
-                root.TransformPoint(new Vector3(22f, 0.2f, -16f)), Quaternion.identity, 17f, FitAxis.HeightY);
+                root.TransformPoint(new Vector3(22f, 0.12f, -16f)), Quaternion.identity, 17f, FitAxis.HeightY);
         }
 
-        private static void BuildLighthouse(Transform root, Material conc, Material red, Material glass)
+        private static void BuildLighthouse(Transform root, Material conc, Material steel, Material red, Material glass)
         {
-            // Real 28m 19K-tri Abandoned Lighthouse GLB + Glowing Beacon Light!
             Real3DModelSpawner.SpawnNormalized("Models/Real3D/prop_lighthouse", "RealLighthouse_GLB", root,
                 root.TransformPoint(new Vector3(0f, 0.1f, 0f)), Quaternion.identity, 28f, FitAxis.HeightY);
+            // Furnished Keeper Cottage beside Lighthouse!
+            BuildFurnishedRoom(root, "KeeperCottage", new Vector3(-11f, 0.1f, 4f), 9.5f, 3.9f, 7.5f, conc, steel, red, glass, true, false);
 
             var beacon = new GameObject("LighthouseBeaconLight").AddComponent<Light>();
             beacon.transform.SetParent(root, false);
             beacon.transform.localPosition = new Vector3(0f, 25.5f, 0f);
-            beacon.type = LightType.Point;
-            beacon.color = new Color(1f, 0.88f, 0.50f);
-            beacon.range = 60f;
-            beacon.intensity = 12f;
+            beacon.type = LightType.Point; beacon.color = new Color(1f, 0.88f, 0.50f); beacon.range = 60f; beacon.intensity = 12f;
         }
 
-        private static void BuildHarbor(Transform root, Material conc, Material steel, Material red)
+        private static void BuildHarbor(Transform root, Material conc, Material steel, Material red, Material glass)
         {
-            // Heavy Concrete Shipping Pier + 2 Rail-Mounted Container Gantry Cranes + Stacks of Real 40ft Shipping Containers!
             MakeBox(root, "ConcretePier", new Vector3(45f, 2.2f, 0f), new Vector3(72f, 4.4f, 52f), conc);
             for (int ci = -1; ci <= 1; ci += 2)
             {
@@ -282,14 +408,20 @@ namespace RustIsland.Core
                 MakeBox(root, "CraneCross", new Vector3(58f, 17f, ci * 15f), new Vector3(14f, 1.8f, 2.6f), red);
                 MakeBox(root, "CraneBoom", new Vector3(72f, 23.5f, ci * 15f), new Vector3(44f, 2.2f, 3.2f), red);
             }
+            // Furnished Harbor Customs Warehouse!
+            BuildFurnishedRoom(root, "HarborCustomsHall", new Vector3(-16f, 0.1f, -14f), 16f, 4.6f, 12f, conc, steel, red, glass, true, false);
             for (int s = 0; s < 4; s++)
             {
                 Real3DModelSpawner.SpawnNormalized("Models/Real3D/prop_container", $"HarborContainer_{s}", root,
                     root.TransformPoint(new Vector3(22f + (s % 2) * 11f, 4.4f, -14f + (s / 2) * 26f)),
-                    Quaternion.Euler(0f, 0f, 0f), 10.5f, FitAxis.LengthZ);
+                    Quaternion.identity, 10.5f, FitAxis.LengthZ);
             }
         }
 
+        /// <summary>
+        /// Full Peaceful Outpost Safe Zone with TWO-STORY Walkable Buildings, Balconies, Stairs,
+        /// Interiors, Guard Watchtowers, Sandbags & Water Tower!
+        /// </summary>
         public static GameObject BuildDetailedOutpost(Transform parent, Material conc, Material steel, Material safeMat, Material glass)
         {
             Vector3 c = WorldConfigAndMonuments.OutpostCenter;
@@ -298,28 +430,19 @@ namespace RustIsland.Core
             root.transform.SetParent(parent, false);
             root.transform.position = new Vector3(c.x, oy, c.z);
 
-            MakeBox(root.transform, "OutpostPlaza", new Vector3(0f, -0.15f, 0f), new Vector3(84f, 0.7f, 84f), conc);
+            MakeBox(root.transform, "OutpostPlaza", new Vector3(0f, -0.65f, 0f), new Vector3(92f, 1.55f, 92f), conc);
 
-            // 4 Distinct Walkable Interior Outpost Buildings (Trading Hall, Workshop, Refinery, Guardhouse) with pitched roofs & glass
-            Vector3[] bPos = { new Vector3(-16f, 0.2f, 12f), new Vector3(16f, 0.2f, 12f), new Vector3(16f, 0.2f, -14f), new Vector3(-16f, 0.2f, -14f) };
-            for (int i = 0; i < bPos.Length; i++)
-            {
-                var bh = new GameObject($"OutpostHall_{i}").transform;
-                bh.SetParent(root.transform, false);
-                bh.localPosition = bPos[i];
-                MakeBox(bh, "Back",  new Vector3(0f, 2.8f, -6.5f), new Vector3(15f, 5.6f, 0.45f), safeMat);
-                MakeBox(bh, "Left",  new Vector3(-7.3f, 2.8f, 0f), new Vector3(0.45f, 5.6f, 13.4f), safeMat);
-                MakeBox(bh, "Right", new Vector3(7.3f, 2.8f, 0f),  new Vector3(0.45f, 5.6f, 13.4f), safeMat);
-                MakeBox(bh, "Glass", new Vector3(-4.2f, 2.6f, 6.5f), new Vector3(6.2f, 3.6f, 0.14f), glass);
-                var roof = MakeBox(bh, "Roof", new Vector3(0f, 5.9f, 0f), new Vector3(16.2f, 0.55f, 14.6f), steel);
-                roof.transform.localRotation = Quaternion.Euler(5f, 0f, 0f);
-            }
+            // 2-Story Trading Hall (West) + 2-Story Workshop & Refinery (East) + 2-Story Guard HQ (South) — ALL walkable with stairs & interiors!
+            BuildFurnishedRoom(root.transform, "Outpost_2Story_TradingHall", new Vector3(-20f, 0.12f, 14f), 14f, 4.2f, 12f, safeMat, steel, steel, glass, true, true);
+            BuildFurnishedRoom(root.transform, "Outpost_2Story_Workshop",    new Vector3( 20f, 0.12f, 14f), 14f, 4.2f, 12f, safeMat, steel, steel, glass, true, true);
+            BuildFurnishedRoom(root.transform, "Outpost_2Story_GuardHQ",     new Vector3(-18f, 0.12f,-18f), 13f, 4.2f, 11f, safeMat, steel, steel, glass, true, true);
+            BuildFurnishedRoom(root.transform, "Outpost_RefineryShed",       new Vector3( 18f, 0.12f,-18f), 12f, 4.2f, 10f, safeMat, steel, steel, glass, true, false);
 
             // 4 Corner Guard Watchtowers + Perimeter Sandbag Barricades + Water Tower
             for (int wx = -1; wx <= 1; wx += 2)
             for (int wz = -1; wz <= 1; wz += 2)
             {
-                Vector3 tp = new Vector3(wx * 34f, 0.2f, wz * 34f);
+                Vector3 tp = new Vector3(wx * 38f, 0.12f, wz * 38f);
                 MakeBox(root.transform, "WatchDeck", tp + new Vector3(0f, 7.2f, 0f), new Vector3(4.8f, 0.4f, 4.8f), steel);
                 MakeBox(root.transform, "WatchRoof", tp + new Vector3(0f, 10.6f, 0f), new Vector3(5.4f, 0.35f, 5.4f), steel);
                 for (int px = -1; px <= 1; px += 2)
@@ -327,11 +450,11 @@ namespace RustIsland.Core
                     MakeBox(root.transform, "WatchPost", tp + new Vector3(px * 2.1f, 5.3f, pz * 2.1f), new Vector3(0.32f, 10.6f, 0.32f), steel);
 
                 Real3DModelSpawner.SpawnNormalized("Models/Real3D/prop_sandbag", $"OutpostSandbag_{wx}_{wz}", root.transform,
-                    root.transform.TransformPoint(new Vector3(wx * 26f, 0.2f, wz * 34f)), Quaternion.identity, 4.8f, FitAxis.LengthZ);
+                    root.transform.TransformPoint(new Vector3(wx * 28f, 0.12f, wz * 38f)), Quaternion.identity, 4.8f, FitAxis.LengthZ);
             }
 
             Real3DModelSpawner.SpawnNormalized("Models/Real3D/prop_water_tower", "OutpostWaterTower", root.transform,
-                root.transform.TransformPoint(new Vector3(0f, 0.2f, -32f)), Quaternion.identity, 16f, FitAxis.HeightY);
+                root.transform.TransformPoint(new Vector3(0f, 0.12f, -34f)), Quaternion.identity, 16f, FitAxis.HeightY);
 
             UltraPBRTexturesAndMeshes.ForceAllShadows(root);
             return root;
@@ -344,18 +467,15 @@ namespace RustIsland.Core
             root.transform.SetParent(parent, false);
             root.transform.position = new Vector3(c.x, 0f, c.z);
 
-            // 4 Massive Reinforced Submerged Legs + Cross Bracing
             for (int lx = -1; lx <= 1; lx += 2)
             for (int lz = -1; lz <= 1; lz += 2)
                 MakeCyl(root.transform, "RigLeg", new Vector3(lx * 19f, 5f, lz * 19f), new Vector3(3.8f, 16f, 3.8f), red);
 
-            // Multi-Deck Offshore Platform (Deck 1 Pier @ 2.2m, Deck 2 Main @ 11m, Deck 3 Ops @ 18m, Deck 4 Helipad @ 25m)
             MakeBox(root.transform, "PierDock",     new Vector3(-24f, 1.4f, 0f), new Vector3(12f, 1.2f, 22f), steel);
             MakeBox(root.transform, "MainDeck",     new Vector3(0f, 10.5f, 0f), new Vector3(46f, 1.6f, 46f), steel);
             MakeBox(root.transform, "OpsDeck",      new Vector3(4f, 17.5f, -4f), new Vector3(32f, 1.2f, 30f), steel);
             MakeBox(root.transform, "HelipadDeck",  new Vector3(-8f, 24.5f, 8f), new Vector3(22f, 1.0f, 22f), conc);
 
-            // Tall 34m Tapered Steel Drilling Derrick Tower + Flare Stack
             for (int lv = 0; lv < 7; lv++)
             {
                 float w = Mathf.Lerp(9.5f, 3.2f, lv / 6f);
@@ -366,7 +486,6 @@ namespace RustIsland.Core
                     MakeBox(root.transform, "DerrickPost", new Vector3(12f + dx * w * 0.45f, y + 2.3f, 12f + dz * w * 0.45f), new Vector3(0.45f, 4.6f, 0.45f), red);
             }
 
-            // Real 40ft Shipping Containers on Main Deck
             Real3DModelSpawner.SpawnNormalized("Models/Real3D/prop_container", "RigContainer_1", root.transform,
                 root.transform.TransformPoint(new Vector3(-12f, 11.3f, -14f)), Quaternion.Euler(0f, 90f, 0f), 9.2f, FitAxis.LengthZ);
 
