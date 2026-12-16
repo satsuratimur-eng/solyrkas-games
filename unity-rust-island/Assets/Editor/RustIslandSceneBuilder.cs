@@ -20,12 +20,13 @@ using RustIsland.UI;
 namespace RustIsland.EditorTools
 {
     /// <summary>
-    /// RTX 4090 ULTRA Unity 6 URP Scene & Build Pipeline:
-    /// - 4096x4096 4-Cascade Soft Shadows (tight bias, 320m distance)
-    /// - Real Screen Space Ambient Occlusion (SSAO) RendererFeature for contact shadows under EVERY object
-    /// - 4-Biome 512x512 Normal-Mapped PBR Unity Terrain (Grass, Sand, Cliff Rock, Snow)
-    /// - Realtime Sky ReflectionProbe + Procedural Skybox + SMAA High + RenderScale 1.0 (zero blur)
-    /// - Compiles standalone Windows x64 EXE
+    /// Photorealistic Rust-Grade Unity 6 URP Scene & Build Pipeline:
+    /// - Real 4K Photoscanned Coastal Partly-Cloudy HDRI Skybox (Skybox/Panoramic)
+    /// - 4096x4096 4-Cascade Soft Shadows + Real URP Screen Space Ambient Occlusion (SSAO)
+    /// - 5-Layer 2K Photoscanned PBR Unity Terrain (Sparse Olive Grass, Brown Dirt Trails, Cliff Rock, Sand, Snow)
+    /// - Custom HLSL Coastal Fresnel + Dual-Normal Ocean Shader
+    /// - 12 Real Photoscanned PolyHaven GLTF Nature Models + 13 Real GLB Weapons & Scientists
+    /// - SMAA High + MSAA 4x + RenderScale 1.0 + Aniso 16x
     /// </summary>
     public static class RustIslandSceneBuilder
     {
@@ -39,7 +40,6 @@ namespace RustIsland.EditorTools
             string rdPath = "Assets/Settings/RustIsland_URPRenderer.asset";
             string rpPath = "Assets/Settings/RustIsland_URPAsset.asset";
 
-            // Always rebuild fresh Ultra URP Asset so 4K shadows & SSAO settings are guaranteed!
             if (AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(rpPath) != null)
                 AssetDatabase.DeleteAsset(rpPath);
             if (AssetDatabase.LoadAssetAtPath<UniversalRendererData>(rdPath) != null)
@@ -48,7 +48,7 @@ namespace RustIsland.EditorTools
             var rendererData = ScriptableObject.CreateInstance<UniversalRendererData>();
             AssetDatabase.CreateAsset(rendererData, rdPath);
 
-            // Attach Screen Space Ambient Occlusion (SSAO) for rich contact shadows under EVERY object!
+            // Attach Screen Space Ambient Occlusion (SSAO) for photorealistic contact shadows under EVERY object!
             try
             {
                 Type ssaoType = typeof(UniversalRendererData).Assembly.GetType("UnityEngine.Rendering.Universal.ScreenSpaceAmbientOcclusion");
@@ -63,9 +63,9 @@ namespace RustIsland.EditorTools
                         var settingsProp = soSsao.FindProperty("m_Settings");
                         if (settingsProp != null)
                         {
-                            var pInt = settingsProp.FindPropertyRelative("Intensity"); if (pInt != null) pInt.floatValue = 0.92f;
-                            var pRad = settingsProp.FindPropertyRelative("Radius");    if (pRad != null) pRad.floatValue = 0.55f;
-                            var pDir = settingsProp.FindPropertyRelative("DirectLightingStrength"); if (pDir != null) pDir.floatValue = 0.35f;
+                            var pInt  = settingsProp.FindPropertyRelative("Intensity"); if (pInt != null) pInt.floatValue = 0.85f;
+                            var pRad  = settingsProp.FindPropertyRelative("Radius");    if (pRad != null) pRad.floatValue = 0.50f;
+                            var pDir  = settingsProp.FindPropertyRelative("DirectLightingStrength"); if (pDir != null) pDir.floatValue = 0.30f;
                             var pDown = settingsProp.FindPropertyRelative("Downsample"); if (pDown != null) pDown.boolValue = false;
                         }
                         soSsao.ApplyModifiedPropertiesWithoutUndo();
@@ -88,7 +88,7 @@ namespace RustIsland.EditorTools
                     }
                 }
             }
-            catch (Exception ex) { Debug.LogWarning("SSAO optional setup note: " + ex.Message); }
+            catch (Exception ex) { Debug.LogWarning("SSAO setup note: " + ex.Message); }
 
             var urpAsset = UniversalRenderPipelineAsset.Create(rendererData);
             urpAsset.renderScale = 1.0f;
@@ -100,17 +100,16 @@ namespace RustIsland.EditorTools
             urpAsset.supportsCameraDepthTexture = true;
             urpAsset.supportsCameraOpaqueTexture = true;
 
-            // Force 4096x4096 Main Light Shadow Map, 2048 Additional Light Shadows & High Soft Shadows!
             var so = new SerializedObject(urpAsset);
             SetIntProp(so, "m_MainLightShadowmapResolution", 4096);
             SetIntProp(so, "m_AdditionalLightsShadowmapResolution", 2048);
-            SetIntProp(so, "m_AdditionalLightsRenderingMode", 1); // PerPixel
+            SetIntProp(so, "m_AdditionalLightsRenderingMode", 1);
             SetBoolProp(so, "m_MainLightShadowsSupported", true);
             SetBoolProp(so, "m_AdditionalLightShadowsSupported", true);
             SetBoolProp(so, "m_SoftShadowsSupported", true);
-            SetIntProp(so, "m_SoftShadowQuality", 3); // High
-            SetFloatProp(so, "m_ShadowDepthBias", 0.22f);
-            SetFloatProp(so, "m_ShadowNormalBias", 0.40f);
+            SetIntProp(so, "m_SoftShadowQuality", 3);
+            SetFloatProp(so, "m_ShadowDepthBias", 0.20f);
+            SetFloatProp(so, "m_ShadowNormalBias", 0.36f);
             so.ApplyModifiedPropertiesWithoutUndo();
 
             AssetDatabase.CreateAsset(urpAsset, rpPath);
@@ -128,55 +127,243 @@ namespace RustIsland.EditorTools
         private static void SetBoolProp(SerializedObject so, string name, bool val) { var p = so.FindProperty(name); if (p != null) p.boolValue = val; }
         private static void SetFloatProp(SerializedObject so, string name, float val) { var p = so.FindProperty(name); if (p != null) p.floatValue = val; }
 
-        private static TerrainLayer CreatePBRTerrainLayer(string kind, string assetName, float tileMeters, float smoothness)
+        private static Material CreatePhotographicSkyMaterial()
+        {
+            string hdrRel = "Assets/Resources/PolyHaven/HDRI/coastal_sky_4k.hdr";
+            var imp = AssetImporter.GetAtPath(hdrRel) as TextureImporter;
+            if (imp != null)
+            {
+                imp.textureType = TextureImporterType.Default;
+                imp.textureShape = TextureImporterShape.Texture2D;
+                imp.sRGBTexture = false;
+                imp.mipmapEnabled = false;
+                imp.maxTextureSize = 4096;
+                imp.textureCompression = TextureImporterCompression.CompressedHQ;
+                imp.SaveAndReimport();
+            }
+
+            string matPath = "Assets/Settings/CoastalSky4K_Panoramic.mat";
+            if (AssetDatabase.LoadAssetAtPath<Material>(matPath) != null)
+                AssetDatabase.DeleteAsset(matPath);
+
+            Texture2D hdrTex = AssetDatabase.LoadAssetAtPath<Texture2D>(hdrRel);
+            Shader skySh = Shader.Find("Skybox/Panoramic") ?? Shader.Find("Skybox/Procedural");
+            var skyMat = new Material(skySh);
+            if (hdrTex != null && skyMat.HasProperty("_MainTex"))
+            {
+                skyMat.SetTexture("_MainTex", hdrTex);
+                if (skyMat.HasProperty("_Mapping")) skyMat.SetFloat("_Mapping", 1f); // Latitude-Longitude
+                if (skyMat.HasProperty("_ImageType")) skyMat.SetFloat("_ImageType", 0f); // 360 deg
+                if (skyMat.HasProperty("_Exposure")) skyMat.SetFloat("_Exposure", 1.08f);
+                if (skyMat.HasProperty("_Rotation")) skyMat.SetFloat("_Rotation", 132f);
+                if (skyMat.HasProperty("_Tint")) skyMat.SetColor("_Tint", new Color(0.54f, 0.56f, 0.58f, 1f));
+            }
+            AssetDatabase.CreateAsset(skyMat, matPath);
+            return skyMat;
+        }
+
+        private static Material CreateCoastalOceanMaterial()
         {
             if (!AssetDatabase.IsValidFolder("Assets/Settings/Terrain"))
                 AssetDatabase.CreateFolder("Assets/Settings", "Terrain");
 
-            string albRel = $"Assets/Settings/Terrain/{assetName}_Albedo.png";
-            string nrmRel = $"Assets/Settings/Terrain/{assetName}_Normal.png";
-            string lyrRel = $"Assets/Settings/Terrain/{assetName}.terrainlayer";
-
-            UltraPBRTexturesAndMeshes.CreatePBRTexturePair(kind, 512, out var alb, out var nrm);
-            File.WriteAllBytes(Path.Combine(Application.dataPath, $"Settings/Terrain/{assetName}_Albedo.png"), alb.EncodeToPNG());
-            File.WriteAllBytes(Path.Combine(Application.dataPath, $"Settings/Terrain/{assetName}_Normal.png"), nrm.EncodeToPNG());
+            string nrmRel = "Assets/Settings/Terrain/OceanWave_Normal.png";
+            UltraPBRTexturesAndMeshes.CreatePBRTexturePair("water", 512, out _, out var wNor);
+            File.WriteAllBytes(Path.Combine(Application.dataPath, "Settings/Terrain/OceanWave_Normal.png"), wNor.EncodeToPNG());
             AssetDatabase.Refresh();
 
-            var nrmImp = AssetImporter.GetAtPath(nrmRel) as TextureImporter;
-            if (nrmImp != null)
+            var nImp = AssetImporter.GetAtPath(nrmRel) as TextureImporter;
+            if (nImp != null)
             {
-                nrmImp.textureType = TextureImporterType.NormalMap;
-                nrmImp.anisoLevel = 16;
-                nrmImp.SaveAndReimport();
+                nImp.textureType = TextureImporterType.NormalMap;
+                nImp.anisoLevel = 16;
+                nImp.SaveAndReimport();
             }
-            var albImp = AssetImporter.GetAtPath(albRel) as TextureImporter;
-            if (albImp != null)
+
+            string matPath = "Assets/Settings/RustCoastalOceanMat.mat";
+            if (AssetDatabase.LoadAssetAtPath<Material>(matPath) != null)
+                AssetDatabase.DeleteAsset(matPath);
+
+            Shader oceanSh = Shader.Find("Universal Render Pipeline/RustCoastalOcean") ?? Shader.Find("Universal Render Pipeline/Lit");
+            var mat = new Material(oceanSh);
+            var normalTex = AssetDatabase.LoadAssetAtPath<Texture2D>(nrmRel);
+            if (normalTex != null && mat.HasProperty("_NormalMap")) mat.SetTexture("_NormalMap", normalTex);
+            AssetDatabase.CreateAsset(mat, matPath);
+            return mat;
+        }
+
+        private static Texture2D GetOrCreateMatteMaskMap()
+        {
+            if (!AssetDatabase.IsValidFolder("Assets/Settings/Terrain"))
+                AssetDatabase.CreateFolder("Assets/Settings", "Terrain");
+            string rel = "Assets/Settings/Terrain/MatteTerrainMask.png";
+            var existing = AssetDatabase.LoadAssetAtPath<Texture2D>(rel);
+            if (existing != null) return existing;
+
+            // R=0 (Metallic 0), G=255 (Full AO), B=128 (Height), A=10 (Matte 0.04 Smoothness -> ZERO mirror sky glare on grass/dirt!)
+            var tex = new Texture2D(4, 4, TextureFormat.RGBA32, false, true);
+            var px = new Color32[16];
+            for (int i = 0; i < 16; i++) px[i] = new Color32(0, 255, 128, 10);
+            tex.SetPixels32(px);
+            tex.Apply();
+            File.WriteAllBytes(Path.Combine(Application.dataPath, "Settings/Terrain/MatteTerrainMask.png"), tex.EncodeToPNG());
+            AssetDatabase.Refresh();
+
+            var imp = AssetImporter.GetAtPath(rel) as TextureImporter;
+            if (imp != null)
             {
-                albImp.anisoLevel = 16;
-                albImp.textureCompression = TextureImporterCompression.CompressedHQ;
-                albImp.SaveAndReimport();
+                imp.sRGBTexture = false;
+                imp.alphaSource = TextureImporterAlphaSource.FromInput;
+                imp.textureCompression = TextureImporterCompression.Uncompressed;
+                imp.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(rel);
+        }
+
+        private static TerrainLayer CreatePolyHavenTerrainLayer(string polyId, string assetName, float tileMeters, float smoothness, float normalScale, Color diffuseTint)
+        {
+            if (!AssetDatabase.IsValidFolder("Assets/Settings/Terrain"))
+                AssetDatabase.CreateFolder("Assets/Settings", "Terrain");
+
+            string diffRel = $"Assets/Resources/PolyHaven/Textures/{polyId}/{polyId}_diff.jpg";
+            string norRel  = $"Assets/Resources/PolyHaven/Textures/{polyId}/{polyId}_nor.jpg";
+            string lyrRel  = $"Assets/Settings/Terrain/{assetName}.terrainlayer";
+
+            var dImp = AssetImporter.GetAtPath(diffRel) as TextureImporter;
+            if (dImp != null)
+            {
+                dImp.maxTextureSize = 2048;
+                dImp.anisoLevel = 16;
+                dImp.textureCompression = TextureImporterCompression.CompressedHQ;
+                dImp.SaveAndReimport();
+            }
+            var nImp = AssetImporter.GetAtPath(norRel) as TextureImporter;
+            if (nImp != null)
+            {
+                nImp.textureType = TextureImporterType.NormalMap;
+                nImp.maxTextureSize = 2048;
+                nImp.anisoLevel = 16;
+                nImp.SaveAndReimport();
             }
 
             if (AssetDatabase.LoadAssetAtPath<TerrainLayer>(lyrRel) != null)
                 AssetDatabase.DeleteAsset(lyrRel);
 
+            var diffTex = AssetDatabase.LoadAssetAtPath<Texture2D>(diffRel);
+            var norTex  = AssetDatabase.LoadAssetAtPath<Texture2D>(norRel);
+            var maskTex = GetOrCreateMatteMaskMap();
             var layer = new TerrainLayer
             {
-                diffuseTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(albRel),
-                normalMapTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(nrmRel),
-                normalScale = 1.25f,
+                diffuseTexture = diffTex,
+                normalMapTexture = norTex,
+                maskMapTexture = maskTex,
+                normalScale = normalScale,
                 tileSize = new Vector2(tileMeters, tileMeters),
                 smoothness = smoothness,
-                metallic = 0f
+                metallic = 0f,
+                diffuseRemapMax = diffuseTint
             };
             AssetDatabase.CreateAsset(layer, lyrRel);
             return layer;
+        }
+
+        private static void ConfigureOtherPolyHavenNormals()
+        {
+            foreach (string id in new[] { "asphalt_02", "dirty_concrete" })
+            {
+                string norRel = $"Assets/Resources/PolyHaven/Textures/{id}/{id}_nor.jpg";
+                var nImp = AssetImporter.GetAtPath(norRel) as TextureImporter;
+                if (nImp != null)
+                {
+                    nImp.textureType = TextureImporterType.NormalMap;
+                    nImp.anisoLevel = 16;
+                    nImp.SaveAndReimport();
+                }
+            }
+
+            // Configure real 2K tree bark normals & alpha-coverage-preserving RGBA twig/leaf cutouts!
+            foreach (string norRel in new[] {
+                "Assets/Resources/PolyHaven/TreeTextures/fir_bark_nor.jpg",
+                "Assets/Resources/PolyHaven/TreeTextures/fir_twig_nor.jpg",
+                "Assets/Resources/PolyHaven/TreeTextures/pine_bark_nor.jpg",
+                "Assets/Resources/PolyHaven/TreeTextures/pine_twig_nor.jpg",
+                "Assets/Resources/PolyHaven/TreeTextures/leafy_bark_nor.jpg",
+                "Assets/Resources/PolyHaven/TreeTextures/leafy_nor.jpg"
+            })
+            {
+                var nImp = AssetImporter.GetAtPath(norRel) as TextureImporter;
+                if (nImp != null)
+                {
+                    nImp.textureType = TextureImporterType.NormalMap;
+                    nImp.anisoLevel = 16;
+                    nImp.SaveAndReimport();
+                }
+            }
+
+            foreach (string rgbaRel in new[] {
+                "Assets/Resources/PolyHaven/TreeTextures/fir_twig_rgba.png",
+                "Assets/Resources/PolyHaven/TreeTextures/pine_twig_rgba.png",
+                "Assets/Resources/PolyHaven/TreeTextures/leafy_rgba.png"
+            })
+            {
+                var rImp = AssetImporter.GetAtPath(rgbaRel) as TextureImporter;
+                if (rImp != null)
+                {
+                    rImp.alphaIsTransparency = true;
+                    rImp.mipMapsPreserveCoverage = true;
+                    rImp.alphaTestReferenceValue = 0.36f;
+                    rImp.anisoLevel = 16;
+                    rImp.maxTextureSize = 2048;
+                    rImp.textureCompression = TextureImporterCompression.CompressedHQ;
+                    rImp.SaveAndReimport();
+                }
+            }
+        }
+
+        private static void EnsureBaseURPResourceMaterials()
+        {
+            if (!AssetDatabase.IsValidFolder("Assets/Resources"))
+                AssetDatabase.CreateFolder("Assets", "Resources");
+
+            Shader litSh = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+
+            // 1. Standard Opaque URP/Lit template with real BaseMap + NormalMap so Unity NEVER strips URP/Lit variants!
+            string litPath = "Assets/Resources/BaseURPLit.mat";
+            if (AssetDatabase.LoadAssetAtPath<Material>(litPath) != null) AssetDatabase.DeleteAsset(litPath);
+            var litMat = new Material(litSh);
+            var barkD = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Resources/PolyHaven/TreeTextures/fir_bark_diff.jpg");
+            var barkN = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Resources/PolyHaven/TreeTextures/fir_bark_nor.jpg");
+            if (barkD != null && litMat.HasProperty("_BaseMap")) litMat.SetTexture("_BaseMap", barkD);
+            if (barkN != null && litMat.HasProperty("_BumpMap")) litMat.SetTexture("_BumpMap", barkN);
+            litMat.EnableKeyword("_NORMALMAP");
+            litMat.enableInstancing = true;
+            AssetDatabase.CreateAsset(litMat, litPath);
+
+            // 2. Double-Sided Alpha-Cutout URP/Lit template for Photoscanned Fir/Pine/Leafy Tree Foliage!
+            string cutPath = "Assets/Resources/BaseURPLitCutout.mat";
+            if (AssetDatabase.LoadAssetAtPath<Material>(cutPath) != null) AssetDatabase.DeleteAsset(cutPath);
+            var cutMat = new Material(litSh);
+            var twigD = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Resources/PolyHaven/TreeTextures/fir_twig_rgba.png");
+            var twigN = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Resources/PolyHaven/TreeTextures/fir_twig_nor.jpg");
+            if (twigD != null && cutMat.HasProperty("_BaseMap")) cutMat.SetTexture("_BaseMap", twigD);
+            if (twigN != null && cutMat.HasProperty("_BumpMap")) cutMat.SetTexture("_BumpMap", twigN);
+            cutMat.EnableKeyword("_NORMALMAP");
+            cutMat.EnableKeyword("_ALPHATEST_ON");
+            if (cutMat.HasProperty("_AlphaClip")) cutMat.SetFloat("_AlphaClip", 1f);
+            if (cutMat.HasProperty("_Cutoff")) cutMat.SetFloat("_Cutoff", 0.36f);
+            if (cutMat.HasProperty("_Cull")) cutMat.SetFloat("_Cull", 0f);
+            cutMat.renderQueue = (int)RenderQueue.AlphaTest;
+            cutMat.SetOverrideTag("RenderType", "TransparentCutout");
+            cutMat.enableInstancing = true;
+            AssetDatabase.CreateAsset(cutMat, cutPath);
         }
 
         [MenuItem("Rust Island/1. Build Complete Ultra URP Scene")]
         public static void BuildCompleteScene()
         {
             EnsureURPPipelineAsset();
+            EnsureBaseURPResourceMaterials();
+            ConfigureOtherPolyHavenNormals();
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
             // 1. RealisticAssetCatalog
@@ -191,7 +378,12 @@ namespace RustIsland.EditorTools
                 AssetDatabase.SaveAssets();
             }
 
-            // 2. Ultra URP Sun + Moon + ReflectionProbe + Global Post Volume + Ocean
+            // 2. Photographic 4K Coastal Skybox + Crisp Sunlight + ReflectionProbe + Ocean Shader
+            Material skyMat = CreatePhotographicSkyMaterial();
+            Material oceanMat = CreateCoastalOceanMaterial();
+            RenderSettings.skybox = skyMat;
+            RenderSettings.ambientMode = AmbientMode.Skybox;
+
             var envRoot = new GameObject("Environment_URP");
             var sunObj = new GameObject("SunLight_Directional");
             sunObj.transform.SetParent(envRoot.transform);
@@ -199,9 +391,10 @@ namespace RustIsland.EditorTools
             sun.type = LightType.Directional;
             sun.shadows = LightShadows.Soft;
             sun.shadowResolution = LightShadowResolution.VeryHigh;
-            sun.shadowStrength = 0.92f;
-            sun.intensity = 3.25f;
-            sunObj.transform.rotation = Quaternion.Euler(34f, 42f, 0f);
+            sun.shadowStrength = 0.90f;
+            sun.intensity = 3.15f;
+            sunObj.transform.rotation = Quaternion.Euler(36f, 138f, 0f);
+            RenderSettings.sun = sun;
 
             var moonObj = new GameObject("MoonLight_Directional");
             moonObj.transform.SetParent(envRoot.transform);
@@ -211,13 +404,13 @@ namespace RustIsland.EditorTools
 
             var probeObj = new GameObject("SkyReflectionProbe");
             probeObj.transform.SetParent(envRoot.transform);
-            probeObj.transform.position = new Vector3(0f, 35f, 3420f);
+            probeObj.transform.position = new Vector3(0f, 35f, 3260f);
             var probe = probeObj.AddComponent<ReflectionProbe>();
             probe.mode = ReflectionProbeMode.Realtime;
             probe.refreshMode = ReflectionProbeRefreshMode.OnAwake;
             probe.resolution = 512;
             probe.size = new Vector3(12000f, 1200f, 12000f);
-            probe.intensity = 1.25f;
+            probe.intensity = 1.15f;
 
             var volObj = new GameObject("URP_GlobalPostVolume");
             volObj.transform.SetParent(envRoot.transform);
@@ -229,6 +422,7 @@ namespace RustIsland.EditorTools
             ocean.transform.SetParent(envRoot.transform);
             ocean.transform.position = new Vector3(0f, WorldConfigAndMonuments.WaterY, 0f);
             ocean.transform.localScale = new Vector3(1800f, 1f, 1800f);
+            ocean.GetComponent<Renderer>().sharedMaterial = oceanMat;
 
             var atmo = envRoot.AddComponent<DayNightAtmosphereURP>();
             atmo.SunLight = sun;
@@ -236,18 +430,34 @@ namespace RustIsland.EditorTools
             atmo.GlobalPostVolume = vol;
             atmo.OceanRenderer = ocean.GetComponent<Renderer>();
             atmo.SkyReflectionProbe = probe;
+            atmo.PanoramicSkyMaterial = skyMat;
+            atmo.CoastalOceanMaterial = oceanMat;
 
-            // 3. 4-Biome Normal-Mapped PBR Terrain (8800x8800m) + Procedural World Generator
+            // 3. 5-Layer 2K Photoscanned PBR Terrain (8800x8800m) + Explicit URP/Terrain/Lit Material!
             var worldRoot = new GameObject("RustIslandWorld");
             Terrain terrain = ProceduralIslandGenerator.BuildUnityTerrain(worldRoot.transform);
+            Shader terrSh = Shader.Find("Universal Render Pipeline/Terrain/Lit");
+            if (terrSh != null)
+            {
+                string tMatPath = "Assets/Settings/RustTerrainURP.mat";
+                if (AssetDatabase.LoadAssetAtPath<Material>(tMatPath) != null) AssetDatabase.DeleteAsset(tMatPath);
+                var tMat = new Material(terrSh);
+                // Eliminate mirror-like white specular glare on matte grass/dirt hillside!
+                if (tMat.HasProperty("_SpecularHighlights")) tMat.SetFloat("_SpecularHighlights", 0f);
+                if (tMat.HasProperty("_EnvironmentReflections")) tMat.SetFloat("_EnvironmentReflections", 0f);
+                tMat.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
+                tMat.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
+                AssetDatabase.CreateAsset(tMat, tMatPath);
+                terrain.materialTemplate = tMat;
+            }
             terrain.terrainData.terrainLayers = new[]
             {
-                CreatePBRTerrainLayer("grass", "Layer0_ForestGrass", 16f, 0.08f),
-                CreatePBRTerrainLayer("sand",  "Layer1_BeachSand",   14f, 0.12f),
-                CreatePBRTerrainLayer("rock",  "Layer2_CliffRock",   20f, 0.18f),
-                CreatePBRTerrainLayer("snow",  "Layer3_AlpineSnow",  18f, 0.25f)
+                CreatePolyHavenTerrainLayer("sparse_grass",    "Layer0_CoastalOliveGrass", 10f, 0.0f, 0.55f, new Color(0.58f, 0.72f, 0.34f, 1f)),
+                CreatePolyHavenTerrainLayer("brown_mud_02",    "Layer1_BrownDirtTrails",    8f, 0.0f, 0.65f, new Color(0.56f, 0.45f, 0.34f, 1f)),
+                CreatePolyHavenTerrainLayer("aerial_rocks_02", "Layer2_CoastalCliffRock",  16f, 0.0f, 0.90f, new Color(0.58f, 0.56f, 0.53f, 1f)),
+                CreatePolyHavenTerrainLayer("aerial_sand",     "Layer3_ShorelineSand",     12f, 0.0f, 0.55f, new Color(0.72f, 0.65f, 0.52f, 1f))
             };
-            ProceduralIslandGenerator.Paint4BiomeSplatmap(terrain.terrainData);
+            ProceduralIslandGenerator.Paint5LayerPhotorealisticSplatmap(terrain.terrainData);
 
             string tdPath = "Assets/Settings/RustIslandTerrainData.asset";
             if (AssetDatabase.LoadAssetAtPath<TerrainData>(tdPath) != null)
@@ -257,10 +467,13 @@ namespace RustIsland.EditorTools
             var gen = worldRoot.AddComponent<ProceduralIslandGenerator>();
             gen.AssetCatalog = catalog;
 
-            // 4. First-Person Survivor Rig + Sharp SMAA High Camera + HUD
+            // 4. First-Person Survivor Rig on Elevated Grassy Coastal Bluff (Ocean bay fills left 35%, Fir/Pine/Leafy forest + Dirt Trail center/right!)
             var player = new GameObject("LocalSurvivor_FPS");
-            float spawnY = WorldConfigAndMonuments.GetTerrainHeight(0f, 3420f) + 1.5f;
-            player.transform.position = new Vector3(0f, spawnY, 3420f);
+            float spawnX = 0f, spawnZ = 3145f;
+            float spawnY = WorldConfigAndMonuments.GetTerrainHeight(spawnX, spawnZ) + 1.1f;
+            player.transform.position = new Vector3(spawnX, spawnY, spawnZ);
+            player.transform.rotation = Quaternion.Euler(0f, 40f, 0f);
+
             var fps = player.AddComponent<FirstPersonController>();
             var inv = player.AddComponent<InventoryAndDurability>();
             var vitals = player.AddComponent<PlayerVitals>();
@@ -275,6 +488,7 @@ namespace RustIsland.EditorTools
             var cam = camObj.AddComponent<Camera>();
             cam.nearClipPlane = 0.04f;
             cam.farClipPlane = 2600f;
+            cam.fieldOfView = 72f;
             cam.allowHDR = true;
             cam.allowMSAA = true;
             cam.clearFlags = CameraClearFlags.Skybox;
@@ -288,7 +502,7 @@ namespace RustIsland.EditorTools
             wep.PlayerCamera = cam;
             gen.PlayerTransform = player.transform;
 
-            // 5. Core Gameplay & Networking Managers
+            // 5. Core Gameplay, Networking & Screenshot Verification Managers
             var mgrs = new GameObject("GameplayManagers");
             var bldg = mgrs.AddComponent<BuildingSystem>();
             var elec = mgrs.AddComponent<ElectricityAndTurretSystem>();
@@ -297,6 +511,7 @@ namespace RustIsland.EditorTools
             mgrs.AddComponent<WorldEventsManager>();
             mgrs.AddComponent<NetworkManager>();
             mgrs.AddComponent<RustIslandNetworkManager>();
+            mgrs.AddComponent<PreviewScreenshotCapturer>();
 
             var hud = player.AddComponent<RustIslandHUD>();
             hud.FpsController = fps;
@@ -310,7 +525,7 @@ namespace RustIsland.EditorTools
             EditorSceneManager.SaveScene(scene, MainScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(MainScenePath, true) };
             AssetDatabase.SaveAssets();
-            Debug.Log("[Rust Island 3D] RTX ULTRA Unity 6 URP Scene saved to " + MainScenePath);
+            Debug.Log("[Rust Island 3D] PHOTOREALISTIC POLYHAVEN URP Scene saved to " + MainScenePath);
         }
 
         [MenuItem("Rust Island/2. Build Windows 64-bit PC EXE")]
@@ -320,15 +535,15 @@ namespace RustIsland.EditorTools
 
             PlayerSettings.companyName = "Solyrkas Games";
             PlayerSettings.productName = "Rust Island 3D Unity";
-            PlayerSettings.bundleVersion = "23.0";
+            PlayerSettings.bundleVersion = "24.0";
             PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
             PlayerSettings.defaultIsNativeResolution = true;
             PlayerSettings.runInBackground = true;
 
             string projectRoot = Directory.GetParent(Application.dataPath).FullName;
-            string outDir = Path.Combine(Directory.GetParent(projectRoot).FullName, "RustIsland3D-Unity-Ultra-PC");
+            string outDir = Path.Combine(Directory.GetParent(projectRoot).FullName, "RustIsland3D-Unity-PhotoReal-PC");
             Directory.CreateDirectory(outDir);
-            string exePath = Path.Combine(outDir, "RustIsland3D_Unity_Ultra.exe");
+            string exePath = Path.Combine(outDir, "RustIsland3D_PhotoReal.exe");
 
             var opts = new BuildPlayerOptions
             {
@@ -341,12 +556,12 @@ namespace RustIsland.EditorTools
             BuildReport report = BuildPipeline.BuildPlayer(opts);
             if (report.summary.result != BuildResult.Succeeded)
             {
-                Debug.LogError("[Rust Island 3D] Windows x64 Build FAILED: " + report.summary.result);
+                Debug.LogError("[Rust Island 3D] PhotoReal Windows x64 Build FAILED: " + report.summary.result);
                 if (Application.isBatchMode) EditorApplication.Exit(1);
                 return;
             }
 
-            Debug.Log("[Rust Island 3D] RTX ULTRA Windows x64 Build SUCCEEDED: " + exePath + " (" + report.summary.totalSize + " bytes)");
+            Debug.Log("[Rust Island 3D] PHOTOREALISTIC Windows x64 Build SUCCEEDED: " + exePath + " (" + report.summary.totalSize + " bytes)");
         }
     }
 }

@@ -14,8 +14,37 @@ namespace RustIsland.Core
         private static readonly Dictionary<string, Material> _matCache = new Dictionary<string, Material>();
         private static readonly Dictionary<string, Mesh> _meshCache = new Dictionary<string, Mesh>();
 
-        public static Shader LitShader =>
-            Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+        private static Material _baseLitTemplate;
+        private static Material _baseCutoutTemplate;
+
+        public static Material NewLitMaterial()
+        {
+            if (_baseLitTemplate == null)
+                _baseLitTemplate = Resources.Load<Material>("BaseURPLit");
+            if (_baseLitTemplate != null)
+                return new Material(_baseLitTemplate);
+            Shader sh = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            return new Material(sh);
+        }
+
+        public static Material NewCutoutMaterial()
+        {
+            if (_baseCutoutTemplate == null)
+                _baseCutoutTemplate = Resources.Load<Material>("BaseURPLitCutout");
+            if (_baseCutoutTemplate != null)
+                return new Material(_baseCutoutTemplate);
+            return NewLitMaterial();
+        }
+
+        public static Shader LitShader
+        {
+            get
+            {
+                if (_baseLitTemplate == null) _baseLitTemplate = Resources.Load<Material>("BaseURPLit");
+                if (_baseLitTemplate != null) return _baseLitTemplate.shader;
+                return Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            }
+        }
 
         // ==================== CRISP HIGH-RES PBR TEXTURES + NORMAL MAPS ====================
 
@@ -182,7 +211,7 @@ namespace RustIsland.Core
             if (_matCache.TryGetValue(key, out var cached) && cached != null) return cached;
 
             CreatePBRTexturePair(kind, 256, out var albedo, out var normal);
-            var mat = new Material(LitShader);
+            var mat = NewLitMaterial();
             mat.color = tint;
             if (mat.HasProperty("_BaseMap")) { mat.SetTexture("_BaseMap", albedo); mat.SetTextureScale("_BaseMap", Vector2.one * tiling); }
             if (mat.HasProperty("_MainTex")) { mat.SetTexture("_MainTex", albedo); mat.SetTextureScale("_MainTex", Vector2.one * tiling); }

@@ -81,7 +81,8 @@ namespace RustIsland.Core
         public static BiomeType GetBiomeAt(float x, float z)
         {
             if (z < -720f + Mathf.Sin(x * 0.0012f) * 280f) return BiomeType.Snow;
-            if (z > 680f + Mathf.Cos(x * 0.0013f) * 260f) return BiomeType.Desert;
+            // Keep the scenic north coastal bluff (z > 2400) lush olive coastal meadow like Rust!
+            if (z > 680f + Mathf.Cos(x * 0.0013f) * 260f && z < 2380f) return BiomeType.Desert;
             return BiomeType.Forest;
         }
 

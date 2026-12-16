@@ -8,9 +8,11 @@ using RustIsland.Building;
 namespace RustIsland.UI
 {
     /// <summary>
-    /// Complete Playable Unity In-Game HUD, Compass, Vitals Bars, Hotbar (1-6),
-    /// Tab Inventory + Crafting, [M] Interactive Island Map (10 RTs + Outpost + Harbor + Oil Rig),
-    /// [Esc] Pause Menu, and [F8] Admin Mode.
+    /// Authentic Rust-Style Clean Translucent HUD matching the reference screenshot:
+    /// - Top subtle compass bar with cardinal ticks & monument direction
+    /// - Bottom-center 6-slot translucent hotbar with sleek Health / Hunger / Thirst bars directly above
+    /// - Bottom-right live FPS readout
+    /// - Full [Tab] Inventory & Crafting, [M] Island Map, [F8] Admin Panel, [Esc] Pause Menu
     /// </summary>
     public class RustIslandHUD : MonoBehaviour
     {
@@ -30,12 +32,40 @@ namespace RustIsland.UI
         private float _toastTimer;
         private Vector2 _craftScroll;
         private Texture2D _whiteTex;
+        private float _fpsSmooth = 60f;
+        private GUIStyle _centerLabel;
+        private GUIStyle _smallLabel;
+        private GUIStyle _fpsStyle;
 
         private void Awake()
         {
             _whiteTex = new Texture2D(1, 1);
             _whiteTex.SetPixel(0, 0, Color.white);
             _whiteTex.Apply();
+        }
+
+        private void EnsureStyles()
+        {
+            if (_centerLabel != null) return;
+            _centerLabel = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontSize = 12,
+                fontStyle = FontStyle.Bold,
+                normal = { textColor = new Color(0.95f, 0.96f, 0.98f, 0.92f) }
+            };
+            _smallLabel = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 11,
+                normal = { textColor = new Color(0.92f, 0.94f, 0.96f, 0.88f) }
+            };
+            _fpsStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.LowerRight,
+                fontSize = 13,
+                fontStyle = FontStyle.Bold,
+                normal = { textColor = new Color(0.45f, 0.95f, 0.35f, 0.92f) }
+            };
         }
 
         public void ShowToast(string msg, float sec = 3.2f)
@@ -46,6 +76,8 @@ namespace RustIsland.UI
 
         private void Update()
         {
+            if (Time.unscaledDeltaTime > 0.0001f)
+                _fpsSmooth = Mathf.Lerp(_fpsSmooth, 1f / Time.unscaledDeltaTime, 0.08f);
             if (_toastTimer > 0f) _toastTimer -= Time.deltaTime;
 
             if (Input.GetKeyDown(KeyCode.Tab))
@@ -97,9 +129,10 @@ namespace RustIsland.UI
 
         private void OnGUI()
         {
-            DrawTopCompassAndStatus();
-            DrawVitalsBars();
-            DrawHotbar();
+            EnsureStyles();
+            DrawRustCompass();
+            DrawRustHotbarAndVitals();
+            DrawFpsAndInfo();
 
             if (!AnyMenuOpen) DrawCrosshair();
             if (_toastTimer > 0f && !string.IsNullOrEmpty(_toastText)) DrawToast();
@@ -121,88 +154,115 @@ namespace RustIsland.UI
         private void DrawCrosshair()
         {
             float cx = Screen.width * 0.5f, cy = Screen.height * 0.5f;
-            DrawRect(new Rect(cx - 8, cy - 1, 6, 2), new Color(1, 1, 1, 0.85f));
-            DrawRect(new Rect(cx + 2, cy - 1, 6, 2), new Color(1, 1, 1, 0.85f));
-            DrawRect(new Rect(cx - 1, cy - 8, 2, 6), new Color(1, 1, 1, 0.85f));
-            DrawRect(new Rect(cx - 1, cy + 2, 2, 6), new Color(1, 1, 1, 0.85f));
+            DrawRect(new Rect(cx - 1.5f, cy - 1.5f, 3f, 3f), new Color(1f, 1f, 1f, 0.78f));
         }
 
-        private void DrawTopCompassAndStatus()
+        private void DrawRustCompass()
         {
-            float w = 540f, h = 34f;
-            Rect bar = new Rect((Screen.width - w) * 0.5f, 10f, w, h);
-            DrawRect(bar, new Color(0.06f, 0.07f, 0.09f, 0.86f));
+            float w = 440f;
+            float cx = Screen.width * 0.5f;
+            float y = 10f;
+            DrawRect(new Rect(cx - w * 0.5f, y, w, 24f), new Color(0.05f, 0.07f, 0.09f, 0.28f));
+
             float yaw = FpsController != null ? FpsController.transform.eulerAngles.y : 0f;
-            string[] dirs = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
-            string dir = dirs[Mathf.RoundToInt(yaw / 45f) % 8];
-            Vector3 p = FpsController != null ? FpsController.transform.position : Vector3.zero;
-            bool safe = WorldConfigAndMonuments.IsInSafeZone(p);
-            string zone = safe ? " | МИРНЫЙ ГОРОД (АВАНПОСТ)" : "";
-            GUI.Label(new Rect(bar.x + 12, bar.y + 7, bar.width - 24, 24),
-                $"RUST ISLAND 3D (UNITY 6 URP)  •  {dir} {Mathf.RoundToInt(yaw)}°  •  1/15 Игроков (0 ботов){zone}");
+            string[] cardinals = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
+            for (int i = 0; i < 8; i++)
+            {
+                float deg = i * 45f;
+                float diff = Mathf.DeltaAngle(yaw, deg);
+                if (Mathf.Abs(diff) <= 75f)
+                {
+                    float tx = cx + (diff / 75f) * (w * 0.46f);
+                    DrawRect(new Rect(tx - 0.5f, y + 2f, 1f, 5f), new Color(1f, 1f, 1f, 0.65f));
+                    GUI.Label(new Rect(tx - 16f, y + 5f, 32f, 18f), cardinals[i], _centerLabel);
+                }
+            }
+            // Center tick indicator
+            DrawRect(new Rect(cx - 1f, y + 22f, 2f, 5f), new Color(1f, 0.85f, 0.35f, 0.9f));
         }
 
-        private void DrawVitalsBars()
-        {
-            if (Vitals == null) return;
-            float x = Screen.width - 240f, y = Screen.height - 122f;
-            DrawRect(new Rect(x - 10, y - 8, 232, 114), new Color(0.06f, 0.07f, 0.09f, 0.84f));
-            DrawBar(new Rect(x, y + 0, 212, 20), Vitals.Health / Vitals.MaxHealth, new Color(0.22f, 0.78f, 0.32f), $"HP  {Mathf.RoundToInt(Vitals.Health)}");
-            DrawBar(new Rect(x, y + 25, 212, 20), Vitals.Hunger / 100f, new Color(0.92f, 0.56f, 0.14f), $"Еда {Mathf.RoundToInt(Vitals.Hunger)}");
-            DrawBar(new Rect(x, y + 50, 212, 20), Vitals.Thirst / 100f, new Color(0.18f, 0.68f, 0.94f), $"Вода {Mathf.RoundToInt(Vitals.Thirst)}");
-            DrawBar(new Rect(x, y + 75, 212, 20), Vitals.Radiation / 100f, new Color(0.68f, 0.88f, 0.18f), $"Рад  {Mathf.RoundToInt(Vitals.Radiation)}%");
-        }
-
-        private void DrawBar(Rect r, float pct, Color col, string label)
-        {
-            DrawRect(r, new Color(0.14f, 0.16f, 0.20f, 0.95f));
-            DrawRect(new Rect(r.x, r.y, r.width * Mathf.Clamp01(pct), r.height), col);
-            GUI.Label(new Rect(r.x + 8, r.y + 1, r.width - 12, r.height), label);
-        }
-
-        private void DrawHotbar()
+        private void DrawRustHotbarAndVitals()
         {
             if (Inventory == null) return;
             int slots = Inventory.Hotbar.Length;
-            float sw = 92f, sh = 66f, gap = 6f;
+            float sw = 74f, sh = 74f, gap = 5f;
             float totalW = slots * sw + (slots - 1) * gap;
             float sx = (Screen.width - totalW) * 0.5f;
             float sy = Screen.height - sh - 16f;
 
+            // Sleek Rust Horizontal Status Bars directly above the 6-slot hotbar (matching photo!)
+            if (Vitals != null)
+            {
+                float barY = sy - 16f;
+                float barH = 10f;
+                float hpW = totalW * 0.48f;
+                float foodW = totalW * 0.24f;
+                float waterW = totalW - hpW - foodW - 10f;
+
+                DrawVitalStrip(new Rect(sx, barY, hpW, barH), Vitals.Health / Vitals.MaxHealth,
+                    new Color(0.42f, 0.76f, 0.26f, 0.92f), $"{Mathf.RoundToInt(Vitals.Health)}");
+                DrawVitalStrip(new Rect(sx + hpW + 5f, barY, foodW, barH), Vitals.Hunger / 100f,
+                    new Color(0.84f, 0.48f, 0.16f, 0.92f), $"{Mathf.RoundToInt(Vitals.Hunger)}");
+                DrawVitalStrip(new Rect(sx + hpW + foodW + 10f, barY, waterW, barH), Vitals.Thirst / 100f,
+                    new Color(0.24f, 0.66f, 0.88f, 0.92f), $"{Mathf.RoundToInt(Vitals.Thirst)}");
+            }
+
+            // Translucent 6-slot Rust Hotbar
             for (int i = 0; i < slots; i++)
             {
                 Rect r = new Rect(sx + i * (sw + gap), sy, sw, sh);
                 bool active = i == Inventory.ActiveHotbarIndex;
-                DrawRect(r, active ? new Color(0.82f, 0.32f, 0.16f, 0.92f) : new Color(0.08f, 0.10f, 0.13f, 0.88f));
-                DrawRect(new Rect(r.x + 2, r.y + 2, r.width - 4, r.height - 4), new Color(0.11f, 0.13f, 0.17f, 0.92f));
-                var st = Inventory.Hotbar[i];
-                string title = (st != null && !st.IsEmpty) ? (RustItemDatabase.Get(st.ItemId)?.DisplayName ?? st.ItemId) : "";
-                string qty = (st != null && !st.IsEmpty && st.Quantity > 1) ? $"x{st.Quantity}" : "";
-                GUI.Label(new Rect(r.x + 6, r.y + 4, sw - 12, 18), $"[{i + 1}] {qty}");
-                GUI.Label(new Rect(r.x + 6, r.y + 22, sw - 12, 34), title);
-                if (st != null && !st.IsEmpty && st.MaxDurability > 0f)
+                Color bg = active ? new Color(0.22f, 0.45f, 0.66f, 0.62f) : new Color(0.12f, 0.13f, 0.14f, 0.54f);
+                DrawRect(r, bg);
+                if (active)
                 {
-                    float dur = Mathf.Clamp01(st.Durability / st.MaxDurability);
-                    DrawRect(new Rect(r.x + 5, r.y + sh - 8, (sw - 10) * dur, 4), dur > 0.3f ? Color.green : Color.red);
+                    DrawRect(new Rect(r.x, r.y, r.width, 2f), new Color(0.45f, 0.78f, 1f, 0.85f));
+                    DrawRect(new Rect(r.x, r.y + r.height - 2f, r.width, 2f), new Color(0.45f, 0.78f, 1f, 0.85f));
+                }
+
+                var st = Inventory.Hotbar[i];
+                GUI.Label(new Rect(r.x + 5, r.y + 3, 22, 16), $"{i + 1}", _smallLabel);
+                if (st != null && !st.IsEmpty)
+                {
+                    string title = RustItemDatabase.Get(st.ItemId)?.DisplayName ?? st.ItemId;
+                    GUI.Label(new Rect(r.x + 4, r.y + 20, sw - 8, 34), title, _centerLabel);
+                    if (st.Quantity > 1)
+                        GUI.Label(new Rect(r.x + 4, r.y + sh - 20, sw - 8, 16), $"x{st.Quantity}", _smallLabel);
+                    if (st.MaxDurability > 0f)
+                    {
+                        float dur = Mathf.Clamp01(st.Durability / st.MaxDurability);
+                        DrawRect(new Rect(r.x + 4, r.y + sh - 6, (sw - 8) * dur, 3f), dur > 0.3f ? new Color(0.45f, 0.85f, 0.32f) : Color.red);
+                    }
                 }
             }
+        }
 
-            GUI.Label(new Rect(14, Screen.height - 54, 520, 44),
-                "WASD Ходьба • Shift Бег • Ctrl Присед • 1-6 Слоты • Tab Инвентарь/Крафт\nM Карта острова • R Перезарядка • F8 Админ • Esc Пауза");
+        private void DrawVitalStrip(Rect r, float pct, Color col, string val)
+        {
+            DrawRect(r, new Color(0.08f, 0.10f, 0.12f, 0.62f));
+            DrawRect(new Rect(r.x + 1, r.y + 1, (r.width - 2) * Mathf.Clamp01(pct), r.height - 2), col);
+        }
+
+        private void DrawFpsAndInfo()
+        {
+            GUI.Label(new Rect(Screen.width - 130f, Screen.height - 30f, 118f, 22f),
+                $"{Mathf.RoundToInt(_fpsSmooth)} FPS", _fpsStyle);
+            GUI.Label(new Rect(12f, Screen.height - 26f, 440f, 20f),
+                "Tab Инвентарь/Крафт • M Карта • R Перезарядка • F8 Админ • Esc Пауза", _smallLabel);
         }
 
         private void DrawToast()
         {
             float w = 440f;
-            Rect r = new Rect((Screen.width - w) * 0.5f, 56f, w, 32f);
-            DrawRect(r, new Color(0.80f, 0.25f, 0.15f, 0.92f));
-            GUI.Label(new Rect(r.x + 12, r.y + 6, r.width - 24, 24), _toastText);
+            Rect r = new Rect((Screen.width - w) * 0.5f, 46f, w, 30f);
+            DrawRect(r, new Color(0.75f, 0.24f, 0.14f, 0.90f));
+            GUI.Label(r, _toastText, _centerLabel);
         }
 
         private void DrawInventoryAndCraft()
         {
             Rect panel = new Rect(Screen.width * 0.5f - 420f, Screen.height * 0.5f - 270f, 840f, 540f);
-            DrawRect(panel, new Color(0.06f, 0.08f, 0.10f, 0.96f));
+            DrawRect(panel, new Color(0.06f, 0.08f, 0.10f, 0.94f));
             GUI.Label(new Rect(panel.x + 18, panel.y + 12, 400, 26), "ИНВЕНТАРЬ И КРАФТ (TAB — закрыть)");
 
             float gx = panel.x + 18f, gy = panel.y + 48f;
@@ -210,7 +270,7 @@ namespace RustIsland.UI
             {
                 int col = i % 6, row = i / 6;
                 Rect r = new Rect(gx + col * 68, gy + row * 68, 62, 62);
-                DrawRect(r, new Color(0.14f, 0.17f, 0.22f, 0.95f));
+                DrawRect(r, new Color(0.14f, 0.17f, 0.22f, 0.92f));
                 var st = Inventory.Backpack[i];
                 if (st != null && !st.IsEmpty)
                 {
@@ -257,7 +317,7 @@ namespace RustIsland.UI
             float size = Mathf.Min(Screen.width, Screen.height) * 0.80f;
             Rect box = new Rect((Screen.width - size) * 0.5f, (Screen.height - size) * 0.5f, size, size);
             DrawRect(box, new Color(0.06f, 0.16f, 0.28f, 0.96f));
-            DrawRect(new Rect(box.x + size * 0.08f, box.y + size * 0.08f, size * 0.84f, size * 0.84f), new Color(0.16f, 0.34f, 0.19f, 0.92f));
+            DrawRect(new Rect(box.x + size * 0.08f, box.y + size * 0.08f, size * 0.84f, size * 0.84f), new Color(0.18f, 0.30f, 0.16f, 0.92f));
             GUI.Label(new Rect(box.x + 14, box.y + 10, 420, 26), "КАРТА ОСТРОВА 8800×8800м (M — закрыть)");
 
             float half = WorldConfigAndMonuments.IslandSize * 0.5f;
@@ -269,7 +329,6 @@ namespace RustIsland.UI
                 GUI.Label(new Rect(mx + 8, mz - 8, 160, 22), m.Name);
             }
 
-            // Outpost & Oil Rig markers
             float ox = box.x + ((WorldConfigAndMonuments.OutpostCenter.x + half) / WorldConfigAndMonuments.IslandSize) * size;
             float oz = box.y + ((half - WorldConfigAndMonuments.OutpostCenter.z) / WorldConfigAndMonuments.IslandSize) * size;
             DrawRect(new Rect(ox - 6, oz - 6, 12, 12), Color.green);

@@ -73,7 +73,7 @@ namespace RustIsland.Combat
             float walkBob = (Mathf.Abs(Input.GetAxisRaw("Horizontal")) + Mathf.Abs(Input.GetAxisRaw("Vertical"))) > 0.1f
                 ? Mathf.Sin(Time.time * 9.5f) * 0.012f
                 : Mathf.Sin(Time.time * 2.0f) * 0.004f;
-            _vmRoot.localPosition = new Vector3(0.30f, -0.25f + walkBob, 0.50f - _vmKick * 0.12f);
+            _vmRoot.localPosition = new Vector3(0.38f, -0.34f + walkBob, 0.44f - _vmKick * 0.12f);
             _vmRoot.localRotation = Quaternion.Euler(-_vmKick * 16f, 0f, 0f);
         }
 
@@ -128,7 +128,8 @@ namespace RustIsland.Combat
                 head.transform.localPosition = new Vector3(0f, 0.42f, 0f);
                 head.transform.localScale = new Vector3(0.055f, 0.07f, 0.055f);
                 head.AddComponent<MeshFilter>().sharedMesh = UltraPBRTexturesAndMeshes.GetSculptedBoulderMesh(3);
-                var headMat = new Material(UltraPBRTexturesAndMeshes.LitShader) { color = new Color(1f, 0.46f, 0.10f) };
+                var headMat = UltraPBRTexturesAndMeshes.NewLitMaterial();
+                headMat.color = new Color(1f, 0.46f, 0.10f);
                 if (headMat.HasProperty("_EmissionColor")) { headMat.EnableKeyword("_EMISSION"); headMat.SetColor("_EmissionColor", new Color(4.5f, 1.6f, 0.25f)); }
                 head.AddComponent<MeshRenderer>().sharedMaterial = headMat;
 
