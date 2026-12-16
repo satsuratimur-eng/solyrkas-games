@@ -144,12 +144,126 @@ namespace RustIsland.Player
             return sum;
         }
 
-        public void DropEverythingIntoDeathBag(Vector3 pos)
+        public bool TryResearchBlueprint(string itemId)
         {
-            // Spawn persistent inspectable Death Loot Bag & clear 100% of player items (authentic full wipe!)
+            var def = RustItemDatabase.Get(itemId);
+            if (def == null || def.BlueprintScrapCost <= 0 || UnlockedBlueprints.Contains(itemId)) return false;
+            if (CountItem("scrap") < def.BlueprintScrapCost) return false;
+            ConsumeItem("scrap", def.BlueprintScrapCost);
+            UnlockedBlueprints.Add(itemId);
+            RealisticAudioManager.Instance?.Play2D("buy", 0.75f);
+            return true;
+        }
+
+        public bool TryEquipArmor(ItemSlot[] sourceArr, int idx)
+        {
+            if (sourceArr == null || idx < 0 || idx >= sourceArr.Length) return false;
+            var s = sourceArr[idx];
+            if (s == null || s.IsEmpty) return false;
+            var def = RustItemDatabase.Get(s.ItemId);
+            if (def == null || def.ArmorSlot == ArmorSlotType.None) return false;
+
+            ItemSlot prev = null;
+            Armor.TryGetValue(def.ArmorSlot, out prev);
+            Armor[def.ArmorSlot] = s;
+            sourceArr[idx] = prev;
+            RealisticAudioManager.Instance?.Play2D("clipin", 0.55f);
+            return true;
+        }
+
+        public void UnequipArmor(ArmorSlotType slot)
+        {
+            if (!Armor.TryGetValue(slot, out var s) || s == null || s.IsEmpty) return;
+            for (int i = 0; i < Backpack.Length; i++)
+            {
+                if (Backpack[i] == null || Backpack[i].IsEmpty)
+                {
+                    Backpack[i] = s;
+                    Armor.Remove(slot);
+                    return;
+                }
+            }
+        }
+
+        public void MoveBackpackToHotbar(int bpIdx)
+        {
+            if (bpIdx < 0 || bpIdx >= Backpack.Length || Backpack[bpIdx] == null) return;
+            for (int i = 0; i < Hotbar.Length; i++)
+            {
+                if (Hotbar[i] == null || Hotbar[i].IsEmpty)
+                {
+                    Hotbar[i] = Backpack[bpIdx];
+                    Backpack[bpIdx] = null;
+                    return;
+                }
+            }
+            var tmp = Hotbar[ActiveHotbarIndex];
+            Hotbar[ActiveHotbarIndex] = Backpack[bpIdx];
+            Backpack[bpIdx] = tmp;
+        }
+
+        public bool TryConsumeItem(ItemSlot[] arr, int idx, PlayerVitals vitals)
+        {
+            if (vitals == null || arr == null || idx < 0 || idx >= arr.Length || arr[idx] == null) return false;
+            string id = arr[idx].ItemId;
+            bool used = false;
+            switch (id)
+            {
+                case "bandage":      vitals.Health = Mathf.Min(vitals.MaxHealth, vitals.Health + 18f); used = true; RealisticAudioManager.Instance?.Play2D("clipout", 0.55f); break;
+                case "syringe":      vitals.Health = Mathf.Min(vitals.MaxHealth, vitals.Health + 45f); used = true; RealisticAudioManager.Instance?.Play2D("zoom", 0.65f); break;
+                case "cooked_meat":  vitals.Hunger = Mathf.Min(100f, vitals.Hunger + 45f); vitals.Health = Mathf.Min(vitals.MaxHealth, vitals.Health + 12f); used = true; RealisticAudioManager.Instance?.Play2D("eat", 0.75f); break;
+                case "raw_meat":     vitals.Hunger = Mathf.Min(100f, vitals.Hunger + 14f); vitals.Health = Mathf.Max(5f, vitals.Health - 6f); used = true; RealisticAudioManager.Instance?.Play2D("eat", 0.75f); break;
+                case "canned_food":  vitals.Hunger = Mathf.Min(100f, vitals.Hunger + 36f); vitals.Thirst = Mathf.Min(100f, vitals.Thirst + 12f); used = true; RealisticAudioManager.Instance?.Play2D("eat", 0.75f); break;
+                case "corn":         vitals.Hunger = Mathf.Min(100f, vitals.Hunger + 24f); vitals.Thirst = Mathf.Min(100f, vitals.Thirst + 14f); used = true; RealisticAudioManager.Instance?.Play2D("eat", 0.75f); break;
+                case "millet":       vitals.Hunger = Mathf.Min(100f, vitals.Hunger + 18f); used = true; RealisticAudioManager.Instance?.Play2D("eat", 0.75f); break;
+                case "pumpkin":      vitals.Hunger = Mathf.Min(100f, vitals.Hunger + 32f); vitals.Thirst = Mathf.Min(100f, vitals.Thirst + 22f); used = true; RealisticAudioManager.Instance?.Play2D("eat", 0.75f); break;
+                case "water_bottle": vitals.Thirst = Mathf.Min(100f, vitals.Thirst + 55f); vitals.Radiation = Mathf.Max(0f, vitals.Radiation - 12f); used = true; RealisticAudioManager.Instance?.Play2D("drink", 0.75f); break;
+            }
+            if (used)
+            {
+                arr[idx].Quantity--;
+                if (arr[idx].Quantity <= 0) arr[idx] = null;
+            }
+            return used;
+        }
+
+        public void RespawnStarterKit()
+        {
             for (int i = 0; i < Hotbar.Length; i++) Hotbar[i] = null;
             for (int i = 0; i < Backpack.Length; i++) Backpack[i] = null;
             Armor.Clear();
+            Hotbar[0] = ItemSlot.Create("rock", 1);
+            Hotbar[1] = ItemSlot.Create("torch", 1);
+            ActiveHotbarIndex = 0;
+        }
+
+        public void DropEverythingIntoDeathBag(Vector3 pos)
+        {
+            var dropped = new List<ItemSlot>();
+            foreach (var s in Hotbar) if (s != null && !s.IsEmpty) dropped.Add(s);
+            foreach (var s in Backpack) if (s != null && !s.IsEmpty) dropped.Add(s);
+            foreach (var kv in Armor) if (kv.Value != null && !kv.Value.IsEmpty) dropped.Add(kv.Value);
+
+            for (int i = 0; i < Hotbar.Length; i++) Hotbar[i] = null;
+            for (int i = 0; i < Backpack.Length; i++) Backpack[i] = null;
+            Armor.Clear();
+
+            if (dropped.Count > 0)
+            {
+                var bag = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                bag.name = "DeathLootBag";
+                bag.transform.position = pos + Vector3.up * 0.25f;
+                bag.transform.localScale = new Vector3(0.7f, 0.42f, 0.52f);
+                var r = bag.GetComponent<Renderer>();
+                var m = UltraPBRTexturesAndMeshes.NewLitMaterial();
+                m.color = new Color(0.32f, 0.22f, 0.14f);
+                r.sharedMaterial = m;
+                var lc = bag.AddComponent<Systems.LootContainer>();
+                lc.DisplayName = "Рюкзак погибшего";
+                lc.Tier = Systems.LootTier.DeathBag;
+                lc.Items = new ItemSlot[Mathf.Max(12, dropped.Count)];
+                for (int i = 0; i < dropped.Count; i++) lc.Items[i] = dropped[i];
+            }
         }
     }
 }

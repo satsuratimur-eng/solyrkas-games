@@ -44,7 +44,12 @@ namespace RustIsland.Systems
             public List<PlumbingNode> HoseOutputs = new List<PlumbingNode>();
         }
 
+        public static FarmingAndPlumbingSystem Instance { get; private set; }
         private readonly List<PlumbingNode> _nodes = new List<PlumbingNode>();
+
+        private void Awake() => Instance = this;
+
+        public void Register(PlumbingNode n) { if (n != null && !_nodes.Contains(n)) _nodes.Add(n); }
 
         public bool ConnectHose(PlumbingNode src, PlumbingNode dst)
         {
@@ -56,8 +61,12 @@ namespace RustIsland.Systems
             var lr = new GameObject("PlumbingHose").AddComponent<LineRenderer>();
             lr.startWidth = 0.055f; lr.endWidth = 0.055f;
             lr.positionCount = 2;
+            var mat = Core.UltraPBRTexturesAndMeshes.NewLitMaterial();
+            mat.color = new Color(0.18f, 0.58f, 0.92f);
+            lr.sharedMaterial = mat;
             lr.SetPosition(0, src.transform.position + Vector3.up * 1.1f);
             lr.SetPosition(1, dst.transform.position + Vector3.up * 1.0f);
+            Core.RealisticAudioManager.Instance?.Play2D("water_splash", 0.6f, 0.95f, 1.1f);
             return true;
         }
 

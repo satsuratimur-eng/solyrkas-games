@@ -58,6 +58,22 @@ namespace RustIsland.Building
             Tier = targetTier;
             MaxHp = TierMaxHp[(int)targetTier];
             Hp = MaxHp;
+            ApplyTierVisual();
+        }
+
+        public void ApplyTierVisual()
+        {
+            Material mat = Tier switch
+            {
+                BuildTier.Twig  => UltraPBRTexturesAndMeshes.GetPBRMaterial("bark", new Color(0.76f, 0.58f, 0.36f), 0.10f, 0f, 2f),
+                BuildTier.Wood  => UltraPBRTexturesAndMeshes.GetPBRMaterial("bark", new Color(0.62f, 0.44f, 0.25f), 0.16f, 0f, 2f),
+                BuildTier.Stone => UltraPBRTexturesAndMeshes.GetPBRMaterial("concrete", new Color(0.76f, 0.75f, 0.72f), 0.15f, 0f, 2f),
+                BuildTier.Metal => UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", new Color(0.55f, 0.58f, 0.62f), 0.45f, 0.65f, 2f),
+                BuildTier.HQM   => UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", new Color(0.30f, 0.36f, 0.44f), 0.62f, 0.85f, 2f),
+                _               => UltraPBRTexturesAndMeshes.GetPBRMaterial("bark", Color.white, 0.15f, 0f, 2f)
+            };
+            foreach (var r in GetComponentsInChildren<Renderer>())
+                if (r != null && !r.name.Contains("CodeLock")) r.sharedMaterial = mat;
         }
     }
 

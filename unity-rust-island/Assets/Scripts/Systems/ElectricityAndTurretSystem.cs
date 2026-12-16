@@ -85,8 +85,9 @@ namespace RustIsland.Systems
                 TurretHead.LookAt(best.position + Vector3.up * 1.1f);
                 if (_turretFireCd <= 0f)
                 {
-                    _turretFireCd = 0.16f;
                     var w = RustItemDatabase.Get(LoadedWeaponId);
+                    _turretFireCd = w != null ? Mathf.Max(0.11f, w.FireRate) : 0.16f;
+                    RealisticAudioManager.Instance?.PlayGunshot(LoadedWeaponId, TurretHead.position, false);
                     best.GetComponent<AI.ScientistAI>()?.TakeDamage(w != null ? w.Damage : 30f, false);
                 }
             }
@@ -95,10 +96,13 @@ namespace RustIsland.Systems
 
     public class ElectricityAndTurretSystem : MonoBehaviour
     {
+        public static ElectricityAndTurretSystem Instance { get; private set; }
         public DayNightAtmosphereURP Atmosphere;
         private readonly List<ElectricNode> _nodes = new List<ElectricNode>();
 
-        public void Register(ElectricNode n) { if (!_nodes.Contains(n)) _nodes.Add(n); }
+        private void Awake() => Instance = this;
+
+        public void Register(ElectricNode n) { if (n != null && !_nodes.Contains(n)) _nodes.Add(n); }
 
         public void ConnectWire(ElectricNode from, ElectricNode to)
         {
@@ -108,8 +112,12 @@ namespace RustIsland.Systems
             var lr = lrObj.AddComponent<LineRenderer>();
             lr.positionCount = 2;
             lr.startWidth = 0.035f; lr.endWidth = 0.035f;
+            var mat = UltraPBRTexturesAndMeshes.NewLitMaterial();
+            mat.color = new Color(0.95f, 0.72f, 0.12f);
+            lr.sharedMaterial = mat;
             lr.SetPosition(0, from.transform.position + Vector3.up * 1.1f);
             lr.SetPosition(1, to.transform.position + Vector3.up * 1.1f);
+            RealisticAudioManager.Instance?.Play2D("c4_beep", 0.55f, 1.1f, 1.25f);
         }
 
         private void Update()

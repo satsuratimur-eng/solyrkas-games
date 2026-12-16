@@ -127,6 +127,8 @@ namespace RustIsland.AI
             _heliAngle += dt * 0.08f;
             PatrolHeliTransform.position = new Vector3(Mathf.Cos(_heliAngle) * 1850f, 68f, Mathf.Sin(_heliAngle) * 1850f);
             PatrolHeliTransform.rotation = Quaternion.LookRotation(new Vector3(-Mathf.Sin(_heliAngle), 0f, Mathf.Cos(_heliAngle)));
+            if (PatrolHeliTransform.childCount > 1)
+                PatrolHeliTransform.GetChild(1).Rotate(0f, 1180f * dt, 0f, Space.Self);
 
             var player = FindFirstObjectByType<PlayerVitals>();
             if (player == null || player.Health <= 0f) return;
@@ -140,6 +142,7 @@ namespace RustIsland.AI
                 if (_heliShootCd <= 0f)
                 {
                     _heliShootCd = 0.22f;
+                    RealisticAudioManager.Instance?.PlayGunshot("m249", PatrolHeliTransform.position, false);
                     player.TakeDamage(14f, "Патрульный вертолёт", true);
                 }
             }

@@ -167,6 +167,9 @@ namespace RustIsland.Core
             Reg(new ItemDef { Id = "door_metal", DisplayName = "Железная дверь", Category = ItemCategory.Door, MaxStack = 2, WorkbenchTier = 1, PlaceHp = 600, CraftCost = Cost(("metal", 150)) });
             Reg(new ItemDef { Id = "door_garage", DisplayName = "Гаражная дверь", Category = ItemCategory.Door, MaxStack = 2, WorkbenchTier = 2, BlueprintScrapCost = 125, PlaceHp = 900, CraftCost = Cost(("metal", 300), ("gears", 3)) });
             Reg(new ItemDef { Id = "door_hqm", DisplayName = "МВК дверь", Category = ItemCategory.Door, MaxStack = 2, WorkbenchTier = 3, BlueprintScrapCost = 250, PlaceHp = 2200, CraftCost = Cost(("hqm", 20), ("gears", 5)) });
+            Reg(new ItemDef { Id = "window_wood", DisplayName = "Деревянное окно", Category = ItemCategory.WindowItem, MaxStack = 4, PlaceHp = 200, CraftCost = Cost(("wood", 180)) });
+            Reg(new ItemDef { Id = "window_metal", DisplayName = "Железная решётка окна", Category = ItemCategory.WindowItem, MaxStack = 4, WorkbenchTier = 1, PlaceHp = 500, CraftCost = Cost(("metal", 120)) });
+            Reg(new ItemDef { Id = "window_hqm", DisplayName = "МВК бронеокно", Category = ItemCategory.WindowItem, MaxStack = 4, WorkbenchTier = 3, BlueprintScrapCost = 150, PlaceHp = 1400, CraftCost = Cost(("hqm", 14), ("metal", 80)) });
             Reg(new ItemDef { Id = "ext_wall_wood", DisplayName = "Деревянный забор", Category = ItemCategory.Build, MaxStack = 4, PlaceKind = "ext_wall_wood", PlaceHp = 500, CraftCost = Cost(("wood", 900)) });
             Reg(new ItemDef { Id = "ext_gate_wood", DisplayName = "Деревянные ворота", Category = ItemCategory.Build, MaxStack = 2, PlaceKind = "ext_gate_wood", PlaceHp = 500, CraftCost = Cost(("wood", 1100), ("gears", 2)) });
             Reg(new ItemDef { Id = "ext_wall_stone", DisplayName = "Каменный забор", Category = ItemCategory.Build, MaxStack = 4, WorkbenchTier = 2, BlueprintScrapCost = 150, PlaceKind = "ext_wall_stone", PlaceHp = 1200, CraftCost = Cost(("stone", 1200)) });
@@ -232,7 +235,14 @@ namespace RustIsland.Core
             Reg(new ItemDef { Id = "ammo_rocket_hv", DisplayName = "Ракета HV", Category = ItemCategory.Ammo, MaxStack = 12, WorkbenchTier = 2, AmmoMod = AmmoModType.HighVelocity, RaidDamage = 260, SplashRadius = 4.5f, CraftOutputQty = 2, CraftCost = Cost(("metal", 80), ("gunpowder", 110)) });
             Reg(new ItemDef { Id = "ammo_rocket_inc", DisplayName = "Зажигательная ракета", Category = ItemCategory.Ammo, MaxStack = 12, WorkbenchTier = 3, AmmoMod = AmmoModType.Incendiary, RaidDamage = 360, SplashRadius = 6.2f, CraftOutputQty = 2, CraftCost = Cost(("metal", 90), ("gunpowder", 130), ("lowgrade", 60)) });
 
-            // Wearable Armor & Military Tactical Set
+            // Wearable Armor (Craftable Tiers + Military Tactical Set)
+            Reg(new ItemDef { Id = "burlap_shirt", DisplayName = "Рубашка из мешковины", Category = ItemCategory.Armor, ArmorSlot = ArmorSlotType.Shirt, BulletProtection = 10, MeleeProtection = 12, RadProtection = 6, CraftCost = Cost(("cloth", 30)) });
+            Reg(new ItemDef { Id = "burlap_pants", DisplayName = "Штаны из мешковины", Category = ItemCategory.Armor, ArmorSlot = ArmorSlotType.Legs, BulletProtection = 10, MeleeProtection = 12, RadProtection = 6, CraftCost = Cost(("cloth", 30)) });
+            Reg(new ItemDef { Id = "wood_helmet", DisplayName = "Деревянный шлем", Category = ItemCategory.Armor, ArmorSlot = ArmorSlotType.Head, BulletProtection = 16, MeleeProtection = 22, RadProtection = 4, CraftCost = Cost(("wood", 180), ("cloth", 15)) });
+            Reg(new ItemDef { Id = "wood_chest", DisplayName = "Деревянный нагрудник", Category = ItemCategory.Armor, ArmorSlot = ArmorSlotType.Chest, BulletProtection = 20, MeleeProtection = 26, RadProtection = 5, CraftCost = Cost(("wood", 280), ("cloth", 20)) });
+            Reg(new ItemDef { Id = "roadsign_vest", DisplayName = "Дорожная броня", Category = ItemCategory.Armor, ArmorSlot = ArmorSlotType.Chest, WorkbenchTier = 2, BlueprintScrapCost = 125, BulletProtection = 36, MeleeProtection = 34, RadProtection = 10, CraftCost = Cost(("metal", 180), ("leather", 25), ("gears", 1)) });
+            Reg(new ItemDef { Id = "metal_facemask", DisplayName = "МВК маска", Category = ItemCategory.Armor, ArmorSlot = ArmorSlotType.Head, WorkbenchTier = 3, BlueprintScrapCost = 250, BulletProtection = 48, MeleeProtection = 44, RadProtection = 12, CraftCost = Cost(("hqm", 15), ("leather", 30)) });
+            Reg(new ItemDef { Id = "metal_chestplate", DisplayName = "МВК нагрудник", Category = ItemCategory.Armor, ArmorSlot = ArmorSlotType.Chest, WorkbenchTier = 3, BlueprintScrapCost = 300, BulletProtection = 52, MeleeProtection = 48, RadProtection = 14, CraftCost = Cost(("hqm", 25), ("leather", 40)) });
             Reg(new ItemDef { Id = "hazmat", DisplayName = "Антирад-костюм", Category = ItemCategory.Armor, ArmorSlot = ArmorSlotType.Suit, WorkbenchTier = 2, BulletProtection = 30, MeleeProtection = 28, RadProtection = 95, CraftCost = Cost(("cloth", 90), ("hqm", 12), ("gears", 2), ("metal", 120)) });
             Reg(new ItemDef { Id = "kevlar_helmet", DisplayName = "Тактический шлем", Category = ItemCategory.Armor, Uncraftable = true, ArmorSlot = ArmorSlotType.Head, BulletProtection = 56, MeleeProtection = 52, RadProtection = 20 });
             Reg(new ItemDef { Id = "kevlar_vest", DisplayName = "Тактический бронежилет", Category = ItemCategory.Armor, Uncraftable = true, ArmorSlot = ArmorSlotType.Chest, BulletProtection = 60, MeleeProtection = 55, RadProtection = 22 });
@@ -241,11 +251,46 @@ namespace RustIsland.Core
             Reg(new ItemDef { Id = "kevlar_boots", DisplayName = "Армейские берцы", Category = ItemCategory.Armor, Uncraftable = true, ArmorSlot = ArmorSlotType.Feet, BulletProtection = 18, MeleeProtection = 22, RadProtection = 12 });
             Reg(new ItemDef { Id = "kevlar_gloves", DisplayName = "Военные перчатки", Category = ItemCategory.Armor, Uncraftable = true, ArmorSlot = ArmorSlotType.Hands, BulletProtection = 15, MeleeProtection = 18, RadProtection = 10 });
 
+            // Car Engine Parts (3 Quality Tiers!)
+            Reg(new ItemDef { Id = "car_part_t1", DisplayName = "Деталь двигателя (Ур.1)", Category = ItemCategory.CarPart, MaxStack = 10, WorkbenchTier = 1, CraftCost = Cost(("metal", 80), ("gears", 1)) });
+            Reg(new ItemDef { Id = "car_part_t2", DisplayName = "Деталь двигателя (Ур.2)", Category = ItemCategory.CarPart, MaxStack = 10, WorkbenchTier = 2, BlueprintScrapCost = 75, CraftCost = Cost(("metal", 140), ("hqm", 4), ("gears", 2)) });
+            Reg(new ItemDef { Id = "car_part_t3", DisplayName = "Деталь двигателя (Ур.3)", Category = ItemCategory.CarPart, MaxStack = 10, WorkbenchTier = 3, BlueprintScrapCost = 150, CraftCost = Cost(("metal", 200), ("hqm", 10), ("gears", 3), ("spring", 2)) });
+
             // Medical & Food
             Reg(new ItemDef { Id = "bandage", DisplayName = "Бинт", Category = ItemCategory.Medical, MaxStack = 10, CraftCost = Cost(("cloth", 15)) });
             Reg(new ItemDef { Id = "syringe", DisplayName = "Мед. шприц", Category = ItemCategory.Medical, MaxStack = 6, WorkbenchTier = 1, CraftCost = Cost(("cloth", 30), ("metal", 20)) });
             Reg(new ItemDef { Id = "raw_meat", DisplayName = "Сырое мясо", Category = ItemCategory.Medical, MaxStack = 20 });
             Reg(new ItemDef { Id = "cooked_meat", DisplayName = "Жареное мясо", Category = ItemCategory.Medical, MaxStack = 20 });
+            Reg(new ItemDef { Id = "canned_food", DisplayName = "Консервы", Category = ItemCategory.Medical, MaxStack = 10 });
+            Reg(new ItemDef { Id = "water_bottle", DisplayName = "Бутылка воды", Category = ItemCategory.Medical, MaxStack = 10 });
+        }
+
+        public static Dictionary<string, int> GetRecycleOutput(string itemId)
+        {
+            var res = new Dictionary<string, int>();
+            if (string.IsNullOrEmpty(itemId)) return res;
+            switch (itemId)
+            {
+                case "gears":      res["scrap"] = 10; res["metal"] = 25; return res;
+                case "spring":     res["scrap"] = 10; res["hqm"]   = 2;  return res;
+                case "tech_trash": res["scrap"] = 20; res["hqm"]   = 3;  return res;
+                case "car_part_t1": res["metal"] = 40; res["scrap"] = 5; return res;
+                case "car_part_t2": res["metal"] = 70; res["hqm"] = 2; res["scrap"] = 12; return res;
+                case "car_part_t3": res["metal"] = 100; res["hqm"] = 5; res["scrap"] = 25; return res;
+            }
+            var def = Get(itemId);
+            if (def == null) return res;
+            if (def.CraftCost != null && def.CraftCost.Count > 0)
+            {
+                foreach (var kv in def.CraftCost)
+                    res[kv.Key] = Mathf.Max(1, kv.Value / 2);
+                if (!res.ContainsKey("scrap")) res["scrap"] = Mathf.Max(5, def.WorkbenchTier * 15);
+            }
+            else if (def.Uncraftable)
+            {
+                res["scrap"] = 35; res["hqm"] = 8; res["metal"] = 100;
+            }
+            return res;
         }
 
         private static void RegisterAmmoSet(string baseId, string caliber, int baseWb)

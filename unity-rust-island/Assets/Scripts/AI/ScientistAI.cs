@@ -96,6 +96,7 @@ namespace RustIsland.AI
                         _shootCd = _burstLeft > 0 ? 0.16f : Random.Range(1.35f, 2.05f);
                         _burstLeft = _burstLeft > 0 ? _burstLeft - 1 : 2;
                     }
+                    RealisticAudioManager.Instance?.PlayGunshot(IsHeavy ? "m249" : "mp5", transform.position + Vector3.up * 1.4f, false);
                     float hitProb = IsHeavy ? Mathf.Max(0.28f, 0.74f - dist * 0.011f) : Mathf.Max(0.22f, 0.65f - dist * 0.012f);
                     if (Random.value < hitProb)
                         player.TakeDamage(IsHeavy ? 17f : 11f, IsHeavy ? $"Тяжёлый Учёный ({MonumentName})" : $"Учёный ({MonumentName})", true);

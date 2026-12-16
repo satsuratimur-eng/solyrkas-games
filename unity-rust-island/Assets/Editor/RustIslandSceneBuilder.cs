@@ -480,6 +480,11 @@ namespace RustIsland.EditorTools
             vitals.Inventory = inv;
             var wep = player.AddComponent<WeaponAndToolController>();
             wep.Inventory = inv;
+            wep.FpsController = fps;
+            wep.Vitals = vitals;
+            var bCtrl = player.AddComponent<InteractiveBuildingController>();
+            bCtrl.Inventory = inv;
+            bCtrl.FpsController = fps;
 
             var camObj = new GameObject("MainCamera");
             camObj.tag = "MainCamera";
@@ -500,15 +505,23 @@ namespace RustIsland.EditorTools
             camObj.AddComponent<AudioListener>();
             fps.CameraPivot = camObj.transform;
             wep.PlayerCamera = cam;
+            bCtrl.PlayerCamera = cam;
             gen.PlayerTransform = player.transform;
 
-            // 5. Core Gameplay, Networking & Screenshot Verification Managers
+            // 5. Core Gameplay, Realistic Audio, World Director, Networking & Screenshot Verification Managers
             var mgrs = new GameObject("GameplayManagers");
+            mgrs.AddComponent<RealisticAudioManager>();
             var bldg = mgrs.AddComponent<BuildingSystem>();
             var elec = mgrs.AddComponent<ElectricityAndTurretSystem>();
             elec.Atmosphere = atmo;
             mgrs.AddComponent<FarmingAndPlumbingSystem>();
-            mgrs.AddComponent<WorldEventsManager>();
+            var eventsMgr = mgrs.AddComponent<WorldEventsManager>();
+            var director = mgrs.AddComponent<WorldGameplayDirector>();
+            director.FpsController = fps;
+            director.Vitals = vitals;
+            director.Inventory = inv;
+            director.PlayerCamera = cam;
+            director.EventsManager = eventsMgr;
             mgrs.AddComponent<NetworkManager>();
             mgrs.AddComponent<RustIslandNetworkManager>();
             mgrs.AddComponent<PreviewScreenshotCapturer>();
@@ -519,6 +532,10 @@ namespace RustIsland.EditorTools
             hud.Inventory = inv;
             hud.WeaponController = wep;
             hud.Building = bldg;
+            hud.BuildController = bCtrl;
+            wep.Hud = hud;
+            bCtrl.Hud = hud;
+            director.Hud = hud;
 
             if (!AssetDatabase.IsValidFolder("Assets/Scenes"))
                 AssetDatabase.CreateFolder("Assets", "Scenes");
