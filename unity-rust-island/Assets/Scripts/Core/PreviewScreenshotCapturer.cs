@@ -16,18 +16,37 @@ namespace RustIsland.Core
         {
             string[] args = Environment.GetCommandLineArgs();
             string outPath = null;
-            for (int i = 0; i < args.Length - 1; i++)
+            bool previewGun = false;
+            bool previewMap = false;
+            for (int i = 0; i < args.Length; i++)
             {
-                if (string.Equals(args[i], "-capture-preview", StringComparison.OrdinalIgnoreCase))
-                {
+                if (i < args.Length - 1 && string.Equals(args[i], "-capture-preview", StringComparison.OrdinalIgnoreCase))
                     outPath = args[i + 1];
-                    break;
-                }
+                else if (string.Equals(args[i], "-preview-gun", StringComparison.OrdinalIgnoreCase))
+                    previewGun = true;
+                else if (string.Equals(args[i], "-preview-map", StringComparison.OrdinalIgnoreCase))
+                    previewMap = true;
             }
             if (string.IsNullOrEmpty(outPath)) yield break;
 
             // Let all Start() world generators, 4K HDRI reflection probe, and GPU grass initialize cleanly
-            yield return new WaitForSeconds(3.0f);
+            yield return new WaitForSeconds(2.5f);
+
+            if (previewGun)
+            {
+                var inv = FindFirstObjectByType<Player.InventoryAndDurability>();
+                if (inv != null) { inv.Hotbar[2] = ItemSlot.Create("ak47", 1); inv.ActiveHotbarIndex = 2; }
+                WorldGameplayDirector.Instance?.TriggerCargoEvent(true);
+                WorldGameplayDirector.Instance?.TriggerPatrolHeliEvent();
+                yield return new WaitForSeconds(0.6f);
+            }
+            if (previewMap)
+            {
+                var hud = FindFirstObjectByType<UI.RustIslandHUD>();
+                if (hud != null) hud.SendMessage("ForceOpenMapForPreview", SendMessageOptions.DontRequireReceiver);
+                yield return new WaitForSeconds(0.3f);
+            }
+
             yield return new WaitForEndOfFrame();
 
             string dir = Path.GetDirectoryName(outPath);

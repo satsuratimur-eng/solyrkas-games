@@ -203,6 +203,7 @@ namespace RustIsland.Core
         {
             if (car == null) return;
             ActiveCar = car;
+            car.transform.SetParent(transform, true);
             car.HasDriver = true;
             FpsController.IsInVehicle = true;
             var cc = FpsController.GetComponent<CharacterController>();
@@ -214,6 +215,7 @@ namespace RustIsland.Core
         {
             if (boat == null) return;
             ActiveBoat = boat;
+            boat.transform.SetParent(transform, true);
             boat.HasDriver = true;
             FpsController.IsInVehicle = true;
             var cc = FpsController.GetComponent<CharacterController>();
@@ -224,8 +226,18 @@ namespace RustIsland.Core
         public void ExitVehicle()
         {
             Vector3 exitPos = FpsController.transform.position + Vector3.right * 2.4f + Vector3.up * 0.6f;
-            if (ActiveCar != null) { ActiveCar.HasDriver = false; ActiveCar = null; }
-            if (ActiveBoat != null) { ActiveBoat.HasDriver = false; ActiveBoat = null; }
+            if (ActiveCar != null)
+            {
+                ActiveCar.HasDriver = false;
+                ProceduralIslandGenerator.AttachToSector(ActiveCar.gameObject, ActiveCar.transform.position);
+                ActiveCar = null;
+            }
+            if (ActiveBoat != null)
+            {
+                ActiveBoat.HasDriver = false;
+                ProceduralIslandGenerator.AttachToSector(ActiveBoat.gameObject, ActiveBoat.transform.position);
+                ActiveBoat = null;
+            }
             FpsController.transform.position = exitPos;
             var cc = FpsController.GetComponent<CharacterController>();
             if (cc != null) cc.enabled = true;
@@ -794,6 +806,7 @@ namespace RustIsland.Core
                 if (i == 0) { mc.EnginePartTiers = new[] { 1, 1, 1, 1, 1 }; mc.FuelLowGrade = 40f; } // Ready to test-drive right near spawn!
                 else { mc.EnginePartTiers = new[] { 1, 0, 1, 0, 0 }; mc.FuelLowGrade = 10f; }
                 UltraPBRTexturesAndMeshes.ForceAllShadows(go);
+                ProceduralIslandGenerator.AttachToSector(go, go.transform.position);
             }
 
             // 8 Coastal RHIB Motorboats along the beaches (including 1 right on the shore near spawn to sail to Oil Rig!)
@@ -812,6 +825,7 @@ namespace RustIsland.Core
                 var rb = boat.AddComponent<RhibMotorboat>();
                 rb.FuelLowGrade = i == 0 ? 50f : 20f;
                 UltraPBRTexturesAndMeshes.ForceAllShadows(boat);
+                ProceduralIslandGenerator.AttachToSector(boat, boat.transform.position);
             }
         }
 
@@ -844,6 +858,7 @@ namespace RustIsland.Core
                 var wai = animal.AddComponent<WildlifeAI>();
                 wai.Species = isBear ? AnimalSpecies.Bear : AnimalSpecies.Boar;
                 UltraPBRTexturesAndMeshes.ForceAllShadows(animal);
+                ProceduralIslandGenerator.AttachToSector(animal, animal.transform.position);
             }
 
             // 120 Wild Forest Crops (Corn, Millet, Pumpkin) including right near spawn meadow!
@@ -865,6 +880,7 @@ namespace RustIsland.Core
                 wc.SeedId = "seed_" + wc.CropId;
                 wc.Label  = kind == 0 ? "Дикая кукуруза" : (kind == 1 ? "Дикое пшено" : "Дикая тыква");
                 UltraPBRTexturesAndMeshes.ForceAllShadows(cObj);
+                ProceduralIslandGenerator.AttachToSector(cObj, cObj.transform.position);
             }
         }
 
@@ -890,6 +906,7 @@ namespace RustIsland.Core
                 ai.Tier = ScientistTier.RoadsidePatrol;
                 ai.MonumentName = "Дорога";
                 UltraPBRTexturesAndMeshes.ForceAllShadows(bot);
+                ProceduralIslandGenerator.AttachToSector(bot, bot.transform.position);
             }
         }
 
@@ -904,6 +921,7 @@ namespace RustIsland.Core
             m.color = tint;
             go.GetComponent<Renderer>().sharedMaterial = m;
             UltraPBRTexturesAndMeshes.ForceAllShadows(go);
+            ProceduralIslandGenerator.AttachToSector(go, pos);
             return go;
         }
 
@@ -925,6 +943,8 @@ namespace RustIsland.Core
             lc.Tier = tier;
             lc.IsHackableLocked = hackable;
             UltraPBRTexturesAndMeshes.ForceAllShadows(go);
+            if (!localSpace && tier != LootTier.Airdrop)
+                ProceduralIslandGenerator.AttachToSector(go, pos);
             return go;
         }
 
@@ -942,6 +962,7 @@ namespace RustIsland.Core
             lc.DisplayName = isFuelRed ? "Красная бочка (ТНК)" : "Синяя бочка (Скрап)";
             lc.Tier = isFuelRed ? LootTier.BarrelFuel : LootTier.BarrelScrap;
             UltraPBRTexturesAndMeshes.ForceAllShadows(go);
+            ProceduralIslandGenerator.AttachToSector(go, pos);
         }
     }
 }

@@ -61,17 +61,161 @@ namespace RustIsland.UI
         private string _newMateName = "";
 
         private Texture2D _whiteTex;
+        private Texture2D _islandMapTex;
+        private Texture2D _iconHeli;
+        private Texture2D _iconPlane;
+        private Texture2D _iconShip;
         private float _fpsSmooth = 60f;
         private GUIStyle _centerLabel;
         private GUIStyle _smallLabel;
         private GUIStyle _fpsStyle;
         private GUIStyle _titleStyle;
+        private GUIStyle _sectorLabelStyle;
 
         private void Awake()
         {
             _whiteTex = new Texture2D(1, 1);
             _whiteTex.SetPixel(0, 0, Color.white);
             _whiteTex.Apply();
+            BuildEventIconTextures();
+        }
+
+        private void BuildEventIconTextures()
+        {
+            _iconHeli  = MakeSilhouetteIcon(48, 32, (px, py) =>
+            {
+                // Rotor blades across top
+                if (py >= 26 && py <= 28 && px >= 4 && px <= 44) return true;
+                // Rotor mast
+                if (px >= 22 && px <= 26 && py >= 21 && py <= 27) return true;
+                // Fuselage cabin
+                float dx = (px - 26f) / 11f, dy = (py - 15f) / 6.5f;
+                if (dx * dx + dy * dy <= 1f) return true;
+                // Tail boom extending left
+                if (px >= 6 && px <= 19 && py >= 15 && py <= 18) return true;
+                // Tail vertical fin + tail rotor
+                if (px >= 4 && px <= 9 && py >= 15 && py <= 23) return true;
+                // Landing skids
+                if (py >= 5 && py <= 7 && px >= 16 && px <= 37) return true;
+                if ((px == 20 || px == 21 || px == 31 || px == 32) && py >= 7 && py <= 11) return true;
+                return false;
+            });
+
+            _iconPlane = MakeSilhouetteIcon(48, 32, (px, py) =>
+            {
+                // Fuselage pointing right
+                if (py >= 14 && py <= 18 && px >= 7 && px <= 41) return true;
+                if (py >= 15 && py <= 17 && px >= 41 && px <= 44) return true;
+                // Swept main wings
+                if (px >= 19 && px <= 29 && py >= 3 && py <= 29)
+                {
+                    float dist = Mathf.Abs(py - 16f);
+                    float lead = 29f - dist * 0.45f;
+                    float trail = 21f - dist * 0.25f;
+                    if (px >= trail && px <= lead) return true;
+                }
+                // Tail stabilizers
+                if (px >= 7 && px <= 13 && py >= 9 && py <= 23)
+                {
+                    float dist = Mathf.Abs(py - 16f);
+                    if (px <= 13f - dist * 0.4f) return true;
+                }
+                return false;
+            });
+
+            _iconShip = MakeSilhouetteIcon(48, 32, (px, py) =>
+            {
+                // Cargo Ship Hull (wider top, tapered bow on right)
+                if (py >= 5 && py <= 13)
+                {
+                    float left = 6f + (13f - py) * 0.25f;
+                    float right = 43f - (13f - py) * 0.55f;
+                    if (px >= left && px <= right) return true;
+                }
+                // Bridge superstructure at stern (left)
+                if (px >= 9 && px <= 17 && py >= 13 && py <= 25) return true;
+                // Smokestack
+                if (px >= 11 && px <= 14 && py >= 25 && py <= 28) return true;
+                // Stacked Cargo Containers along deck
+                if (py >= 14 && py <= 20)
+                {
+                    if ((px >= 19 && px <= 25) || (px >= 27 && px <= 33) || (px >= 35 && px <= 39)) return true;
+                }
+                return false;
+            });
+        }
+
+        private Texture2D MakeSilhouetteIcon(int w, int h, Func<int, int, bool> inside)
+        {
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            tex.filterMode = FilterMode.Bilinear;
+            var pixels = new Color[w * h];
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+                pixels[y * w + x] = inside(x, y) ? Color.white : new Color(0f, 0f, 0f, 0f);
+            tex.SetPixels(pixels);
+            tex.Apply();
+            return tex;
+        }
+
+        private void EnsureTopographicMapTexture()
+        {
+            if (_islandMapTex != null) return;
+            const int res = 320;
+            _islandMapTex = new Texture2D(res, res, TextureFormat.RGB24, false);
+            _islandMapTex.wrapMode = TextureWrapMode.Clamp;
+            _islandMapTex.filterMode = FilterMode.Bilinear;
+
+            var cols = new Color[res * res];
+            float half = WorldConfigAndMonuments.IslandSize * 0.5f;
+            Vector3 sunDir = new Vector3(-0.62f, 0.72f, 0.36f).normalized;
+
+            for (int py = 0; py < res; py++)
+            {
+                // Texture y=0 is bottom (south, -half), y=res-1 is top (north, +half)
+                float wz = -half + (py / (float)(res - 1)) * WorldConfigAndMonuments.IslandSize;
+                for (int px = 0; px < res; px++)
+                {
+                    float wx = -half + (px / (float)(res - 1)) * WorldConfigAndMonuments.IslandSize;
+                    float h = WorldConfigAndMonuments.GetTerrainHeight(wx, wz);
+
+                    Color c;
+                    if (h < 0f)
+                    {
+                        float shallow = Mathf.Clamp01((h + 6.5f) / 6.5f);
+                        c = Color.Lerp(new Color(0.05f, 0.16f, 0.28f), new Color(0.14f, 0.44f, 0.54f), shallow * shallow);
+                    }
+                    else
+                    {
+                        float hx = WorldConfigAndMonuments.GetTerrainHeight(wx + 24f, wz) - WorldConfigAndMonuments.GetTerrainHeight(wx - 24f, wz);
+                        float hz = WorldConfigAndMonuments.GetTerrainHeight(wx, wz + 24f) - WorldConfigAndMonuments.GetTerrainHeight(wx, wz - 24f);
+                        Vector3 nrm = new Vector3(-hx, 44f, -hz).normalized;
+                        float shade = Mathf.Lerp(0.76f, 1.16f, Mathf.Clamp01(Vector3.Dot(nrm, sunDir) * 0.5f + 0.5f));
+
+                        if (h < 1.8f)
+                        {
+                            c = new Color(0.78f, 0.71f, 0.52f); // Warm beach sand
+                        }
+                        else
+                        {
+                            var b = WorldConfigAndMonuments.GetBiomeAt(wx, wz);
+                            if (b == BiomeType.Snow)
+                                c = Color.Lerp(new Color(0.76f, 0.83f, 0.90f), new Color(0.95f, 0.97f, 1.00f), Mathf.Clamp01((h - 4f) / 20f));
+                            else if (b == BiomeType.Desert)
+                                c = Color.Lerp(new Color(0.77f, 0.64f, 0.41f), new Color(0.68f, 0.51f, 0.31f), Mathf.Clamp01((h - 4f) / 18f));
+                            else
+                                c = Color.Lerp(new Color(0.29f, 0.43f, 0.22f), new Color(0.21f, 0.33f, 0.17f), Mathf.Clamp01((h - 4f) / 20f));
+                        }
+                        c *= shade;
+
+                        if (WorldConfigAndMonuments.DistToRoadNetwork(wx, wz) < 24f)
+                            c = Color.Lerp(c, new Color(0.38f, 0.36f, 0.34f), 0.78f);
+                    }
+                    cols[py * res + px] = c;
+                }
+            }
+            _islandMapTex.SetPixels(cols);
+            _islandMapTex.Apply();
         }
 
         private void Start()
@@ -107,6 +251,12 @@ namespace RustIsland.UI
                 fontStyle = FontStyle.Bold,
                 normal = { textColor = new Color(1f, 0.85f, 0.42f, 0.98f) }
             };
+            _sectorLabelStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 10,
+                fontStyle = FontStyle.Bold,
+                normal = { textColor = new Color(1f, 1f, 1f, 0.55f) }
+            };
         }
 
         public void ShowToast(string msg, float sec = 3.2f)
@@ -141,6 +291,7 @@ namespace RustIsland.UI
         public void OpenTurretConfig(ElectricNode tur)  { CloseAllModals(); _activeTurret = tur; SyncCursor(); }
         public void OpenHammerUpgrade(BuildingPiece bp) { CloseAllModals(); _activeHammerTarget = bp; SyncCursor(); }
         public void OpenDeathScreen(string killer)      { CloseAllModals(); _showDeathScreen = true; _deathKiller = killer; SyncCursor(); }
+        public void ForceOpenMapForPreview()            { CloseAllModals(); _showMap = true; }
 
         private bool AnyMenuOpen =>
             _showInventory || _showMap || _showPause || _showAdmin || _showTeam || _showRepairBench || _showDeathScreen
@@ -208,6 +359,7 @@ namespace RustIsland.UI
         {
             EnsureStyles();
             DrawRustCompass();
+            DrawTopEventIcons();
             DrawRustHotbarAndVitals();
             DrawFpsAndInfo();
 
@@ -284,7 +436,7 @@ namespace RustIsland.UI
         private void DrawRustCompass()
         {
             float w = 440f, cx = Screen.width * 0.5f, y = 10f;
-            DrawRect(new Rect(cx - w * 0.5f, y, w, 24f), new Color(0.05f, 0.07f, 0.09f, 0.28f));
+            DrawRect(new Rect(cx - w * 0.5f, y, w, 24f), new Color(0.05f, 0.07f, 0.09f, 0.36f));
 
             float yaw = FpsController != null ? FpsController.transform.eulerAngles.y : 0f;
             string[] cardinals = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
@@ -299,6 +451,54 @@ namespace RustIsland.UI
                 }
             }
             DrawRect(new Rect(cx - 1f, y + 22f, 2f, 5f), new Color(1f, 0.85f, 0.35f, 0.9f));
+
+            // Active Sector & Current Biome Indicator to the left of the compass
+            if (FpsController != null)
+            {
+                Vector3 p = FpsController.transform.position;
+                string sec = WorldConfigAndMonuments.GetSectorNameAt(p.x, p.z);
+                var b = WorldConfigAndMonuments.GetBiomeAt(p.x, p.z);
+                string bName = b == BiomeType.Snow ? "Снег" : (b == BiomeType.Desert ? "Пустыня" : "Лес");
+                Rect sr = new Rect(cx - w * 0.5f - 134f, y, 126f, 24f);
+                DrawRect(sr, new Color(0.05f, 0.07f, 0.09f, 0.45f));
+                GUI.Label(sr, $"Сектор {sec} • {bName}", _centerLabel);
+            }
+        }
+
+        private void DrawTopEventIcons()
+        {
+            var dir = WorldGameplayDirector.Instance;
+            var ev  = dir != null ? dir.EventsManager : null;
+
+            bool heliActive  = ev != null && ev.PatrolHeliActive;
+            bool planeActive = dir != null && (dir.ActiveAirdropPlane != null || dir.ActiveAirdropCrate != null);
+            bool shipActive  = ev != null && ev.CargoStatus != CargoState.Inactive;
+
+            // Place the 3 Event Status Icons cleanly right next to the top compass bar (Grey = inactive, Bright Green = active!)
+            float startX = Screen.width * 0.5f + 228f;
+            float y = 8f;
+            DrawSingleEventIcon(new Rect(startX,       y, 44f, 28f), _iconHeli,  heliActive);
+            DrawSingleEventIcon(new Rect(startX + 49f, y, 44f, 28f), _iconPlane, planeActive);
+            DrawSingleEventIcon(new Rect(startX + 98f, y, 44f, 28f), _iconShip,  shipActive);
+        }
+
+        private void DrawSingleEventIcon(Rect box, Texture2D icon, bool active)
+        {
+            Color bg = active ? new Color(0.06f, 0.24f, 0.10f, 0.78f) : new Color(0.06f, 0.08f, 0.10f, 0.52f);
+            Color tint = active ? new Color(0.24f, 0.96f, 0.36f, 1.0f) : new Color(0.56f, 0.58f, 0.62f, 0.78f);
+            DrawRect(box, bg);
+            if (active)
+            {
+                DrawRect(new Rect(box.x, box.y, box.width, 2f), tint);
+                DrawRect(new Rect(box.x, box.y + box.height - 2f, box.width, 2f), tint);
+            }
+            if (icon != null)
+            {
+                Color prev = GUI.color;
+                GUI.color = tint;
+                GUI.DrawTexture(new Rect(box.x + 4f, box.y + 2f, box.width - 8f, box.height - 4f), icon, ScaleMode.ScaleToFit);
+                GUI.color = prev;
+            }
         }
 
         private void DrawRustHotbarAndVitals()
@@ -852,55 +1052,88 @@ namespace RustIsland.UI
 
         private void DrawIslandMap()
         {
-            float size = Mathf.Min(Screen.width, Screen.height) * 0.84f;
+            EnsureTopographicMapTexture();
+            float size = Mathf.Min(Screen.width, Screen.height) * 0.85f;
             Rect box = new Rect((Screen.width - size) * 0.5f, (Screen.height - size) * 0.5f, size, size);
-            DrawRect(box, new Color(0.05f, 0.15f, 0.27f, 0.96f));
-            DrawRect(new Rect(box.x + size * 0.08f, box.y + size * 0.08f, size * 0.84f, size * 0.84f), new Color(0.17f, 0.29f, 0.16f, 0.92f));
-            GUI.Label(new Rect(box.x + 14, box.y + 10, 560, 26), "КАРТА ОСТРОВА 8800×8800м • ДОРОГИ • РТ • КАРГО • АИРДРОП • КОМАНДА (M — закрыть)", _titleStyle);
+
+            // 1. Real Organic Topographic Biome Map (Ocean, Bays, Peninsulas, Forest, Desert, Snow + Hillshade + Roads!)
+            GUI.DrawTexture(box, _islandMapTex, ScaleMode.StretchToFill);
+
+            // 2. 9x9 Rust Sector Grid (A0..I8) + Highlighted Active Loaded Sector!
+            int gridN = WorldConfigAndMonuments.SectorGridCount;
+            float cell = size / gridN;
+            int activeCol = -1, activeRow = -1;
+            if (FpsController != null)
+                WorldConfigAndMonuments.GetSectorCoords(FpsController.transform.position.x, FpsController.transform.position.z, out activeCol, out activeRow);
+
+            Color gridCol = new Color(1f, 1f, 1f, 0.22f);
+            for (int i = 0; i <= gridN; i++)
+            {
+                DrawRect(new Rect(box.x + i * cell, box.y, 1f, size), gridCol);
+                DrawRect(new Rect(box.x, box.y + i * cell, size, 1f), gridCol);
+            }
+            for (int c = 0; c < gridN; c++)
+            for (int r = 0; r < gridN; r++)
+            {
+                Rect cr = new Rect(box.x + c * cell, box.y + r * cell, cell, cell);
+                if (c == activeCol && r == activeRow)
+                {
+                    DrawRect(cr, new Color(0.18f, 0.88f, 0.45f, 0.16f));
+                    DrawRect(new Rect(cr.x, cr.y, cr.width, 2f), new Color(0.25f, 0.95f, 0.45f, 0.90f));
+                    DrawRect(new Rect(cr.x, cr.y + cr.height - 2f, cr.width, 2f), new Color(0.25f, 0.95f, 0.45f, 0.90f));
+                    DrawRect(new Rect(cr.x, cr.y, 2f, cr.height), new Color(0.25f, 0.95f, 0.45f, 0.90f));
+                    DrawRect(new Rect(cr.x + cr.width - 2f, cr.y, 2f, cr.height), new Color(0.25f, 0.95f, 0.45f, 0.90f));
+                }
+                GUI.Label(new Rect(cr.x + 4, cr.y + 2, 34, 16), WorldConfigAndMonuments.GetSectorName(c, r), _sectorLabelStyle);
+            }
+
+            // Header bar
+            DrawRect(new Rect(box.x, box.y, size, 30f), new Color(0.04f, 0.06f, 0.09f, 0.78f));
+            string curSec = activeCol >= 0 ? WorldConfigAndMonuments.GetSectorName(activeCol, activeRow) : "E1";
+            GUI.Label(new Rect(box.x + 12, box.y + 4, size - 24, 24),
+                $"КАРТА ОСТРОВА (Секторы A0–I8 • Загружен только ваш сектор: {curSec}) • Лес / Пустыня / Снег  [M — закрыть]", _titleStyle);
 
             float half = WorldConfigAndMonuments.IslandSize * 0.5f;
             Vector2 ToMap(float wx, float wz) => new Vector2(box.x + ((wx + half) / WorldConfigAndMonuments.IslandSize) * size, box.y + ((half - wz) / WorldConfigAndMonuments.IslandSize) * size);
 
-            // Draw Asphalt Ring Road + all 16 Connecting Highways
-            for (int seg = 0; seg < 64; seg++)
+            // 10 Monuments (with crisp dark shadow so labels stay legible over bright Snow!)
+            void DrawMapLabel(float x, float y, string txt)
             {
-                float a0 = seg * Mathf.PI * 2f / 64f, a1 = (seg + 1) * Mathf.PI * 2f / 64f;
-                Vector2 p0 = ToMap(Mathf.Cos(a0) * WorldConfigAndMonuments.RingRoadRadius, Mathf.Sin(a0) * WorldConfigAndMonuments.RingRoadRadius);
-                Vector2 p1 = ToMap(Mathf.Cos(a1) * WorldConfigAndMonuments.RingRoadRadius, Mathf.Sin(a1) * WorldConfigAndMonuments.RingRoadRadius);
-                DrawMapSegment(p0, p1, new Color(0.45f, 0.44f, 0.40f, 0.85f));
+                Color prev = GUI.color;
+                GUI.color = new Color(0f, 0f, 0f, 0.85f);
+                GUI.Label(new Rect(x + 1f, y + 1f, 175, 20), txt, _smallLabel);
+                GUI.color = prev;
+                GUI.Label(new Rect(x, y, 175, 20), txt, _smallLabel);
             }
-            foreach (var rl in WorldConfigAndMonuments.RoadLinks)
-                DrawMapSegment(ToMap(rl.X0, rl.Z0), ToMap(rl.X1, rl.Z1), new Color(0.45f, 0.44f, 0.40f, 0.85f));
 
-            // 10 Monuments
             foreach (var m in WorldConfigAndMonuments.Monuments)
             {
                 Vector2 pt = ToMap(m.X, m.Z);
                 DrawRect(new Rect(pt.x - 5, pt.y - 5, 10, 10), m.Radiation > 0f ? Color.yellow : Color.white);
-                GUI.Label(new Rect(pt.x + 7, pt.y - 8, 165, 20), m.Name, _smallLabel);
+                DrawMapLabel(pt.x + 7, pt.y - 8, m.Name);
             }
 
             // Outpost & Oil Rig
             Vector2 op = ToMap(WorldConfigAndMonuments.OutpostCenter.x, WorldConfigAndMonuments.OutpostCenter.z);
             DrawRect(new Rect(op.x - 6, op.y - 6, 12, 12), Color.green);
-            GUI.Label(new Rect(op.x + 8, op.y - 8, 160, 20), "Аванпост (Мирный)", _smallLabel);
+            DrawMapLabel(op.x + 8, op.y - 8, "Аванпост (Мирный)");
 
             Vector2 rig = ToMap(WorldConfigAndMonuments.OilRigCenter.x, WorldConfigAndMonuments.OilRigCenter.z);
             DrawRect(new Rect(rig.x - 6, rig.y - 6, 12, 12), Color.red);
-            GUI.Label(new Rect(rig.x + 8, rig.y - 8, 150, 20), "Нефтянка (RED)", _smallLabel);
+            DrawMapLabel(rig.x + 8, rig.y - 8, "Нефтянка (RED)");
 
             // Live Events: Cargo Ship, Patrol Helicopter, Airdrop!
             var ev = WorldGameplayDirector.Instance != null ? WorldGameplayDirector.Instance.EventsManager : null;
             if (ev != null && ev.CargoStatus != CargoState.Inactive && ev.CargoShipTransform != null)
             {
                 Vector2 cp = ToMap(ev.CargoShipTransform.position.x, ev.CargoShipTransform.position.z);
-                DrawRect(new Rect(cp.x - 7, cp.y - 7, 14, 14), new Color(1f, 0.55f, 0.12f));
+                DrawRect(new Rect(cp.x - 7, cp.y - 7, 14, 14), new Color(0.24f, 0.96f, 0.36f));
                 GUI.Label(new Rect(cp.x + 9, cp.y - 8, 180, 20), ev.CargoStatus == CargoState.DockedAtHarbor ? "КАРГО (В ПОРТУ!)" : "КАРГО (В МОРЕ)", _smallLabel);
             }
             if (ev != null && ev.PatrolHeliActive && ev.PatrolHeliTransform != null)
             {
                 Vector2 hp = ToMap(ev.PatrolHeliTransform.position.x, ev.PatrolHeliTransform.position.z);
-                DrawRect(new Rect(hp.x - 6, hp.y - 6, 12, 12), Color.magenta);
+                DrawRect(new Rect(hp.x - 6, hp.y - 6, 12, 12), new Color(0.24f, 0.96f, 0.36f));
                 GUI.Label(new Rect(hp.x + 8, hp.y - 8, 150, 20), "ВЕРТОЛЁТ", _smallLabel);
             }
             if (WorldGameplayDirector.Instance != null && WorldGameplayDirector.Instance.ActiveAirdropCrate != null)
@@ -911,7 +1144,7 @@ namespace RustIsland.UI
                 GUI.Label(new Rect(ap.x + 8, ap.y - 8, 140, 20), "АИРДРОП", _smallLabel);
             }
 
-            // Local Player & Teammates
+            // Local Player
             if (FpsController != null)
             {
                 Vector3 p = FpsController.transform.position;

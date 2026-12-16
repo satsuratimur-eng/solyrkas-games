@@ -34,6 +34,11 @@ namespace RustIsland.Core
         public const float RingRoadRadius = 2450f;
         public const float WaterY = 0.0f;
 
+        // 9x9 Rust Sector Grid (A0..I8, ~978m x 978m each).
+        // Spawn (0, 3145) sits safely inside Sector E1 so single-sector streaming keeps the full coastal vista loaded!
+        public const int SectorGridCount = 9;
+        public const float SectorSize = IslandSize / SectorGridCount;
+
         public static readonly Vector3 OutpostCenter = new Vector3(120f, 0f, 1480f);
         public const float OutpostRadius = 76f;
 
@@ -78,11 +83,73 @@ namespace RustIsland.Core
             new RoadLink(    0,  1480, -2014,  1620, 5.0f)
         };
 
+        public static void GetSectorCoords(float x, float z, out int col, out int row)
+        {
+            float half = IslandSize * 0.5f;
+            col = Mathf.Clamp(Mathf.FloorToInt((x + half) / SectorSize), 0, SectorGridCount - 1);
+            row = Mathf.Clamp(Mathf.FloorToInt((half - z) / SectorSize), 0, SectorGridCount - 1);
+        }
+
+        public static string GetSectorName(int col, int row)
+        {
+            char c = (char)('A' + Mathf.Clamp(col, 0, SectorGridCount - 1));
+            return $"{c}{Mathf.Clamp(row, 0, SectorGridCount - 1)}";
+        }
+
+        public static string GetSectorNameAt(float x, float z)
+        {
+            GetSectorCoords(x, z, out int col, out int row);
+            return GetSectorName(col, row);
+        }
+
+        /// <summary>
+        /// Organic multi-peninsula, cove & bay Rust coastline (NEVER a square or plain circle!).
+        /// Keeps Spawn Coastal Bluff (north, 90 deg), Lighthouse Western Cape (~180 deg) & Harbor Eastern Bay (0 deg) cleanly aligned.
+        /// </summary>
+        public static float GetCoastRadius(float angleRad)
+        {
+            float deg = angleRad * Mathf.Rad2Deg;
+            float baseR = 3520f
+                + Mathf.Sin(angleRad * 2f + 0.55f) * 310f
+                + Mathf.Cos(angleRad * 3f - 0.72f) * 265f
+                + Mathf.Sin(angleRad * 5f + 1.15f) * 185f
+                + Mathf.Cos(angleRad * 7f - 0.35f) * 115f
+                + Mathf.Sin(angleRad * 11f + 2.1f) * 65f;
+
+            // Dramatic coastal bays & headlands for unmistakable realistic archipelago silhouette
+            float nwCove      = Mathf.Exp(-Mathf.Pow(Mathf.DeltaAngle(deg,  118f) / 14f, 2f)) * 580f;
+            float swBay       = Mathf.Exp(-Mathf.Pow(Mathf.DeltaAngle(deg, -148f) / 16f, 2f)) * 620f;
+            float seLagoon    = Mathf.Exp(-Mathf.Pow(Mathf.DeltaAngle(deg,  -34f) / 15f, 2f)) * 560f;
+            float southFjord  = Mathf.Exp(-Mathf.Pow(Mathf.DeltaAngle(deg,  -92f) / 13f, 2f)) * 490f;
+
+            float eastHarborCape = Mathf.Exp(-Mathf.Pow(Mathf.DeltaAngle(deg,   0f) / 14f, 2f)) * 440f;
+            float westLightCape  = Mathf.Exp(-Mathf.Pow(Mathf.DeltaAngle(deg, 180f) / 12f, 2f)) * 480f;
+            float nePeninsula    = Mathf.Exp(-Mathf.Pow(Mathf.DeltaAngle(deg,  42f) / 18f, 2f)) * 420f;
+
+            float r = baseR - nwCove - swBay - seLagoon - southFjord + eastHarborCape + westLightCape + nePeninsula;
+
+            // Preserve spawn coastal bluff (around 90 deg) cleanly at ~3690m so spawn meadow & grass carpet stay lush!
+            float spawnAnchor = Mathf.Exp(-Mathf.Pow(Mathf.DeltaAngle(deg, 90f) / 13f, 2f));
+            r = Mathf.Lerp(r, 3690f, spawnAnchor * 0.90f);
+
+            return Mathf.Clamp(r, 2720f, 4080f);
+        }
+
+        /// <summary>
+        /// Distinct, organic 3-Biome Rust Island Layout:
+        /// - Snow / Alpine Tundra: Southern high-altitude mountains & Launch/Powerplant belt
+        /// - Arid Golden Desert: Eastern & mid-eastern sandstone plateau (Airfield, Supermarket, Harbor approach)
+        /// - Temperate Pine Forest: Northern coastal bluff (Spawn!), Outpost, Dome, Train Yard, Oxum & Lighthouse coast
+        /// </summary>
         public static BiomeType GetBiomeAt(float x, float z)
         {
-            if (z < -720f + Mathf.Sin(x * 0.0012f) * 280f) return BiomeType.Snow;
-            // Keep the scenic north coastal bluff (z > 2400) lush olive coastal meadow like Rust!
-            if (z > 680f + Mathf.Cos(x * 0.0013f) * 260f && z < 2380f) return BiomeType.Desert;
+            float snowEdge = -820f + Mathf.Sin(x * 0.0013f + 0.6f) * 340f + Mathf.Cos(x * 0.0031f) * 140f;
+            if (z < snowEdge) return BiomeType.Snow;
+
+            float desertWestEdge = 540f + Mathf.Sin(z * 0.0015f - 0.5f) * 360f + Mathf.Cos(z * 0.0036f) * 140f;
+            float desertNorthEdge = 2360f + Mathf.Sin(x * 0.0018f) * 240f;
+            if (x > desertWestEdge && z < desertNorthEdge) return BiomeType.Desert;
+
             return BiomeType.Forest;
         }
 
@@ -111,13 +178,21 @@ namespace RustIsland.Core
         {
             float r = Mathf.Sqrt(x * x + z * z);
             float coastAngle = Mathf.Atan2(z, x);
-            float coastR = 3740f + Mathf.Sin(coastAngle * 3f) * 190f + Mathf.Cos(coastAngle * 5f) * 110f;
+            float coastR = GetCoastRadius(coastAngle);
             float radialMask = Mathf.Clamp01((coastR - r) / 560f);
 
             float h = 2.4f
                 + Mathf.Sin(x * 0.0022f) * Mathf.Cos(z * 0.0020f) * 13.5f
                 + Mathf.Sin(x * 0.0055f + 1.2f) * Mathf.Sin(z * 0.0051f) * 5.2f
                 + Mathf.Cos((x + z) * 0.011f) * 1.9f;
+
+            // Alpine elevation ridges in Snow biome + undulating dunes/mesas in Desert biome
+            BiomeType biome = GetBiomeAt(x, z);
+            if (biome == BiomeType.Snow)
+                h += Mathf.Abs(Mathf.Sin(x * 0.0017f - z * 0.0014f)) * 14.5f;
+            else if (biome == BiomeType.Desert)
+                h += Mathf.Sin(x * 0.0038f + z * 0.0029f) * 4.5f;
+
             h = Mathf.Lerp(-8.5f, Mathf.Max(1.6f, h + 6.5f), radialMask);
 
             // Smooth Harbor Terminal Yard (3.0m) + Deep Cargo Shipping Basin (-6.2m east of x=3812)

@@ -37,21 +37,33 @@ namespace RustIsland.Combat
         private Transform _vmRoot;
         private string _vmItemId = "";
         private float _vmKick;
+        private Vector2 _swayOffset;
 
         private readonly Dictionary<int, int> _treeHp = new Dictionary<int, int>();
         private readonly Dictionary<int, int> _rockHp = new Dictionary<int, int>();
 
-        private static readonly Dictionary<string, string> WeaponGlbMap = new Dictionary<string, string>
+        private struct WeaponRigSpec
         {
-            { "ak47",     "Models/w_ak47" },
-            { "m4",       "Models/w_m4a1" },
-            { "m249",     "Models/gun_m249" },
-            { "shotgun",  "Models/w_nova" },
-            { "smg",      "Models/w_mp9" },
-            { "mp5_mil",  "Models/gun_mp5" },
-            { "revolver", "Models/gun_revolver" },
-            { "bolt",     "Models/gun_bolt" },
-            { "l96",      "Models/w_awp" }
+            public string ResourcePath;
+            public float YawDeg;
+            public float TargetLength;
+            public bool TwoHanded;
+            public Vector3 HipOffset;
+            public Vector3 AdsOffset;
+        }
+
+        // Exact verified glTFast bounds & forward barrel alignment for every .glb firearm!
+        private static readonly Dictionary<string, WeaponRigSpec> WeaponGlbMap = new Dictionary<string, WeaponRigSpec>
+        {
+            { "ak47",     new WeaponRigSpec { ResourcePath = "Models/w_ak47",       YawDeg =   0f, TargetLength = 0.82f, TwoHanded = true,  HipOffset = new Vector3(0.24f, -0.22f, 0.44f), AdsOffset = new Vector3(0.0f, -0.135f, 0.34f) } },
+            { "m4",       new WeaponRigSpec { ResourcePath = "Models/w_m4a1",       YawDeg =   0f, TargetLength = 0.80f, TwoHanded = true,  HipOffset = new Vector3(0.24f, -0.22f, 0.44f), AdsOffset = new Vector3(0.0f, -0.140f, 0.34f) } },
+            { "shotgun",  new WeaponRigSpec { ResourcePath = "Models/w_nova",       YawDeg =   0f, TargetLength = 0.86f, TwoHanded = true,  HipOffset = new Vector3(0.24f, -0.22f, 0.46f), AdsOffset = new Vector3(0.0f, -0.130f, 0.36f) } },
+            { "smg",      new WeaponRigSpec { ResourcePath = "Models/w_mp9",        YawDeg =   0f, TargetLength = 0.50f, TwoHanded = true,  HipOffset = new Vector3(0.23f, -0.21f, 0.42f), AdsOffset = new Vector3(0.0f, -0.135f, 0.33f) } },
+            { "l96",      new WeaponRigSpec { ResourcePath = "Models/w_awp",        YawDeg =   0f, TargetLength = 0.96f, TwoHanded = true,  HipOffset = new Vector3(0.25f, -0.22f, 0.48f), AdsOffset = new Vector3(0.0f, -0.145f, 0.34f) } },
+            { "m249",     new WeaponRigSpec { ResourcePath = "Models/gun_m249",     YawDeg = -90f, TargetLength = 0.90f, TwoHanded = true,  HipOffset = new Vector3(0.25f, -0.23f, 0.46f), AdsOffset = new Vector3(0.0f, -0.145f, 0.36f) } },
+            { "mp5_mil",  new WeaponRigSpec { ResourcePath = "Models/gun_mp5",      YawDeg = -90f, TargetLength = 0.56f, TwoHanded = true,  HipOffset = new Vector3(0.23f, -0.21f, 0.42f), AdsOffset = new Vector3(0.0f, -0.135f, 0.34f) } },
+            { "bolt",     new WeaponRigSpec { ResourcePath = "Models/gun_bolt",     YawDeg =  90f, TargetLength = 0.94f, TwoHanded = true,  HipOffset = new Vector3(0.24f, -0.22f, 0.47f), AdsOffset = new Vector3(0.0f, -0.140f, 0.34f) } },
+            { "revolver", new WeaponRigSpec { ResourcePath = "Models/gun_revolver", YawDeg =  90f, TargetLength = 0.32f, TwoHanded = false, HipOffset = new Vector3(0.22f, -0.20f, 0.42f), AdsOffset = new Vector3(0.0f, -0.125f, 0.36f) } }
         };
 
         private void Start()
@@ -81,31 +93,151 @@ namespace RustIsland.Combat
             }
 
             _vmKick = Mathf.Lerp(_vmKick, 0f, Time.deltaTime * 12f);
-            float walkBob = (Mathf.Abs(Input.GetAxisRaw("Horizontal")) + Mathf.Abs(Input.GetAxisRaw("Vertical"))) > 0.1f
-                ? Mathf.Sin(Time.time * 9.5f) * (_isAiming ? 0.0025f : 0.012f)
-                : Mathf.Sin(Time.time * 2.0f) * (_isAiming ? 0.001f : 0.004f);
+            bool blocked = FpsController != null && (FpsController.ControlsLocked || FpsController.IsInVehicle);
+            float mx = blocked ? 0f : Mathf.Clamp(Input.GetAxis("Mouse X"), -3f, 3f);
+            float my = blocked ? 0f : Mathf.Clamp(Input.GetAxis("Mouse Y"), -3f, 3f);
+            float swayMult = _isAiming ? 0.002f : 0.008f;
+            _swayOffset = Vector2.Lerp(_swayOffset, new Vector2(-mx * swayMult, -my * swayMult), Time.deltaTime * 10f);
 
-            Vector3 targetPos = _isAiming && def != null && def.MagazineSize > 0
-                ? new Vector3(0.0f, -0.17f + walkBob, 0.34f - _vmKick * 0.06f)
-                : new Vector3(0.38f, -0.34f + walkBob, 0.44f - _vmKick * 0.12f);
+            float walkBob = (Mathf.Abs(Input.GetAxisRaw("Horizontal")) + Mathf.Abs(Input.GetAxisRaw("Vertical"))) > 0.1f
+                ? Mathf.Sin(Time.time * 9.5f) * (_isAiming ? 0.002f : 0.010f)
+                : Mathf.Sin(Time.time * 2.0f) * (_isAiming ? 0.0008f : 0.003f);
+
+            Vector3 baseHip = new Vector3(0.32f, -0.28f, 0.44f);
+            Vector3 baseAds = new Vector3(0.0f, -0.14f, 0.34f);
+            if (WeaponGlbMap.TryGetValue(id, out var spec))
+            {
+                baseHip = spec.HipOffset;
+                baseAds = spec.AdsOffset;
+            }
+
+            Vector3 targetPos = (_isAiming && def != null && def.MagazineSize > 0 ? baseAds : baseHip)
+                + new Vector3(_swayOffset.x, walkBob + _swayOffset.y, -_vmKick * (_isAiming ? 0.045f : 0.09f));
             _vmRoot.localPosition = Vector3.Lerp(_vmRoot.localPosition, targetPos, Time.deltaTime * 14f);
-            _vmRoot.localRotation = Quaternion.Euler(-_vmKick * 16f, 0f, 0f);
+
+            float reloadPitch = _reloading ? 26f : 0f;
+            float reloadRoll  = _reloading ? -18f : 0f;
+            Quaternion targetRot = Quaternion.Euler(-_vmKick * (_isAiming ? 7f : 14f) + reloadPitch, 0f, reloadRoll);
+            _vmRoot.localRotation = Quaternion.Slerp(_vmRoot.localRotation, targetRot, Time.deltaTime * 14f);
+        }
+
+        private void AttachFirstPersonHands(Transform parent, bool twoHanded, Vector3 rightHandPos, Vector3 leftHandPos)
+        {
+            Material skinMat   = UltraPBRTexturesAndMeshes.NewLitMaterial(); skinMat.color   = new Color(0.76f, 0.58f, 0.45f);
+            if (skinMat.HasProperty("_Smoothness")) skinMat.SetFloat("_Smoothness", 0.12f);
+            Material gloveMat  = UltraPBRTexturesAndMeshes.NewLitMaterial(); gloveMat.color  = new Color(0.14f, 0.15f, 0.14f);
+            if (gloveMat.HasProperty("_Smoothness")) gloveMat.SetFloat("_Smoothness", 0.22f);
+            Material sleeveMat = UltraPBRTexturesAndMeshes.NewLitMaterial(); sleeveMat.color = new Color(0.24f, 0.28f, 0.20f);
+            if (sleeveMat.HasProperty("_Smoothness")) sleeveMat.SetFloat("_Smoothness", 0.08f);
+
+            BuildArmRig(parent, "FPS_RightArm", rightHandPos, new Vector3(0.22f, -0.32f, -0.36f), true, skinMat, gloveMat, sleeveMat);
+            if (twoHanded)
+                BuildArmRig(parent, "FPS_LeftArm", leftHandPos, new Vector3(-0.30f, -0.30f, -0.22f), false, skinMat, gloveMat, sleeveMat);
+        }
+
+        private void BuildArmRig(Transform parent, string armName, Vector3 handPos, Vector3 elbowPos, bool isRight, Material skinMat, Material gloveMat, Material sleeveMat)
+        {
+            var rig = new GameObject(armName);
+            rig.transform.SetParent(parent, false);
+
+            // Smooth rounded tactical glove palm (no blocky cubes!)
+            var palm = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            Destroy(palm.GetComponent<Collider>());
+            palm.transform.SetParent(rig.transform, false);
+            palm.transform.localPosition = handPos;
+            palm.transform.localScale = new Vector3(0.070f, 0.060f, 0.086f);
+            palm.GetComponent<Renderer>().sharedMaterial = gloveMat;
+
+            // Thumb wrapping naturally over grip/handguard
+            var thumb = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            Destroy(thumb.GetComponent<Collider>());
+            thumb.transform.SetParent(rig.transform, false);
+            thumb.transform.localPosition = handPos + new Vector3(isRight ? -0.028f : 0.028f, 0.020f, 0.018f);
+            thumb.transform.localRotation = Quaternion.Euler(55f, isRight ? -24f : 24f, 0f);
+            thumb.transform.localScale = new Vector3(0.022f, 0.032f, 0.022f);
+            thumb.GetComponent<Renderer>().sharedMaterial = skinMat;
+
+            // Rounded fingers curving cleanly under the grip/handguard
+            for (int f = 0; f < 3; f++)
+            {
+                var finger = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+                Destroy(finger.GetComponent<Collider>());
+                finger.transform.SetParent(rig.transform, false);
+                finger.transform.localPosition = handPos + new Vector3(isRight ? -0.015f : 0.015f, -0.008f + f * 0.014f, 0.036f);
+                finger.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+                finger.transform.localScale = new Vector3(0.018f, 0.028f, 0.018f);
+                finger.GetComponent<Renderer>().sharedMaterial = skinMat;
+            }
+
+            // Smooth tapered sleeve forearm connecting from wrist off-screen to elbow
+            Vector3 vec = elbowPos - handPos;
+            float len = vec.magnitude;
+            var forearm = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            Destroy(forearm.GetComponent<Collider>());
+            forearm.transform.SetParent(rig.transform, false);
+            forearm.transform.localPosition = Vector3.Lerp(handPos, elbowPos, 0.56f);
+            forearm.transform.localRotation = Quaternion.FromToRotation(Vector3.up, vec.normalized);
+            forearm.transform.localScale = new Vector3(0.076f, len * 0.48f, 0.076f);
+            forearm.GetComponent<Renderer>().sharedMaterial = sleeveMat;
+
+            // Smooth wrist joint
+            var wrist = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            Destroy(wrist.GetComponent<Collider>());
+            wrist.transform.SetParent(rig.transform, false);
+            wrist.transform.localPosition = Vector3.Lerp(handPos, elbowPos, 0.14f);
+            wrist.transform.localRotation = Quaternion.FromToRotation(Vector3.up, vec.normalized);
+            wrist.transform.localScale = new Vector3(0.058f, 0.045f, 0.058f);
+            wrist.GetComponent<Renderer>().sharedMaterial = skinMat;
         }
 
         private void BuildHeldVisual(string id)
         {
-            if (WeaponGlbMap.TryGetValue(id, out string resPath))
+            if (WeaponGlbMap.TryGetValue(id, out var spec))
             {
-                var prefab = Resources.Load<GameObject>(resPath);
+                var prefab = Resources.Load<GameObject>(spec.ResourcePath);
                 if (prefab != null)
                 {
-                    var inst = Instantiate(prefab, _vmRoot);
-                    inst.transform.localPosition = new Vector3(0.02f, -0.04f, 0.14f);
-                    bool isCustomGun = resPath.Contains("gun_");
-                    inst.transform.localRotation = Quaternion.Euler(0f, isCustomGun ? 180f : 90f, 0f);
-                    inst.transform.localScale = Vector3.one * (isCustomGun ? 0.52f : 0.72f);
+                    var holder = new GameObject("GunRig_" + id);
+                    holder.transform.SetParent(_vmRoot, false);
+
+                    var inst = Instantiate(prefab, holder.transform);
+                    inst.transform.localPosition = Vector3.zero;
+                    inst.transform.localRotation = Quaternion.Euler(0f, spec.YawDeg, 0f);
+                    inst.transform.localScale = Vector3.one;
                     foreach (var c in inst.GetComponentsInChildren<Collider>(true)) Destroy(c);
-                    UltraPBRTexturesAndMeshes.ForceAllShadows(inst);
+
+                    // Measure exact world-aligned bounds in holder space to normalize length & seat grip right in the palms!
+                    Bounds b = new Bounds(Vector3.zero, Vector3.zero);
+                    bool hasB = false;
+                    foreach (var r in inst.GetComponentsInChildren<Renderer>(true))
+                    {
+                        if (!hasB) { b = r.bounds; hasB = true; }
+                        else b.Encapsulate(r.bounds);
+                    }
+                    if (hasB)
+                    {
+                        Vector3 localMin = holder.transform.InverseTransformPoint(b.min);
+                        Vector3 localMax = holder.transform.InverseTransformPoint(b.max);
+                        Vector3 mn = Vector3.Min(localMin, localMax);
+                        Vector3 mx = Vector3.Max(localMin, localMax);
+                        Vector3 size = mx - mn;
+                        float rawLen = Mathf.Max(0.05f, size.z);
+                        float scale = spec.TargetLength / rawLen;
+                        inst.transform.localScale = Vector3.one * scale;
+
+                        // Re-center so the pistol grip sits directly in the Right Hand (0, -0.02, 0.04) and muzzle aims straight +Z!
+                        Vector3 scaledMin = mn * scale;
+                        Vector3 scaledMax = mx * scale;
+                        float cx = (scaledMin.x + scaledMax.x) * 0.5f;
+                        float cy = scaledMin.y + (scaledMax.y - scaledMin.y) * 0.42f;
+                        float gripZ = scaledMin.z + (scaledMax.z - scaledMin.z) * (spec.TwoHanded ? 0.34f : 0.22f);
+                        inst.transform.localPosition = new Vector3(-cx, -cy, -gripZ);
+                    }
+
+                    Vector3 rightGrip = new Vector3(0.010f, -0.078f, -0.020f);
+                    Vector3 leftFore  = new Vector3(-0.010f, -0.022f, spec.TargetLength * 0.34f);
+                    AttachFirstPersonHands(holder.transform, spec.TwoHanded, rightGrip, leftFore);
+                    UltraPBRTexturesAndMeshes.ForceAllShadows(holder);
                     return;
                 }
             }
@@ -165,6 +297,7 @@ namespace RustIsland.Combat
                 body.transform.localScale = id == "rocket_launcher" ? new Vector3(0.11f, 0.45f, 0.11f) : new Vector3(0.055f, 0.26f, 0.055f);
                 var mat = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", id == "chainsaw" ? new Color(0.86f, 0.35f, 0.12f) : Color.white, 0.65f, 0.72f, 2f);
                 body.GetComponent<Renderer>().sharedMaterial = mat;
+                AttachFirstPersonHands(gun.transform, id == "rocket_launcher" || id == "chainsaw" || id == "jackhammer", new Vector3(0.01f, -0.05f, -0.06f), new Vector3(-0.02f, -0.04f, 0.16f));
                 UltraPBRTexturesAndMeshes.ForceAllShadows(gun);
             }
         }

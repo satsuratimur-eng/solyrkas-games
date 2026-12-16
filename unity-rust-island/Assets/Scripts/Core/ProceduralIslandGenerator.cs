@@ -14,12 +14,16 @@ namespace RustIsland.Core
     /// </summary>
     public class ProceduralIslandGenerator : MonoBehaviour
     {
+        public static ProceduralIslandGenerator Instance { get; private set; }
+
         public RealisticAssetCatalog AssetCatalog;
         public Transform PlayerTransform;
-        public float ChunkStreamRadius = 720f;
+        public int ActiveSectorCol { get; private set; } = -1;
+        public int ActiveSectorRow { get; private set; } = -1;
+        public string ActiveSectorName => ActiveSectorCol >= 0 ? WorldConfigAndMonuments.GetSectorName(ActiveSectorCol, ActiveSectorRow) : "E1";
 
-        private readonly List<Transform> _streamedChunks = new List<Transform>();
-        private Vector3 _lastStreamPos = new Vector3(1e9f, 0, 1e9f);
+        private Transform[,] _sectorRoots;
+        private bool _sectorsInitialized;
 
         // GPU-Instanced Photoscanned Foliage Prototypes extracted from real PolyHaven GLTF prefabs!
         private struct FoliageRenderPart
@@ -40,8 +44,60 @@ namespace RustIsland.Core
         private readonly List<FoliageLayer> _foliageLayers = new List<FoliageLayer>();
         private Vector3 _lastFoliageOrigin = new Vector3(1e9f, 0, 1e9f);
 
+        private void Awake()
+        {
+            Instance = this;
+            EnsureSectorGrid();
+        }
+
+        private void EnsureSectorGrid()
+        {
+            if (_sectorsInitialized) return;
+            _sectorsInitialized = true;
+            int n = WorldConfigAndMonuments.SectorGridCount;
+            _sectorRoots = new Transform[n, n];
+            var holder = new GameObject("WorldSectors_9x9").transform;
+            holder.SetParent(transform, false);
+            for (int c = 0; c < n; c++)
+            for (int r = 0; r < n; r++)
+            {
+                var s = new GameObject($"Sector_{WorldConfigAndMonuments.GetSectorName(c, r)}").transform;
+                s.SetParent(holder, false);
+                _sectorRoots[c, r] = s;
+            }
+        }
+
+        public Transform GetSectorRoot(Vector3 worldPos)
+        {
+            EnsureSectorGrid();
+            WorldConfigAndMonuments.GetSectorCoords(worldPos.x, worldPos.z, out int c, out int r);
+            return _sectorRoots[c, r];
+        }
+
+        public static void AttachToSector(GameObject obj, Vector3 worldPos)
+        {
+            if (obj == null || Instance == null) return;
+            obj.transform.SetParent(Instance.GetSectorRoot(worldPos), true);
+        }
+
+        private void ApplySingleSectorVisibility(int curCol, int curRow)
+        {
+            EnsureSectorGrid();
+            int n = WorldConfigAndMonuments.SectorGridCount;
+            for (int c = 0; c < n; c++)
+            for (int r = 0; r < n; r++)
+            {
+                bool active = (c == curCol && r == curRow);
+                if (_sectorRoots[c, r].gameObject.activeSelf != active)
+                    _sectorRoots[c, r].gameObject.SetActive(active);
+            }
+            ActiveSectorCol = curCol;
+            ActiveSectorRow = curRow;
+        }
+
         private void Start()
         {
+            EnsureSectorGrid();
             BuildConnectedHighways();
             BuildLandMonumentsAndHarbor();
             BuildAbandonedRoadsideCars();
@@ -130,21 +186,14 @@ namespace RustIsland.Core
         {
             if (PlayerTransform == null) return;
 
-            if (Vector3.Distance(PlayerTransform.position, _lastStreamPos) >= 16f)
+            Vector3 p = PlayerTransform.position;
+            WorldConfigAndMonuments.GetSectorCoords(p.x, p.z, out int curCol, out int curRow);
+            if (curCol != ActiveSectorCol || curRow != ActiveSectorRow)
             {
-                _lastStreamPos = PlayerTransform.position;
-                float rSq = ChunkStreamRadius * ChunkStreamRadius;
-                for (int i = 0; i < _streamedChunks.Count; i++)
-                {
-                    var ch = _streamedChunks[i];
-                    if (ch == null) continue;
-                    Vector3 d = ch.position - PlayerTransform.position;
-                    d.y = 0f;
-                    ch.gameObject.SetActive(d.sqrMagnitude <= rSq);
-                }
+                ApplySingleSectorVisibility(curCol, curRow);
+                _lastFoliageOrigin = new Vector3(1e9f, 0, 1e9f);
             }
 
-            Vector3 p = PlayerTransform.position;
             if ((new Vector2(p.x - _lastFoliageOrigin.x, p.z - _lastFoliageOrigin.z)).sqrMagnitude > 18f * 18f)
             {
                 _lastFoliageOrigin = p;
@@ -197,6 +246,11 @@ namespace RustIsland.Core
 
                     float y = WorldConfigAndMonuments.GetTerrainHeight(wx, wz);
                     if (y < 1.0f) continue;
+                    WorldConfigAndMonuments.GetSectorCoords(wx, wz, out int gc, out int gr);
+                    if (gc != ActiveSectorCol || gr != ActiveSectorRow) continue;
+                    var biome = WorldConfigAndMonuments.GetBiomeAt(wx, wz);
+                    if (biome == BiomeType.Snow) continue; // Alpine snow peaks have no green meadow grass
+                    if (biome == BiomeType.Desert && (h & 7u) != 0u) continue; // Desert has sparse arid scrub only
                     if (WorldConfigAndMonuments.DistToRoadNetwork(wx, wz) < 7.8f) continue;
 
                     // Natural patchy brown dirt trails on the right side let earthy mud peek through organically (matching photo!)
@@ -291,7 +345,7 @@ namespace RustIsland.Core
         public static void Paint5LayerPhotorealisticSplatmap(TerrainData td)
         {
             int amRes = td.alphamapResolution;
-            float[,,] alpha = new float[amRes, amRes, 4]; // 4 Single-Pass URP Layers: 0=OliveGrass, 1=BrownDirtTrails, 2=CliffRock, 3=Snow/Sand
+            float[,,] alpha = new float[amRes, amRes, 5]; // 0=OliveGrass, 1=BrownDirtTrails, 2=CliffRock, 3=Desert/BeachSand, 4=AlpineSnow
             float half = WorldConfigAndMonuments.IslandSize * 0.5f;
 
             for (int iz = 0; iz < amRes; iz++)
@@ -314,16 +368,30 @@ namespace RustIsland.Core
                     if (roadD < 13f) wDirt = Mathf.Max(wDirt, Mathf.Clamp01((13f - roadD) / 5f) * 0.90f);
 
                     float wRock = Mathf.Clamp01((steep - 19f) / 16f);
-                    float wSand = Mathf.Clamp01((1.2f - h) / 1.4f);
-                    if (biome == BiomeType.Desert && h > 4f) wSand = Mathf.Max(wSand, 0.65f);
+                    float wBeachSand = Mathf.Clamp01((1.2f - h) / 1.4f);
 
-                    float wGrass = Mathf.Clamp01(1f - Mathf.Max(wSand, Mathf.Max(wRock, wDirt * 0.85f)));
+                    float wGrass = 0f, wSand = wBeachSand, wSnow = 0f;
+                    if (biome == BiomeType.Snow)
+                    {
+                        wSnow = Mathf.Clamp01(1f - Mathf.Max(wRock * 0.92f, wBeachSand));
+                        wDirt *= 0.22f;
+                    }
+                    else if (biome == BiomeType.Desert)
+                    {
+                        wSand = Mathf.Max(wBeachSand, Mathf.Clamp01(1f - Mathf.Max(wRock, wDirt * 0.45f)));
+                        wDirt *= 0.55f;
+                    }
+                    else
+                    {
+                        wGrass = Mathf.Clamp01(1f - Mathf.Max(wSand, Mathf.Max(wRock, wDirt * 0.85f)));
+                    }
 
-                    float sum = wGrass + wDirt + wRock + wSand + 0.0001f;
+                    float sum = wGrass + wDirt + wRock + wSand + wSnow + 0.0001f;
                     alpha[iz, ix, 0] = wGrass / sum;
                     alpha[iz, ix, 1] = wDirt / sum;
                     alpha[iz, ix, 2] = wRock / sum;
                     alpha[iz, ix, 3] = wSand / sum;
+                    alpha[iz, ix, 4] = wSnow / sum;
                 }
             }
             td.SetAlphamaps(0, 0, alpha);
@@ -444,7 +512,7 @@ namespace RustIsland.Core
             mesh.RecalculateBounds();
             mf.sharedMesh = mesh;
             go.transform.position = Vector3.zero;
-            _streamedChunks.Add(go.transform);
+            AttachToSector(go, pts[n / 2]);
         }
 
         private void BuildLandMonumentsAndHarbor()
@@ -544,7 +612,7 @@ namespace RustIsland.Core
                 }
 
                 UltraPBRTexturesAndMeshes.ForceAllShadows(monGo);
-                _streamedChunks.Add(monGo.transform);
+                AttachToSector(monGo, monGo.transform.position);
             }
 
             float oy = WorldConfigAndMonuments.GetTerrainHeight(WorldConfigAndMonuments.OutpostCenter.x, WorldConfigAndMonuments.OutpostCenter.z);
@@ -565,7 +633,7 @@ namespace RustIsland.Core
                 house.GetComponent<Renderer>().sharedMaterial = safeMat;
             }
             UltraPBRTexturesAndMeshes.ForceAllShadows(outpost);
-            _streamedChunks.Add(outpost.transform);
+            AttachToSector(outpost, outpost.transform.position);
 
             var rig = new GameObject("Offshore_OilRig");
             rig.transform.SetParent(root, false);
@@ -584,7 +652,7 @@ namespace RustIsland.Core
                 leg.GetComponent<Renderer>().sharedMaterial = redSteel;
             }
             UltraPBRTexturesAndMeshes.ForceAllShadows(rig);
-            _streamedChunks.Add(rig.transform);
+            AttachToSector(rig, rig.transform.position);
         }
 
         private void BuildAbandonedRoadsideCars()
@@ -663,7 +731,7 @@ namespace RustIsland.Core
             }
 
             UltraPBRTexturesAndMeshes.ForceAllShadows(car);
-            _streamedChunks.Add(car.transform);
+            AttachToSector(car, car.transform.position);
         }
 
         private void BuildPhotorealisticForestsAndBoulders()
@@ -706,10 +774,10 @@ namespace RustIsland.Core
                     root, heroSpecies[hi], hi % 2, $"PineTree_Hero_{hi}",
                     new Vector3(x, y - 0.25f, z), hi * 53f, heroScales[hi]
                 );
-                _streamedChunks.Add(go.transform);
+                AttachToSector(go, go.transform.position);
             }
 
-            // 2. Island-Wide Photorealistic Forest (900 SpeedTree-style Douglas Firs, Coastal Pines & Leafy Trees!)
+            // 2. Island-Wide Biome-Aware Photorealistic Forest
             for (int i = 0; i < 900; i++)
             {
                 float x, z;
@@ -730,14 +798,18 @@ namespace RustIsland.Core
 
                 float y = WorldConfigAndMonuments.GetTerrainHeight(x, z);
                 if (y < 2.2f || WorldConfigAndMonuments.DistToRoadNetwork(x, z) < 13f) continue;
+                var biome = WorldConfigAndMonuments.GetBiomeAt(x, z);
+                if (biome == BiomeType.Desert && (i % 5 != 0)) continue; // Sparse arid trees in Desert
 
-                TreeSpecies sp = (i % 5 == 0) ? TreeSpecies.CoastalLeafy : ((i % 2 == 0) ? TreeSpecies.DouglasFir : TreeSpecies.CoastalPine);
+                TreeSpecies sp = biome == BiomeType.Snow
+                    ? TreeSpecies.DouglasFir
+                    : (biome == BiomeType.Desert ? TreeSpecies.CoastalPine : ((i % 5 == 0) ? TreeSpecies.CoastalLeafy : ((i % 2 == 0) ? TreeSpecies.DouglasFir : TreeSpecies.CoastalPine)));
                 float sc = 0.78f + (float)rng.NextDouble() * 0.45f;
                 var go = PhotorealisticTreeBuilder.SpawnTree(
                     root, sp, i % 2, $"PineTree_{i}",
                     new Vector3(x, y - 0.25f, z), (float)rng.NextDouble() * 360f, sc
                 );
-                _streamedChunks.Add(go.transform);
+                AttachToSector(go, go.transform.position);
             }
 
             // 3. Real Photoscanned Coastal Boulders & Ore Nodes (normal 1.5-2.5m Rust boulders, clear 45m spawn bluff!)
@@ -758,7 +830,7 @@ namespace RustIsland.Core
                     if (rock.GetComponentInChildren<Collider>() == null)
                         rock.AddComponent<SphereCollider>().radius = 1.2f;
                     UltraPBRTexturesAndMeshes.ForceAllShadows(rock);
-                    _streamedChunks.Add(rock.transform);
+                    AttachToSector(rock, rock.transform.position);
                 }
             }
         }
@@ -786,7 +858,7 @@ namespace RustIsland.Core
                     ai.Tier = ScientistTier.RegularRadtown;
                     ai.MonumentName = m.Name;
                     UltraPBRTexturesAndMeshes.ForceAllShadows(bot);
-                    _streamedChunks.Add(bot.transform);
+                    AttachToSector(bot, bot.transform.position);
                 }
             }
 
@@ -799,7 +871,7 @@ namespace RustIsland.Core
                 ai.Tier = ScientistTier.HeavyOilRig;
                 ai.MonumentName = "Нефтянка";
                 UltraPBRTexturesAndMeshes.ForceAllShadows(hBot);
-                _streamedChunks.Add(hBot.transform);
+                AttachToSector(hBot, hBot.transform.position);
             }
         }
     }
