@@ -41,6 +41,12 @@ namespace RustIsland.Combat
 
         private readonly Dictionary<int, int> _treeHp = new Dictionary<int, int>();
         private readonly Dictionary<int, int> _rockHp = new Dictionary<int, int>();
+        private readonly Dictionary<int, float> _treeCrossAngles = new Dictionary<int, float>();
+        private readonly Dictionary<int, Vector3> _rockSparkOffsets = new Dictionary<int, Vector3>();
+
+        private GameObject _treeXMarker;
+        private GameObject _rockSparkMarker;
+        public float BaseFov = 72f;
 
         private struct WeaponRigSpec
         {
@@ -79,6 +85,101 @@ namespace RustIsland.Combat
                 vm.transform.localPosition = new Vector3(0.30f, -0.25f, 0.50f);
                 _vmRoot = vm.transform;
             }
+            BuildHarvestWeakspotMarkers();
+        }
+
+        private void BuildHarvestWeakspotMarkers()
+        {
+            // 1. Real Visible Rust Red Paint X-Cross Marker on Tree Trunks!
+            _treeXMarker = new GameObject("RustTree_RedXCross");
+            var redMat = UltraPBRTexturesAndMeshes.NewLitMaterial();
+            redMat.color = new Color(1f, 0.10f, 0.08f);
+            if (redMat.HasProperty("_EmissionColor")) { redMat.EnableKeyword("_EMISSION"); redMat.SetColor("_EmissionColor", new Color(2.8f, 0.16f, 0.12f)); }
+            for (int b = 0; b < 2; b++)
+            {
+                var bar = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                Destroy(bar.GetComponent<Collider>());
+                bar.transform.SetParent(_treeXMarker.transform, false);
+                bar.transform.localRotation = Quaternion.Euler(0f, 0f, b == 0 ? 45f : -45f);
+                bar.transform.localScale = new Vector3(0.46f, 0.085f, 0.04f);
+                bar.GetComponent<Renderer>().sharedMaterial = redMat;
+            }
+            _treeXMarker.SetActive(false);
+
+            // 2. Real Visible Glowing Golden-White Ore Spark Marker on Resource Rocks!
+            _rockSparkMarker = new GameObject("RustRock_OreSparkSpot");
+            var sparkMat = UltraPBRTexturesAndMeshes.NewLitMaterial();
+            sparkMat.color = new Color(1f, 0.92f, 0.45f);
+            if (sparkMat.HasProperty("_EmissionColor")) { sparkMat.EnableKeyword("_EMISSION"); sparkMat.SetColor("_EmissionColor", new Color(6.5f, 4.6f, 1.4f)); }
+            var core = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            Destroy(core.GetComponent<Collider>());
+            core.transform.SetParent(_rockSparkMarker.transform, false);
+            core.transform.localScale = Vector3.one * 0.20f;
+            core.GetComponent<Renderer>().sharedMaterial = sparkMat;
+            for (int r = 0; r < 3; r++)
+            {
+                var ray = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                Destroy(ray.GetComponent<Collider>());
+                ray.transform.SetParent(_rockSparkMarker.transform, false);
+                ray.transform.localRotation = Quaternion.Euler(r * 60f, r * 45f, r * 30f);
+                ray.transform.localScale = new Vector3(0.55f, 0.045f, 0.045f);
+                ray.GetComponent<Renderer>().sharedMaterial = sparkMat;
+            }
+            var lt = _rockSparkMarker.AddComponent<Light>();
+            lt.type = LightType.Point;
+            lt.color = new Color(1f, 0.86f, 0.35f);
+            lt.range = 4.5f;
+            lt.intensity = 5.5f;
+            _rockSparkMarker.SetActive(false);
+        }
+
+        private void UpdateHarvestMarkers(ItemDef def)
+        {
+            if (_treeXMarker == null || _rockSparkMarker == null) return;
+            bool isHarvestTool = def != null && def.IsMelee && (def.GatherWood > 0 || def.GatherStone > 0);
+            if (!isHarvestTool || PlayerCamera == null || (FpsController != null && FpsController.ControlsLocked))
+            {
+                _treeXMarker.SetActive(false);
+                _rockSparkMarker.SetActive(false);
+                return;
+            }
+
+            if (Physics.Raycast(PlayerCamera.transform.position, PlayerCamera.transform.forward, out RaycastHit hit, 7.5f))
+            {
+                Transform treeRoot = FindNamedParent(hit.collider.transform, "PineTree_") ?? FindNamedParent(hit.collider.transform, "CoastalTree_");
+                if (treeRoot != null)
+                {
+                    int tid = treeRoot.GetInstanceID();
+                    if (!_treeCrossAngles.ContainsKey(tid))
+                    {
+                        Vector3 toPlayer = PlayerCamera.transform.position - treeRoot.position;
+                        _treeCrossAngles[tid] = Mathf.Atan2(toPlayer.z, toPlayer.x);
+                    }
+                    float ang = _treeCrossAngles[tid];
+                    Vector3 outDir = new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang));
+                    _treeXMarker.SetActive(true);
+                    _treeXMarker.transform.position = treeRoot.position + Vector3.up * 1.38f + outDir * 0.42f;
+                    _treeXMarker.transform.rotation = Quaternion.LookRotation(-outDir);
+                    _rockSparkMarker.SetActive(false);
+                    return;
+                }
+
+                if (hit.collider.name.StartsWith("ResourceRock_") || hit.collider.name.Contains("boulder"))
+                {
+                    int rid = hit.collider.GetInstanceID();
+                    if (!_rockSparkOffsets.ContainsKey(rid))
+                        _rockSparkOffsets[rid] = (hit.point - hit.collider.bounds.center).normalized;
+                    Vector3 sparkDir = _rockSparkOffsets[rid];
+                    float rad = hit.collider.bounds.extents.magnitude * 0.62f;
+                    _rockSparkMarker.SetActive(true);
+                    _rockSparkMarker.transform.position = hit.collider.bounds.center + sparkDir * rad;
+                    _rockSparkMarker.transform.Rotate(0f, 180f * Time.deltaTime, 90f * Time.deltaTime);
+                    _treeXMarker.SetActive(false);
+                    return;
+                }
+            }
+            _treeXMarker.SetActive(false);
+            _rockSparkMarker.SetActive(false);
         }
 
         private void SyncViewmodel(ItemSlot slot, ItemDef def)
@@ -103,7 +204,7 @@ namespace RustIsland.Combat
                 ? Mathf.Sin(Time.time * 9.5f) * (_isAiming ? 0.002f : 0.010f)
                 : Mathf.Sin(Time.time * 2.0f) * (_isAiming ? 0.0008f : 0.003f);
 
-            Vector3 baseHip = new Vector3(0.32f, -0.28f, 0.44f);
+            Vector3 baseHip = id == "rock" ? new Vector3(0.06f, -0.22f, 0.42f) : new Vector3(0.30f, -0.26f, 0.44f);
             Vector3 baseAds = new Vector3(0.0f, -0.14f, 0.34f);
             if (WeaponGlbMap.TryGetValue(id, out var spec))
             {
@@ -244,15 +345,19 @@ namespace RustIsland.Combat
 
             if (id == "rock")
             {
+                // Substantial Rust Starter Flint Rock held prominently in lower-center hands!
+                var holder = new GameObject("SculptedFlintRockRig");
+                holder.transform.SetParent(_vmRoot, false);
                 var rock = new GameObject("SculptedFlintRock");
-                rock.transform.SetParent(_vmRoot, false);
-                rock.transform.localScale = new Vector3(0.11f, 0.09f, 0.13f);
-                rock.transform.localRotation = Quaternion.Euler(14f, 28f, -10f);
+                rock.transform.SetParent(holder.transform, false);
+                rock.transform.localPosition = new Vector3(0f, 0.02f, 0.05f);
+                rock.transform.localScale = new Vector3(0.135f, 0.105f, 0.145f);
+                rock.transform.localRotation = Quaternion.Euler(16f, 32f, -12f);
                 rock.AddComponent<MeshFilter>().sharedMesh = UltraPBRTexturesAndMeshes.GetSculptedBoulderMesh(7);
                 var r = rock.AddComponent<MeshRenderer>();
-                r.sharedMaterial = UltraPBRTexturesAndMeshes.GetPBRMaterial("rock", new Color(0.88f, 0.87f, 0.85f), 0.22f, 0.05f, 2f);
-                r.shadowCastingMode = ShadowCastingMode.On;
-                r.receiveShadows = true;
+                r.sharedMaterial = UltraPBRTexturesAndMeshes.GetPBRMaterial("rock", new Color(0.84f, 0.82f, 0.79f), 0.18f, 0.04f, 2f);
+                AttachFirstPersonHands(holder.transform, false, new Vector3(0.03f, -0.05f, 0.02f), Vector3.zero);
+                UltraPBRTexturesAndMeshes.ForceAllShadows(holder);
             }
             else if (id == "torch")
             {
@@ -310,10 +415,11 @@ namespace RustIsland.Combat
 
             bool blocked = FpsController != null && (FpsController.ControlsLocked || FpsController.IsInVehicle);
             _isAiming = !blocked && def != null && def.MagazineSize > 0 && Input.GetMouseButton(1);
-            float targetFov = _isAiming ? (def.IsScoped ? 22f : 48f) : 72f;
+            float targetFov = _isAiming ? (def.IsScoped ? 22f : Mathf.Min(48f, BaseFov * 0.66f)) : BaseFov;
             PlayerCamera.fieldOfView = Mathf.Lerp(PlayerCamera.fieldOfView, targetFov, Time.deltaTime * 12f);
 
             SyncViewmodel(slot, def);
+            UpdateHarvestMarkers(def);
             if (_fireCooldown > 0f) _fireCooldown -= Time.deltaTime;
             if (blocked) return;
 
@@ -545,10 +651,16 @@ namespace RustIsland.Combat
                     {
                         int tid = treeRoot.GetInstanceID();
                         if (!_treeHp.ContainsKey(tid)) _treeHp[tid] = 8;
-                        bool weakspot = Mathf.Abs(hit.point.y - (treeRoot.position.y + 1.35f)) < 0.55f;
-                        int wood = Mathf.RoundToInt(Mathf.Max(32f, def.GatherWood * (weakspot ? 4.2f : 3.2f)));
+                        bool weakspot = _treeXMarker != null && _treeXMarker.activeSelf && Vector3.Distance(hit.point, _treeXMarker.transform.position) < 0.72f;
+                        int wood = Mathf.RoundToInt(Mathf.Max(36f, def.GatherWood * (weakspot ? 5.0f : 3.2f)));
                         Inventory.AddItem("wood", wood);
                         Inventory.WearDurability(slot, def.IsChainsaw ? 1f : 2f);
+                        if (weakspot)
+                        {
+                            _treeCrossAngles[tid] = (_treeCrossAngles.ContainsKey(tid) ? _treeCrossAngles[tid] : 0f) + 0.95f;
+                            RealisticAudioManager.Instance?.Play2D("hit", 0.72f, 1.15f, 1.30f);
+                            Hud?.ShowToast($"КРЕСТИК! +{wood} Дерева!", 1.2f);
+                        }
                         if (!def.IsChainsaw) RealisticAudioManager.Instance?.Play3D("chop_wood", hit.point, 0.85f, 45f);
                         _treeHp[tid]--;
                         if (_treeHp[tid] <= 0)
@@ -563,12 +675,18 @@ namespace RustIsland.Combat
                     {
                         int rid = hit.collider.GetInstanceID();
                         if (!_rockHp.ContainsKey(rid)) _rockHp[rid] = 7;
-                        bool sparkHit = Random.value < 0.45f; // Rust ore spark weakspot bonus
-                        int st = Mathf.RoundToInt(Mathf.Max(30f, def.GatherStone * (sparkHit ? 4.2f : 3.2f)));
+                        bool sparkHit = _rockSparkMarker != null && _rockSparkMarker.activeSelf && Vector3.Distance(hit.point, _rockSparkMarker.transform.position) < 0.85f;
+                        int st = Mathf.RoundToInt(Mathf.Max(34f, def.GatherStone * (sparkHit ? 5.2f : 3.2f)));
                         Inventory.AddItem("stone", st);
-                        Inventory.AddItem("metal_ore", Mathf.RoundToInt(st * 0.42f));
-                        Inventory.AddItem("sulfur_ore", Mathf.RoundToInt(st * 0.34f));
-                        if (sparkHit) Inventory.AddItem("hqm_ore", 2);
+                        Inventory.AddItem("metal_ore", Mathf.RoundToInt(st * 0.45f));
+                        Inventory.AddItem("sulfur_ore", Mathf.RoundToInt(st * 0.36f));
+                        if (sparkHit)
+                        {
+                            Inventory.AddItem("hqm_ore", 3);
+                            _rockSparkOffsets[rid] = (Random.onUnitSphere + Vector3.up * 0.5f).normalized;
+                            RealisticAudioManager.Instance?.Play2D("headshot", 0.65f, 1.25f, 1.45f);
+                            Hud?.ShowToast($"ИСКРА! +{st} Камня + Руда + МВК!", 1.2f);
+                        }
                         Inventory.WearDurability(slot, def.IsJackhammer ? 1f : 2.5f);
                         if (!def.IsJackhammer) RealisticAudioManager.Instance?.Play3D("mine_rock", hit.point, 0.85f, 45f);
                         _rockHp[rid]--;

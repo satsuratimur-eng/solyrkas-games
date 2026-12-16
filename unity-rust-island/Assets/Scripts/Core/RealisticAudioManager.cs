@@ -15,6 +15,10 @@ namespace RustIsland.Core
     {
         public static RealisticAudioManager Instance { get; private set; }
 
+        public float MasterVolume = 1.0f;
+        public float SfxVolume = 0.90f;
+        public float AmbientVolume = 0.75f;
+
         private readonly Dictionary<string, AudioClip> _clips = new Dictionary<string, AudioClip>();
         private AudioSource _uiSource;
         private AudioSource _ambientOcean;
@@ -67,10 +71,10 @@ namespace RustIsland.Core
             var clip = GetClip(clipName);
             if (clip == null || _uiSource == null) return;
             _uiSource.pitch = Random.Range(pitchMin, pitchMax);
-            _uiSource.PlayOneShot(clip, volume);
+            _uiSource.PlayOneShot(clip, volume * SfxVolume * MasterVolume);
         }
 
-        public void Play3D(string clipName, Vector3 pos, float volume = 0.85f, float maxDist = 85f, float pitchMin = 0.94f, float pitchMax = 1.06f)
+        public void Play3D(string clipName, Vector3 pos, float volume = 0.85f, float maxDist = 85f, float pitchMin = 0.94f, float pitchMax = 1.06f, float maxDuration = 0f)
         {
             var clip = GetClip(clipName);
             if (clip == null) return;
@@ -78,14 +82,24 @@ namespace RustIsland.Core
             go.transform.position = pos;
             var src = go.AddComponent<AudioSource>();
             src.clip = clip;
-            src.volume = volume;
+            src.volume = volume * SfxVolume * MasterVolume;
             src.pitch = Random.Range(pitchMin, pitchMax);
             src.spatialBlend = 1f;
             src.rolloffMode = AudioRolloffMode.Logarithmic;
             src.minDistance = 2.5f;
             src.maxDistance = maxDist;
             src.Play();
-            Destroy(go, clip.length / Mathf.Max(0.5f, src.pitch) + 0.15f);
+            float life = clip.length / Mathf.Max(0.5f, src.pitch) + 0.15f;
+            if (maxDuration > 0.1f) life = Mathf.Min(life, maxDuration);
+            Destroy(go, life);
+        }
+
+        public void PlayAnimalRoar(bool isBear, Vector3 pos)
+        {
+            if (isBear)
+                Play3D("bear_roar", pos, 1.0f, 75f, 0.88f, 1.02f, 2.4f);
+            else
+                Play3D(Random.value > 0.35f ? "boar_grunt" : "boar_grunt2", pos, 0.95f, 65f, 0.85f, 1.04f, 1.8f);
         }
 
         public void PlayFootstep(Vector3 pos, bool inWater, bool onRoadOrStone)
@@ -143,8 +157,9 @@ namespace RustIsland.Core
             // Louder ocean waves near the shoreline, louder wind higher on ridges!
             float h = WorldConfigAndMonuments.GetTerrainHeight(playerPos.x, playerPos.z);
             float coastFactor = Mathf.Clamp01(1f - (h - 1f) / 14f);
-            _ambientOcean.volume = Mathf.Lerp(0.06f, 0.28f, coastFactor);
-            _ambientWind.volume  = Mathf.Lerp(0.10f, 0.20f, 1f - coastFactor);
+            float ambScale = AmbientVolume * MasterVolume;
+            _ambientOcean.volume = Mathf.Lerp(0.06f, 0.28f, coastFactor) * ambScale;
+            _ambientWind.volume  = Mathf.Lerp(0.10f, 0.20f, 1f - coastFactor) * ambScale;
         }
     }
 }

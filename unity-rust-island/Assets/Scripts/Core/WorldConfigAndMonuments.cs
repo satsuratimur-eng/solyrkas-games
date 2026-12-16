@@ -80,7 +80,9 @@ namespace RustIsland.Core
             new RoadLink( 1894,  1552,  2050,  1680, 5.4f),
             new RoadLink(  195,  1480,  2004,  1680, 5.0f),
             new RoadLink(-1920,  1517, -2050,  1620, 5.4f),
-            new RoadLink(    0,  1480, -2014,  1620, 5.0f)
+            new RoadLink(    0,  1480, -2014,  1620, 5.0f),
+            // Northern Coastal Spur Road connecting Spawn Coast Bluff directly to Ring Road & Outpost!
+            new RoadLink(   26,  3195,     0,  2450, 5.6f)
         };
 
         public static void GetSectorCoords(float x, float z, out int col, out int row)

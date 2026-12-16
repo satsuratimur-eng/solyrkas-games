@@ -38,7 +38,17 @@ namespace RustIsland.Systems
         private bool _populated;
         private float _respawnTimer;
 
+        private void Awake()
+        {
+            EnsurePopulated();
+        }
+
         private void Start()
+        {
+            EnsurePopulated();
+        }
+
+        public void EnsurePopulated()
         {
             if (Tier != LootTier.PlayerStorage && Tier != LootTier.DeathBag && !_populated)
                 PopulateLoot();

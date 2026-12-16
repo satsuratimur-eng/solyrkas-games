@@ -52,7 +52,8 @@ namespace RustIsland.Systems
 
             transform.Rotate(0f, steer * 72f * Mathf.Clamp01(Mathf.Abs(_speed) / 4f) * Mathf.Sign(_speed) * Time.deltaTime, 0f);
             Vector3 next = transform.position + transform.forward * (_speed * Time.deltaTime);
-            next.y = WorldConfigAndMonuments.GetTerrainHeight(next.x, next.z) + 0.12f;
+            float roadLift = WorldConfigAndMonuments.DistToRoadNetwork(next.x, next.z) < 7.5f ? 0.38f : 0.04f;
+            next.y = WorldConfigAndMonuments.GetTerrainHeight(next.x, next.z) + roadLift;
             transform.position = next;
 
             if (Mathf.Abs(_speed) > 0.5f) FuelLowGrade = Mathf.Max(0f, FuelLowGrade - Time.deltaTime * (0.32f / AveragePartTier));

@@ -420,22 +420,52 @@ namespace RustIsland.Core
             return UltraPBRTexturesAndMeshes.GetPBRMaterial(texId, tint, smoothness, metallic, tiling);
         }
 
+        private Material BuildHighContrastAsphaltRoadMaterial()
+        {
+            const int w = 256, h = 256;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, true);
+            tex.wrapMode = TextureWrapMode.Repeat;
+            tex.anisoLevel = 16;
+            var px = new Color[w * h];
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float u = x / (float)w;
+                float n = Mathf.PerlinNoise(x * 0.14f, y * 0.14f) * 0.10f + Mathf.PerlinNoise(x * 0.45f, y * 0.45f) * 0.05f;
+                // Dark weathered asphalt with crisp white edge stripes & yellow dashed center line!
+                Color c = new Color(0.16f + n, 0.165f + n, 0.175f + n, 1f);
+                if (u < 0.055f || u > 0.945f) c = new Color(0.32f + n, 0.29f + n, 0.24f + n, 1f); // gravel shoulder
+                else if (Mathf.Abs(u - 0.085f) < 0.015f || Mathf.Abs(u - 0.915f) < 0.015f) c = new Color(0.84f, 0.84f, 0.82f, 1f); // white edge lines
+                else if (Mathf.Abs(u - 0.50f) < 0.016f && (y % 64) < 36) c = new Color(0.92f, 0.74f, 0.16f, 1f); // dashed yellow center stripe
+                px[y * w + x] = c;
+            }
+            tex.SetPixels(px);
+            tex.Apply(true, false);
+
+            var mat = UltraPBRTexturesAndMeshes.NewLitMaterial();
+            mat.color = Color.white;
+            if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", tex);
+            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.14f);
+            if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", 0f);
+            return mat;
+        }
+
         private void BuildConnectedHighways()
         {
             var roadRoot = new GameObject("AsphaltHighways").transform;
             roadRoot.SetParent(transform, false);
-            Material roadMat = LoadPolyHavenMaterial("asphalt_02", new Color(0.82f, 0.82f, 0.82f), 0.18f, 0f, 1f);
+            Material roadMat = BuildHighContrastAsphaltRoadMaterial();
 
-            const int ringSegs = 120;
+            const int ringSegs = 160;
             for (int c = 0; c < ringSegs; c++)
             {
-                var pts = new Vector3[11];
-                for (int s = 0; s <= 10; s++)
+                var pts = new Vector3[17];
+                for (int s = 0; s <= 16; s++)
                 {
-                    float ang = ((c * 10 + s) / (float)(ringSegs * 10)) * Mathf.PI * 2f;
+                    float ang = ((c * 16 + s) / (float)(ringSegs * 16)) * Mathf.PI * 2f;
                     float px = Mathf.Cos(ang) * WorldConfigAndMonuments.RingRoadRadius;
                     float pz = Mathf.Sin(ang) * WorldConfigAndMonuments.RingRoadRadius;
-                    pts[s] = new Vector3(px, WorldConfigAndMonuments.GetTerrainHeight(px, pz) + 0.16f, pz);
+                    pts[s] = new Vector3(px, WorldConfigAndMonuments.GetTerrainHeight(px, pz) + 0.34f, pz);
                 }
                 CreateRoadRibbonMesh(roadRoot, $"RingRoad_{c}", pts, 6.2f, roadMat);
             }
@@ -444,17 +474,17 @@ namespace RustIsland.Core
             {
                 var lk = WorldConfigAndMonuments.RoadLinks[li];
                 float len = Mathf.Sqrt((lk.X1 - lk.X0) * (lk.X1 - lk.X0) + (lk.Z1 - lk.Z0) * (lk.Z1 - lk.Z0));
-                int chunks = Mathf.Max(1, Mathf.CeilToInt(len / 95f));
+                int chunks = Mathf.Max(1, Mathf.CeilToInt(len / 75f));
                 for (int c = 0; c < chunks; c++)
                 {
                     float f0 = c / (float)chunks, f1 = (c + 1) / (float)chunks;
-                    var pts = new Vector3[11];
-                    for (int s = 0; s <= 10; s++)
+                    var pts = new Vector3[17];
+                    for (int s = 0; s <= 16; s++)
                     {
-                        float f = Mathf.Lerp(f0, f1, s / 10f);
+                        float f = Mathf.Lerp(f0, f1, s / 16f);
                         float px = Mathf.Lerp(lk.X0, lk.X1, f);
                         float pz = Mathf.Lerp(lk.Z0, lk.Z1, f);
-                        pts[s] = new Vector3(px, WorldConfigAndMonuments.GetTerrainHeight(px, pz) + 0.16f, pz);
+                        pts[s] = new Vector3(px, WorldConfigAndMonuments.GetTerrainHeight(px, pz) + 0.34f, pz);
                     }
                     CreateRoadRibbonMesh(roadRoot, $"Highway_{li}_{c}", pts, lk.HalfWidth, roadMat);
                 }
@@ -486,11 +516,11 @@ namespace RustIsland.Core
 
                 Vector3 lp = p - right * halfW;
                 Vector3 rp = p + right * halfW;
-                lp.y = Mathf.Max(WorldConfigAndMonuments.GetTerrainHeight(lp.x, lp.z), p.y - 0.10f) + 0.16f;
-                rp.y = Mathf.Max(WorldConfigAndMonuments.GetTerrainHeight(rp.x, rp.z), p.y - 0.10f) + 0.16f;
+                lp.y = Mathf.Max(WorldConfigAndMonuments.GetTerrainHeight(lp.x, lp.z), p.y - 0.12f) + 0.28f;
+                rp.y = Mathf.Max(WorldConfigAndMonuments.GetTerrainHeight(rp.x, rp.z), p.y - 0.12f) + 0.28f;
 
                 verts[i * 3 + 0] = lp;
-                verts[i * 3 + 1] = p + Vector3.up * 0.08f;
+                verts[i * 3 + 1] = p + Vector3.up * 0.12f;
                 verts[i * 3 + 2] = rp;
                 uvs[i * 3 + 0] = new Vector2(0f, vAcc);
                 uvs[i * 3 + 1] = new Vector2(0.5f, vAcc);
@@ -525,133 +555,20 @@ namespace RustIsland.Core
             Material blueCont = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", new Color(0.20f, 0.40f, 0.62f), 0.40f, 0.52f, 2f);
             Material safeMat  = LoadPolyHavenMaterial("dirty_concrete", new Color(0.78f, 0.84f, 0.76f), 0.18f, 0f, 2f);
             Material glassMat = UltraPBRTexturesAndMeshes.NewLitMaterial();
-            glassMat.color = new Color(0.28f, 0.48f, 0.62f, 0.85f);
+            glassMat.color = new Color(0.24f, 0.46f, 0.64f, 0.85f);
             if (glassMat.HasProperty("_Smoothness")) glassMat.SetFloat("_Smoothness", 0.96f);
             if (glassMat.HasProperty("_Metallic")) glassMat.SetFloat("_Metallic", 0.45f);
 
             foreach (var m in WorldConfigAndMonuments.Monuments)
             {
-                float y = WorldConfigAndMonuments.GetTerrainHeight(m.X, m.Z);
-                var monGo = new GameObject($"Monument_{m.Id}");
-                monGo.transform.SetParent(root, false);
-                monGo.transform.position = new Vector3(m.X, y, m.Z);
-
-                var pad = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                pad.transform.SetParent(monGo.transform, false);
-                pad.transform.localScale = new Vector3(m.Radius * 1.4f, 0.6f, m.Radius * 1.4f);
-                pad.GetComponent<Renderer>().sharedMaterial = concMat;
-
-                if (m.Id == "dome")
-                {
-                    var dome = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                    dome.transform.SetParent(monGo.transform, false);
-                    dome.transform.localPosition = new Vector3(0f, 16f, 0f);
-                    dome.transform.localScale = new Vector3(36f, 32f, 36f);
-                    dome.GetComponent<Renderer>().sharedMaterial = steelMat;
-                }
-                else if (m.Id == "lighthouse")
-                {
-                    var tower = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                    tower.transform.SetParent(monGo.transform, false);
-                    tower.transform.localPosition = new Vector3(0f, 16f, 0f);
-                    tower.transform.localScale = new Vector3(6.5f, 16f, 6.5f);
-                    tower.GetComponent<Renderer>().sharedMaterial = concMat;
-                    var top = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                    top.transform.SetParent(monGo.transform, false);
-                    top.transform.localPosition = new Vector3(0f, 33f, 0f);
-                    top.transform.localScale = new Vector3(5.2f, 4.2f, 5.2f);
-                    top.GetComponent<Renderer>().sharedMaterial = redSteel;
-                }
-                else if (m.Id == "harbor")
-                {
-                    var pier = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                    pier.transform.SetParent(monGo.transform, false);
-                    pier.transform.localPosition = new Vector3(45f, 2.2f, 0f);
-                    pier.transform.localScale = new Vector3(70f, 4.4f, 48f);
-                    pier.GetComponent<Renderer>().sharedMaterial = concMat;
-                    for (int ci = -1; ci <= 1; ci += 2)
-                    {
-                        var crane = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                        crane.transform.SetParent(monGo.transform, false);
-                        crane.transform.localPosition = new Vector3(58f, 14f, ci * 16f);
-                        crane.transform.localScale = new Vector3(4f, 24f, 5f);
-                        crane.GetComponent<Renderer>().sharedMaterial = redSteel;
-                        var boom = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                        boom.transform.SetParent(monGo.transform, false);
-                        boom.transform.localPosition = new Vector3(74f, 23f, ci * 16f);
-                        boom.transform.localScale = new Vector3(38f, 2.4f, 3.2f);
-                        boom.GetComponent<Renderer>().sharedMaterial = redSteel;
-                    }
-                }
-                else
-                {
-                    var bldg = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                    bldg.transform.SetParent(monGo.transform, false);
-                    bldg.transform.localPosition = new Vector3(0f, 4.8f, 0f);
-                    bldg.transform.localScale = new Vector3(18f, 9f, 14f);
-                    bldg.GetComponent<Renderer>().sharedMaterial = concMat;
-                    var roof = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                    roof.transform.SetParent(monGo.transform, false);
-                    roof.transform.localPosition = new Vector3(0f, 9.6f, 0f);
-                    roof.transform.localScale = new Vector3(19.6f, 0.7f, 15.6f);
-                    roof.GetComponent<Renderer>().sharedMaterial = steelMat;
-                    var win = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                    win.transform.SetParent(monGo.transform, false);
-                    win.transform.localPosition = new Vector3(0f, 5.2f, 7.08f);
-                    win.transform.localScale = new Vector3(11f, 2.4f, 0.12f);
-                    win.GetComponent<Renderer>().sharedMaterial = glassMat;
-                }
-
-                for (int ci = 0; ci < 2; ci++)
-                {
-                    var cont = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                    cont.transform.SetParent(monGo.transform, false);
-                    cont.transform.localPosition = new Vector3(14f + ci * 4.5f, 1.8f, 9f);
-                    cont.transform.localScale = new Vector3(2.8f, 2.9f, 7.2f);
-                    cont.GetComponent<Renderer>().sharedMaterial = ci == 0 ? redSteel : blueCont;
-                }
-
-                UltraPBRTexturesAndMeshes.ForceAllShadows(monGo);
+                var monGo = MonumentArchitectureBuilder.BuildMonument(m, root, concMat, steelMat, redSteel, blueCont, glassMat);
                 AttachToSector(monGo, monGo.transform.position);
             }
 
-            float oy = WorldConfigAndMonuments.GetTerrainHeight(WorldConfigAndMonuments.OutpostCenter.x, WorldConfigAndMonuments.OutpostCenter.z);
-            var outpost = new GameObject("Outpost_SafeZone");
-            outpost.transform.SetParent(root, false);
-            outpost.transform.position = new Vector3(WorldConfigAndMonuments.OutpostCenter.x, oy, WorldConfigAndMonuments.OutpostCenter.z);
-            var oPad = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            oPad.transform.SetParent(outpost.transform, false);
-            oPad.transform.localScale = new Vector3(72f, 0.6f, 72f);
-            oPad.GetComponent<Renderer>().sharedMaterial = concMat;
-            for (int bi = 0; bi < 4; bi++)
-            {
-                float a = bi * Mathf.PI * 0.5f + 0.4f;
-                var house = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                house.transform.SetParent(outpost.transform, false);
-                house.transform.localPosition = new Vector3(Mathf.Cos(a) * 20f, 3.8f, Mathf.Sin(a) * 20f);
-                house.transform.localScale = new Vector3(12f, 7f, 10f);
-                house.GetComponent<Renderer>().sharedMaterial = safeMat;
-            }
-            UltraPBRTexturesAndMeshes.ForceAllShadows(outpost);
+            var outpost = MonumentArchitectureBuilder.BuildDetailedOutpost(root, concMat, steelMat, safeMat, glassMat);
             AttachToSector(outpost, outpost.transform.position);
 
-            var rig = new GameObject("Offshore_OilRig");
-            rig.transform.SetParent(root, false);
-            rig.transform.position = new Vector3(WorldConfigAndMonuments.OilRigCenter.x, 10f, WorldConfigAndMonuments.OilRigCenter.z);
-            var deck = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            deck.transform.SetParent(rig.transform, false);
-            deck.transform.localScale = new Vector3(44f, 2f, 44f);
-            deck.GetComponent<Renderer>().sharedMaterial = steelMat;
-            for (int lx = -1; lx <= 1; lx += 2)
-            for (int lz = -1; lz <= 1; lz += 2)
-            {
-                var leg = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                leg.transform.SetParent(rig.transform, false);
-                leg.transform.localPosition = new Vector3(lx * 18f, -10f, lz * 18f);
-                leg.transform.localScale = new Vector3(3.2f, 10f, 3.2f);
-                leg.GetComponent<Renderer>().sharedMaterial = redSteel;
-            }
-            UltraPBRTexturesAndMeshes.ForceAllShadows(rig);
+            var rig = MonumentArchitectureBuilder.BuildDetailedOilRig(root, steelMat, redSteel, concMat);
             AttachToSector(rig, rig.transform.position);
         }
 
@@ -699,38 +616,12 @@ namespace RustIsland.Core
             float y = WorldConfigAndMonuments.GetTerrainHeight(x, z);
             if (y < 1.6f) return;
 
-            var car = new GameObject("SculptedAbandonedCar");
-            car.transform.SetParent(parent, false);
-            car.transform.position = new Vector3(x, y - 0.04f, z);
-            car.transform.rotation = Quaternion.Euler(0f, yawDeg + (float)(rng.NextDouble() - 0.5) * 18f, 0f);
-
-            var body = new GameObject("SedanBody");
-            body.transform.SetParent(car.transform, false);
-            body.AddComponent<MeshFilter>().sharedMesh = chassisMesh;
-            body.AddComponent<MeshRenderer>().sharedMaterial = bodyMat;
-            var bc = body.AddComponent<BoxCollider>();
-            bc.center = new Vector3(0f, 0.85f, 0f);
-            bc.size = new Vector3(1.86f, 1.25f, 4.45f);
-
-            for (int wx = -1; wx <= 1; wx += 2)
-            for (int wz = -1; wz <= 1; wz += 2)
-            {
-                var w = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                Destroy(w.GetComponent<Collider>());
-                w.transform.SetParent(car.transform, false);
-                w.transform.localPosition = new Vector3(wx * 0.90f, 0.36f, wz * 1.38f);
-                w.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
-                w.transform.localScale = new Vector3(0.72f, 0.14f, 0.72f);
-                w.GetComponent<Renderer>().sharedMaterial = tireMat;
-
-                var hub = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                Destroy(hub.GetComponent<Collider>());
-                hub.transform.SetParent(w.transform, false);
-                hub.transform.localScale = new Vector3(0.56f, 1.06f, 0.56f);
-                hub.GetComponent<Renderer>().sharedMaterial = rimMat;
-            }
-
-            UltraPBRTexturesAndMeshes.ForceAllShadows(car);
+            var car = Real3DModelSpawner.SpawnNormalized(
+                "Models/Real3D/veh_abandoned_suv", "RealAbandonedSUV", parent,
+                new Vector3(x, y - 0.02f, z),
+                Quaternion.Euler(0f, yawDeg + (float)(rng.NextDouble() - 0.5) * 18f, 0f),
+                4.6f, FitAxis.LengthZ, 0f, true
+            );
             AttachToSector(car, car.transform.position);
         }
 
@@ -839,9 +730,6 @@ namespace RustIsland.Core
         {
             var root = new GameObject("RealGLB_Scientists").transform;
             root.SetParent(transform, false);
-            var sciPrefab   = Resources.Load<GameObject>("Models/rust_scientist");
-            var heavyPrefab = Resources.Load<GameObject>("Models/rust_raider") ?? sciPrefab;
-            if (sciPrefab == null) return;
 
             foreach (var m in WorldConfigAndMonuments.Monuments)
             {
@@ -851,28 +739,26 @@ namespace RustIsland.Core
                     float sx = m.X + (k == 0 ? 12f : -14f);
                     float sz = m.Z + (k == 0 ? 10f : -12f);
                     float sy = WorldConfigAndMonuments.GetTerrainHeight(sx, sz);
-                    var bot = Instantiate(sciPrefab, new Vector3(sx, sy, sz), Quaternion.identity, root);
-                    bot.name = $"Scientist_{m.Id}_{k}";
-                    bot.AddComponent<CapsuleCollider>().center = new Vector3(0, 0.9f, 0);
+                    var bot = Real3DModelSpawner.SpawnNormalized(
+                        "Models/Real3D/char_scientist", $"Scientist_{m.Id}_{k}", root,
+                        new Vector3(sx, sy, sz), Quaternion.identity, 1.84f, FitAxis.HeightY, 0f, true
+                    );
                     var ai = bot.AddComponent<ScientistAI>();
                     ai.Tier = ScientistTier.RegularRadtown;
                     ai.MonumentName = m.Name;
-                    UltraPBRTexturesAndMeshes.ForceAllShadows(bot);
                     AttachToSector(bot, bot.transform.position);
                 }
             }
 
-            if (heavyPrefab != null)
-            {
-                var hBot = Instantiate(heavyPrefab, new Vector3(WorldConfigAndMonuments.OilRigCenter.x, 11.2f, WorldConfigAndMonuments.OilRigCenter.z), Quaternion.identity, root);
-                hBot.name = "HeavyArmoredScientist_OilRig";
-                hBot.AddComponent<CapsuleCollider>().center = new Vector3(0, 0.9f, 0);
-                var ai = hBot.AddComponent<ScientistAI>();
-                ai.Tier = ScientistTier.HeavyOilRig;
-                ai.MonumentName = "Нефтянка";
-                UltraPBRTexturesAndMeshes.ForceAllShadows(hBot);
-                AttachToSector(hBot, hBot.transform.position);
-            }
+            var hBot = Real3DModelSpawner.SpawnNormalized(
+                "Models/Real3D/char_heavy_sci", "HeavyArmoredScientist_OilRig", root,
+                new Vector3(WorldConfigAndMonuments.OilRigCenter.x, 11.4f, WorldConfigAndMonuments.OilRigCenter.z),
+                Quaternion.identity, 1.92f, FitAxis.HeightY, 0f, true
+            );
+            var hai = hBot.AddComponent<ScientistAI>();
+            hai.Tier = ScientistTier.HeavyOilRig;
+            hai.MonumentName = "Нефтянка";
+            AttachToSector(hBot, hBot.transform.position);
         }
     }
 }

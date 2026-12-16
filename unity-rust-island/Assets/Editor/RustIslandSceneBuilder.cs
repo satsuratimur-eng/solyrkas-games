@@ -512,6 +512,7 @@ namespace RustIsland.EditorTools
             // 5. Core Gameplay, Realistic Audio, World Director, Networking & Screenshot Verification Managers
             var mgrs = new GameObject("GameplayManagers");
             mgrs.AddComponent<RealisticAudioManager>();
+            mgrs.AddComponent<PlayerAvatarPreviewRig>();
             var bldg = mgrs.AddComponent<BuildingSystem>();
             var elec = mgrs.AddComponent<ElectricityAndTurretSystem>();
             elec.Atmosphere = atmo;

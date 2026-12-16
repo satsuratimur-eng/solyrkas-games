@@ -18,6 +18,8 @@ namespace RustIsland.Core
             string outPath = null;
             bool previewGun = false;
             bool previewMap = false;
+            bool previewInv = false;
+            bool previewRoad = false;
             for (int i = 0; i < args.Length; i++)
             {
                 if (i < args.Length - 1 && string.Equals(args[i], "-capture-preview", StringComparison.OrdinalIgnoreCase))
@@ -26,12 +28,23 @@ namespace RustIsland.Core
                     previewGun = true;
                 else if (string.Equals(args[i], "-preview-map", StringComparison.OrdinalIgnoreCase))
                     previewMap = true;
+                else if (string.Equals(args[i], "-preview-inv", StringComparison.OrdinalIgnoreCase))
+                    previewInv = true;
+                else if (string.Equals(args[i], "-preview-road", StringComparison.OrdinalIgnoreCase))
+                    previewRoad = true;
             }
             if (string.IsNullOrEmpty(outPath)) yield break;
 
             // Let all Start() world generators, 4K HDRI reflection probe, and GPU grass initialize cleanly
             yield return new WaitForSeconds(2.5f);
 
+            if (previewRoad)
+            {
+                // Look directly down the coastal road showing Real Asphalt Road, Real Pickup Truck, Real Barrels, Real Crate & Centered Rock!
+                var fps = FindFirstObjectByType<Player.FirstPersonController>();
+                if (fps != null) fps.transform.rotation = Quaternion.Euler(0f, 82f, 0f);
+                yield return new WaitForSeconds(0.4f);
+            }
             if (previewGun)
             {
                 var inv = FindFirstObjectByType<Player.InventoryAndDurability>();
@@ -44,6 +57,18 @@ namespace RustIsland.Core
             {
                 var hud = FindFirstObjectByType<UI.RustIslandHUD>();
                 if (hud != null) hud.SendMessage("ForceOpenMapForPreview", SendMessageOptions.DontRequireReceiver);
+                yield return new WaitForSeconds(0.3f);
+            }
+            if (previewInv)
+            {
+                var inv = FindFirstObjectByType<Player.InventoryAndDurability>();
+                if (inv != null)
+                {
+                    inv.Armor[ArmorSlotType.Chest] = ItemSlot.Create("kevlar_vest", 1);
+                    inv.Armor[ArmorSlotType.Head]  = ItemSlot.Create("kevlar_helmet", 1);
+                }
+                var hud = FindFirstObjectByType<UI.RustIslandHUD>();
+                if (hud != null) hud.SendMessage("ForceOpenInventoryForPreview", SendMessageOptions.DontRequireReceiver);
                 yield return new WaitForSeconds(0.3f);
             }
 

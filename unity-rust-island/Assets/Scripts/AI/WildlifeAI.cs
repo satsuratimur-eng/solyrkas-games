@@ -29,7 +29,7 @@ namespace RustIsland.AI
         {
             if (IsCorpse) return;
             Health -= dmg;
-            RealisticAudioManager.Instance?.Play3D(Species == AnimalSpecies.Bear ? "bear_roar" : "boar_grunt", transform.position, 0.85f, 60f);
+            RealisticAudioManager.Instance?.PlayAnimalRoar(Species == AnimalSpecies.Bear, transform.position);
             if (Health <= 0f)
             {
                 IsCorpse = true;
@@ -66,8 +66,8 @@ namespace RustIsland.AI
                     _attackCd -= Time.deltaTime;
                     if (_attackCd <= 0f)
                     {
-                        _attackCd = 1.1f;
-                        RealisticAudioManager.Instance?.Play3D(Species == AnimalSpecies.Bear ? "bear_roar" : "boar_grunt", transform.position, 0.9f, 55f);
+                        _attackCd = 1.25f;
+                        RealisticAudioManager.Instance?.PlayAnimalRoar(Species == AnimalSpecies.Bear, transform.position);
                         player.TakeDamage(Species == AnimalSpecies.Bear ? 26f : 14f, Species.ToString(), false);
                     }
                 }

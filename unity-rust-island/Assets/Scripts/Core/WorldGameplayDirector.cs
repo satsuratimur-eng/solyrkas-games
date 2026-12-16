@@ -511,32 +511,19 @@ namespace RustIsland.Core
 
         private void SpawnHeliCrashWreck(Vector3 pos)
         {
-            var wreck = new GameObject("PatrolHeli_CrashWreck");
-            wreck.transform.position = pos;
-            var steelMat = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", new Color(0.28f, 0.30f, 0.25f), 0.35f, 0.65f, 2f);
-            var hull = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            hull.transform.SetParent(wreck.transform, false);
-            hull.transform.localPosition = new Vector3(0f, 1.2f, 0f);
-            hull.transform.localRotation = Quaternion.Euler(14f, 25f, -18f);
-            hull.transform.localScale = new Vector3(3.2f, 2.2f, 9.4f);
-            hull.GetComponent<Renderer>().sharedMaterial = steelMat;
-
-            var tail = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            tail.transform.SetParent(wreck.transform, false);
-            tail.transform.localPosition = new Vector3(0f, 1.4f, -6.5f);
-            tail.transform.localRotation = Quaternion.Euler(82f, 0f, 0f);
-            tail.transform.localScale = new Vector3(0.9f, 4.5f, 0.9f);
-            tail.GetComponent<Renderer>().sharedMaterial = steelMat;
+            var wreck = Real3DModelSpawner.SpawnNormalized(
+                "Models/Real3D/veh_patrol_heli", "PatrolHeli_CrashWreck", null,
+                pos, Quaternion.Euler(18f, 28f, -22f), 14.2f, FitAxis.LengthZ, 0f, true
+            );
 
             var fireLight = new GameObject("CrashFireLight").AddComponent<Light>();
             fireLight.transform.SetParent(wreck.transform, false);
             fireLight.transform.localPosition = new Vector3(0f, 2.8f, 0f);
             fireLight.color = new Color(1f, 0.45f, 0.12f);
-            fireLight.intensity = 6f; fireLight.range = 24f;
+            fireLight.intensity = 8f; fireLight.range = 28f;
 
             wreck.AddComponent<HelicopterCrashWreck>();
-            SpawnCrateObject(wreck.transform, pos + new Vector3(3.8f, 0.4f, 1.5f), "Ящик вертолёта", LootTier.Airdrop, false);
-            UltraPBRTexturesAndMeshes.ForceAllShadows(wreck);
+            SpawnCrateObject(wreck.transform, pos + new Vector3(4.5f, 0.1f, 1.8f), "Ящик вертолёта", LootTier.Airdrop, false);
         }
 
         private Vector3 _airdropDropTarget;
@@ -549,32 +536,20 @@ namespace RustIsland.Core
             _airdropDropTarget = new Vector3(Mathf.Clamp(p.x + Random.Range(-320f, 320f), -2800f, 2800f), 0f, Mathf.Clamp(p.z + Random.Range(-320f, 320f), -2800f, 2800f));
             _airdropDropped = false;
 
-            var plane = new GameObject("C130_AirdropPlane");
-            plane.transform.position = new Vector3(_airdropDropTarget.x - 1400f, 135f, _airdropDropTarget.z);
-            plane.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
-            var steel = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", new Color(0.45f, 0.48f, 0.44f), 0.4f, 0.6f, 2f);
-
-            var fuse = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            Destroy(fuse.GetComponent<Collider>());
-            fuse.transform.SetParent(plane.transform, false);
-            fuse.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            fuse.transform.localScale = new Vector3(3.4f, 14f, 3.4f);
-            fuse.GetComponent<Renderer>().sharedMaterial = steel;
-
-            var wing = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            Destroy(wing.GetComponent<Collider>());
-            wing.transform.SetParent(plane.transform, false);
-            wing.transform.localPosition = new Vector3(0f, 0.8f, 1f);
-            wing.transform.localScale = new Vector3(32f, 0.5f, 4.4f);
-            wing.GetComponent<Renderer>().sharedMaterial = steel;
+            // Real 19K-tri Military Cargo Transport Plane GLB!
+            var plane = Real3DModelSpawner.SpawnNormalized(
+                "Models/Real3D/veh_cargo_plane", "C130_AirdropPlane", null,
+                new Vector3(_airdropDropTarget.x - 1400f, 135f, _airdropDropTarget.z),
+                Quaternion.Euler(0f, 90f, 0f), 29.0f, FitAxis.LengthZ, 0f, false, true
+            );
 
             var src = plane.AddComponent<AudioSource>();
             src.clip = RealisticAudioManager.Instance?.GetClip("plane_prop");
-            src.loop = true; src.spatialBlend = 1f; src.maxDistance = 900f; src.volume = 0.7f;
+            src.loop = true; src.spatialBlend = 1f; src.maxDistance = 950f; src.volume = 0.72f;
             if (src.clip != null) src.Play();
 
             ActiveAirdropPlane = plane.transform;
-            Hud?.ShowToast("АИРДРОП: Транспортный самолёт сбрасывает груз! Смотрите метку на карте [M]!");
+            Hud?.ShowToast("АИРДРОП: Военный транспортник сбрасывает груз! Смотрите метку на карте [M]!");
         }
 
         private void TickAirdropPlaneAndParachute(float dt)
@@ -586,6 +561,11 @@ namespace RustIsland.Core
                 {
                     _airdropDropped = true;
                     var drop = SpawnCrateObject(transform, new Vector3(_airdropDropTarget.x, 128f, _airdropDropTarget.z), "Аирдроп (Военный)", LootTier.Airdrop, false);
+                    var chute = Real3DModelSpawner.SpawnNormalized(
+                        "Models/prop_parachute", "AirdropParachute", drop.transform,
+                        drop.transform.position + Vector3.up * 2.2f, Quaternion.identity, 5.2f, FitAxis.MaxDim, 0f, false
+                    );
+                    chute.name = "AirdropParachute";
                     ActiveAirdropCrate = drop.transform;
                 }
                 if (ActiveAirdropPlane.position.x > _airdropDropTarget.x + 1800f)
@@ -597,9 +577,16 @@ namespace RustIsland.Core
 
             if (ActiveAirdropCrate != null)
             {
-                float groundY = WorldConfigAndMonuments.GetTerrainHeight(ActiveAirdropCrate.position.x, ActiveAirdropCrate.position.z) + 0.55f;
-                if (ActiveAirdropCrate.position.y > groundY)
+                float groundY = WorldConfigAndMonuments.GetTerrainHeight(ActiveAirdropCrate.position.x, ActiveAirdropCrate.position.z);
+                if (ActiveAirdropCrate.position.y > groundY + 0.05f)
+                {
                     ActiveAirdropCrate.position += Vector3.down * (11f * dt);
+                }
+                else
+                {
+                    var chute = ActiveAirdropCrate.Find("AirdropParachute");
+                    if (chute != null) Destroy(chute.gameObject);
+                }
             }
         }
 
@@ -612,14 +599,25 @@ namespace RustIsland.Core
             Vector3 c = WorldConfigAndMonuments.OutpostCenter;
             float y = WorldConfigAndMonuments.GetTerrainHeight(c.x, c.z) + 0.3f;
 
-            // 1. Outpost Scrap Vending Machines
-            SpawnStationBox(root, new Vector3(c.x - 10f, y + 1.2f, c.z + 4f), new Vector3(1.5f, 2.4f, 1.1f), new Color(0.18f, 0.52f, 0.30f), "Outpost_Vending_Tools").AddComponent<OutpostVendingMachine>();
-            var v2 = SpawnStationBox(root, new Vector3(c.x - 7.5f, y + 1.2f, c.z + 4f), new Vector3(1.5f, 2.4f, 1.1f), new Color(0.18f, 0.42f, 0.62f), "Outpost_Vending_Gear").AddComponent<OutpostVendingMachine>();
-            v2.ShopTitle = "Магазин снаряжения и карт";
+            // 1. Real 19K-tri Outpost Scrap Vending Machines!
+            var vm1 = Real3DModelSpawner.SpawnNormalized("Models/Real3D/prop_vending", "Outpost_Vending_Tools", root,
+                new Vector3(c.x - 10f, y, c.z + 4f), Quaternion.identity, 2.35f, FitAxis.HeightY);
+            vm1.AddComponent<OutpostVendingMachine>();
+            ProceduralIslandGenerator.AttachToSector(vm1, vm1.transform.position);
 
-            // 2. Public Recycler, Repair Bench, Workbenches & Furnace
+            var vm2 = Real3DModelSpawner.SpawnNormalized("Models/Real3D/prop_vending", "Outpost_Vending_Gear", root,
+                new Vector3(c.x - 7.2f, y, c.z + 4f), Quaternion.identity, 2.35f, FitAxis.HeightY);
+            var v2 = vm2.AddComponent<OutpostVendingMachine>();
+            v2.ShopTitle = "Магазин снаряжения и карт";
+            ProceduralIslandGenerator.AttachToSector(vm2, vm2.transform.position);
+
+            // 2. Public Recycler, Real Tool Chest Repair Bench, Workbenches & Furnace
             SpawnStationBox(root, new Vector3(c.x + 8f, y + 1.0f, c.z + 4f), new Vector3(2.2f, 1.9f, 1.6f), new Color(0.68f, 0.48f, 0.14f), "Outpost_Recycler").AddComponent<RecyclerStation>();
-            SpawnStationBox(root, new Vector3(c.x + 12f, y + 0.65f, c.z + 4f), new Vector3(1.9f, 1.2f, 1.0f), new Color(0.54f, 0.24f, 0.18f), "Outpost_RepairBench").AddComponent<RepairBenchStation>();
+            var repGo = Real3DModelSpawner.SpawnNormalized("PolyHaven/Props/metal_tool_chest/metal_tool_chest", "Outpost_RepairBench", root,
+                new Vector3(c.x + 12f, y, c.z + 4f), Quaternion.identity, 1.45f, FitAxis.HeightY);
+            repGo.AddComponent<RepairBenchStation>();
+            ProceduralIslandGenerator.AttachToSector(repGo, repGo.transform.position);
+
             var wb = SpawnStationBox(root, new Vector3(c.x + 12f, y + 0.7f, c.z - 2f), new Vector3(2.0f, 1.3f, 1.1f), new Color(0.32f, 0.36f, 0.44f), "Outpost_Workbench").AddComponent<WorkbenchStation>();
             wb.Tier = 2;
             var fur = SpawnStationBox(root, new Vector3(c.x + 6f, y + 0.9f, c.z - 6f), new Vector3(1.4f, 1.8f, 1.4f), new Color(0.45f, 0.34f, 0.28f), "Outpost_Furnace").AddComponent<FurnaceAndCampfire>();
@@ -662,11 +660,21 @@ namespace RustIsland.Core
                 kd.DoorLeaf = kDoorObj.transform;
             }
 
-            // Spawn starter barrels & a roadside food crate right near spawn coast road so player can immediately test looting!
-            float sy = WorldConfigAndMonuments.GetTerrainHeight(16f, 3152f);
-            SpawnCrateObject(root, new Vector3(16f, sy + 0.42f, 3152f), "Придорожный ящик", LootTier.RoadsideFood, false);
-            SpawnBarrel(root, new Vector3(19f, WorldConfigAndMonuments.GetTerrainHeight(19f, 3150f) + 0.65f, 3150f), true);
-            SpawnBarrel(root, new Vector3(20.6f, WorldConfigAndMonuments.GetTerrainHeight(20.6f, 3151f) + 0.65f, 3151f), false);
+            // Spawn abundant real roadside crates & red/blue barrels right along the northern coastal road in Spawn Sector E1!
+            Vector2[] spawnRoadSpots = {
+                new Vector2(16f, 3154f), new Vector2(19.5f, 3150f), new Vector2(21.2f, 3151.5f),
+                new Vector2(18f, 3112f), new Vector2(20f, 3110f),   new Vector2(14f, 3060f),
+                new Vector2(16f, 3058f), new Vector2(11f, 2990f),   new Vector2(13f, 2988f)
+            };
+            for (int si = 0; si < spawnRoadSpots.Length; si++)
+            {
+                float rx = spawnRoadSpots[si].x, rz = spawnRoadSpots[si].y;
+                float ry = WorldConfigAndMonuments.GetTerrainHeight(rx, rz);
+                if (si % 3 == 0)
+                    SpawnCrateObject(root, new Vector3(rx, ry, rz), "Придорожный ящик (Скрап/Еда)", LootTier.RoadsideFood, false);
+                else
+                    SpawnBarrel(root, new Vector3(rx, ry, rz), si % 2 == 1);
+            }
         }
 
         private void BuildOilRigLockedRoom()
@@ -697,40 +705,34 @@ namespace RustIsland.Core
         private void BuildDetailedCargoShipAndWireEvents()
         {
             if (EventsManager == null) return;
-            var ship = new GameObject("CargoShip_COBALT07");
-            var hullMat = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", new Color(0.24f, 0.26f, 0.30f), 0.35f, 0.55f, 4f);
-            var redMat  = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", new Color(0.70f, 0.20f, 0.15f), 0.35f, 0.50f, 2f);
-            var blueMat = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", new Color(0.18f, 0.40f, 0.66f), 0.35f, 0.50f, 2f);
+            // Real 78m 19K-tri Cargo Container Ship GLB!
+            var ship = Real3DModelSpawner.SpawnNormalized(
+                "Models/Real3D/veh_cargo_ship", "CargoShip_COBALT07", null,
+                Vector3.zero, Quaternion.identity, 78.0f, FitAxis.LengthZ, 0f, true
+            );
 
-            var hull = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            hull.transform.SetParent(ship.transform, false);
-            hull.transform.localPosition = new Vector3(0f, 3.0f, 0f);
-            hull.transform.localScale = new Vector3(17f, 6.2f, 78f);
-            hull.GetComponent<Renderer>().sharedMaterial = hullMat;
+            // Walkable Deck Collider + 4x 3:00 Hackable Locked Cargo Crates + 4x Heavy SWAT Scientists!
+            var deckCol = new GameObject("CargoWalkableDeck");
+            deckCol.transform.SetParent(ship.transform, false);
+            deckCol.transform.localPosition = new Vector3(0f, 6.4f, 0f);
+            var dBox = deckCol.AddComponent<BoxCollider>();
+            dBox.size = new Vector3(17f, 0.8f, 70f);
 
-            var bridge = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            bridge.transform.SetParent(ship.transform, false);
-            bridge.transform.localPosition = new Vector3(0f, 10.5f, -26f);
-            bridge.transform.localScale = new Vector3(14f, 9f, 12f);
-            bridge.GetComponent<Renderer>().sharedMaterial = UltraPBRTexturesAndMeshes.GetPBRMaterial("concrete", Color.white, 0.2f, 0f, 2f);
-
-            // Solid Corrugated Containers (with solid BoxColliders -> zero clipping!)
-            for (int ci = 0; ci < 6; ci++)
-            {
-                var cObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                cObj.transform.SetParent(ship.transform, false);
-                cObj.transform.localPosition = new Vector3((ci % 2 == 0 ? -4.2f : 4.2f), 7.6f, -6f + (ci / 2) * 14f);
-                cObj.transform.localScale = new Vector3(3.4f, 3.0f, 9.2f);
-                cObj.GetComponent<Renderer>().sharedMaterial = ci % 2 == 0 ? redMat : blueMat;
-            }
-
-            // 4x 3:00 Hackable Locked Cargo Crates!
             for (int k = 0; k < 4; k++)
             {
-                SpawnCrateObject(ship.transform, new Vector3((k % 2 == 0 ? -3f : 3f), 6.6f, -12f + k * 12f), $"Закрытый ящик Карго #{k + 1}", LootTier.LockedCargo, true, true);
+                SpawnCrateObject(ship.transform, new Vector3((k % 2 == 0 ? -3.4f : 3.4f), 6.85f, -14f + k * 11f), $"Закрытый ящик Карго #{k + 1}", LootTier.LockedCargo, true, true);
+                var guard = Real3DModelSpawner.SpawnNormalized(
+                    "Models/Real3D/char_heavy_sci", $"CargoHeavySci_{k}", ship.transform,
+                    Vector3.zero, Quaternion.identity, 1.92f, FitAxis.HeightY, 0f, true
+                );
+                guard.transform.localPosition = new Vector3((k % 2 == 0 ? 4.5f : -4.5f), 6.85f, -10f + k * 10f);
+                var gai = guard.AddComponent<ScientistAI>();
+                gai.Tier = ScientistTier.HeavyCargo;
+                gai.MonumentName = "Карго";
             }
 
             // Lowered Walkable Harbor Gangways (active while docked at Harbor Pier!)
+            var hullMat = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", new Color(0.28f, 0.30f, 0.34f), 0.35f, 0.55f, 4f);
             var gangways = new GameObject("CargoGangways");
             gangways.transform.SetParent(ship.transform, false);
             for (int g = -1; g <= 1; g += 2)
@@ -743,7 +745,6 @@ namespace RustIsland.Core
                 ramp.GetComponent<Renderer>().sharedMaterial = hullMat;
             }
 
-            UltraPBRTexturesAndMeshes.ForceAllShadows(ship);
             ship.SetActive(false);
             EventsManager.CargoShipTransform = ship.transform;
             EventsManager.CargoGangwaysRoot = gangways;
@@ -752,26 +753,17 @@ namespace RustIsland.Core
         private void BuildPatrolHeliRig()
         {
             if (EventsManager == null) return;
-            var heli = new GameObject("PatrolHelicopter");
-            var mat = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", new Color(0.24f, 0.28f, 0.22f), 0.42f, 0.68f, 2f);
-
-            var body = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            body.transform.SetParent(heli.transform, false);
-            body.transform.localScale = new Vector3(3.0f, 2.4f, 9.5f);
-            body.GetComponent<Renderer>().sharedMaterial = mat;
-
-            var rotor = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            rotor.transform.SetParent(heli.transform, false);
-            rotor.transform.localPosition = new Vector3(0f, 1.8f, 0f);
-            rotor.transform.localScale = new Vector3(14f, 0.14f, 0.7f);
-            rotor.GetComponent<Renderer>().sharedMaterial = mat;
+            // Real 19K-tri Military Attack Patrol Helicopter GLB!
+            var heli = Real3DModelSpawner.SpawnNormalized(
+                "Models/Real3D/veh_patrol_heli", "PatrolHelicopter", null,
+                Vector3.zero, Quaternion.identity, 14.5f, FitAxis.LengthZ, 0f, true, true
+            );
 
             var src = heli.AddComponent<AudioSource>();
             src.clip = RealisticAudioManager.Instance?.GetClip("heli_rotor");
-            src.loop = true; src.spatialBlend = 1f; src.maxDistance = 420f; src.volume = 0.85f;
+            src.loop = true; src.spatialBlend = 1f; src.maxDistance = 460f; src.volume = 0.85f;
             if (src.clip != null) src.Play();
 
-            UltraPBRTexturesAndMeshes.ForceAllShadows(heli);
             heli.SetActive(false);
             EventsManager.PatrolHeliTransform = heli.transform;
         }
@@ -781,50 +773,55 @@ namespace RustIsland.Core
             var root = new GameObject("Working_Vehicles_And_Boats").transform;
             root.SetParent(transform, false);
 
-            Mesh carMesh = UltraPBRTexturesAndMeshes.GetSculptedCarChassisMesh();
-            Material carMat = UltraPBRTexturesAndMeshes.GetPBRMaterial("rust_car", new Color(0.32f, 0.56f, 0.72f), 0.45f, 0.45f, 1.5f);
-            Material boatMat = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", new Color(0.84f, 0.34f, 0.14f), 0.45f, 0.35f, 2f);
-
-            // 10 Drivable Modular Cars along Ring Road + 1 right near spawn road!
+            // 9 Real 19K-tri Drivable 1980s Pickup Trucks (including 1 ready-to-drive right on Spawn Coastal Road!)
             Vector2[] carCoords = {
-                new Vector2(26f, 3142f), new Vector2(0f, 2450f), new Vector2(2450f, 0f),
+                new Vector2(24f, 3144f), new Vector2(0f, 2450f), new Vector2(2450f, 0f),
                 new Vector2(-2450f, 0f), new Vector2(0f, -2450f), new Vector2(1700f, 1700f),
                 new Vector2(-1700f, 1700f), new Vector2(1700f, -1700f), new Vector2(-1700f, -1700f)
             };
             for (int i = 0; i < carCoords.Length; i++)
             {
                 float x = carCoords[i].x, z = carCoords[i].y;
-                float y = WorldConfigAndMonuments.GetTerrainHeight(x, z);
-                var go = new GameObject($"DrivableCar_{i}");
-                go.transform.SetParent(root, false);
-                go.transform.position = new Vector3(x, y, z);
-                go.AddComponent<MeshFilter>().sharedMesh = carMesh;
-                go.AddComponent<MeshRenderer>().sharedMaterial = carMat;
-                var bc = go.AddComponent<BoxCollider>();
-                bc.center = new Vector3(0f, 0.85f, 0f); bc.size = new Vector3(1.9f, 1.3f, 4.5f);
+                float roadLift = WorldConfigAndMonuments.DistToRoadNetwork(x, z) < 7.5f ? 0.38f : 0.04f;
+                float y = WorldConfigAndMonuments.GetTerrainHeight(x, z) + roadLift;
+                var go = Real3DModelSpawner.SpawnNormalized(
+                    "Models/Real3D/veh_pickup_car", $"DrivableCar_{i}", root,
+                    new Vector3(x, y, z), Quaternion.Euler(0f, i == 0 ? 180f : 0f, 0f),
+                    4.9f, FitAxis.LengthZ, 0f, true
+                );
                 var mc = go.AddComponent<RustModularCar>();
-                if (i == 0) { mc.EnginePartTiers = new[] { 1, 1, 1, 1, 1 }; mc.FuelLowGrade = 40f; } // Ready to test-drive right near spawn!
-                else { mc.EnginePartTiers = new[] { 1, 0, 1, 0, 0 }; mc.FuelLowGrade = 10f; }
-                UltraPBRTexturesAndMeshes.ForceAllShadows(go);
+                if (i == 0) { mc.EnginePartTiers = new[] { 1, 1, 1, 1, 1 }; mc.FuelLowGrade = 50f; }
+                else { mc.EnginePartTiers = new[] { 1, 0, 1, 0, 0 }; mc.FuelLowGrade = 12f; }
+
+                // Working Front Headlights [F]
+                var hls = new Light[2];
+                for (int h = 0; h < 2; h++)
+                {
+                    var lObj = new GameObject($"Headlight_{h}");
+                    lObj.transform.SetParent(go.transform, false);
+                    lObj.transform.localPosition = new Vector3(h == 0 ? -0.72f : 0.72f, 0.85f, 2.3f);
+                    var lt = lObj.AddComponent<Light>();
+                    lt.type = LightType.Spot; lt.spotAngle = 55f; lt.range = 42f; lt.intensity = 12f; lt.enabled = false;
+                    hls[h] = lt;
+                }
+                mc.Headlights = hls;
                 ProceduralIslandGenerator.AttachToSector(go, go.transform.position);
             }
 
-            // 8 Coastal RHIB Motorboats along the beaches (including 1 right on the shore near spawn to sail to Oil Rig!)
+            // 6 Real 19K-tri Coastal RHIB Motorboats along the beaches!
             Vector2[] boatCoords = {
                 new Vector2(-42f, 3265f), new Vector2(120f, 3360f), new Vector2(3690f, 80f),
                 new Vector2(3680f, -90f), new Vector2(-3340f, 120f), new Vector2(0f, -3560f)
             };
             for (int i = 0; i < boatCoords.Length; i++)
             {
-                var boat = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                boat.name = $"CoastalBoat_{i}";
-                boat.transform.SetParent(root, false);
-                boat.transform.position = new Vector3(boatCoords[i].x, WorldConfigAndMonuments.WaterY + 0.15f, boatCoords[i].y);
-                boat.transform.localScale = new Vector3(2.4f, 0.9f, 5.6f);
-                boat.GetComponent<Renderer>().sharedMaterial = boatMat;
+                var boat = Real3DModelSpawner.SpawnNormalized(
+                    "Models/Real3D/veh_rhib_boat", $"CoastalBoat_{i}", root,
+                    new Vector3(boatCoords[i].x, WorldConfigAndMonuments.WaterY, boatCoords[i].y),
+                    Quaternion.identity, 5.8f, FitAxis.LengthZ, 0f, true
+                );
                 var rb = boat.AddComponent<RhibMotorboat>();
-                rb.FuelLowGrade = i == 0 ? 50f : 20f;
-                UltraPBRTexturesAndMeshes.ForceAllShadows(boat);
+                rb.FuelLowGrade = i == 0 ? 50f : 25f;
                 ProceduralIslandGenerator.AttachToSector(boat, boat.transform.position);
             }
         }
@@ -835,33 +832,28 @@ namespace RustIsland.Core
             root.SetParent(transform, false);
             var rng = new System.Random(77441);
 
-            Material bearMat = UltraPBRTexturesAndMeshes.GetPBRMaterial("bark", new Color(0.32f, 0.20f, 0.12f), 0.1f, 0f, 1f);
-            Material boarMat = UltraPBRTexturesAndMeshes.GetPBRMaterial("bark", new Color(0.42f, 0.34f, 0.28f), 0.12f, 0f, 1f);
-            Material cornMat = UltraPBRTexturesAndMeshes.GetPBRMaterial("grass", new Color(0.88f, 0.92f, 0.25f), 0.1f, 0f, 1f);
-            Material pumpMat = UltraPBRTexturesAndMeshes.GetPBRMaterial("rust_car", new Color(0.95f, 0.48f, 0.12f), 0.2f, 0f, 1f);
-
-            // 45 Boars & Bears across the island forests
-            for (int i = 0; i < 45; i++)
+            // 50 REAL 19K-tri Grizzly Bears & Wild Boars (ZERO ovals/capsules!)
+            for (int i = 0; i < 50; i++)
             {
-                float x = i < 4 ? Random.Range(-110f, 110f) : (float)(rng.NextDouble() * 5800.0 - 2900.0);
-                float z = i < 4 ? 3060f + Random.Range(-90f, 40f) : (float)(rng.NextDouble() * 5800.0 - 2900.0);
+                float x = i < 5 ? Random.Range(-90f, 95f) : (float)(rng.NextDouble() * 5800.0 - 2900.0);
+                float z = i < 5 ? 3060f + Random.Range(-80f, 35f) : (float)(rng.NextDouble() * 5800.0 - 2900.0);
                 float y = WorldConfigAndMonuments.GetTerrainHeight(x, z);
-                if (y < 3.0f || WorldConfigAndMonuments.IsInSafeZone(new Vector3(x, y, z))) continue;
+                if (y < 2.6f || WorldConfigAndMonuments.IsInSafeZone(new Vector3(x, y, z))) continue;
 
                 bool isBear = i % 3 == 0;
-                var animal = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-                animal.name = isBear ? $"Bear_{i}" : $"Boar_{i}";
-                animal.transform.SetParent(root, false);
-                animal.transform.position = new Vector3(x, y + (isBear ? 1.0f : 0.65f), z);
-                animal.transform.localScale = isBear ? new Vector3(1.25f, 1.0f, 1.95f) : new Vector3(0.75f, 0.65f, 1.25f);
-                animal.GetComponent<Renderer>().sharedMaterial = isBear ? bearMat : boarMat;
+                var animal = Real3DModelSpawner.SpawnNormalized(
+                    isBear ? "Models/Real3D/animal_bear" : "Models/Real3D/animal_boar",
+                    isBear ? $"Bear_{i}" : $"Boar_{i}",
+                    root, new Vector3(x, y, z),
+                    Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f),
+                    isBear ? 2.35f : 1.45f, FitAxis.LengthZ, 0f, true
+                );
                 var wai = animal.AddComponent<WildlifeAI>();
                 wai.Species = isBear ? AnimalSpecies.Bear : AnimalSpecies.Boar;
-                UltraPBRTexturesAndMeshes.ForceAllShadows(animal);
                 ProceduralIslandGenerator.AttachToSector(animal, animal.transform.position);
             }
 
-            // 120 Wild Forest Crops (Corn, Millet, Pumpkin) including right near spawn meadow!
+            // 120 REAL 19K-tri Wild Crops (Corn Stalks, Millet & Orange Pumpkins)
             for (int i = 0; i < 120; i++)
             {
                 float x = i < 18 ? Random.Range(-55f, 65f) : (float)(rng.NextDouble() * 5800.0 - 2900.0);
@@ -870,24 +862,23 @@ namespace RustIsland.Core
                 if (y < 2.2f) continue;
 
                 int kind = i % 3;
-                var cObj = GameObject.CreatePrimitive(kind == 2 ? PrimitiveType.Sphere : PrimitiveType.Cylinder);
-                cObj.transform.SetParent(root, false);
-                cObj.transform.position = new Vector3(x, y + (kind == 2 ? 0.25f : 0.65f), z);
-                cObj.transform.localScale = kind == 2 ? new Vector3(0.62f, 0.45f, 0.62f) : new Vector3(0.28f, 0.72f, 0.28f);
-                cObj.GetComponent<Renderer>().sharedMaterial = kind == 2 ? pumpMat : cornMat;
+                var cObj = Real3DModelSpawner.SpawnNormalized(
+                    kind == 2 ? "Models/Real3D/prop_pumpkin" : "Models/Real3D/prop_corn",
+                    kind == 2 ? $"WildPumpkin_{i}" : $"WildCorn_{i}",
+                    root, new Vector3(x, y, z),
+                    Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f),
+                    kind == 2 ? 0.65f : 1.55f, FitAxis.HeightY, 0f, true
+                );
                 var wc = cObj.AddComponent<WildCropNode>();
                 wc.CropId = kind == 0 ? "corn" : (kind == 1 ? "millet" : "pumpkin");
                 wc.SeedId = "seed_" + wc.CropId;
                 wc.Label  = kind == 0 ? "Дикая кукуруза" : (kind == 1 ? "Дикое пшено" : "Дикая тыква");
-                UltraPBRTexturesAndMeshes.ForceAllShadows(cObj);
                 ProceduralIslandGenerator.AttachToSector(cObj, cObj.transform.position);
             }
         }
 
         private void SpawnRoadsidePatrolScientists()
         {
-            var sciPrefab = Resources.Load<GameObject>("Models/rust_scientist");
-            if (sciPrefab == null) return;
             var root = new GameObject("Roadside_Patrol_Scientists").transform;
             root.SetParent(transform, false);
 
@@ -899,13 +890,13 @@ namespace RustIsland.Core
                 float y = WorldConfigAndMonuments.GetTerrainHeight(x, z);
                 if (y < 2f || WorldConfigAndMonuments.IsInSafeZone(new Vector3(x, y, z))) continue;
 
-                var bot = Instantiate(sciPrefab, new Vector3(x, y, z), Quaternion.identity, root);
-                bot.name = $"RoadScientist_{i}";
-                bot.AddComponent<CapsuleCollider>().center = new Vector3(0f, 0.9f, 0f);
+                var bot = Real3DModelSpawner.SpawnNormalized(
+                    "Models/Real3D/char_scientist", $"RoadScientist_{i}", root,
+                    new Vector3(x, y, z), Quaternion.identity, 1.84f, FitAxis.HeightY, 0f, true
+                );
                 var ai = bot.AddComponent<ScientistAI>();
                 ai.Tier = ScientistTier.RoadsidePatrol;
                 ai.MonumentName = "Дорога";
-                UltraPBRTexturesAndMeshes.ForceAllShadows(bot);
                 ProceduralIslandGenerator.AttachToSector(bot, bot.transform.position);
             }
         }
@@ -927,22 +918,19 @@ namespace RustIsland.Core
 
         public GameObject SpawnCrateObject(Transform parent, Vector3 pos, string label, LootTier tier, bool hackable, bool localSpace = false)
         {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            go.name = label;
-            go.transform.SetParent(parent, false);
+            bool isMil = tier == LootTier.LockedOilRig || tier == LootTier.LockedCargo || tier == LootTier.Airdrop || tier == LootTier.MilitaryRT;
+            string res = isMil ? "PolyHaven/Props/ammo_box/ammo_box" : "Models/Real3D/prop_wood_crate";
+            var go = Real3DModelSpawner.SpawnNormalized(
+                res, label, parent,
+                localSpace ? Vector3.zero : pos,
+                Quaternion.identity, isMil ? 1.25f : 1.05f, FitAxis.MaxDim, 0f, true
+            );
             if (localSpace) go.transform.localPosition = pos;
-            else go.transform.position = pos;
-            go.transform.localScale = new Vector3(1.1f, 0.85f, 0.85f);
-            var m = UltraPBRTexturesAndMeshes.NewLitMaterial();
-            m.color = tier == LootTier.LockedOilRig || tier == LootTier.LockedCargo || tier == LootTier.Airdrop
-                ? new Color(0.24f, 0.36f, 0.22f)
-                : (tier == LootTier.MilitaryRT ? new Color(0.28f, 0.34f, 0.26f) : new Color(0.56f, 0.42f, 0.24f));
-            go.GetComponent<Renderer>().sharedMaterial = m;
             var lc = go.AddComponent<LootContainer>();
             lc.DisplayName = label;
             lc.Tier = tier;
             lc.IsHackableLocked = hackable;
-            UltraPBRTexturesAndMeshes.ForceAllShadows(go);
+            lc.EnsurePopulated();
             if (!localSpace && tier != LootTier.Airdrop)
                 ProceduralIslandGenerator.AttachToSector(go, pos);
             return go;
@@ -950,18 +938,15 @@ namespace RustIsland.Core
 
         private void SpawnBarrel(Transform parent, Vector3 pos, bool isFuelRed)
         {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            go.name = isFuelRed ? "FuelBarrel_Red" : "ScrapBarrel_Blue";
-            go.transform.SetParent(parent, false);
-            go.transform.position = pos;
-            go.transform.localScale = new Vector3(0.72f, 0.62f, 0.72f);
-            var m = UltraPBRTexturesAndMeshes.NewLitMaterial();
-            m.color = isFuelRed ? new Color(0.76f, 0.18f, 0.14f) : new Color(0.18f, 0.40f, 0.68f);
-            go.GetComponent<Renderer>().sharedMaterial = m;
+            // Real PolyHaven Photoscanned Oil/Fuel (Red) & Scrap (Blue) Barrels!
+            string res = isFuelRed ? "PolyHaven/Props/Barrel_01/Barrel_01" : "PolyHaven/Props/barrel_03/barrel_03";
+            var go = Real3DModelSpawner.SpawnNormalized(
+                res, isFuelRed ? "FuelBarrel_Red" : "ScrapBarrel_Blue", parent,
+                pos, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f), 1.12f, FitAxis.HeightY, 0f, true
+            );
             var lc = go.AddComponent<LootContainer>();
             lc.DisplayName = isFuelRed ? "Красная бочка (ТНК)" : "Синяя бочка (Скрап)";
             lc.Tier = isFuelRed ? LootTier.BarrelFuel : LootTier.BarrelScrap;
-            UltraPBRTexturesAndMeshes.ForceAllShadows(go);
             ProceduralIslandGenerator.AttachToSector(go, pos);
         }
     }

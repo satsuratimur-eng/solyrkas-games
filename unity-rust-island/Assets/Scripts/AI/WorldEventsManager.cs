@@ -126,9 +126,7 @@ namespace RustIsland.AI
             if (!PatrolHeliActive || PatrolHeliTransform == null) return;
             _heliAngle += dt * 0.08f;
             PatrolHeliTransform.position = new Vector3(Mathf.Cos(_heliAngle) * 1850f, 68f, Mathf.Sin(_heliAngle) * 1850f);
-            PatrolHeliTransform.rotation = Quaternion.LookRotation(new Vector3(-Mathf.Sin(_heliAngle), 0f, Mathf.Cos(_heliAngle)));
-            if (PatrolHeliTransform.childCount > 1)
-                PatrolHeliTransform.GetChild(1).Rotate(0f, 1180f * dt, 0f, Space.Self);
+            PatrolHeliTransform.rotation = Quaternion.LookRotation(new Vector3(-Mathf.Sin(_heliAngle), 0f, Mathf.Cos(_heliAngle))) * Quaternion.Euler(8f, 0f, -12f);
 
             var player = FindFirstObjectByType<PlayerVitals>();
             if (player == null || player.Health <= 0f) return;
