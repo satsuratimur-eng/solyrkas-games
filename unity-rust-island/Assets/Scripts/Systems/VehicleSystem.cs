@@ -38,15 +38,17 @@ namespace RustIsland.Systems
         private void Update()
         {
             if (!HasDriver) return;
-            if (Input.GetKeyDown(KeyCode.F) && Headlights != null)
+            var mob = Player.MobileTouchControls.Instance;
+            bool useMob = Player.MobileTouchControls.IsMobileActive && mob != null;
+            if ((Input.GetKeyDown(KeyCode.F) || (useMob && mob.HeadlightsDown)) && Headlights != null)
                 foreach (var hl in Headlights) if (hl != null) hl.enabled = !hl.enabled;
 
             if (!IsEngineReady) return;
             float maxSpd = 20f + (AveragePartTier - 1f) * 9.5f;
             float accel = 13.5f + (AveragePartTier - 1f) * 5.6f;
 
-            float throttle = Input.GetAxis("Vertical");
-            float steer = Input.GetAxis("Horizontal");
+            float throttle = useMob ? mob.MoveAxis.y : Input.GetAxis("Vertical");
+            float steer = useMob ? mob.MoveAxis.x : Input.GetAxis("Horizontal");
             _speed = Mathf.Clamp(_speed + throttle * accel * Time.deltaTime, -9f, maxSpd);
             if (Mathf.Abs(throttle) < 0.05f) _speed = Mathf.MoveTowards(_speed, 0f, 8f * Time.deltaTime);
 
@@ -69,8 +71,10 @@ namespace RustIsland.Systems
         private void Update()
         {
             if (!HasDriver || FuelLowGrade <= 0f) return;
-            float throttle = Input.GetAxis("Vertical");
-            float steer = Input.GetAxis("Horizontal");
+            var mob = Player.MobileTouchControls.Instance;
+            bool useMob = Player.MobileTouchControls.IsMobileActive && mob != null;
+            float throttle = useMob ? mob.MoveAxis.y : Input.GetAxis("Vertical");
+            float steer = useMob ? mob.MoveAxis.x : Input.GetAxis("Horizontal");
             _speed = Mathf.Clamp(_speed + throttle * 11f * Time.deltaTime, -6f, 24f);
             if (Mathf.Abs(throttle) < 0.05f) _speed = Mathf.MoveTowards(_speed, 0f, 5f * Time.deltaTime);
 

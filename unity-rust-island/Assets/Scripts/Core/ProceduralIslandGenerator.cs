@@ -222,14 +222,18 @@ namespace RustIsland.Core
             var buckets = new Dictionary<string, List<Matrix4x4>>();
             foreach (var l in _foliageLayers) buckets[l.Name] = new List<Matrix4x4>(4096);
 
-            int baseIx = Mathf.FloorToInt(center.x / 1.05f);
-            int baseIz = Mathf.FloorToInt(center.z / 1.05f);
+            float cellStep = Application.isMobilePlatform ? 1.45f : 1.05f;
+            int gridRange  = Application.isMobilePlatform ? 22 : 58;
+            float maxDistSq = Application.isMobilePlatform ? (30f * 30f) : (64f * 64f);
 
-            // Lush, ZERO-GRID coastal meadow carpet matching the Rust reference photo!
-            for (int gx = -58; gx <= 58; gx++)
+            int baseIx = Mathf.FloorToInt(center.x / cellStep);
+            int baseIz = Mathf.FloorToInt(center.z / cellStep);
+
+            // Lush, ZERO-GRID coastal meadow carpet (mobile-optimized density on Android for smooth 60 FPS!)
+            for (int gx = -gridRange; gx <= gridRange; gx++)
             {
                 int ix = baseIx + gx;
-                for (int gz = -58; gz <= 58; gz++)
+                for (int gz = -gridRange; gz <= gridRange; gz++)
                 {
                     int iz = baseIz + gz;
                     uint h = unchecked((uint)(ix * 374761393 + iz * 668265263 + 1442695041));
@@ -238,11 +242,11 @@ namespace RustIsland.Core
 
                     float jx = ((h & 255u) / 255f - 0.5f) * 1.15f;
                     float jz = (((h >> 8) & 255u) / 255f - 0.5f) * 1.15f;
-                    float wx = ix * 1.05f + jx;
-                    float wz = iz * 1.05f + jz;
+                    float wx = ix * cellStep + jx;
+                    float wz = iz * cellStep + jz;
 
                     float distSq = (wx - center.x) * (wx - center.x) + (wz - center.z) * (wz - center.z);
-                    if (distSq > 64f * 64f || distSq < 2.2f * 2.2f) continue;
+                    if (distSq > maxDistSq || distSq < 2.2f * 2.2f) continue;
 
                     float y = WorldConfigAndMonuments.GetTerrainHeight(wx, wz);
                     if (y < 1.0f) continue;

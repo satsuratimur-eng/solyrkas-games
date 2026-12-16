@@ -279,6 +279,13 @@ namespace RustIsland.Core
             return false;
         }
 
+        private bool InteractPressed()
+        {
+            if (Input.GetKeyDown(KeyCode.E)) return true;
+            var mob = MobileTouchControls.Instance;
+            return MobileTouchControls.IsMobileActive && mob != null && mob.InteractDown;
+        }
+
         private void UpdateInteractionRaycast()
         {
             CurrentPromptText = "";
@@ -287,12 +294,14 @@ namespace RustIsland.Core
             if (!FindInteractableHit(out RaycastHit hit))
                 return;
 
+            bool interact = InteractPressed();
+
             // 0. Mining Quarry (HQM / Sulfur / Metal — Diesel Fuel)
             var quarry = hit.collider.GetComponentInParent<MiningQuarryStation>();
             if (quarry != null)
             {
                 CurrentPromptText = $"[E] {quarry.DisplayName} (Дизель: {quarry.DieselLoaded} • {(quarry.IsRunning ? "РАБОТАЕТ" : "ОСТАНОВЛЕН")})";
-                if (Input.GetKeyDown(KeyCode.E)) Hud?.OpenQuarry(quarry);
+                if (interact) Hud?.OpenQuarry(quarry);
                 return;
             }
 
@@ -310,7 +319,7 @@ namespace RustIsland.Core
                     CurrentPromptText = lc.IsHacking
                         ? $"Взлом ящика... осталось {Mathf.CeilToInt(lc.HackTimeRemaining)} сек."
                         : $"[E] Взломать {lc.DisplayName} ({(lc.Tier == LootTier.LockedOilRig ? "5:00" : "3:00")})";
-                    if (!lc.IsHacking && Input.GetKeyDown(KeyCode.E))
+                    if (!lc.IsHacking && interact)
                     {
                         lc.StartHack();
                         Hud?.ShowToast("Взлом запущен! Охраняйте ящик до разблокировки!");
@@ -318,7 +327,7 @@ namespace RustIsland.Core
                     return;
                 }
                 CurrentPromptText = $"[E] Открыть: {lc.DisplayName}";
-                if (Input.GetKeyDown(KeyCode.E)) Hud?.OpenLootContainer(lc);
+                if (interact) Hud?.OpenLootContainer(lc);
                 return;
             }
 
@@ -327,7 +336,7 @@ namespace RustIsland.Core
             if (fur != null)
             {
                 CurrentPromptText = fur.IsFurnace ? "[E] Открыть печь (переплавка)" : "[E] Открыть костёр (готовка)";
-                if (Input.GetKeyDown(KeyCode.E)) Hud?.OpenFurnace(fur);
+                if (interact) Hud?.OpenFurnace(fur);
                 return;
             }
 
@@ -336,7 +345,7 @@ namespace RustIsland.Core
             if (rec != null)
             {
                 CurrentPromptText = "[E] Переработчик (скрап и металл)";
-                if (Input.GetKeyDown(KeyCode.E)) Hud?.OpenRecycler(rec);
+                if (interact) Hud?.OpenRecycler(rec);
                 return;
             }
 
@@ -345,7 +354,7 @@ namespace RustIsland.Core
             if (shop != null)
             {
                 CurrentPromptText = $"[E] {shop.ShopTitle} (покупка за скрап)";
-                if (Input.GetKeyDown(KeyCode.E)) Hud?.OpenShop(shop);
+                if (interact) Hud?.OpenShop(shop);
                 return;
             }
 
@@ -354,7 +363,7 @@ namespace RustIsland.Core
             if (rep != null)
             {
                 CurrentPromptText = "[E] Ремонтный верстак";
-                if (Input.GetKeyDown(KeyCode.E)) Hud?.OpenRepairBench();
+                if (interact) Hud?.OpenRepairBench();
                 return;
             }
 
@@ -364,7 +373,7 @@ namespace RustIsland.Core
             {
                 string cardName = RustItemDatabase.Get(kdoor.RequiredCardId)?.DisplayName ?? kdoor.RequiredCardId;
                 CurrentPromptText = kdoor.IsUnlocked ? "[E] Открыть/Закрыть дверь" : $"[E] Приложить карту: {cardName}";
-                if (Input.GetKeyDown(KeyCode.E))
+                if (interact)
                 {
                     if (!kdoor.TrySwipe(Inventory)) Hud?.ShowToast($"Нужна {cardName}!");
                 }
@@ -376,7 +385,7 @@ namespace RustIsland.Core
             if (bp != null && (bp.Kind.Contains("door") || bp.Kind.Contains("gate")))
             {
                 CurrentPromptText = bp.HasCodeLock ? "[E] Кодовый замок / Открыть" : "[E] Открыть/Закрыть дверь/ворота";
-                if (Input.GetKeyDown(KeyCode.E))
+                if (interact)
                 {
                     if (bp.HasCodeLock) Hud?.OpenCodeLock(bp);
                     else
@@ -393,7 +402,7 @@ namespace RustIsland.Core
             if (car != null)
             {
                 CurrentPromptText = car.IsEngineReady ? "[E] Сесть за руль / [F] Капот двигателя" : "[E] Открыть капот (нужны детали Ур.1-3 и топливо)";
-                if (Input.GetKeyDown(KeyCode.E))
+                if (interact)
                 {
                     if (car.IsEngineReady) EnterCar(car);
                     else Hud?.OpenCarHood(car);
@@ -407,7 +416,7 @@ namespace RustIsland.Core
             if (boat != null)
             {
                 CurrentPromptText = boat.FuelLowGrade > 0f ? $"[E] Сесть в лодку (топливо: {Mathf.RoundToInt(boat.FuelLowGrade)})" : "[E] Заправить лодку (нужно ТНК)";
-                if (Input.GetKeyDown(KeyCode.E))
+                if (interact)
                 {
                     if (boat.FuelLowGrade <= 0f)
                     {
@@ -424,7 +433,7 @@ namespace RustIsland.Core
             if (elec != null && elec.DeviceType == ElectricDeviceType.AutoTurret)
             {
                 CurrentPromptText = $"[E] Настроить турель (оружие: {RustItemDatabase.Get(elec.LoadedWeaponId)?.DisplayName ?? elec.LoadedWeaponId})";
-                if (Input.GetKeyDown(KeyCode.E)) Hud?.OpenTurretConfig(elec);
+                if (interact) Hud?.OpenTurretConfig(elec);
                 return;
             }
 
@@ -433,7 +442,7 @@ namespace RustIsland.Core
             if (planter != null)
             {
                 CurrentPromptText = $"[E] Грядка (Влага: {Mathf.RoundToInt(planter.Moisture)}%) — Посадить/Собрать";
-                if (Input.GetKeyDown(KeyCode.E)) InteractPlanter(planter);
+                if (interact) InteractPlanter(planter);
                 return;
             }
 
@@ -442,7 +451,7 @@ namespace RustIsland.Core
             if (crop != null)
             {
                 CurrentPromptText = $"[E] Собрать: {crop.Label}";
-                if (Input.GetKeyDown(KeyCode.E))
+                if (interact)
                 {
                     crop.Harvest(Inventory);
                     Hud?.ShowToast($"Собрано: {crop.Label} + семена!");

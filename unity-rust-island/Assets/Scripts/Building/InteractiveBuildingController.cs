@@ -128,12 +128,14 @@ namespace RustIsland.Building
 
         private void HandleBuildingPlan()
         {
-            if (Input.GetKeyDown(KeyCode.Q) || Input.mouseScrollDelta.y > 0.1f)
+            var mob = MobileTouchControls.Instance;
+            bool useMob = MobileTouchControls.IsMobileActive && mob != null;
+            if (Input.GetKeyDown(KeyCode.Q) || Input.mouseScrollDelta.y > 0.1f || (useMob && mob.BuildNextDown))
                 SelectedPlanIndex = (SelectedPlanIndex + 1) % PlanPieces.Length;
             else if (Input.mouseScrollDelta.y < -0.1f)
                 SelectedPlanIndex = (SelectedPlanIndex + PlanPieces.Length - 1) % PlanPieces.Length;
 
-            if (Input.GetKeyDown(KeyCode.R))
+            if (Input.GetKeyDown(KeyCode.R) || (useMob && mob.BuildRotateDown))
                 RotationYaw = (RotationYaw + 90f) % 360f;
 
             string kind = PlanPieces[SelectedPlanIndex];
@@ -154,7 +156,7 @@ namespace RustIsland.Building
             _ghostObj.transform.localScale = GetPieceDimensions(kind);
             _ghostRenderer.sharedMaterial = valid ? _ghostValidMat : _ghostInvalidMat;
 
-            if (Input.GetMouseButtonDown(0))
+            if (useMob ? mob.FireDown : Input.GetMouseButtonDown(0))
             {
                 if (WorldConfigAndMonuments.IsInSafeZone(snapped)) { Hud?.ShowToast("Нельзя строить в мирном Аванпосте!"); return; }
                 if (!Inventory.ConsumeItem("wood", 25)) { Hud?.ShowToast("Нужно 25 дерева для каркаса!"); return; }
@@ -173,11 +175,13 @@ namespace RustIsland.Building
 
             ActiveBuildHint = $"{bp.Kind} ({bp.Tier}) HP: {Mathf.RoundToInt(bp.Hp)}/{Mathf.RoundToInt(bp.MaxHp)} | [ПКМ] Улучшить • [ЛКМ] Починить";
 
-            if (Input.GetMouseButtonDown(1))
+            var mob = MobileTouchControls.Instance;
+            bool useMob = MobileTouchControls.IsMobileActive && mob != null;
+            if (Input.GetMouseButtonDown(1) || (useMob && mob.HammerUpgradeDown))
             {
                 Hud?.OpenHammerUpgrade(bp);
             }
-            else if (Input.GetMouseButtonDown(0) && bp.Hp < bp.MaxHp)
+            else if ((useMob ? mob.FireDown : Input.GetMouseButtonDown(0)) && bp.Hp < bp.MaxHp)
             {
                 string matId = bp.Tier <= BuildTier.Wood ? "wood" : (bp.Tier == BuildTier.Stone ? "stone" : (bp.Tier == BuildTier.Metal ? "metal" : "hqm"));
                 int cost = bp.Tier == BuildTier.HQM ? 2 : 25;
@@ -274,7 +278,9 @@ namespace RustIsland.Building
 
         private void HandleDeployablePlacement(ItemDef def)
         {
-            if (Input.GetKeyDown(KeyCode.R)) RotationYaw = (RotationYaw + 45f) % 360f;
+            var mob = MobileTouchControls.Instance;
+            bool useMob = MobileTouchControls.IsMobileActive && mob != null;
+            if (Input.GetKeyDown(KeyCode.R) || (useMob && mob.BuildRotateDown)) RotationYaw = (RotationYaw + 45f) % 360f;
             ActiveBuildHint = $"Установка: {def.DisplayName} | [ЛКМ] Поставить • [R] Повернуть";
 
             if (!GetAimPlacement(10f, out Vector3 hitPt)) { _ghostObj.SetActive(false); return; }
@@ -288,7 +294,7 @@ namespace RustIsland.Building
             _ghostObj.transform.localScale = dim;
             _ghostRenderer.sharedMaterial = valid ? _ghostValidMat : _ghostInvalidMat;
 
-            if (Input.GetMouseButtonDown(0))
+            if (useMob ? mob.FireDown : Input.GetMouseButtonDown(0))
             {
                 if (!valid) { Hud?.ShowToast("Нельзя размещать в мирном Аванпосте!"); return; }
                 if (!Inventory.ConsumeItem(def.Id, 1)) return;

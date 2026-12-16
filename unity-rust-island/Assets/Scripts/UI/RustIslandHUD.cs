@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 using RustIsland.Core;
@@ -375,6 +375,12 @@ namespace RustIsland.UI
         public void ForceOpenMapForPreview()            { CloseAllModals(); _showMap = true; }
         public void ForceOpenInventoryForPreview()      { CloseAllModals(); _showInventory = true; }
 
+        public void MobileToggleInventory() { bool n = !_showInventory; CloseAllModals(); _showInventory = n; SyncCursor(); }
+        public void MobileToggleMap()       { bool n = !_showMap;       CloseAllModals(); _showMap = n;       SyncCursor(); }
+        public void MobileToggleEmotes()    { bool n = !_showEmotes;    CloseAllModals(); _showEmotes = n;    SyncCursor(); }
+        public void MobileToggleAdmin()     { bool n = !_showAdmin;     CloseAllModals(); _showAdmin = n;     SyncCursor(); }
+        public void MobileTogglePause()     { bool n = !_showPause;     CloseAllModals(); _showPause = n;     SyncCursor(); }
+
         private bool AnyMenuOpen =>
             _showMainMenu || _showSettings || _showInventory || _showMap || _showPause || _showAdmin || _showTeam || _showRepairBench || _showEmotes || _showDeathScreen
             || _activeLoot != null || _activeQuarry != null || _activeFurnace != null || _activeRecycler != null || _activeShop != null
@@ -384,8 +390,16 @@ namespace RustIsland.UI
         {
             bool open = AnyMenuOpen;
             if (FpsController != null) FpsController.ControlsLocked = open;
-            Cursor.lockState = open ? CursorLockMode.None : CursorLockMode.Locked;
-            Cursor.visible = open;
+            if (MobileTouchControls.IsMobileActive)
+            {
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+            }
+            else
+            {
+                Cursor.lockState = open ? CursorLockMode.None : CursorLockMode.Locked;
+                Cursor.visible = open;
+            }
         }
 
         private void Update()
@@ -444,15 +458,26 @@ namespace RustIsland.UI
             }
         }
 
+        private float UiW => MobileTouchControls.IsMobileActive ? MobileTouchControls.VirtualW : UiW;
+        private float UiH => MobileTouchControls.IsMobileActive ? MobileTouchControls.VirtualH : UiH;
+
         private void OnGUI()
         {
             EnsureStyles();
+            Matrix4x4 prevMat = GUI.matrix;
+            if (MobileTouchControls.IsMobileActive)
+            {
+                float sx = Screen.width / MobileTouchControls.VirtualW;
+                float sy = Screen.height / MobileTouchControls.VirtualH;
+                GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(sx, sy, 1f));
+            }
 
             if (_showMainMenu)
             {
                 if (_showSettings) DrawSettingsModal(true);
                 else DrawMainMenuAndServerBrowser();
                 if (_toastTimer > 0f && !string.IsNullOrEmpty(_toastText)) DrawToast();
+                GUI.matrix = prevMat;
                 return;
             }
 
@@ -486,6 +511,8 @@ namespace RustIsland.UI
             else if (_activeCarHood != null) DrawCarHoodModal();
             else if (_activeTurret != null) DrawTurretModal();
             else if (_activeHammerTarget != null) DrawHammerUpgradeModal();
+
+            GUI.matrix = prevMat;
         }
 
         // ==================== CLEAN PHOTOREAL GAMEPLAY HUD ====================
@@ -503,15 +530,15 @@ namespace RustIsland.UI
             if (WeaponController != null && WeaponController.IsScopedAiming && _sniperScopeTex != null)
             {
                 // Full 8x Tactical Sniper Scope Overlay with Black Sidebars + Mil-Dot Lens!
-                float s = Screen.height;
-                float lx = (Screen.width - s) * 0.5f;
-                DrawRect(new Rect(0, 0, lx, Screen.height), new Color(0f, 0f, 0f, 0.98f));
-                DrawRect(new Rect(lx + s, 0, Screen.width - (lx + s), Screen.height), new Color(0f, 0f, 0f, 0.98f));
+                float s = UiH;
+                float lx = (UiW - s) * 0.5f;
+                DrawRect(new Rect(0, 0, lx, UiH), new Color(0f, 0f, 0f, 0.98f));
+                DrawRect(new Rect(lx + s, 0, UiW - (lx + s), UiH), new Color(0f, 0f, 0f, 0.98f));
                 GUI.DrawTexture(new Rect(lx, 0, s, s), _sniperScopeTex, ScaleMode.StretchToFill);
                 return;
             }
 
-            float cx = Screen.width * 0.5f, cy = Screen.height * 0.5f;
+            float cx = UiW * 0.5f, cy = UiH * 0.5f;
             if (WeaponController != null && WeaponController.IsAiming)
             {
                 // Crisp precision illuminated ADS sight dot & fine iron-sight brackets!
@@ -528,7 +555,7 @@ namespace RustIsland.UI
 
         private void DrawCenterPrompts()
         {
-            float cx = Screen.width * 0.5f, cy = Screen.height * 0.5f;
+            float cx = UiW * 0.5f, cy = UiH * 0.5f;
             string prompt = WorldGameplayDirector.Instance != null ? WorldGameplayDirector.Instance.CurrentPromptText : "";
             if (!string.IsNullOrEmpty(prompt))
             {
@@ -538,7 +565,7 @@ namespace RustIsland.UI
             }
             if (BuildController != null && !string.IsNullOrEmpty(BuildController.ActiveBuildHint))
             {
-                Rect r = new Rect(cx - 310f, Screen.height - 134f, 620f, 24f);
+                Rect r = new Rect(cx - 310f, UiH - 134f, 620f, 24f);
                 DrawRect(r, new Color(0.06f, 0.12f, 0.18f, 0.80f));
                 GUI.Label(r, BuildController.ActiveBuildHint, _centerLabel);
             }
@@ -550,7 +577,7 @@ namespace RustIsland.UI
             }
             if (FpsController != null && WorldConfigAndMonuments.IsInSafeZone(FpsController.transform.position))
             {
-                Rect r = new Rect(Screen.width - 210f, 12f, 198f, 24f);
+                Rect r = new Rect(UiW - 210f, 12f, 198f, 24f);
                 DrawRect(r, new Color(0.14f, 0.56f, 0.24f, 0.86f));
                 GUI.Label(r, "МИРНАЯ ЗОНА: АВАНПОСТ", _centerLabel);
             }
@@ -558,7 +585,7 @@ namespace RustIsland.UI
 
         private void DrawRustCompass()
         {
-            float w = 440f, cx = Screen.width * 0.5f, y = 10f;
+            float w = 440f, cx = UiW * 0.5f, y = 10f;
             DrawRect(new Rect(cx - w * 0.5f, y, w, 24f), new Color(0.05f, 0.07f, 0.09f, 0.36f));
 
             float yaw = FpsController != null ? FpsController.transform.eulerAngles.y : 0f;
@@ -598,7 +625,7 @@ namespace RustIsland.UI
             bool shipActive  = ev != null && ev.CargoStatus != CargoState.Inactive;
 
             // Place the 3 Event Status Icons cleanly right next to the top compass bar (Grey = inactive, Bright Green = active!)
-            float startX = Screen.width * 0.5f + 228f;
+            float startX = UiW * 0.5f + 228f;
             float y = 8f;
             DrawSingleEventIcon(new Rect(startX,       y, 44f, 28f), _iconHeli,  heliActive);
             DrawSingleEventIcon(new Rect(startX + 49f, y, 44f, 28f), _iconPlane, planeActive);
@@ -630,8 +657,8 @@ namespace RustIsland.UI
             int slots = Inventory.Hotbar.Length;
             float sw = 74f, sh = 74f, gap = 5f;
             float totalW = slots * sw + (slots - 1) * gap;
-            float sx = (Screen.width - totalW) * 0.5f;
-            float sy = Screen.height - sh - 16f;
+            float sx = (UiW - totalW) * 0.5f;
+            float sy = UiH - sh - 16f;
 
             if (Vitals != null)
             {
@@ -647,6 +674,8 @@ namespace RustIsland.UI
                 Rect r = new Rect(sx + i * (sw + gap), sy, sw, sh);
                 bool active = i == Inventory.ActiveHotbarIndex;
                 DrawRect(r, active ? new Color(0.22f, 0.45f, 0.66f, 0.62f) : new Color(0.12f, 0.13f, 0.14f, 0.54f));
+                if (MobileTouchControls.IsMobileActive && !AnyMenuOpen && GUI.Button(r, "", GUIStyle.none))
+                    Inventory.ActiveHotbarIndex = i;
                 if (active)
                 {
                     DrawRect(new Rect(r.x, r.y, r.width, 2f), new Color(0.45f, 0.78f, 1f, 0.85f));
@@ -682,7 +711,7 @@ namespace RustIsland.UI
                     string ammoId = string.IsNullOrEmpty(cur.LoadedAmmoId) ? def.AmmoType : cur.LoadedAmmoId;
                     int reserve = Inventory.CountItem(ammoId);
                     string ammoName = RustItemDatabase.Get(ammoId)?.DisplayName ?? ammoId;
-                    Rect ar = new Rect(Screen.width - 255f, Screen.height - 84f, 240f, 46f);
+                    Rect ar = new Rect(UiW - 255f, UiH - 84f, 240f, 46f);
                     DrawRect(ar, new Color(0.06f, 0.08f, 0.10f, 0.68f));
                     string line1 = (WeaponController != null && WeaponController.IsReloading) ? "ПЕРЕЗАРЯДКА..." : $"{cur.LoadedAmmo} / {def.MagazineSize}  (запас: {reserve})";
                     GUI.Label(new Rect(ar.x + 10, ar.y + 4, 220, 20), line1, _titleStyle);
@@ -699,15 +728,15 @@ namespace RustIsland.UI
 
         private void DrawFpsAndInfo()
         {
-            GUI.Label(new Rect(Screen.width - 130f, Screen.height - 30f, 118f, 22f), $"{Mathf.RoundToInt(_fpsSmooth)} FPS", _fpsStyle);
-            GUI.Label(new Rect(12f, Screen.height - 26f, 650f, 20f),
+            GUI.Label(new Rect(UiW - 130f, UiH - 30f, 118f, 22f), $"{Mathf.RoundToInt(_fpsSmooth)} FPS", _fpsStyle);
+            GUI.Label(new Rect(12f, UiH - 26f, 650f, 20f),
                 "Tab Инвентарь • E Действие • B Эмоции • M Карта • P Команда • R Перезарядка • T Патроны • F8 Админ", _smallLabel);
         }
 
         private void DrawToast()
         {
             float w = 520f;
-            Rect r = new Rect((Screen.width - w) * 0.5f, 46f, w, 30f);
+            Rect r = new Rect((UiW - w) * 0.5f, 46f, w, 30f);
             DrawRect(r, new Color(0.75f, 0.24f, 0.14f, 0.92f));
             GUI.Label(r, _toastText, _centerLabel);
         }
@@ -716,10 +745,10 @@ namespace RustIsland.UI
 
         private void DrawMainMenuAndServerBrowser()
         {
-            DrawRect(new Rect(0, 0, Screen.width, Screen.height), new Color(0.03f, 0.05f, 0.07f, 0.72f));
+            DrawRect(new Rect(0, 0, UiW, UiH), new Color(0.03f, 0.05f, 0.07f, 0.72f));
 
             float pw = 980f, ph = 590f;
-            Rect p = new Rect((Screen.width - pw) * 0.5f, (Screen.height - ph) * 0.5f, pw, ph);
+            Rect p = new Rect((UiW - pw) * 0.5f, (UiH - ph) * 0.5f, pw, ph);
             DrawRect(p, new Color(0.06f, 0.08f, 0.11f, 0.96f));
             DrawRect(new Rect(p.x, p.y, p.width, 4f), new Color(0.84f, 0.30f, 0.14f, 1f));
 
@@ -786,7 +815,7 @@ namespace RustIsland.UI
 
         private void DrawSettingsModal(bool returnToMainMenu)
         {
-            Rect r = new Rect(Screen.width * 0.5f - 280f, Screen.height * 0.5f - 250f, 560f, 500f);
+            Rect r = new Rect(UiW * 0.5f - 280f, UiH * 0.5f - 250f, 560f, 500f);
             DrawRect(r, new Color(0.06f, 0.08f, 0.11f, 0.97f));
             GUI.Label(new Rect(r.x + 20, r.y + 14, 420, 28), "НАСТРОЙКИ ИГРЫ (ГРАФИКА / ЗВУК / УПРАВЛЕНИЕ)", _titleStyle);
 
@@ -867,7 +896,7 @@ namespace RustIsland.UI
 
         private void DrawInventoryAndCraft()
         {
-            Rect p = new Rect(Screen.width * 0.5f - 540f, Screen.height * 0.5f - 310f, 1080f, 620f);
+            Rect p = new Rect(UiW * 0.5f - 540f, UiH * 0.5f - 310f, 1080f, 620f);
             DrawRect(p, new Color(0.06f, 0.08f, 0.10f, 0.95f));
             int wbTier = WorldGameplayDirector.Instance != null ? WorldGameplayDirector.Instance.NearbyWorkbenchTier : 0;
             bool engBench = WorldGameplayDirector.Instance != null && WorldGameplayDirector.Instance.NearEngineeringBench;
@@ -1000,7 +1029,7 @@ namespace RustIsland.UI
 
         private void DrawSplitLootModal()
         {
-            Rect r = new Rect(Screen.width * 0.5f - 260f, Screen.height * 0.5f - 190f, 520f, 380f);
+            Rect r = new Rect(UiW * 0.5f - 260f, UiH * 0.5f - 190f, 520f, 380f);
             DrawRect(r, new Color(0.06f, 0.08f, 0.11f, 0.96f));
             GUI.Label(new Rect(r.x + 16, r.y + 12, 360, 26), _activeLoot.DisplayName, _titleStyle);
             if (GUI.Button(new Rect(r.x + r.width - 96, r.y + 10, 82, 24), "Закрыть")) CloseAllModals();
@@ -1043,7 +1072,7 @@ namespace RustIsland.UI
 
         private void DrawFurnaceModal()
         {
-            Rect r = new Rect(Screen.width * 0.5f - 270f, Screen.height * 0.5f - 210f, 540f, 420f);
+            Rect r = new Rect(UiW * 0.5f - 270f, UiH * 0.5f - 210f, 540f, 420f);
             DrawRect(r, new Color(0.08f, 0.06f, 0.05f, 0.96f));
             GUI.Label(new Rect(r.x + 16, r.y + 12, 340, 26), _activeFurnace.IsFurnace ? "ПЕЧЬ (ПЕРЕПЛАВКА РУД)" : "КОСТЁР (ГОТОВКА МЯСА)", _titleStyle);
             if (GUI.Button(new Rect(r.x + r.width - 96, r.y + 10, 82, 24), "Закрыть")) CloseAllModals();
@@ -1091,7 +1120,7 @@ namespace RustIsland.UI
 
         private void DrawRecyclerModal()
         {
-            Rect r = new Rect(Screen.width * 0.5f - 280f, Screen.height * 0.5f - 220f, 560f, 440f);
+            Rect r = new Rect(UiW * 0.5f - 280f, UiH * 0.5f - 220f, 560f, 440f);
             DrawRect(r, new Color(0.08f, 0.08f, 0.06f, 0.96f));
             GUI.Label(new Rect(r.x + 16, r.y + 12, 340, 26), "ПЕРЕРАБОТЧИК (СКРАП / МЕТАЛЛ / МВК)", _titleStyle);
             if (GUI.Button(new Rect(r.x + r.width - 96, r.y + 10, 82, 24), "Закрыть")) CloseAllModals();
@@ -1137,7 +1166,7 @@ namespace RustIsland.UI
 
         private void DrawShopModal()
         {
-            Rect r = new Rect(Screen.width * 0.5f - 280f, Screen.height * 0.5f - 240f, 560f, 480f);
+            Rect r = new Rect(UiW * 0.5f - 280f, UiH * 0.5f - 240f, 560f, 480f);
             DrawRect(r, new Color(0.06f, 0.10f, 0.08f, 0.96f));
             GUI.Label(new Rect(r.x + 16, r.y + 12, 420, 26), $"{_activeShop.ShopTitle}  |  Ваш Скрап: {Inventory.CountItem("scrap")}", _titleStyle);
             if (GUI.Button(new Rect(r.x + r.width - 96, r.y + 10, 82, 24), "Закрыть")) CloseAllModals();
@@ -1160,7 +1189,7 @@ namespace RustIsland.UI
 
         private void DrawRepairBenchModal()
         {
-            Rect r = new Rect(Screen.width * 0.5f - 260f, Screen.height * 0.5f - 200f, 520f, 400f);
+            Rect r = new Rect(UiW * 0.5f - 260f, UiH * 0.5f - 200f, 520f, 400f);
             DrawRect(r, new Color(0.10f, 0.07f, 0.07f, 0.96f));
             GUI.Label(new Rect(r.x + 16, r.y + 12, 380, 26), "РЕМОНТНЫЙ ВЕРСТАК (починка инструментов и оружия)", _titleStyle);
             if (GUI.Button(new Rect(r.x + r.width - 96, r.y + 10, 82, 24), "Закрыть")) CloseAllModals();
@@ -1190,7 +1219,7 @@ namespace RustIsland.UI
 
         private void DrawCodeLockModal()
         {
-            Rect r = new Rect(Screen.width * 0.5f - 160f, Screen.height * 0.5f - 110f, 320f, 220f);
+            Rect r = new Rect(UiW * 0.5f - 160f, UiH * 0.5f - 110f, 320f, 220f);
             DrawRect(r, new Color(0.06f, 0.08f, 0.10f, 0.96f));
             bool hasPin = !string.IsNullOrEmpty(_activeCodeLock.PinCode);
             GUI.Label(new Rect(r.x + 16, r.y + 12, 280, 26), hasPin ? "КОДОВЫЙ ЗАМОК: ВВЕДИТЕ PIN" : "УСТАНОВИТЕ 4-ЗНАЧНЫЙ PIN", _titleStyle);
@@ -1217,7 +1246,7 @@ namespace RustIsland.UI
 
         private void DrawCarHoodModal()
         {
-            Rect r = new Rect(Screen.width * 0.5f - 250f, Screen.height * 0.5f - 200f, 500f, 400f);
+            Rect r = new Rect(UiW * 0.5f - 250f, UiH * 0.5f - 200f, 500f, 400f);
             DrawRect(r, new Color(0.07f, 0.09f, 0.11f, 0.96f));
             GUI.Label(new Rect(r.x + 16, r.y + 12, 360, 26), $"КАПОТ МАШИНЫ | Топливо (ТНК): {Mathf.RoundToInt(_activeCarHood.FuelLowGrade)}", _titleStyle);
             if (GUI.Button(new Rect(r.x + r.width - 96, r.y + 10, 82, 24), "Закрыть")) CloseAllModals();
@@ -1259,7 +1288,7 @@ namespace RustIsland.UI
 
         private void DrawTurretModal()
         {
-            Rect r = new Rect(Screen.width * 0.5f - 220f, Screen.height * 0.5f - 170f, 440f, 340f);
+            Rect r = new Rect(UiW * 0.5f - 220f, UiH * 0.5f - 170f, 440f, 340f);
             DrawRect(r, new Color(0.07f, 0.09f, 0.08f, 0.96f));
             GUI.Label(new Rect(r.x + 16, r.y + 12, 340, 26), $"АВТОТУРЕЛЬ | Текущее: {RustItemDatabase.Get(_activeTurret.LoadedWeaponId)?.DisplayName}", _titleStyle);
             if (GUI.Button(new Rect(r.x + r.width - 96, r.y + 10, 82, 24), "Закрыть")) CloseAllModals();
@@ -1285,7 +1314,7 @@ namespace RustIsland.UI
 
         private void DrawHammerUpgradeModal()
         {
-            Rect r = new Rect(Screen.width * 0.5f - 210f, Screen.height * 0.5f - 150f, 420f, 300f);
+            Rect r = new Rect(UiW * 0.5f - 210f, UiH * 0.5f - 150f, 420f, 300f);
             DrawRect(r, new Color(0.08f, 0.08f, 0.09f, 0.96f));
             GUI.Label(new Rect(r.x + 16, r.y + 12, 300, 26), $"КИЯНКА: УЛУЧШИТЬ ({_activeHammerTarget.Tier})", _titleStyle);
             if (GUI.Button(new Rect(r.x + r.width - 96, r.y + 10, 82, 24), "Закрыть")) CloseAllModals();
@@ -1316,7 +1345,7 @@ namespace RustIsland.UI
 
         private void DrawDeathModal()
         {
-            Rect r = new Rect(Screen.width * 0.5f - 220f, Screen.height * 0.5f - 120f, 440f, 240f);
+            Rect r = new Rect(UiW * 0.5f - 220f, UiH * 0.5f - 120f, 440f, 240f);
             DrawRect(r, new Color(0.20f, 0.04f, 0.04f, 0.96f));
             GUI.Label(new Rect(r.x + 20, r.y + 24, 400, 32), "ВЫ ПОГИБЛИ", _titleStyle);
             GUI.Label(new Rect(r.x + 20, r.y + 66, 400, 44), $"Причина: {_deathKiller}\nВесь лут выпал в рюкзак на месте смерти.");
@@ -1333,8 +1362,8 @@ namespace RustIsland.UI
         private void DrawIslandMap()
         {
             EnsureTopographicMapTexture();
-            float size = Mathf.Min(Screen.width, Screen.height) * 0.85f;
-            Rect box = new Rect((Screen.width - size) * 0.5f, (Screen.height - size) * 0.5f, size, size);
+            float size = Mathf.Min(UiW, UiH) * 0.85f;
+            Rect box = new Rect((UiW - size) * 0.5f, (UiH - size) * 0.5f, size, size);
 
             // 1. Real Organic Topographic Biome Map (Ocean, Bays, Peninsulas, Forest, Desert, Snow + Hillshade + Roads!)
             GUI.DrawTexture(box, _islandMapTex, ScaleMode.StretchToFill);
@@ -1448,7 +1477,7 @@ namespace RustIsland.UI
 
         private void DrawTeamModal()
         {
-            Rect r = new Rect(Screen.width * 0.5f - 190f, Screen.height * 0.5f - 150f, 380f, 300f);
+            Rect r = new Rect(UiW * 0.5f - 190f, UiH * 0.5f - 150f, 380f, 300f);
             DrawRect(r, new Color(0.06f, 0.09f, 0.12f, 0.96f));
             GUI.Label(new Rect(r.x + 16, r.y + 12, 300, 26), "КОМАНДА (Отображение на карте и турели)", _titleStyle);
             if (GUI.Button(new Rect(r.x + r.width - 96, r.y + 10, 82, 24), "Закрыть")) CloseAllModals();
@@ -1469,7 +1498,7 @@ namespace RustIsland.UI
 
         private void DrawPauseMenu()
         {
-            Rect r = new Rect(Screen.width * 0.5f - 180f, Screen.height * 0.5f - 165f, 360f, 330f);
+            Rect r = new Rect(UiW * 0.5f - 180f, UiH * 0.5f - 165f, 360f, 330f);
             DrawRect(r, new Color(0.06f, 0.08f, 0.10f, 0.96f));
             GUI.Label(new Rect(r.x + 56, r.y + 18, 260, 28), "RUST ISLAND 3D — UNITY 6 PC", _titleStyle);
             GUI.Label(new Rect(r.x + 20, r.y + 44, 320, 20), _connectedServerName, _centerLabel);
@@ -1482,7 +1511,7 @@ namespace RustIsland.UI
 
         private void DrawEmotesModal()
         {
-            Rect r = new Rect(Screen.width * 0.5f - 220f, Screen.height * 0.5f - 145f, 440f, 290f);
+            Rect r = new Rect(UiW * 0.5f - 220f, UiH * 0.5f - 145f, 440f, 290f);
             DrawRect(r, new Color(0.06f, 0.08f, 0.11f, 0.96f));
             GUI.Label(new Rect(r.x + 18, r.y + 12, 320, 26), "ЭМОЦИИ ИГРОКА (B — закрыть)", _titleStyle);
             if (GUI.Button(new Rect(r.x + r.width - 94, r.y + 10, 80, 24), "Закрыть")) CloseAllModals();
@@ -1508,7 +1537,7 @@ namespace RustIsland.UI
 
         private void DrawQuarryModal()
         {
-            Rect r = new Rect(Screen.width * 0.5f - 280f, Screen.height * 0.5f - 210f, 560f, 420f);
+            Rect r = new Rect(UiW * 0.5f - 280f, UiH * 0.5f - 210f, 560f, 420f);
             DrawRect(r, new Color(0.08f, 0.08f, 0.07f, 0.96f));
             GUI.Label(new Rect(r.x + 16, r.y + 12, 420, 26), $"{_activeQuarry.DisplayName}  |  Дизель: {_activeQuarry.DieselLoaded} боч.", _titleStyle);
             if (GUI.Button(new Rect(r.x + r.width - 96, r.y + 10, 82, 24), "Закрыть")) CloseAllModals();
@@ -1553,7 +1582,7 @@ namespace RustIsland.UI
 
         private void DrawAdminModal()
         {
-            Rect r = new Rect(Screen.width * 0.5f - 300f, Screen.height * 0.5f - 265f, 600f, 530f);
+            Rect r = new Rect(UiW * 0.5f - 300f, UiH * 0.5f - 265f, 600f, 530f);
             DrawRect(r, new Color(0.06f, 0.08f, 0.10f, 0.96f));
             GUI.Label(new Rect(r.x + 18, r.y + 12, 420, 26), "АДМИН-ДОСТУП (F8 — закрыть)", _titleStyle);
             if (GUI.Button(new Rect(r.x + r.width - 96, r.y + 10, 82, 24), "Закрыть")) CloseAllModals();

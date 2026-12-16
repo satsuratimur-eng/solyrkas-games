@@ -578,10 +578,13 @@ namespace RustIsland.Combat
             var slot = Inventory.ActiveSlot;
             var def = (slot != null && !slot.IsEmpty) ? RustItemDatabase.Get(slot.ItemId) : null;
 
+            var mob = MobileTouchControls.Instance;
+            bool useMob = MobileTouchControls.IsMobileActive && mob != null;
             bool blocked = FpsController != null && (FpsController.ControlsLocked || FpsController.IsInVehicle);
             bool prevAim = _isAiming;
             _activeIsScoped = def != null && def.IsScoped;
-            _isAiming = !blocked && def != null && def.MagazineSize > 0 && Input.GetMouseButton(1);
+            bool aimPressed = useMob ? mob.AimToggled : Input.GetMouseButton(1);
+            _isAiming = !blocked && def != null && def.MagazineSize > 0 && aimPressed;
             if (_isAiming && !prevAim && _activeIsScoped) RealisticAudioManager.Instance?.Play2D("zoom", 0.65f);
             float targetFov = _isAiming ? (_activeIsScoped ? 16f : Mathf.Min(50f, BaseFov * 0.68f)) : BaseFov;
             PlayerCamera.fieldOfView = Mathf.Lerp(PlayerCamera.fieldOfView, targetFov, Time.deltaTime * 14f);
@@ -606,18 +609,21 @@ namespace RustIsland.Combat
                 || !string.IsNullOrEmpty(def.PlaceKind) || def.Category == ItemCategory.Door || def.Category == ItemCategory.WindowItem)
                 return;
 
-            if (Input.GetKeyDown(KeyCode.R)) TryStartReload();
-            if (Input.GetKeyDown(KeyCode.T)) CycleAmmoVariant(slot, def);
+            if (Input.GetKeyDown(KeyCode.R) || (useMob && mob.ReloadDown)) TryStartReload();
+            if (Input.GetKeyDown(KeyCode.T) || (useMob && mob.AmmoCycleDown)) CycleAmmoVariant(slot, def);
 
-            // Quick-consume Medical / Food items held in hotbar on LMB
-            if ((def.Category == ItemCategory.Medical || def.Id == "corn" || def.Id == "millet" || def.Id == "pumpkin") && Input.GetMouseButtonDown(0))
+            bool primaryDown = useMob ? mob.FireDown : Input.GetMouseButtonDown(0);
+            bool primaryHeld = useMob ? (mob.FireHeld || mob.FireDown) : Input.GetMouseButton(0);
+
+            // Quick-consume Medical / Food items held in hotbar on LMB / Mobile Fire
+            if ((def.Category == ItemCategory.Medical || def.Id == "corn" || def.Id == "millet" || def.Id == "pumpkin") && primaryDown)
             {
                 if (Inventory.TryConsumeItem(Inventory.Hotbar, Inventory.ActiveHotbarIndex, Vitals))
                     Hud?.ShowToast($"Использовано: {def.DisplayName}");
                 return;
             }
 
-            bool trigger = def.IsAuto ? Input.GetMouseButton(0) : Input.GetMouseButtonDown(0);
+            bool trigger = def.IsAuto ? primaryHeld : primaryDown;
             if (trigger && _fireCooldown <= 0f) UseActiveItem(slot, def);
         }
 

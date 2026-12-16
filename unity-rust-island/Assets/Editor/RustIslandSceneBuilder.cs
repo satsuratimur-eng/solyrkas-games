@@ -32,7 +32,7 @@ namespace RustIsland.EditorTools
     {
         private const string MainScenePath = "Assets/Scenes/RustIslandMain.unity";
 
-        public static void EnsureURPPipelineAsset()
+        public static void EnsureURPPipelineAsset(bool mobileAndroid = false)
         {
             if (!AssetDatabase.IsValidFolder("Assets/Settings"))
                 AssetDatabase.CreateFolder("Assets", "Settings");
@@ -48,7 +48,8 @@ namespace RustIsland.EditorTools
             var rendererData = ScriptableObject.CreateInstance<UniversalRendererData>();
             AssetDatabase.CreateAsset(rendererData, rdPath);
 
-            // Attach Screen Space Ambient Occlusion (SSAO) for photorealistic contact shadows under EVERY object!
+            // Attach Screen Space Ambient Occlusion (SSAO) on Desktop PC; skip heavy full-res SSAO on Android mobile GPUs for 60 FPS!
+            if (!mobileAndroid)
             try
             {
                 Type ssaoType = typeof(UniversalRendererData).Assembly.GetType("UnityEngine.Rendering.Universal.ScreenSpaceAmbientOcclusion");
@@ -91,23 +92,23 @@ namespace RustIsland.EditorTools
             catch (Exception ex) { Debug.LogWarning("SSAO setup note: " + ex.Message); }
 
             var urpAsset = UniversalRenderPipelineAsset.Create(rendererData);
-            urpAsset.renderScale = 1.0f;
-            urpAsset.shadowDistance = 320f;
-            urpAsset.shadowCascadeCount = 4;
+            urpAsset.renderScale = mobileAndroid ? 0.80f : 1.0f;
+            urpAsset.shadowDistance = mobileAndroid ? 115f : 320f;
+            urpAsset.shadowCascadeCount = mobileAndroid ? 2 : 4;
             urpAsset.cascade4Split = new Vector3(0.06f, 0.18f, 0.45f);
-            urpAsset.supportsHDR = true;
-            urpAsset.msaaSampleCount = 4;
+            urpAsset.supportsHDR = !mobileAndroid;
+            urpAsset.msaaSampleCount = mobileAndroid ? 1 : 4;
             urpAsset.supportsCameraDepthTexture = true;
-            urpAsset.supportsCameraOpaqueTexture = true;
+            urpAsset.supportsCameraOpaqueTexture = !mobileAndroid;
 
             var so = new SerializedObject(urpAsset);
-            SetIntProp(so, "m_MainLightShadowmapResolution", 4096);
-            SetIntProp(so, "m_AdditionalLightsShadowmapResolution", 2048);
+            SetIntProp(so, "m_MainLightShadowmapResolution", mobileAndroid ? 1024 : 4096);
+            SetIntProp(so, "m_AdditionalLightsShadowmapResolution", mobileAndroid ? 512 : 2048);
             SetIntProp(so, "m_AdditionalLightsRenderingMode", 1);
             SetBoolProp(so, "m_MainLightShadowsSupported", true);
-            SetBoolProp(so, "m_AdditionalLightShadowsSupported", true);
+            SetBoolProp(so, "m_AdditionalLightShadowsSupported", !mobileAndroid);
             SetBoolProp(so, "m_SoftShadowsSupported", true);
-            SetIntProp(so, "m_SoftShadowQuality", 3);
+            SetIntProp(so, "m_SoftShadowQuality", mobileAndroid ? 1 : 3);
             SetFloatProp(so, "m_ShadowDepthBias", 0.20f);
             SetFloatProp(so, "m_ShadowNormalBias", 0.36f);
             so.ApplyModifiedPropertiesWithoutUndo();
@@ -117,10 +118,10 @@ namespace RustIsland.EditorTools
 
             GraphicsSettings.defaultRenderPipeline = urpAsset;
             QualitySettings.renderPipeline = urpAsset;
-            QualitySettings.anisotropicFiltering = AnisotropicFiltering.ForceEnable;
-            QualitySettings.globalTextureMipmapLimit = 0;
+            QualitySettings.anisotropicFiltering = mobileAndroid ? AnisotropicFiltering.Enable : AnisotropicFiltering.ForceEnable;
+            QualitySettings.globalTextureMipmapLimit = mobileAndroid ? 1 : 0;
             QualitySettings.shadows = UnityEngine.ShadowQuality.All;
-            QualitySettings.shadowResolution = UnityEngine.ShadowResolution.VeryHigh;
+            QualitySettings.shadowResolution = mobileAndroid ? UnityEngine.ShadowResolution.Medium : UnityEngine.ShadowResolution.VeryHigh;
         }
 
         private static void SetIntProp(SerializedObject so, string name, int val) { var p = so.FindProperty(name); if (p != null) p.intValue = val; }
@@ -359,9 +360,11 @@ namespace RustIsland.EditorTools
         }
 
         [MenuItem("Rust Island/1. Build Complete Ultra URP Scene")]
-        public static void BuildCompleteScene()
+        public static void BuildCompleteScene() => BuildCompleteSceneInternal(false);
+
+        public static void BuildCompleteSceneInternal(bool mobileAndroid)
         {
-            EnsureURPPipelineAsset();
+            EnsureURPPipelineAsset(mobileAndroid);
             EnsureBaseURPResourceMaterials();
             ConfigureOtherPolyHavenNormals();
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -408,7 +411,7 @@ namespace RustIsland.EditorTools
             var probe = probeObj.AddComponent<ReflectionProbe>();
             probe.mode = ReflectionProbeMode.Realtime;
             probe.refreshMode = ReflectionProbeRefreshMode.OnAwake;
-            probe.resolution = 512;
+            probe.resolution = mobileAndroid ? 128 : 512;
             probe.size = new Vector3(12000f, 1200f, 12000f);
             probe.intensity = 1.15f;
 
@@ -436,6 +439,7 @@ namespace RustIsland.EditorTools
             // 3. 5-Layer 2K Photoscanned PBR Terrain (8800x8800m) + Explicit URP/Terrain/Lit Material!
             var worldRoot = new GameObject("RustIslandWorld");
             Terrain terrain = ProceduralIslandGenerator.BuildUnityTerrain(worldRoot.transform);
+            if (mobileAndroid) terrain.heightmapPixelError = 4.5f;
             Shader terrSh = Shader.Find("Universal Render Pipeline/Terrain/Lit");
             if (terrSh != null)
             {
@@ -493,15 +497,15 @@ namespace RustIsland.EditorTools
             camObj.transform.localPosition = new Vector3(0f, 1.64f, 0f);
             var cam = camObj.AddComponent<Camera>();
             cam.nearClipPlane = 0.04f;
-            cam.farClipPlane = 2600f;
+            cam.farClipPlane = mobileAndroid ? 1350f : 2600f;
             cam.fieldOfView = 72f;
-            cam.allowHDR = true;
-            cam.allowMSAA = true;
+            cam.allowHDR = !mobileAndroid;
+            cam.allowMSAA = !mobileAndroid;
             cam.clearFlags = CameraClearFlags.Skybox;
             var urpCam = camObj.AddComponent<UniversalAdditionalCameraData>();
-            urpCam.renderPostProcessing = true;
-            urpCam.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
-            urpCam.antialiasingQuality = AntialiasingQuality.High;
+            urpCam.renderPostProcessing = !mobileAndroid;
+            urpCam.antialiasing = mobileAndroid ? AntialiasingMode.FastApproximateAntialiasing : AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+            urpCam.antialiasingQuality = mobileAndroid ? AntialiasingQuality.Low : AntialiasingQuality.High;
             urpCam.renderShadows = true;
             camObj.AddComponent<AudioListener>();
             fps.CameraPivot = camObj.transform;
@@ -535,6 +539,7 @@ namespace RustIsland.EditorTools
             hud.WeaponController = wep;
             hud.Building = bldg;
             hud.BuildController = bCtrl;
+            player.AddComponent<MobileTouchControls>();
             wep.Hud = hud;
             bCtrl.Hud = hud;
             director.Hud = hud;
@@ -581,6 +586,63 @@ namespace RustIsland.EditorTools
             }
 
             Debug.Log("[Rust Island 3D] PHOTOREALISTIC Windows x64 Build SUCCEEDED: " + exePath + " (" + report.summary.totalSize + " bytes)");
+        }
+
+        [MenuItem("Rust Island/3. Build Android Mobile APK (Landscape + Optimized)")]
+        public static void BuildAndroidApkBatch()
+        {
+            if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
+                EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android);
+
+            EditorUserBuildSettings.androidBuildSubtarget = MobileTextureSubtarget.ASTC;
+            EditorUserBuildSettings.buildAppBundle = false; // Direct installable .apk!
+
+            BuildCompleteSceneInternal(true);
+
+            PlayerSettings.companyName = "Solyrkas Games";
+            PlayerSettings.productName = "Rust Island 3D";
+            PlayerSettings.bundleVersion = "24.0";
+            PlayerSettings.Android.bundleVersionCode = 24;
+            PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android, "com.solyrkasgames.rustisland3d");
+
+            // Strict Landscape Orientation for Android phones!
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
+            PlayerSettings.allowedAutorotateToPortrait = false;
+            PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
+            PlayerSettings.allowedAutorotateToLandscapeLeft = true;
+            PlayerSettings.allowedAutorotateToLandscapeRight = true;
+
+            // ARM64 IL2CPP (fast native performance on all modern Android 9-15 phones!)
+            PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+            PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel28;
+            PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.OpenGLES3, GraphicsDeviceType.Vulkan });
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
+            PlayerSettings.Android.useCustomKeystore = false; // Debug-signed ready to sideload directly onto any Android phone!
+
+            // Always write APK to a pure ASCII path so Android NDK / Gradle never fail on Cyrillic Windows usernames!
+            string outDir = @"C:\ProgramData\RustIslandAndroidOut";
+            Directory.CreateDirectory(outDir);
+            string apkPath = Path.Combine(outDir, "RustIsland3D.apk");
+
+            var opts = new BuildPlayerOptions
+            {
+                scenes = new[] { MainScenePath },
+                locationPathName = apkPath,
+                target = BuildTarget.Android,
+                options = BuildOptions.CompressWithLz4
+            };
+
+            BuildReport report = BuildPipeline.BuildPlayer(opts);
+            if (report.summary.result != BuildResult.Succeeded)
+            {
+                Debug.LogError("[Rust Island 3D] Android APK Build FAILED: " + report.summary.result);
+                if (Application.isBatchMode) EditorApplication.Exit(1);
+                return;
+            }
+
+            Debug.Log("[Rust Island 3D] ANDROID APK BUILD SUCCEEDED: " + apkPath + " (" + report.summary.totalSize + " bytes)");
         }
     }
 }

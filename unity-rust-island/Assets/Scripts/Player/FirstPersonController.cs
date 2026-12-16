@@ -41,8 +41,11 @@ namespace RustIsland.Player
         {
             if (ControlsLocked || IsInVehicle) return;
 
-            float mx = Input.GetAxis("Mouse X") * MouseSensitivity;
-            float my = Input.GetAxis("Mouse Y") * MouseSensitivity;
+            var mob = MobileTouchControls.Instance;
+            bool useMob = MobileTouchControls.IsMobileActive && mob != null;
+
+            float mx = useMob ? mob.LookDelta.x * MouseSensitivity : Input.GetAxis("Mouse X") * MouseSensitivity;
+            float my = useMob ? mob.LookDelta.y * MouseSensitivity : Input.GetAxis("Mouse Y") * MouseSensitivity;
             transform.Rotate(Vector3.up * mx);
             _pitch = Mathf.Clamp(_pitch - my, -85f, 85f);
             if (CameraPivot != null)
@@ -54,21 +57,25 @@ namespace RustIsland.Player
                 CameraPivot.localPosition = lp;
             }
 
-            _crouching = Input.GetKey(KeyCode.LeftControl);
-            bool sprinting = Input.GetKey(KeyCode.LeftShift) && !_crouching && Input.GetAxisRaw("Vertical") > 0f;
+            _crouching = useMob ? mob.CrouchToggled : Input.GetKey(KeyCode.LeftControl);
+            float moveX = useMob ? mob.MoveAxis.x : Input.GetAxisRaw("Horizontal");
+            float moveY = useMob ? mob.MoveAxis.y : Input.GetAxisRaw("Vertical");
+            bool sprinting = (useMob ? mob.SprintHeld : (Input.GetKey(KeyCode.LeftShift) && moveY > 0f)) && !_crouching;
             float spd = _crouching ? CrouchSpeed : (sprinting ? SprintSpeed : WalkSpeed);
 
-            Vector3 move = (transform.forward * Input.GetAxisRaw("Vertical") + transform.right * Input.GetAxisRaw("Horizontal")).normalized;
+            Vector3 move = (transform.forward * moveY + transform.right * moveX);
+            if (move.sqrMagnitude > 1f) move.Normalize();
             bool inWater = transform.position.y < WorldConfigAndMonuments.WaterY - 0.35f;
 
+            bool jumpPressed = Input.GetButtonDown("Jump") || (useMob && mob.JumpDown);
             if (_cc.isGrounded)
             {
                 if (_velY < 0f) _velY = -2f;
-                if (Input.GetButtonDown("Jump")) _velY = JumpVelocity;
+                if (jumpPressed) _velY = JumpVelocity;
             }
             else if (inWater)
             {
-                _velY = Input.GetButton("Jump") ? 3.5f : -0.6f;
+                _velY = (Input.GetButton("Jump") || (useMob && mob.JumpDown)) ? 3.5f : -0.6f;
             }
             else
             {
