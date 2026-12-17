@@ -35,6 +35,8 @@ namespace RustIsland.Systems
         public float RespawnSeconds = 600f;
         public float BarrelHp = 45f;
         public float BarrelMaxHp = 45f;
+        public Renderer LaptopScreenRenderer;
+        public Light StatusBeaconLight;
 
         private bool _populated;
         private float _respawnTimer;
@@ -65,6 +67,21 @@ namespace RustIsland.Systems
                     IsHackableLocked = false;
                     IsHacking = false;
                     RealisticAudioManager.Instance?.Play3D("c4_defuse", transform.position, 0.9f, 120f);
+                }
+            }
+
+            if (StatusBeaconLight != null || LaptopScreenRenderer != null)
+            {
+                Color c = !IsHackableLocked
+                    ? new Color(0.18f, 0.96f, 0.36f)
+                    : (IsHacking ? (Mathf.Sin(Time.time * 7f) > 0f ? new Color(1f, 0.78f, 0.12f) : new Color(0.4f, 0.25f, 0.04f))
+                                 : new Color(0.96f, 0.14f, 0.12f));
+                if (StatusBeaconLight != null) StatusBeaconLight.color = c;
+                if (LaptopScreenRenderer != null && LaptopScreenRenderer.material != null)
+                {
+                    LaptopScreenRenderer.material.color = c;
+                    if (LaptopScreenRenderer.material.HasProperty("_EmissionColor"))
+                        LaptopScreenRenderer.material.SetColor("_EmissionColor", c * 2.8f);
                 }
             }
 
@@ -380,6 +397,63 @@ namespace RustIsland.Systems
     }
 
     public class RepairBenchStation : MonoBehaviour { }
+
+    /// <summary>
+    /// 3D Dropped World Item Sack (dropped from [Tab] Inventory, pickable via [E]!).
+    /// </summary>
+    public class DroppedItemPickup : MonoBehaviour
+    {
+        public string ItemId;
+        public int Quantity = 1;
+        public string DisplayName = "Предмет";
+        private float _lifeTimer = 300f;
+
+        private void Update()
+        {
+            _lifeTimer -= Time.deltaTime;
+            if (_lifeTimer <= 0f) Destroy(gameObject);
+        }
+
+        public static GameObject Spawn(string itemId, int qty, Vector3 dropPos)
+        {
+            var def = RustItemDatabase.Get(itemId);
+            string label = def != null ? def.DisplayName : itemId;
+            float gy = WorldConfigAndMonuments.GetTerrainHeight(dropPos.x, dropPos.z);
+            if (Physics.Raycast(new Vector3(dropPos.x, dropPos.y + 1.5f, dropPos.z), Vector3.down, out RaycastHit hit, 8f))
+                gy = Mathf.Max(gy, hit.point.y);
+
+            var root = new GameObject($"Drop_{itemId}");
+            root.transform.position = new Vector3(dropPos.x, gy + 0.16f, dropPos.z);
+
+            // Burlap Rust loot sack + tied top knot + subtle amber highlight!
+            Material sackMat = UltraPBRTexturesAndMeshes.GetPBRMaterial("bark", new Color(0.68f, 0.54f, 0.36f), 0.12f, 0f, 1f);
+            Material ropeMat = UltraPBRTexturesAndMeshes.NewLitMaterial(); ropeMat.color = new Color(0.28f, 0.22f, 0.14f);
+
+            var pouch = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            pouch.transform.SetParent(root.transform, false);
+            pouch.transform.localScale = new Vector3(0.36f, 0.28f, 0.32f);
+            pouch.GetComponent<Renderer>().sharedMaterial = sackMat;
+
+            var knot = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            UnityEngine.Object.Destroy(knot.GetComponent<Collider>());
+            knot.transform.SetParent(root.transform, false);
+            knot.transform.localPosition = new Vector3(0f, 0.15f, 0f);
+            knot.transform.localScale = new Vector3(0.11f, 0.06f, 0.11f);
+            knot.GetComponent<Renderer>().sharedMaterial = ropeMat;
+
+            var lt = new GameObject("DropGlow").AddComponent<Light>();
+            lt.transform.SetParent(root.transform, false);
+            lt.transform.localPosition = new Vector3(0f, 0.32f, 0f);
+            lt.type = LightType.Point; lt.color = new Color(1f, 0.85f, 0.45f); lt.range = 3.2f; lt.intensity = 2.2f;
+
+            var pick = root.AddComponent<DroppedItemPickup>();
+            pick.ItemId = itemId;
+            pick.Quantity = qty;
+            pick.DisplayName = label;
+            UltraPBRTexturesAndMeshes.ForceAllShadows(root);
+            return root;
+        }
+    }
     public class WorkbenchStation : MonoBehaviour
     {
         public int Tier = 1; // 1, 2, 3

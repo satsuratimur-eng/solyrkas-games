@@ -45,9 +45,10 @@ namespace RustIsland.Core
         public static readonly Vector3 OilRigCenter = new Vector3(4150f, 0f, -2950f);
         public const float OilRigRadius = 48f;
 
-        public static readonly Vector3 HarborDockPos = new Vector3(3860f, 0f, 0f);
-        public const float HarborPierEdgeX = 3848f;
-        public const float HarborPierY = 3.15f;
+        // Harbor Concrete Pier spans X = [3749 .. 3821] at Y = 4.4m -> Cargo docks right alongside at X = 3831 so gangways land flush ON the pier!
+        public static readonly Vector3 HarborDockPos = new Vector3(3831f, 0f, 0f);
+        public const float HarborPierEdgeX = 3821f;
+        public const float HarborPierY = 4.4f;
 
         public static readonly MonumentDef[] Monuments =
         {

@@ -285,6 +285,7 @@ namespace RustIsland.Core
                     || col.GetComponentInParent<RhibMotorboat>() != null
                     || col.GetComponentInParent<ElectricNode>() != null
                     || col.GetComponentInParent<HelicopterCrashWreck>() != null
+                    || col.GetComponentInParent<DroppedItemPickup>() != null
                     || col.GetComponentInParent<TarpPlanterBox>() != null
                     || col.GetComponentInParent<WildCropNode>() != null)
                 {
@@ -311,6 +312,21 @@ namespace RustIsland.Core
                 return;
 
             bool interact = InteractPressed();
+
+            // 00. Dropped World Item Sack pickup [E]
+            var dropPick = hit.collider.GetComponentInParent<DroppedItemPickup>();
+            if (dropPick != null)
+            {
+                CurrentPromptText = $"[E] Подобрать: {dropPick.DisplayName} x{dropPick.Quantity}";
+                if (interact)
+                {
+                    int rem = Inventory.AddItem(dropPick.ItemId, dropPick.Quantity, true);
+                    RealisticAudioManager.Instance?.Play2D("clipin", 0.55f);
+                    if (rem <= 0) Destroy(dropPick.gameObject);
+                    else dropPick.Quantity = rem;
+                }
+                return;
+            }
 
             // 0. Mining Quarry (HQM / Sulfur / Metal — Diesel Fuel)
             var quarry = hit.collider.GetComponentInParent<MiningQuarryStation>();
@@ -711,10 +727,17 @@ namespace RustIsland.Core
             repGo.AddComponent<RepairBenchStation>();
             ProceduralIslandGenerator.AttachToSector(repGo, repGo.transform.position);
 
-            var wb = SpawnStationBox(root, new Vector3(c.x + 12f, y + 0.7f, c.z - 2f), new Vector3(2.0f, 1.3f, 1.1f), new Color(0.32f, 0.36f, 0.44f), "Outpost_Workbench").AddComponent<WorkbenchStation>();
+            var wbGo = Real3DModelSpawner.SpawnNormalized("Models/Real3D/prop_workbench", "Outpost_Workbench", root,
+                new Vector3(c.x + 12f, y, c.z - 2f), Quaternion.identity, 1.95f, FitAxis.LengthZ, 0f, true);
+            var wb = wbGo.AddComponent<WorkbenchStation>();
             wb.Tier = 2;
-            var fur = SpawnStationBox(root, new Vector3(c.x + 6f, y + 0.9f, c.z - 6f), new Vector3(1.4f, 1.8f, 1.4f), new Color(0.45f, 0.34f, 0.28f), "Outpost_Furnace").AddComponent<FurnaceAndCampfire>();
+            ProceduralIslandGenerator.AttachToSector(wbGo, wbGo.transform.position);
+
+            var furGo = Real3DModelSpawner.SpawnNormalized("Models/Real3D/prop_furnace", "Outpost_Furnace", root,
+                new Vector3(c.x + 6f, y, c.z - 6f), Quaternion.identity, 1.85f, FitAxis.HeightY, 0f, true);
+            var fur = furGo.AddComponent<FurnaceAndCampfire>();
             fur.IsFurnace = true;
+            ProceduralIslandGenerator.AttachToSector(furGo, furGo.transform.position);
 
             // 3. 6 Peaceful Patrolling Outpost Guards protecting the Safe Zone!
             for (int gi = 0; gi < 6; gi++)
@@ -750,63 +773,27 @@ namespace RustIsland.Core
                 tRoot.transform.SetParent(root, false);
                 tRoot.transform.position = tp;
 
-                // Armored Concrete Pedestal + Steel Tripod Collar
+                // Armored Concrete Pedestal + Real 19K-tri 3D Auto-Turret Model!
                 var ped = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 ped.transform.SetParent(tRoot.transform, false);
-                ped.transform.localPosition = new Vector3(0f, 1.05f, 0f);
-                ped.transform.localScale = new Vector3(1.85f, 2.1f, 1.85f);
+                ped.transform.localPosition = new Vector3(0f, 0.95f, 0f);
+                ped.transform.localScale = new Vector3(1.85f, 1.9f, 1.85f);
                 ped.GetComponent<Renderer>().sharedMaterial = pedMat;
 
-                var collar = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                collar.transform.SetParent(tRoot.transform, false);
-                collar.transform.localPosition = new Vector3(0f, 2.28f, 0f);
-                collar.transform.localScale = new Vector3(0.95f, 0.25f, 0.95f);
-                collar.GetComponent<Renderer>().sharedMaterial = accentM;
-
-                // Rotating Turret Head with Receiver, Ammo Drum, Dual Barrels & Laser Sensor!
                 var head = new GameObject("TurretHead").transform;
                 head.SetParent(tRoot.transform, false);
-                head.localPosition = new Vector3(0f, 2.75f, 0f);
+                head.localPosition = new Vector3(0f, 1.92f, 0f);
 
-                var housing = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                housing.transform.SetParent(head, false);
-                housing.transform.localScale = new Vector3(0.75f, 0.52f, 0.96f);
-                housing.GetComponent<Renderer>().sharedMaterial = turMat;
-
-                var drum = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                drum.transform.SetParent(head, false);
-                drum.transform.localPosition = new Vector3(0.45f, -0.04f, 0.05f);
-                drum.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
-                drum.transform.localScale = new Vector3(0.32f, 0.16f, 0.32f);
-                drum.GetComponent<Renderer>().sharedMaterial = accentM;
-
-                for (int b = -1; b <= 1; b += 2)
-                {
-                    var barrel = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                    barrel.transform.SetParent(head, false);
-                    barrel.transform.localPosition = new Vector3(b * 0.14f, 0.04f, 0.85f);
-                    barrel.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                    barrel.transform.localScale = new Vector3(0.08f, 0.56f, 0.08f);
-                    barrel.GetComponent<Renderer>().sharedMaterial = turMat;
-                }
-
-                var sensorObj = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                Destroy(sensorObj.GetComponent<Collider>());
-                sensorObj.transform.SetParent(head, false);
-                sensorObj.transform.localPosition = new Vector3(0f, 0.34f, 0.26f);
-                sensorObj.transform.localScale = Vector3.one * 0.18f;
-                var sMat = UltraPBRTexturesAndMeshes.NewLitMaterial();
-                sMat.color = new Color(0.2f, 0.95f, 0.35f);
-                if (sMat.HasProperty("_EmissionColor")) { sMat.EnableKeyword("_EMISSION"); sMat.SetColor("_EmissionColor", new Color(0.4f, 3.0f, 0.6f)); }
-                sensorObj.GetComponent<Renderer>().sharedMaterial = sMat;
+                Real3DModelSpawner.SpawnNormalized("Models/Real3D/elec_turret", $"OutpostTurretModel_{ti}", head,
+                    head.position, Quaternion.identity, 1.55f, FitAxis.HeightY, 0f, false);
 
                 var lt = new GameObject("TurretStatusLight").AddComponent<Light>();
                 lt.transform.SetParent(head, false);
-                lt.transform.localPosition = new Vector3(0f, 0.45f, 0.35f);
+                lt.transform.localPosition = new Vector3(0f, 1.45f, 0.25f);
                 lt.type = LightType.Point;
                 lt.color = new Color(0.18f, 0.96f, 0.36f);
-                lt.range = 12f;
-                lt.intensity = 4.5f;
+                lt.range = 14f;
+                lt.intensity = 6.5f;
 
                 var node = tRoot.AddComponent<ElectricNode>();
                 node.DeviceType = ElectricDeviceType.AutoTurret;
@@ -851,29 +838,36 @@ namespace RustIsland.Core
 
             foreach (var m in WorldConfigAndMonuments.Monuments)
             {
-                float y = WorldConfigAndMonuments.GetTerrainHeight(m.X, m.Z) + 0.35f;
                 LootTier tier = m.HasScientists ? LootTier.MilitaryRT : LootTier.CivilianRT;
 
-                // 3 Loot Crates + 4 Fuel/Scrap Barrels + Public Recycler per RT
+                // 3 Loot Crates + 4 Fuel/Scrap Barrels + Public Recycler per RT — ALL grounded flush to exact surface!
                 for (int k = 0; k < 3; k++)
                 {
-                    float ang = k * 2.1f;
-                    Vector3 pos = new Vector3(m.X + Mathf.Cos(ang) * 14f, y + 0.45f, m.Z + Mathf.Sin(ang) * 14f);
-                    SpawnCrateObject(root, pos, m.HasScientists ? "Военный ящик" : "Ящик с лутом", tier, false);
+                    float ang = k * 2.1f + 0.5f;
+                    float dist = Mathf.Max(18f, m.Radius * 0.52f);
+                    float cx = m.X + Mathf.Cos(ang) * dist;
+                    float cz = m.Z + Mathf.Sin(ang) * dist;
+                    float cy = SampleExactGroundY(cx, cz);
+                    SpawnCrateObject(root, new Vector3(cx, cy, cz), m.HasScientists ? "Военный ящик" : "Ящик с лутом", tier, false);
                 }
                 for (int b = 0; b < 4; b++)
                 {
-                    float ang = b * 1.55f + 0.4f;
-                    Vector3 pos = new Vector3(m.X + Mathf.Cos(ang) * 20f, y + 0.65f, m.Z + Mathf.Sin(ang) * 20f);
-                    SpawnBarrel(root, pos, b % 2 == 0);
+                    float ang = b * 1.55f + 0.9f;
+                    float dist = Mathf.Max(22f, m.Radius * 0.62f);
+                    float bx = m.X + Mathf.Cos(ang) * dist;
+                    float bz = m.Z + Mathf.Sin(ang) * dist;
+                    float by = SampleExactGroundY(bx, bz);
+                    SpawnBarrel(root, new Vector3(bx, by, bz), b % 2 == 0);
                 }
 
-                var recGo = MonumentArchitectureBuilder.BuildDetailedRecycler3D(root, new Vector3(m.X - 15f, y - 0.20f, m.Z - 10f), $"Recycler_{m.Id}");
+                float rxPos = m.X - 16f, rzPos = m.Z - 14f;
+                var recGo = MonumentArchitectureBuilder.BuildDetailedRecycler3D(root, new Vector3(rxPos, SampleExactGroundY(rxPos, rzPos), rzPos), $"Recycler_{m.Id}");
                 ProceduralIslandGenerator.AttachToSector(recGo, recGo.transform.position);
 
                 // Keycard Puzzle Door
+                float ky = SampleExactGroundY(m.X + 12f, m.Z);
                 string reqCard = m.CardTag.Contains("RED") ? "card_red" : (m.CardTag.Contains("BLUE") ? "card_blue" : "card_green");
-                var kDoorObj = SpawnStationBox(root, new Vector3(m.X + 9.2f, y + 1.5f, m.Z), new Vector3(0.3f, 2.9f, 1.8f),
+                var kDoorObj = SpawnStationBox(root, new Vector3(m.X + 12f, ky + 1.45f, m.Z), new Vector3(0.3f, 2.9f, 1.8f),
                     reqCard == "card_red" ? new Color(0.75f, 0.16f, 0.14f) : (reqCard == "card_blue" ? new Color(0.14f, 0.38f, 0.78f) : new Color(0.16f, 0.65f, 0.28f)),
                     $"KeycardDoor_{m.Id}");
                 var kd = kDoorObj.AddComponent<KeycardDoor>();
@@ -915,55 +909,72 @@ namespace RustIsland.Core
                 step.GetComponent<Renderer>().sharedMaterial = steel;
             }
 
-            // Red Keycard Door + 5:00 Hackable Locked Military Crate!
-            var door = SpawnStationBox(root, new Vector3(c.x + 8f, 12.6f, c.z), new Vector3(0.3f, 3.0f, 2.0f), new Color(0.82f, 0.16f, 0.14f), "OilRig_RedCardDoor");
+            // Red Keycard Door + 5:00 Chinook Hackable Locked Crate sitting FLUSH on Oil Rig Main Deck (y = 11.05)!
+            var door = SpawnStationBox(root, new Vector3(c.x + 8f, 12.50f, c.z), new Vector3(0.3f, 3.0f, 2.0f), new Color(0.82f, 0.16f, 0.14f), "OilRig_RedCardDoor");
             var kd = door.AddComponent<KeycardDoor>();
             kd.RequiredCardId = "card_red"; kd.DoorLeaf = door.transform;
 
-            SpawnCrateObject(root, new Vector3(c.x + 12f, 11.6f, c.z), "Закрытый ящик Нефтянки (5:00)", LootTier.LockedOilRig, true);
+            SpawnCrateObject(root, new Vector3(c.x + 12f, 11.06f, c.z), "Закрытый Чинूक-крейт Нефтянки (5:00)", LootTier.LockedOilRig, true, false, true);
         }
 
         private void BuildDetailedCargoShipAndWireEvents()
         {
             if (EventsManager == null) return;
-            // Real 78m 19K-tri Cargo Container Ship GLB!
+            // Real 78m 19K-tri Cargo Container Ship GLB — submerge keel -2.4m into ocean so hull sits realistically at waterline!
             var ship = Real3DModelSpawner.SpawnNormalized(
                 "Models/Real3D/veh_cargo_ship", "CargoShip_COBALT07", null,
                 Vector3.zero, Quaternion.identity, 78.0f, FitAxis.LengthZ, 0f, true
             );
+            Transform shipVisual = ship.transform.Find("ModelVisual");
+            if (shipVisual != null) shipVisual.localPosition += new Vector3(0f, -2.4f, 0f);
 
-            // Walkable Deck Collider + 4x 3:00 Hackable Locked Cargo Crates + 4x Heavy SWAT Scientists!
+            // Walkable Deck Collider (at y = 5.6m) + 4x 3:00 Chinook Hackable Locked Crates + 4x Heavy SWAT Scientists!
             var deckCol = new GameObject("CargoWalkableDeck");
             deckCol.transform.SetParent(ship.transform, false);
-            deckCol.transform.localPosition = new Vector3(0f, 6.4f, 0f);
+            deckCol.transform.localPosition = new Vector3(0f, 5.2f, 0f);
             var dBox = deckCol.AddComponent<BoxCollider>();
             dBox.size = new Vector3(17f, 0.8f, 70f);
 
             for (int k = 0; k < 4; k++)
             {
-                SpawnCrateObject(ship.transform, new Vector3((k % 2 == 0 ? -3.4f : 3.4f), 6.85f, -14f + k * 11f), $"Закрытый ящик Карго #{k + 1}", LootTier.LockedCargo, true, true);
+                SpawnCrateObject(ship.transform, new Vector3((k % 2 == 0 ? -3.4f : 3.4f), 5.62f, -14f + k * 11f), $"Закрытый Чинूक-крейт Карго #{k + 1}", LootTier.LockedCargo, true, true);
                 var guard = Real3DModelSpawner.SpawnNormalized(
                     "Models/Real3D/char_heavy_sci", $"CargoHeavySci_{k}", ship.transform,
                     Vector3.zero, Quaternion.identity, 1.92f, FitAxis.HeightY, 0f, true
                 );
-                guard.transform.localPosition = new Vector3((k % 2 == 0 ? 4.5f : -4.5f), 6.85f, -10f + k * 10f);
+                guard.transform.localPosition = new Vector3((k % 2 == 0 ? 4.5f : -4.5f), 5.62f, -10f + k * 10f);
                 var gai = guard.AddComponent<ScientistAI>();
                 gai.Tier = ScientistTier.HeavyCargo;
                 gai.MonumentName = "Карго";
             }
 
-            // Lowered Walkable Harbor Gangways (active while docked at Harbor Pier!)
-            var hullMat = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", new Color(0.28f, 0.30f, 0.34f), 0.35f, 0.55f, 4f);
+            // Lowered Walkable Harbor Gangways connecting Cargo Deck (local x=-7.6, y=5.65) FLUSH onto Concrete Pier (local x=-16.4, y=4.42 -> World X=3814.6 ON solid pier)!
+            var hullMat = UltraPBRTexturesAndMeshes.GetPBRMaterial("concrete", new Color(0.26f, 0.28f, 0.31f), 0.16f, 0.25f, 3f);
+            var railMat = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", new Color(0.90f, 0.66f, 0.12f), 0.30f, 0.45f, 2f);
             var gangways = new GameObject("CargoGangways");
             gangways.transform.SetParent(ship.transform, false);
             for (int g = -1; g <= 1; g += 2)
             {
+                float gz = g * 12f;
+                var rampHolder = new GameObject($"CargoGangway_{g}").transform;
+                rampHolder.SetParent(gangways.transform, false);
+                rampHolder.localPosition = new Vector3(-12.0f, 5.02f, gz);
+                rampHolder.localRotation = Quaternion.Euler(0f, 0f, 8.2f); // Gentle 8-deg ramp landing 6.4m ONTO solid Concrete Pier!
+
                 var ramp = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                ramp.transform.SetParent(gangways.transform, false);
-                ramp.transform.localPosition = new Vector3(-11.5f, 4.6f, g * 16f);
-                ramp.transform.localRotation = Quaternion.Euler(0f, 0f, 16f);
-                ramp.transform.localScale = new Vector3(9.5f, 0.35f, 3.2f);
+                ramp.transform.SetParent(rampHolder, false);
+                ramp.transform.localScale = new Vector3(9.2f, 0.28f, 3.8f);
                 ramp.GetComponent<Renderer>().sharedMaterial = hullMat;
+
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    var rail = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    Destroy(rail.GetComponent<Collider>());
+                    rail.transform.SetParent(rampHolder, false);
+                    rail.transform.localPosition = new Vector3(0f, 0.65f, side * 1.82f);
+                    rail.transform.localScale = new Vector3(9.2f, 0.14f, 0.12f);
+                    rail.GetComponent<Renderer>().sharedMaterial = railMat;
+                }
             }
 
             ship.SetActive(false);
@@ -1150,35 +1161,209 @@ namespace RustIsland.Core
             return go;
         }
 
-        public GameObject SpawnCrateObject(Transform parent, Vector3 pos, string label, LootTier tier, bool hackable, bool localSpace = false)
+        public static float SampleExactGroundY(float x, float z)
         {
-            bool isMil = tier == LootTier.LockedOilRig || tier == LootTier.LockedCargo || tier == LootTier.Airdrop || tier == LootTier.MilitaryRT;
-            string res = isMil ? "PolyHaven/Props/ammo_box/ammo_box" : "Models/Real3D/prop_wood_crate";
-            var go = Real3DModelSpawner.SpawnNormalized(
-                res, label, parent,
-                localSpace ? Vector3.zero : pos,
-                Quaternion.identity, isMil ? 1.25f : 1.05f, FitAxis.MaxDim, 0f, true
-            );
-            if (localSpace) go.transform.localPosition = pos;
-            var bc = go.GetComponent<BoxCollider>();
-            if (bc != null)
+            float terrY = WorldConfigAndMonuments.GetTerrainHeight(x, z);
+            // Check concrete aprons / monument floors directly beneath so crates NEVER float OR sink!
+            if (Physics.Raycast(new Vector3(x, terrY + 6.5f, z), Vector3.down, out RaycastHit hit, 12f))
             {
-                bc.size = new Vector3(Mathf.Max(1.15f, bc.size.x), Mathf.Max(0.95f, bc.size.y), Mathf.Max(1.15f, bc.size.z));
-                bc.center = new Vector3(0f, bc.size.y * 0.5f, 0f);
+                if (hit.point.y >= terrY - 0.25f && hit.point.y <= terrY + 2.5f)
+                    return hit.point.y;
             }
+            return terrY;
+        }
+
+        public GameObject SpawnCrateObject(Transform parent, Vector3 pos, string label, LootTier tier, bool hackable, bool localSpace = false, bool keepExactY = false)
+        {
+            if (!localSpace && !keepExactY && tier != LootTier.Airdrop)
+                pos.y = SampleExactGroundY(pos.x, pos.z);
+
+            GameObject go;
+            Renderer laptopScreen = null;
+            Light beaconLight = null;
+
+            if (tier == LootTier.Airdrop)
+            {
+                // 1. LARGE MILITARY AIRDROP SUPPLY CONTAINER (2.3m x 1.65m x 1.65m) + RISING ORANGE SMOKE PLUME!
+                go = BuildAirdropSupplyContainer3D(parent, pos, label);
+            }
+            else if (tier == LootTier.LockedOilRig || tier == LootTier.LockedCargo)
+            {
+                // 2. DISTINCT RUST CHINOOK HACKABLE LOCKED CRATE (armored case + top laptop screen + radio antenna + beacon!)
+                go = BuildChinookHackableCrate3D(parent, localSpace ? Vector3.zero : pos, label, out laptopScreen, out beaconLight);
+                if (localSpace) go.transform.localPosition = pos;
+            }
+            else
+            {
+                bool isMil = tier == LootTier.MilitaryRT;
+                string res = isMil ? "PolyHaven/Props/ammo_box/ammo_box" : "Models/Real3D/prop_wood_crate";
+                go = Real3DModelSpawner.SpawnNormalized(
+                    res, label, parent,
+                    localSpace ? Vector3.zero : pos,
+                    Quaternion.identity, isMil ? 1.25f : 1.05f, FitAxis.MaxDim, 0f, true
+                );
+                if (localSpace) go.transform.localPosition = pos;
+                var bc = go.GetComponent<BoxCollider>();
+                if (bc != null)
+                {
+                    bc.size = new Vector3(Mathf.Max(1.15f, bc.size.x), Mathf.Max(0.95f, bc.size.y), Mathf.Max(1.15f, bc.size.z));
+                    bc.center = new Vector3(0f, bc.size.y * 0.5f, 0f);
+                }
+            }
+
             var lc = go.AddComponent<LootContainer>();
             lc.DisplayName = label;
             lc.Tier = tier;
             lc.IsHackableLocked = hackable;
+            lc.LaptopScreenRenderer = laptopScreen;
+            lc.StatusBeaconLight = beaconLight;
             lc.PopulateLoot();
             if (!localSpace && tier != LootTier.Airdrop)
                 ProceduralIslandGenerator.AttachToSector(go, pos);
             return go;
         }
 
+        private GameObject BuildAirdropSupplyContainer3D(Transform parent, Vector3 pos, string label)
+        {
+            var root = new GameObject(label);
+            root.transform.SetParent(parent, false);
+            root.transform.position = pos;
+
+            Material oliveMat  = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", new Color(0.26f, 0.34f, 0.20f), 0.28f, 0.42f, 2f);
+            Material frameMat  = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", new Color(0.14f, 0.15f, 0.16f), 0.42f, 0.68f, 2f);
+            Material strapMat  = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", new Color(0.92f, 0.68f, 0.12f), 0.25f, 0.20f, 1f);
+            Material flareMat  = UltraPBRTexturesAndMeshes.NewLitMaterial();
+            flareMat.color = new Color(1f, 0.36f, 0.08f);
+            if (flareMat.HasProperty("_EmissionColor")) { flareMat.EnableKeyword("_EMISSION"); flareMat.SetColor("_EmissionColor", new Color(4.5f, 1.4f, 0.2f)); }
+
+            // Heavy Military Drop Pallet + Large Olive Cargo Container (2.3m x 1.65m x 1.65m)
+            var pallet = GameObject.CreatePrimitive(PrimitiveType.Cube); Destroy(pallet.GetComponent<Collider>());
+            pallet.transform.SetParent(root.transform, false); pallet.transform.localPosition = new Vector3(0f, 0.10f, 0f);
+            pallet.transform.localScale = new Vector3(2.45f, 0.20f, 1.85f); pallet.GetComponent<Renderer>().sharedMaterial = frameMat;
+
+            var body = GameObject.CreatePrimitive(PrimitiveType.Cube); Destroy(body.GetComponent<Collider>());
+            body.transform.SetParent(root.transform, false); body.transform.localPosition = new Vector3(0f, 0.98f, 0f);
+            body.transform.localScale = new Vector3(2.25f, 1.56f, 1.65f); body.GetComponent<Renderer>().sharedMaterial = oliveMat;
+
+            // Yellow Cargo Tie-Down Straps & Corner Steel Cage Posts
+            for (int sx = -1; sx <= 1; sx += 2)
+            {
+                var strap = GameObject.CreatePrimitive(PrimitiveType.Cube); Destroy(strap.GetComponent<Collider>());
+                strap.transform.SetParent(root.transform, false); strap.transform.localPosition = new Vector3(sx * 0.62f, 0.99f, 0f);
+                strap.transform.localScale = new Vector3(0.16f, 1.62f, 1.72f); strap.GetComponent<Renderer>().sharedMaterial = strapMat;
+                for (int sz = -1; sz <= 1; sz += 2)
+                {
+                    var post = GameObject.CreatePrimitive(PrimitiveType.Cube); Destroy(post.GetComponent<Collider>());
+                    post.transform.SetParent(root.transform, false); post.transform.localPosition = new Vector3(sx * 1.14f, 0.98f, sz * 0.84f);
+                    post.transform.localScale = new Vector3(0.12f, 1.64f, 0.12f); post.GetComponent<Renderer>().sharedMaterial = frameMat;
+                }
+            }
+
+            // Glowing Orange Smoke Flare Canister on top + 90m Tall Rising Orange Smoke Column (ParticleSystem!)
+            var flare = GameObject.CreatePrimitive(PrimitiveType.Cylinder); Destroy(flare.GetComponent<Collider>());
+            flare.transform.SetParent(root.transform, false); flare.transform.localPosition = new Vector3(0f, 1.86f, 0f);
+            flare.transform.localScale = new Vector3(0.22f, 0.14f, 0.22f); flare.GetComponent<Renderer>().sharedMaterial = flareMat;
+
+            var lt = new GameObject("AirdropSmokeGlow").AddComponent<Light>();
+            lt.transform.SetParent(root.transform, false); lt.transform.localPosition = new Vector3(0f, 2.3f, 0f);
+            lt.type = LightType.Point; lt.color = new Color(1f, 0.42f, 0.10f); lt.range = 28f; lt.intensity = 12f;
+
+            var smokeGo = new GameObject("AirdropOrangeSmokePlume");
+            smokeGo.transform.SetParent(root.transform, false);
+            smokeGo.transform.localPosition = new Vector3(0f, 1.95f, 0f);
+            var ps = smokeGo.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.startLifetime = 11.0f;
+            main.startSpeed = 7.5f;
+            main.startSize = new ParticleSystem.MinMaxCurve(1.4f, 2.6f);
+            main.startColor = new Color(1.0f, 0.36f, 0.08f, 0.82f);
+            main.maxParticles = 260;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            var em = ps.emission; em.rateOverTime = 22f;
+            var shape = ps.shape; shape.shapeType = ParticleSystemShapeType.Cone; shape.angle = 9f; shape.radius = 0.25f;
+            var sizeLife = ps.sizeOverLifetime; sizeLife.enabled = true;
+            sizeLife.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.6f, 1f, 3.8f));
+            var pr = smokeGo.GetComponent<ParticleSystemRenderer>();
+            var smokeMat = UltraPBRTexturesAndMeshes.NewLitMaterial();
+            smokeMat.color = new Color(1.0f, 0.38f, 0.10f, 0.88f);
+            if (smokeMat.HasProperty("_EmissionColor")) { smokeMat.EnableKeyword("_EMISSION"); smokeMat.SetColor("_EmissionColor", new Color(1.4f, 0.42f, 0.08f)); }
+            pr.sharedMaterial = smokeMat;
+            pr.renderMode = ParticleSystemRenderMode.Mesh;
+            var tmpSph = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            pr.mesh = tmpSph.GetComponent<MeshFilter>().sharedMesh;
+            Destroy(tmpSph);
+
+            var bc = root.AddComponent<BoxCollider>();
+            bc.center = new Vector3(0f, 0.95f, 0f);
+            bc.size = new Vector3(2.45f, 1.90f, 1.85f);
+            UltraPBRTexturesAndMeshes.ForceAllShadows(root);
+            return root;
+        }
+
+        private GameObject BuildChinookHackableCrate3D(Transform parent, Vector3 pos, string label, out Renderer screenRend, out Light beaconLt)
+        {
+            var root = new GameObject(label);
+            root.transform.SetParent(parent, false);
+            root.transform.position = pos;
+
+            Material caseMat   = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", new Color(0.16f, 0.19f, 0.17f), 0.38f, 0.62f, 2f);
+            Material armorMat  = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", new Color(0.28f, 0.31f, 0.26f), 0.45f, 0.72f, 2f);
+            Material yellowMat = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", new Color(0.92f, 0.70f, 0.12f), 0.35f, 0.45f, 1f);
+            Material screenMat = UltraPBRTexturesAndMeshes.NewLitMaterial();
+            screenMat.color = new Color(0.96f, 0.14f, 0.12f);
+            if (screenMat.HasProperty("_EmissionColor")) { screenMat.EnableKeyword("_EMISSION"); screenMat.SetColor("_EmissionColor", new Color(2.8f, 0.35f, 0.25f)); }
+
+            // Heavy Armored Chinook Case (1.70m x 0.95m x 1.05m) with Reinforced Ribs & Latches
+            var body = GameObject.CreatePrimitive(PrimitiveType.Cube); Destroy(body.GetComponent<Collider>());
+            body.transform.SetParent(root.transform, false); body.transform.localPosition = new Vector3(0f, 0.46f, 0f);
+            body.transform.localScale = new Vector3(1.68f, 0.88f, 1.02f); body.GetComponent<Renderer>().sharedMaterial = caseMat;
+
+            var lid = GameObject.CreatePrimitive(PrimitiveType.Cube); Destroy(lid.GetComponent<Collider>());
+            lid.transform.SetParent(root.transform, false); lid.transform.localPosition = new Vector3(0f, 0.94f, 0f);
+            lid.transform.localScale = new Vector3(1.74f, 0.14f, 1.08f); lid.GetComponent<Renderer>().sharedMaterial = armorMat;
+
+            for (int rx = -1; rx <= 1; rx++)
+            {
+                var rib = GameObject.CreatePrimitive(PrimitiveType.Cube); Destroy(rib.GetComponent<Collider>());
+                rib.transform.SetParent(root.transform, false); rib.transform.localPosition = new Vector3(rx * 0.56f, 0.50f, 0f);
+                rib.transform.localScale = new Vector3(0.12f, 0.94f, 1.10f); rib.GetComponent<Renderer>().sharedMaterial = yellowMat;
+            }
+
+            // Mounted Rugged Hacking Laptop Terminal + Glowing Status Screen + Radio Antenna on Top!
+            var lapBase = GameObject.CreatePrimitive(PrimitiveType.Cube); Destroy(lapBase.GetComponent<Collider>());
+            lapBase.transform.SetParent(root.transform, false); lapBase.transform.localPosition = new Vector3(0f, 1.04f, 0.05f);
+            lapBase.transform.localScale = new Vector3(0.46f, 0.06f, 0.36f); lapBase.GetComponent<Renderer>().sharedMaterial = armorMat;
+
+            var lapLid = GameObject.CreatePrimitive(PrimitiveType.Cube); Destroy(lapLid.GetComponent<Collider>());
+            lapLid.transform.SetParent(root.transform, false); lapLid.transform.localPosition = new Vector3(0f, 1.22f, -0.12f);
+            lapLid.transform.localRotation = Quaternion.Euler(-16f, 0f, 0f);
+            lapLid.transform.localScale = new Vector3(0.46f, 0.34f, 0.04f); lapLid.GetComponent<Renderer>().sharedMaterial = armorMat;
+
+            var scr = GameObject.CreatePrimitive(PrimitiveType.Cube); Destroy(scr.GetComponent<Collider>());
+            scr.transform.SetParent(lapLid.transform, false); scr.transform.localPosition = new Vector3(0f, 0f, 0.55f);
+            scr.transform.localScale = new Vector3(0.86f, 0.80f, 0.25f);
+            screenRend = scr.GetComponent<Renderer>();
+            screenRend.sharedMaterial = screenMat;
+
+            var ant = GameObject.CreatePrimitive(PrimitiveType.Cylinder); Destroy(ant.GetComponent<Collider>());
+            ant.transform.SetParent(root.transform, false); ant.transform.localPosition = new Vector3(0.68f, 1.48f, -0.34f);
+            ant.transform.localScale = new Vector3(0.035f, 0.52f, 0.035f); ant.GetComponent<Renderer>().sharedMaterial = armorMat;
+
+            beaconLt = new GameObject("ChinookBeaconLight").AddComponent<Light>();
+            beaconLt.transform.SetParent(root.transform, false); beaconLt.transform.localPosition = new Vector3(0f, 1.55f, 0f);
+            beaconLt.type = LightType.Point; beaconLt.color = new Color(0.96f, 0.14f, 0.12f); beaconLt.range = 16f; beaconLt.intensity = 8f;
+
+            var bc = root.AddComponent<BoxCollider>();
+            bc.center = new Vector3(0f, 0.62f, 0f);
+            bc.size = new Vector3(1.80f, 1.28f, 1.18f);
+            UltraPBRTexturesAndMeshes.ForceAllShadows(root);
+            return root;
+        }
+
         private void SpawnBarrel(Transform parent, Vector3 pos, bool isFuelRed)
         {
-            // Real PolyHaven Photoscanned Oil/Fuel (Red) & Scrap (Blue) Barrels!
+            pos.y = SampleExactGroundY(pos.x, pos.z);
+            // Real PolyHaven Photoscanned Oil/Fuel (Red) & Scrap (Blue) Barrels grounded FLUSH to terrain/concrete!
             string res = isFuelRed ? "PolyHaven/Props/Barrel_01/Barrel_01" : "PolyHaven/Props/barrel_03/barrel_03";
             var go = Real3DModelSpawner.SpawnNormalized(
                 res, isFuelRed ? "FuelBarrel_Red" : "ScrapBarrel_Blue", parent,

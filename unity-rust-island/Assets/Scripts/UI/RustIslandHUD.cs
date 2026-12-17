@@ -66,6 +66,10 @@ namespace RustIsland.UI
         private Vector2 _adminScroll;
         private int _craftCategoryFilter = -1; // -1 = All
 
+        // Inventory Drag/Select & Swap + Drop State (Backpack <-> Hotbar)
+        private bool _invSelIsHotbar;
+        private int _invSelIndex = -1;
+
         // Interactive Station Modals
         private LootContainer _activeLoot;
         private MiningQuarryStation _activeQuarry;
@@ -395,6 +399,7 @@ namespace RustIsland.UI
         public void CloseAllModals()
         {
             _showMainMenu = _showSettings = _showInventory = _showMap = _showPause = _showAdmin = _showTeam = _showRepairBench = _showEmotes = _chatInputOpen = false;
+            _invSelIndex = -1;
             _activeLoot = null;
             _activeQuarry = null;
             _activeFurnace = null;
@@ -1154,37 +1159,129 @@ namespace RustIsland.UI
                 $"Пули: {Mathf.RoundToInt(Inventory.GetTotalBulletProtection())}%  |  Ближн.: {Mathf.RoundToInt(Inventory.GetTotalMeleeProtection())}%\n" +
                 $"Радиация: {Mathf.RoundToInt(Inventory.GetTotalRadProtection())}%", _smallLabel);
 
-            // Column 2: 24 Backpack Slots
-            float gx = p.x + 214f, gy = p.y + 44f;
-            GUI.Label(new Rect(gx, gy, 320, 20), "РЮКЗАК (клик: надеть / съесть / в слот):", _smallLabel);
-            for (int i = 0; i < Inventory.Backpack.Length; i++)
+            // Column 2: 24 Backpack Slots + Interactive 6-Slot Hotbar + Move/Swap/Split/Drop Bar!
+            float gx = p.x + 214f, gy = p.y + 42f;
+            GUI.Label(new Rect(gx, gy, 312, 20), "РЮКЗАК (ЛКМ — выбрать/переместить • ПКМ — надеть/исп.):", _smallLabel);
+
+            void DrawInvGridSlot(Rect r, ItemSlot[] arr, int idx, bool isHotbar, string slotBadge)
             {
-                int col = i % 4, row = i / 4;
-                Rect r = new Rect(gx + col * 76, gy + 24 + row * 76, 72, 72);
-                DrawRect(r, new Color(0.14f, 0.17f, 0.22f, 0.92f));
-                var st = Inventory.Backpack[i];
+                bool isSel = _invSelIndex == idx && _invSelIsHotbar == isHotbar;
+                DrawRect(r, isSel ? new Color(0.45f, 0.34f, 0.12f, 0.96f) : new Color(0.14f, 0.17f, 0.22f, 0.92f));
+                if (isSel)
+                {
+                    DrawRect(new Rect(r.x, r.y, r.width, 2f), new Color(1f, 0.84f, 0.22f));
+                    DrawRect(new Rect(r.x, r.y + r.height - 2f, r.width, 2f), new Color(1f, 0.84f, 0.22f));
+                    DrawRect(new Rect(r.x, r.y, 2f, r.height), new Color(1f, 0.84f, 0.22f));
+                    DrawRect(new Rect(r.x + r.width - 2f, r.y, 2f, r.height), new Color(1f, 0.84f, 0.22f));
+                }
+
+                var st = arr[idx];
+                string txt = "";
                 if (st != null && !st.IsEmpty)
                 {
                     var def = RustItemDatabase.Get(st.ItemId);
-                    string txt = $"{def?.DisplayName ?? st.ItemId}\nx{st.Quantity}";
-                    if (GUI.Button(r, txt))
+                    txt = $"{def?.DisplayName ?? st.ItemId}\nx{st.Quantity}";
+                }
+                else if (!string.IsNullOrEmpty(slotBadge))
+                {
+                    txt = slotBadge;
+                }
+
+                if (GUI.Button(r, txt))
+                {
+                    bool rightClick = Event.current != null && Event.current.button == 1;
+                    if (rightClick && st != null && !st.IsEmpty)
                     {
-                        if (def != null && def.ArmorSlot != ArmorSlotType.None)
+                        QuickUseOrEquipSlot(arr, idx);
+                        _invSelIndex = -1;
+                        return;
+                    }
+
+                    if (_invSelIndex < 0)
+                    {
+                        if (st != null && !st.IsEmpty)
                         {
-                            Inventory.TryEquipArmor(Inventory.Backpack, i);
-                            ShowToast($"Надето: {def.DisplayName}");
-                        }
-                        else if (def != null && (def.Id == "bandage" || def.Id == "syringe") && WeaponController != null)
-                        {
-                            CloseAllModals();
-                            WeaponController.StartMedicalAnimation(def.Id);
-                        }
-                        else if (!Inventory.TryConsumeItem(Inventory.Backpack, i, Vitals))
-                        {
-                            Inventory.MoveBackpackToHotbar(i);
+                            _invSelIndex = idx;
+                            _invSelIsHotbar = isHotbar;
                         }
                     }
+                    else if (_invSelIndex == idx && _invSelIsHotbar == isHotbar)
+                    {
+                        _invSelIndex = -1;
+                    }
+                    else
+                    {
+                        // Move / Stack / Swap between ANY two slots (Backpack <-> Backpack, Backpack <-> Hotbar, Hotbar <-> Hotbar!)
+                        ItemSlot[] srcArr = _invSelIsHotbar ? Inventory.Hotbar : Inventory.Backpack;
+                        var src = srcArr[_invSelIndex];
+                        var dst = arr[idx];
+                        if (src != null && !src.IsEmpty)
+                        {
+                            var srcDef = RustItemDatabase.Get(src.ItemId);
+                            int maxStack = srcDef != null ? Mathf.Max(1, srcDef.MaxStack) : 1;
+                            if (dst != null && !dst.IsEmpty && dst.ItemId == src.ItemId && maxStack > 1)
+                            {
+                                int move = Mathf.Min(src.Quantity, maxStack - dst.Quantity);
+                                dst.Quantity += move;
+                                src.Quantity -= move;
+                                if (src.Quantity <= 0) srcArr[_invSelIndex] = null;
+                            }
+                            else
+                            {
+                                srcArr[_invSelIndex] = dst;
+                                arr[idx] = src;
+                            }
+                            RealisticAudioManager.Instance?.Play2D("clipin", 0.45f);
+                        }
+                        _invSelIndex = -1;
+                    }
                 }
+            }
+
+            // 6 rows x 4 cols = 24 Backpack slots (compact 58px height so Hotbar & Drop/Use bar fit cleanly inside!)
+            for (int i = 0; i < Inventory.Backpack.Length; i++)
+            {
+                int col = i % 4, row = i / 4;
+                Rect r = new Rect(gx + col * 76, gy + 22 + row * 60, 72, 56);
+                DrawInvGridSlot(r, Inventory.Backpack, i, false, "");
+            }
+
+            // Interactive 6-Slot Hotbar right below Backpack (drag/swap directly into slots 1..6!)
+            float hbY = gy + 388f;
+            GUI.Label(new Rect(gx, hbY, 310, 18), "ХОТБАР (слоты 1–6 — клик чтобы перенести сюда):", _smallLabel);
+            for (int h = 0; h < Inventory.Hotbar.Length; h++)
+            {
+                Rect hr = new Rect(gx + h * 51, hbY + 20, 48, 56);
+                DrawInvGridSlot(hr, Inventory.Hotbar, h, true, $"{h + 1}");
+            }
+
+            // Selected Item Action Bar: Use/Equip • Split Half • Drop on Ground (3D Sack!)
+            float actY = hbY + 84f;
+            ItemSlot selSlot = (_invSelIndex >= 0) ? (_invSelIsHotbar ? Inventory.Hotbar[_invSelIndex] : Inventory.Backpack[_invSelIndex]) : null;
+            if (selSlot != null && !selSlot.IsEmpty)
+            {
+                var selDef = RustItemDatabase.Get(selSlot.ItemId);
+                GUI.Label(new Rect(gx, actY, 308, 18), $"Выбрано: {selDef?.DisplayName ?? selSlot.ItemId} x{selSlot.Quantity}", _titleStyle);
+                if (GUI.Button(new Rect(gx, actY + 22, 100, 30), "Исп./Надеть"))
+                {
+                    QuickUseOrEquipSlot(_invSelIsHotbar ? Inventory.Hotbar : Inventory.Backpack, _invSelIndex);
+                    _invSelIndex = -1;
+                }
+                if (GUI.Button(new Rect(gx + 104, actY + 22, 98, 30), "Разделить"))
+                {
+                    SplitSelectedSlot();
+                }
+                Color prevBg = GUI.backgroundColor;
+                GUI.backgroundColor = new Color(0.88f, 0.28f, 0.18f, 1f);
+                if (GUI.Button(new Rect(gx + 206, actY + 22, 100, 30), "Выбросить"))
+                {
+                    DropSelectedSlotToWorld();
+                }
+                GUI.backgroundColor = prevBg;
+            }
+            else
+            {
+                GUI.Label(new Rect(gx, actY + 12, 308, 36), "Кликните на предмет, чтобы переместить его,\nразделить стак или выбросить на землю.", _smallLabel);
             }
 
             // Column 3: Categorized Crafting + Blueprint Research
@@ -1247,6 +1344,67 @@ namespace RustIsland.UI
                 }
             }
             GUI.EndScrollView();
+        }
+
+        private void QuickUseOrEquipSlot(ItemSlot[] arr, int idx)
+        {
+            if (arr == null || idx < 0 || idx >= arr.Length) return;
+            var st = arr[idx];
+            if (st == null || st.IsEmpty) return;
+            var def = RustItemDatabase.Get(st.ItemId);
+            if (def == null) return;
+
+            if (def.ArmorSlot != ArmorSlotType.None)
+            {
+                Inventory.TryEquipArmor(arr, idx);
+                ShowToast($"Надето: {def.DisplayName}");
+            }
+            else if ((def.Id == "bandage" || def.Id == "syringe") && WeaponController != null)
+            {
+                CloseAllModals();
+                WeaponController.StartMedicalAnimation(def.Id);
+            }
+            else if (!Inventory.TryConsumeItem(arr, idx, Vitals))
+            {
+                if (arr == Inventory.Backpack) Inventory.MoveBackpackToHotbar(idx);
+            }
+        }
+
+        private void SplitSelectedSlot()
+        {
+            if (_invSelIndex < 0) return;
+            ItemSlot[] arr = _invSelIsHotbar ? Inventory.Hotbar : Inventory.Backpack;
+            var st = arr[_invSelIndex];
+            if (st == null || st.IsEmpty || st.Quantity < 2) return;
+            for (int i = 0; i < Inventory.Backpack.Length; i++)
+            {
+                if (Inventory.Backpack[i] == null || Inventory.Backpack[i].IsEmpty)
+                {
+                    int half = st.Quantity / 2;
+                    st.Quantity -= half;
+                    Inventory.Backpack[i] = ItemSlot.Create(st.ItemId, half);
+                    RealisticAudioManager.Instance?.Play2D("clipin", 0.45f);
+                    _invSelIndex = -1;
+                    return;
+                }
+            }
+            ShowToast("Нет свободного слота для разделения стака!");
+        }
+
+        private void DropSelectedSlotToWorld()
+        {
+            if (_invSelIndex < 0 || FpsController == null) return;
+            ItemSlot[] arr = _invSelIsHotbar ? Inventory.Hotbar : Inventory.Backpack;
+            var st = arr[_invSelIndex];
+            if (st == null || st.IsEmpty) { _invSelIndex = -1; return; }
+
+            Vector3 dropPos = FpsController.transform.position + FpsController.transform.forward * 1.6f + Vector3.up * 0.5f;
+            DroppedItemPickup.Spawn(st.ItemId, st.Quantity, dropPos);
+            string nm = RustItemDatabase.Get(st.ItemId)?.DisplayName ?? st.ItemId;
+            ShowToast($"Выброшено на землю: {nm} x{st.Quantity}");
+            arr[_invSelIndex] = null;
+            _invSelIndex = -1;
+            RealisticAudioManager.Instance?.Play2D("clipout", 0.55f);
         }
 
         private string FormatCost(Dictionary<string, int> cost)

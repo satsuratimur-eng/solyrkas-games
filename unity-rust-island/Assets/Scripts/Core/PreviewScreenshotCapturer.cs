@@ -25,6 +25,9 @@ namespace RustIsland.Core
             bool previewQuarry = false;
             bool previewDesert = false;
             bool previewInland = false;
+            bool previewDome = false;
+            bool previewOilRig = false;
+            bool previewCargoHarbor = false;
             for (int i = 0; i < args.Length; i++)
             {
                 if (i < args.Length - 1 && string.Equals(args[i], "-capture-preview", StringComparison.OrdinalIgnoreCase))
@@ -47,6 +50,12 @@ namespace RustIsland.Core
                     previewDesert = true;
                 else if (string.Equals(args[i], "-preview-inland", StringComparison.OrdinalIgnoreCase))
                     previewInland = true;
+                else if (string.Equals(args[i], "-preview-dome", StringComparison.OrdinalIgnoreCase))
+                    previewDome = true;
+                else if (string.Equals(args[i], "-preview-oilrig", StringComparison.OrdinalIgnoreCase))
+                    previewOilRig = true;
+                else if (string.Equals(args[i], "-preview-cargo-harbor", StringComparison.OrdinalIgnoreCase))
+                    previewCargoHarbor = true;
             }
             if (string.IsNullOrEmpty(outPath)) yield break;
 
@@ -69,6 +78,32 @@ namespace RustIsland.Core
             if (previewQuarry)  { Tp(-620f, -1452f, 0f); yield return new WaitForSeconds(0.8f); }
             if (previewDesert)  { Tp(2050f, 1630f, -12f); yield return new WaitForSeconds(0.9f); }
             if (previewInland)  { Tp(-280f, 2180f, 35f); yield return new WaitForSeconds(0.9f); }
+            if (previewDome)    { Tp(0f, -338f, 0f); yield return new WaitForSeconds(0.9f); }
+            if (previewOilRig)
+            {
+                var fps = FindFirstObjectByType<Player.FirstPersonController>();
+                if (fps != null)
+                {
+                    var cc = fps.GetComponent<CharacterController>(); if (cc != null) cc.enabled = false;
+                    fps.transform.position = new Vector3(4102f, 13.0f, -2950f);
+                    fps.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
+                    if (cc != null) cc.enabled = true;
+                }
+                yield return new WaitForSeconds(0.9f);
+            }
+            if (previewCargoHarbor)
+            {
+                WorldGameplayDirector.Instance?.TriggerCargoEvent(true);
+                var fps = FindFirstObjectByType<Player.FirstPersonController>();
+                if (fps != null)
+                {
+                    var cc = fps.GetComponent<CharacterController>(); if (cc != null) cc.enabled = false;
+                    fps.transform.position = new Vector3(3804f, 5.2f, -6f);
+                    fps.transform.rotation = Quaternion.Euler(0f, 95f, 0f);
+                    if (cc != null) cc.enabled = true;
+                }
+                yield return new WaitForSeconds(0.9f);
+            }
 
             if (previewRoad)
             {

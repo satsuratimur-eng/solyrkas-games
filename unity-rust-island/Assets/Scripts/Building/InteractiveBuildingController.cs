@@ -8,14 +8,12 @@ using RustIsland.UI;
 namespace RustIsland.Building
 {
     /// <summary>
-    /// Full Interactive Rust Building & Wiring Controller:
-    /// - Building Plan ('plan'): live translucent 3D snap ghost (Square/Triangle Foundations & Floors, Walls, Doorways, Windows, Stairs)
-    ///   [Q] / Mouse Wheel cycles piece, [R] rotates 90 deg, LMB places twig piece (consumes Wood).
-    /// - Hammer ('hammer'): RMB opens Upgrade Wheel (Wood / Stone / Metal / HQM), LMB repairs damaged piece.
-    /// - Separately Craftable Doors (Wood/Metal/Garage/HQM), Windows, Code Locks, High External Fences & Gates.
-    /// - Deployables (TC, Sleeping Bag, Campfire, Furnace, Storage Box, Repair Bench, WB1/2/3, Eng WB).
-    /// - Electricity (Windmill, Solar Panel, Battery, Splitter, Switch, Ceiling Light, Auto-Turret) + Wire Tool ('wire_tool').
-    /// - Farming (Tarp Planter Box, Water Pump, Water Purifier, Sprinkler) + Hose Tool ('hose_tool').
+    /// Full Interactive Rust Building, Socket-Snapping & Wiring Controller:
+    /// - True Rust Edge/Socket Snapping: Foundations lock flush edge-to-edge on the exact same height;
+    ///   Walls/Doorways/Windows snap cleanly onto Foundation/Floor edges and auto-align rotation;
+    ///   Floors/Stairs snap cleanly onto Wall tops; Doors & Windows snap straight into Doorway/Window frames!
+    /// - Detailed Multi-Part Architectural 3D Building Pieces (corner pillars, framing beams, soft-side X-bracing, deep hill stilts, barbed wire fences!)
+    /// - Real ~19K-tri 3D Models for ALL Electricity & Stations (Wind Turbine, Solar Panel, Battery, Ceiling Lamp, Auto-Turret, Workbenches, Furnace, Campfire, TC Locker, Water Pump, Planter Box, Sleeping Bag — ZERO plain cubes!)
     /// </summary>
     public class InteractiveBuildingController : MonoBehaviour
     {
@@ -50,9 +48,12 @@ namespace RustIsland.Building
             if (Hud == null) Hud = GetComponent<RustIslandHUD>();
 
             _ghostValidMat = UltraPBRTexturesAndMeshes.NewLitMaterial();
-            _ghostValidMat.color = new Color(0.22f, 0.72f, 1.0f, 0.75f);
+            _ghostValidMat.color = new Color(0.18f, 0.72f, 1.0f, 0.78f);
+            if (_ghostValidMat.HasProperty("_EmissionColor")) { _ghostValidMat.EnableKeyword("_EMISSION"); _ghostValidMat.SetColor("_EmissionColor", new Color(0.12f, 0.55f, 0.95f)); }
+
             _ghostInvalidMat = UltraPBRTexturesAndMeshes.NewLitMaterial();
-            _ghostInvalidMat.color = new Color(0.95f, 0.25f, 0.20f, 0.75f);
+            _ghostInvalidMat.color = new Color(0.95f, 0.22f, 0.16f, 0.78f);
+            if (_ghostInvalidMat.HasProperty("_EmissionColor")) { _ghostInvalidMat.EnableKeyword("_EMISSION"); _ghostInvalidMat.SetColor("_EmissionColor", new Color(0.90f, 0.15f, 0.10f)); }
 
             _ghostObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
             _ghostObj.name = "BuildGhostPreview";
@@ -83,35 +84,11 @@ namespace RustIsland.Building
             var def = RustItemDatabase.Get(id);
             if (def == null) { _ghostObj.SetActive(false); return; }
 
-            if (id == "plan")
-            {
-                HandleBuildingPlan();
-                return;
-            }
-            if (id == "hammer")
-            {
-                _ghostObj.SetActive(false);
-                HandleHammer();
-                return;
-            }
-            if (id == "wire_tool")
-            {
-                _ghostObj.SetActive(false);
-                HandleWireTool();
-                return;
-            }
-            if (id == "hose_tool")
-            {
-                _ghostObj.SetActive(false);
-                HandleHoseTool();
-                return;
-            }
-            if (id == "codelock")
-            {
-                _ghostObj.SetActive(false);
-                HandleCodeLockInstall();
-                return;
-            }
+            if (id == "plan") { HandleBuildingPlan(); return; }
+            if (id == "hammer") { _ghostObj.SetActive(false); HandleHammer(); return; }
+            if (id == "wire_tool") { _ghostObj.SetActive(false); HandleWireTool(); return; }
+            if (id == "hose_tool") { _ghostObj.SetActive(false); HandleHoseTool(); return; }
+            if (id == "codelock") { _ghostObj.SetActive(false); HandleCodeLockInstall(); return; }
 
             bool isPlaceable = !string.IsNullOrEmpty(def.PlaceKind)
                 || def.Category == ItemCategory.Door
@@ -125,6 +102,8 @@ namespace RustIsland.Building
 
             if (_ghostObj != null) _ghostObj.SetActive(false);
         }
+
+        // ==================== TRUE RUST SOCKET-SNAPPING ENGINE ====================
 
         private void HandleBuildingPlan()
         {
@@ -141,29 +120,181 @@ namespace RustIsland.Building
             string kind = PlanPieces[SelectedPlanIndex];
             ActiveBuildHint = $"План: {PlanLabels[SelectedPlanIndex]} | [ЛКМ] Построить (25 дер.) • [Q/Колесо] Форма • [R] Повернуть";
 
-            if (!GetAimPlacement(10f, out Vector3 hitPt))
+            if (!GetAimPlacement(11f, out RaycastHit hit))
             {
                 _ghostObj.SetActive(false);
                 return;
             }
 
-            Vector3 snapped = SnapToRustGrid(hitPt, kind);
-            bool valid = !WorldConfigAndMonuments.IsInSafeZone(snapped) && Inventory.CountItem("wood") >= 25;
+            ComputeStructureSocketSnap(hit.point, kind, out Vector3 snappedPos, out Quaternion snappedRot, out bool snappedToPiece);
+            bool valid = !WorldConfigAndMonuments.IsInSafeZone(snappedPos) && Inventory.CountItem("wood") >= 25;
 
             _ghostObj.SetActive(true);
-            _ghostObj.transform.position = snapped;
-            _ghostObj.transform.rotation = Quaternion.Euler(0f, RotationYaw, 0f);
+            _ghostObj.transform.position = snappedPos;
+            _ghostObj.transform.rotation = snappedRot;
             _ghostObj.transform.localScale = GetPieceDimensions(kind);
             _ghostRenderer.sharedMaterial = valid ? _ghostValidMat : _ghostInvalidMat;
 
+            if (snappedToPiece)
+                ActiveBuildHint += "  [ПРИВЯЗАНО ✓]";
+
             if (useMob ? mob.FireDown : Input.GetMouseButtonDown(0))
             {
-                if (WorldConfigAndMonuments.IsInSafeZone(snapped)) { Hud?.ShowToast("Нельзя строить в мирном Аванпосте!"); return; }
+                if (WorldConfigAndMonuments.IsInSafeZone(snappedPos)) { Hud?.ShowToast("Нельзя строить в мирном Аванпосте!"); return; }
                 if (!Inventory.ConsumeItem("wood", 25)) { Hud?.ShowToast("Нужно 25 дерева для каркаса!"); return; }
 
-                SpawnStructurePiece(kind, snapped, Quaternion.Euler(0f, RotationYaw, 0f), BuildTier.Twig);
-                RealisticAudioManager.Instance?.Play3D("build_place", snapped, 0.85f, 45f);
+                SpawnStructurePiece(kind, snappedPos, snappedRot, BuildTier.Twig);
+                RealisticAudioManager.Instance?.Play3D("build_place", snappedPos, 0.85f, 45f);
             }
+        }
+
+        private void ComputeStructureSocketSnap(Vector3 aimPt, string kind, out Vector3 outPos, out Quaternion outRot, out bool snapped)
+        {
+            float g = BuildingSystem.GridStep; // 3.2m
+            float half = g * 0.5f;             // 1.6m
+            outRot = Quaternion.Euler(0f, RotationYaw, 0f);
+            snapped = false;
+
+            var all = FindObjectsByType<BuildingPiece>(FindObjectsSortMode.None);
+
+            // 1. FOUNDATIONS snap edge-to-edge on the EXACT SAME Y HEIGHT as neighboring foundations!
+            if (kind == "foundation" || kind == "tri_foundation")
+            {
+                float bestDist = 4.6f;
+                Vector3 bestPos = Vector3.zero;
+                Quaternion bestRot = outRot;
+                foreach (var bp in all)
+                {
+                    if (bp.Kind != "foundation" && bp.Kind != "tri_foundation") continue;
+                    Vector3[] dirs = { bp.transform.forward, -bp.transform.forward, bp.transform.right, -bp.transform.right };
+                    for (int d = 0; d < 4; d++)
+                    {
+                        Vector3 cand = bp.transform.position + dirs[d] * g;
+                        float dist = Vector2.Distance(new Vector2(aimPt.x, aimPt.z), new Vector2(cand.x, cand.z));
+                        if (dist < bestDist && !HasPieceAt(all, cand, "foundation", "tri_foundation"))
+                        {
+                            bestDist = dist;
+                            bestPos = cand; // EXACT same Y as neighbor foundation -> seamless flat base!
+                            bestRot = bp.transform.rotation;
+                            snapped = true;
+                        }
+                    }
+                }
+                if (snapped) { outPos = bestPos; outRot = bestRot; return; }
+
+                float gx = Mathf.Round(aimPt.x / g) * g;
+                float gz = Mathf.Round(aimPt.z / g) * g;
+                float gy = WorldConfigAndMonuments.GetTerrainHeight(gx, gz);
+                outPos = new Vector3(gx, gy + 0.45f, gz);
+                return;
+            }
+
+            // 2. WALLS / DOORWAYS / WINDOWS snap cleanly onto the 4 edges of Foundations/Floors OR directly on top of lower Walls!
+            if (kind == "wall" || kind == "doorway" || kind == "window")
+            {
+                float bestDist = 4.2f;
+                Vector3 bestPos = Vector3.zero;
+                Quaternion bestRot = outRot;
+
+                foreach (var bp in all)
+                {
+                    if (bp.Kind == "foundation" || bp.Kind == "tri_foundation" || bp.Kind == "floor" || bp.Kind == "tri_floor")
+                    {
+                        float topOffset = (bp.Kind == "foundation" || bp.Kind == "tri_foundation") ? 0.35f : 0.11f;
+                        Vector3[] edgeNormals = { bp.transform.forward, -bp.transform.forward, bp.transform.right, -bp.transform.right };
+                        for (int e = 0; e < 4; e++)
+                        {
+                            Vector3 cand = bp.transform.position + edgeNormals[e] * half + Vector3.up * (topOffset + 1.50f);
+                            float dist = Vector3.Distance(aimPt, cand);
+                            if (dist < bestDist && !HasPieceAt(all, cand, "wall", "doorway", "window"))
+                            {
+                                bestDist = dist;
+                                bestPos = cand;
+                                // Soft-side (+Z) faces INWARD into the room (-edgeNormals[e]) by default!
+                                bestRot = Quaternion.LookRotation(-edgeNormals[e], Vector3.up);
+                                snapped = true;
+                            }
+                        }
+                    }
+                    else if (bp.Kind == "wall" || bp.Kind == "doorway" || bp.Kind == "window")
+                    {
+                        // Stack 2nd/3rd story wall cleanly right on top of lower wall!
+                        Vector3 cand = bp.transform.position + Vector3.up * 3.0f;
+                        float dist = Vector3.Distance(aimPt, cand);
+                        if (dist < bestDist && !HasPieceAt(all, cand, "wall", "doorway", "window"))
+                        {
+                            bestDist = dist;
+                            bestPos = cand;
+                            bestRot = bp.transform.rotation;
+                            snapped = true;
+                        }
+                    }
+                }
+                if (snapped) { outPos = bestPos; outRot = bestRot; return; }
+            }
+
+            // 3. FLOORS / CEILINGS / STAIRS snap cleanly directly onto Foundation centers (+3.0m) OR adjacent Floor edges!
+            if (kind == "floor" || kind == "tri_floor" || kind == "stairs")
+            {
+                float bestDist = 4.5f;
+                Vector3 bestPos = Vector3.zero;
+                Quaternion bestRot = outRot;
+
+                foreach (var bp in all)
+                {
+                    if (bp.Kind == "foundation" || bp.Kind == "tri_foundation")
+                    {
+                        Vector3 cand = kind == "stairs"
+                            ? bp.transform.position + Vector3.up * 1.75f
+                            : bp.transform.position + Vector3.up * 3.35f;
+                        float dist = Vector3.Distance(aimPt, cand);
+                        if (dist < bestDist && !HasPieceAt(all, cand, kind))
+                        {
+                            bestDist = dist;
+                            bestPos = cand;
+                            bestRot = kind == "stairs" ? Quaternion.Euler(0f, RotationYaw, 0f) : bp.transform.rotation;
+                            snapped = true;
+                        }
+                    }
+                    else if (bp.Kind == "floor" || bp.Kind == "tri_floor")
+                    {
+                        Vector3[] dirs = { bp.transform.forward, -bp.transform.forward, bp.transform.right, -bp.transform.right };
+                        for (int d = 0; d < 4; d++)
+                        {
+                            Vector3 cand = bp.transform.position + dirs[d] * g;
+                            float dist = Vector3.Distance(aimPt, cand);
+                            if (dist < bestDist && !HasPieceAt(all, cand, "floor", "tri_floor"))
+                            {
+                                bestDist = dist;
+                                bestPos = cand;
+                                bestRot = bp.transform.rotation;
+                                snapped = true;
+                            }
+                        }
+                    }
+                }
+                if (snapped) { outPos = bestPos; outRot = bestRot; return; }
+            }
+
+            // Fallback aligned grid
+            float sx = Mathf.Round(aimPt.x / g) * g;
+            float sz = Mathf.Round(aimPt.z / g) * g;
+            float baseY = WorldConfigAndMonuments.GetTerrainHeight(sx, sz);
+            float sy = aimPt.y > baseY + 1.4f ? Mathf.Round((aimPt.y - baseY) / 3.0f) * 3.0f + baseY : baseY;
+            outPos = kind.Contains("floor") ? new Vector3(sx, sy + 3.05f, sz) : new Vector3(sx, sy + 1.55f, sz);
+        }
+
+        private bool HasPieceAt(BuildingPiece[] all, Vector3 pos, params string[] kinds)
+        {
+            foreach (var bp in all)
+            {
+                if (Vector3.Distance(bp.transform.position, pos) < 0.75f)
+                {
+                    for (int k = 0; k < kinds.Length; k++)
+                        if (bp.Kind == kinds[k]) return true;
+                }
+            }
+            return false;
         }
 
         private void HandleHammer()
@@ -283,60 +414,66 @@ namespace RustIsland.Building
             if (Input.GetKeyDown(KeyCode.R) || (useMob && mob.BuildRotateDown)) RotationYaw = (RotationYaw + 45f) % 360f;
             ActiveBuildHint = $"Установка: {def.DisplayName} | [ЛКМ] Поставить • [R] Повернуть";
 
-            if (!GetAimPlacement(10f, out Vector3 hitPt)) { _ghostObj.SetActive(false); return; }
-            bool valid = !WorldConfigAndMonuments.IsInSafeZone(hitPt);
+            if (!GetAimPlacement(11f, out RaycastHit hit)) { _ghostObj.SetActive(false); return; }
 
             Vector3 dim = GetDeployableDimensions(def.Id);
-            Vector3 pos = hitPt + Vector3.up * (dim.y * 0.5f);
+            Vector3 placePos = hit.point;
+            Quaternion placeRot = Quaternion.Euler(0f, RotationYaw, 0f);
+            bool snappedFrame = false;
+
+            // Snap Doors cleanly straight into Doorways, and Window Bars/Shutters into Window frames!
+            if (def.Category == ItemCategory.Door || def.Category == ItemCategory.WindowItem)
+            {
+                string wantKind = def.Category == ItemCategory.Door ? "doorway" : "window";
+                var all = FindObjectsByType<BuildingPiece>(FindObjectsSortMode.None);
+                float bestD = 3.2f;
+                foreach (var bp in all)
+                {
+                    if (bp.Kind != wantKind) continue;
+                    float d = Vector3.Distance(hit.point, bp.transform.position);
+                    if (d < bestD)
+                    {
+                        bestD = d;
+                        placePos = bp.transform.position + (def.Category == ItemCategory.Door ? new Vector3(0f, -0.22f, 0f) : new Vector3(0f, 0.08f, 0f));
+                        placeRot = bp.transform.rotation;
+                        snappedFrame = true;
+                    }
+                }
+            }
+
+            bool valid = !WorldConfigAndMonuments.IsInSafeZone(placePos);
             _ghostObj.SetActive(true);
-            _ghostObj.transform.position = pos;
-            _ghostObj.transform.rotation = Quaternion.Euler(0f, RotationYaw, 0f);
+            _ghostObj.transform.position = snappedFrame ? placePos : (placePos + Vector3.up * (dim.y * 0.5f));
+            _ghostObj.transform.rotation = placeRot;
             _ghostObj.transform.localScale = dim;
             _ghostRenderer.sharedMaterial = valid ? _ghostValidMat : _ghostInvalidMat;
+            if (snappedFrame) ActiveBuildHint += "  [В ПРОЁМ ✓]";
 
             if (useMob ? mob.FireDown : Input.GetMouseButtonDown(0))
             {
                 if (!valid) { Hud?.ShowToast("Нельзя размещать в мирном Аванпосте!"); return; }
                 if (!Inventory.ConsumeItem(def.Id, 1)) return;
-                SpawnDeployable(def, pos, Quaternion.Euler(0f, RotationYaw, 0f), dim);
-                RealisticAudioManager.Instance?.Play3D("build_place", pos, 0.85f, 45f);
+                Vector3 finalPos = snappedFrame ? placePos : placePos;
+                SpawnDeployable(def, finalPos, placeRot, dim, snappedFrame);
+                RealisticAudioManager.Instance?.Play3D("build_place", finalPos, 0.85f, 45f);
                 Hud?.ShowToast($"Установлено: {def.DisplayName}");
             }
         }
 
-        private bool GetAimPlacement(float maxDist, out Vector3 point)
+        private bool GetAimPlacement(float maxDist, out RaycastHit hit)
         {
-            if (Physics.Raycast(PlayerCamera.transform.position, PlayerCamera.transform.forward, out RaycastHit hit, maxDist))
-            {
-                point = hit.point;
-                return true;
-            }
-            point = Vector3.zero;
-            return false;
-        }
-
-        private Vector3 SnapToRustGrid(Vector3 pt, string kind)
-        {
-            float g = BuildingSystem.GridStep;
-            float sx = Mathf.Round(pt.x / g) * g;
-            float sz = Mathf.Round(pt.z / g) * g;
-            float baseY = WorldConfigAndMonuments.GetTerrainHeight(sx, sz);
-            float sy = pt.y > baseY + 1.4f ? Mathf.Round((pt.y - baseY) / 3.0f) * 3.0f + baseY : baseY;
-
-            if (kind == "foundation" || kind == "tri_foundation") return new Vector3(sx, sy + 0.35f, sz);
-            if (kind == "floor" || kind == "tri_floor") return new Vector3(sx, sy + 3.05f, sz);
-            return new Vector3(sx, sy + 1.55f, sz);
+            return Physics.Raycast(PlayerCamera.transform.position, PlayerCamera.transform.forward, out hit, maxDist);
         }
 
         private Vector3 GetPieceDimensions(string kind) => kind switch
         {
             "foundation"     => new Vector3(3.2f, 0.7f, 3.2f),
-            "tri_foundation" => new Vector3(2.8f, 0.7f, 2.4f),
+            "tri_foundation" => new Vector3(3.2f, 0.7f, 2.75f),
             "wall"           => new Vector3(3.2f, 3.0f, 0.24f),
             "doorway"        => new Vector3(3.2f, 3.0f, 0.24f),
             "window"         => new Vector3(3.2f, 3.0f, 0.24f),
             "floor"          => new Vector3(3.2f, 0.22f, 3.2f),
-            "tri_floor"      => new Vector3(2.8f, 0.22f, 2.4f),
+            "tri_floor"      => new Vector3(3.2f, 0.22f, 2.75f),
             "stairs"         => new Vector3(3.0f, 2.8f, 3.2f),
             _                => new Vector3(3.2f, 3.0f, 0.24f)
         };
@@ -347,17 +484,21 @@ namespace RustIsland.Building
             "ext_wall_stone" => new Vector3(5.6f, 4.4f, 0.55f),
             "ext_gate_wood"  => new Vector3(6.2f, 4.4f, 0.50f),
             "ext_gate_stone" => new Vector3(6.2f, 4.5f, 0.60f),
-            "door_wood" or "door_metal" or "door_hqm" => new Vector3(1.45f, 2.55f, 0.14f),
+            "door_wood" or "door_metal" or "door_hqm" => new Vector3(1.42f, 2.52f, 0.14f),
             "door_garage"    => new Vector3(2.8f, 2.75f, 0.16f),
-            "window_wood" or "window_metal" or "window_hqm" => new Vector3(1.8f, 1.35f, 0.14f),
-            "windmill"       => new Vector3(2.4f, 9.5f, 2.4f),
-            "solar_panel"    => new Vector3(2.2f, 1.2f, 1.2f),
-            "planter_tarp"   => new Vector3(2.6f, 0.45f, 2.6f),
-            "furnace"        => new Vector3(1.4f, 1.9f, 1.4f),
-            "campfire"       => new Vector3(1.1f, 0.35f, 1.1f),
-            "auto_turret"    => new Vector3(1.0f, 1.4f, 1.0f),
+            "window_wood" or "window_metal" or "window_hqm" => new Vector3(1.62f, 1.42f, 0.14f),
+            "windmill"       => new Vector3(2.6f, 10.5f, 2.6f),
+            "solar_panel"    => new Vector3(2.2f, 1.4f, 1.4f),
+            "battery"        => new Vector3(0.95f, 0.75f, 0.65f),
+            "ceiling_light"  => new Vector3(0.85f, 0.85f, 0.85f),
+            "planter_tarp"   => new Vector3(2.6f, 0.65f, 2.6f),
+            "furnace"        => new Vector3(1.5f, 1.9f, 1.5f),
+            "campfire"       => new Vector3(1.2f, 0.5f, 1.2f),
+            "auto_turret"    => new Vector3(1.1f, 1.5f, 1.1f),
             _                => new Vector3(1.6f, 1.3f, 1.1f)
         };
+
+        // ==================== DETAILED ARCHITECTURAL 3D BUILDING PIECES ====================
 
         public BuildingPiece SpawnStructurePiece(string kind, Vector3 pos, Quaternion rot, BuildTier tier)
         {
@@ -372,23 +513,67 @@ namespace RustIsland.Building
             bp.MaxHp = BuildingPiece.TierMaxHp[(int)tier];
             bp.Hp = bp.MaxHp;
 
-            if (kind == "doorway")
+            if (kind == "foundation" || kind == "tri_foundation")
             {
-                MakeSubBox(root.transform, new Vector3(-1.15f, 0f, 0f), new Vector3(0.90f, 3.0f, 0.24f));
-                MakeSubBox(root.transform, new Vector3(1.15f, 0f, 0f), new Vector3(0.90f, 3.0f, 0.24f));
-                MakeSubBox(root.transform, new Vector3(0f, 1.28f, 0f), new Vector3(1.42f, 0.46f, 0.24f));
+                float d = kind == "tri_foundation" ? 2.75f : 3.2f;
+                // Top Deck Slab + Perimeter Rim Beams + 4 Deep Grounded Support Stilts (-2.4m into slopes so NEVER floats!)
+                MakeSubBox(root.transform, new Vector3(0f, 0.12f, 0f), new Vector3(3.22f, 0.46f, d + 0.02f));
+                MakeSubBox(root.transform, new Vector3(0f, -0.22f, 0f), new Vector3(3.04f, 0.24f, d - 0.16f));
+                for (int cx = -1; cx <= 1; cx += 2)
+                for (int cz = -1; cz <= 1; cz += 2)
+                    MakeSubBox(root.transform, new Vector3(cx * 1.42f, -1.25f, cz * (d * 0.44f)), new Vector3(0.30f, 2.50f, 0.30f));
+            }
+            else if (kind == "wall")
+            {
+                // Main Wall Panel + Left/Right Timber/Steel Corner Pillars + Top/Bottom Headers + Visible Soft-Side (+Z) X-Bracing!
+                MakeSubBox(root.transform, Vector3.zero, new Vector3(3.20f, 3.00f, 0.18f));
+                MakeSubBox(root.transform, new Vector3(-1.50f, 0f, 0f), new Vector3(0.24f, 3.04f, 0.28f));
+                MakeSubBox(root.transform, new Vector3( 1.50f, 0f, 0f), new Vector3(0.24f, 3.04f, 0.28f));
+                MakeSubBox(root.transform, new Vector3(0f,  1.42f, 0f), new Vector3(3.24f, 0.20f, 0.28f));
+                MakeSubBox(root.transform, new Vector3(0f, -1.42f, 0f), new Vector3(3.24f, 0.20f, 0.28f));
+                // Soft-side interior cross-braces on +Z so player immediately sees Soft Side vs Hard Side like real Rust!
+                var br1 = MakeSubBox(root.transform, new Vector3(0f, 0f, 0.11f), new Vector3(3.65f, 0.14f, 0.08f));
+                br1.transform.localRotation = Quaternion.Euler(0f, 0f, 42f);
+                Destroy(br1.GetComponent<Collider>());
+                var br2 = MakeSubBox(root.transform, new Vector3(0f, 0f, 0.11f), new Vector3(3.65f, 0.14f, 0.08f));
+                br2.transform.localRotation = Quaternion.Euler(0f, 0f, -42f);
+                Destroy(br2.GetComponent<Collider>());
+            }
+            else if (kind == "doorway")
+            {
+                MakeSubBox(root.transform, new Vector3(-1.16f, 0f, 0f), new Vector3(0.90f, 3.02f, 0.24f));
+                MakeSubBox(root.transform, new Vector3( 1.16f, 0f, 0f), new Vector3(0.90f, 3.02f, 0.24f));
+                MakeSubBox(root.transform, new Vector3(0f, 1.28f, 0f),  new Vector3(1.50f, 0.46f, 0.26f));
+                // Door jamb trim posts
+                MakeSubBox(root.transform, new Vector3(-0.72f, -0.18f, 0f), new Vector3(0.12f, 2.66f, 0.30f));
+                MakeSubBox(root.transform, new Vector3( 0.72f, -0.18f, 0f), new Vector3(0.12f, 2.66f, 0.30f));
             }
             else if (kind == "window")
             {
-                MakeSubBox(root.transform, new Vector3(0f, -1.05f, 0f), new Vector3(3.2f, 0.90f, 0.24f));
-                MakeSubBox(root.transform, new Vector3(0f, 1.15f, 0f), new Vector3(3.2f, 0.70f, 0.24f));
-                MakeSubBox(root.transform, new Vector3(-1.2f, 0.08f, 0f), new Vector3(0.80f, 1.45f, 0.24f));
-                MakeSubBox(root.transform, new Vector3(1.2f, 0.08f, 0f), new Vector3(0.80f, 1.45f, 0.24f));
+                MakeSubBox(root.transform, new Vector3(0f, -1.04f, 0f), new Vector3(3.22f, 0.94f, 0.24f));
+                MakeSubBox(root.transform, new Vector3(0f,  1.15f, 0f), new Vector3(3.22f, 0.72f, 0.24f));
+                MakeSubBox(root.transform, new Vector3(-1.20f, 0.08f, 0f), new Vector3(0.82f, 1.48f, 0.24f));
+                MakeSubBox(root.transform, new Vector3( 1.20f, 0.08f, 0f), new Vector3(0.82f, 1.48f, 0.24f));
+                // Window sill & header trim
+                MakeSubBox(root.transform, new Vector3(0f, -0.57f, 0f), new Vector3(1.74f, 0.10f, 0.34f));
+            }
+            else if (kind == "floor" || kind == "tri_floor")
+            {
+                float d = kind == "tri_floor" ? 2.75f : 3.2f;
+                MakeSubBox(root.transform, Vector3.zero, new Vector3(3.22f, 0.22f, d + 0.02f));
+                for (int r = -1; r <= 1; r++)
+                    MakeSubBox(root.transform, new Vector3(r * 1.05f, -0.14f, 0f), new Vector3(0.16f, 0.14f, d));
             }
             else if (kind == "stairs")
             {
-                for (int s = 0; s < 6; s++)
-                    MakeSubBox(root.transform, new Vector3(0f, -1.2f + s * 0.48f, -1.25f + s * 0.50f), new Vector3(2.9f, 0.24f, 0.55f));
+                for (int s = 0; s < 8; s++)
+                    MakeSubBox(root.transform, new Vector3(0f, -1.32f + s * 0.38f, -1.35f + s * 0.38f), new Vector3(2.96f, 0.22f, 0.44f));
+                // Side stringer rails
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    var rail = MakeSubBox(root.transform, new Vector3(side * 1.48f, 0.0f, 0f), new Vector3(0.14f, 0.30f, 4.15f));
+                    rail.transform.localRotation = Quaternion.Euler(-43f, 0f, 0f);
+                }
             }
             else
             {
@@ -401,15 +586,18 @@ namespace RustIsland.Building
             return bp;
         }
 
-        private void SpawnDeployable(ItemDef def, Vector3 pos, Quaternion rot, Vector3 dim)
+        // ==================== REAL 3D DEPLOYABLES, ELECTRICITY & STATIONS (ZERO CUBES!) ====================
+
+        private void SpawnDeployable(ItemDef def, Vector3 groundPos, Quaternion rot, Vector3 dim, bool snappedFrame)
         {
             var go = new GameObject($"Deploy_{def.Id}");
-            go.transform.position = pos;
+            go.transform.position = snappedFrame ? groundPos : groundPos;
             go.transform.rotation = rot;
 
             // 1. Compound High External Fences & Double Drive-Through Gates / Doors / Windows
             if (def.Category == ItemCategory.Door || def.Category == ItemCategory.WindowItem || def.Id.StartsWith("ext_"))
             {
+                if (!snappedFrame) go.transform.position = groundPos + Vector3.up * (dim.y * 0.5f);
                 var bp = go.AddComponent<BuildingPiece>();
                 bp.PieceId = Guid.NewGuid().ToString("N");
                 bp.Kind = def.Id;
@@ -425,17 +613,17 @@ namespace RustIsland.Building
                     leftPivot.SetParent(go.transform, false);
                     leftPivot.localPosition = new Vector3(-dim.x * 0.5f, 0f, 0f);
                     MakeSubBox(leftPivot, new Vector3(dim.x * 0.25f, 0f, 0f), new Vector3(dim.x * 0.48f, dim.y, dim.z));
+                    MakeSubBox(leftPivot, new Vector3(dim.x * 0.25f, dim.y * 0.35f, 0f), new Vector3(dim.x * 0.50f, 0.22f, dim.z + 0.12f));
 
                     var rightPivot = new GameObject("RightGateLeaf").transform;
                     rightPivot.SetParent(go.transform, false);
                     rightPivot.localPosition = new Vector3(dim.x * 0.5f, 0f, 0f);
                     MakeSubBox(rightPivot, new Vector3(-dim.x * 0.25f, 0f, 0f), new Vector3(dim.x * 0.48f, dim.y, dim.z));
+                    MakeSubBox(rightPivot, new Vector3(-dim.x * 0.25f, dim.y * 0.35f, 0f), new Vector3(dim.x * 0.50f, 0.22f, dim.z + 0.12f));
 
                     bp.LeftGateLeaf = leftPivot;
                     bp.RightGateLeaf = rightPivot;
-                    var col = go.AddComponent<BoxCollider>();
-                    col.size = dim;
-                    bp.CenterGateCollider = col;
+                    var col = go.AddComponent<BoxCollider>(); col.size = dim; bp.CenterGateCollider = col;
                 }
                 else if (def.Category == ItemCategory.Door)
                 {
@@ -443,14 +631,28 @@ namespace RustIsland.Building
                     pivot.SetParent(go.transform, false);
                     pivot.localPosition = new Vector3(-dim.x * 0.5f, 0f, 0f);
                     MakeSubBox(pivot, new Vector3(dim.x * 0.5f, 0f, 0f), dim);
+                    // Cross reinforcement bars + door handle
+                    MakeSubBox(pivot, new Vector3(dim.x * 0.5f,  dim.y * 0.30f, 0f), new Vector3(dim.x * 0.92f, 0.16f, dim.z + 0.08f));
+                    MakeSubBox(pivot, new Vector3(dim.x * 0.5f, -dim.y * 0.30f, 0f), new Vector3(dim.x * 0.92f, 0.16f, dim.z + 0.08f));
+                    MakeSubBox(pivot, new Vector3(dim.x * 0.86f, 0f, 0f), new Vector3(0.08f, 0.22f, dim.z + 0.14f));
                     bp.LeftGateLeaf = pivot;
-                    var col = go.AddComponent<BoxCollider>();
-                    col.size = dim;
-                    bp.CenterGateCollider = col;
+                    var col = go.AddComponent<BoxCollider>(); col.size = dim; bp.CenterGateCollider = col;
+                }
+                else if (def.Id.StartsWith("ext_wall"))
+                {
+                    // High External Compound Wall with Buttresses & Top Barbed Wire Rail!
+                    MakeSubBox(go.transform, Vector3.zero, dim);
+                    MakeSubBox(go.transform, new Vector3(-dim.x * 0.46f, 0.2f, 0f), new Vector3(0.45f, dim.y + 0.6f, dim.z + 0.25f));
+                    MakeSubBox(go.transform, new Vector3( dim.x * 0.46f, 0.2f, 0f), new Vector3(0.45f, dim.y + 0.6f, dim.z + 0.25f));
+                    MakeSubBox(go.transform, new Vector3(0f, dim.y * 0.5f + 0.35f, 0f), new Vector3(dim.x, 0.22f, 0.22f));
                 }
                 else
                 {
-                    MakeSubBox(go.transform, Vector3.zero, dim);
+                    // Security Window Bars / Reinforced Shutters
+                    MakeSubBox(go.transform, new Vector3(0f,  dim.y * 0.46f, 0f), new Vector3(dim.x, 0.10f, dim.z));
+                    MakeSubBox(go.transform, new Vector3(0f, -dim.y * 0.46f, 0f), new Vector3(dim.x, 0.10f, dim.z));
+                    for (int b = -2; b <= 2; b++)
+                        MakeSubBox(go.transform, new Vector3(b * (dim.x * 0.20f), 0f, 0f), new Vector3(0.08f, dim.y, dim.z));
                 }
                 bp.ApplyTierVisual();
                 UltraPBRTexturesAndMeshes.ForceAllShadows(go);
@@ -458,29 +660,60 @@ namespace RustIsland.Building
                 return;
             }
 
-            // 2. Functional Stations, Electricity & Farming
-            Color colTint = def.Id switch
+            // 2. Real ~19K-tri 3D Models for ALL Functional Stations, Electricity & Farming (ZERO plain cubes!)
+            string glbRes = def.Id switch
             {
-                "tc"             => new Color(0.54f, 0.36f, 0.20f),
-                "furnace"        => new Color(0.46f, 0.34f, 0.26f),
-                "campfire"       => new Color(0.32f, 0.22f, 0.16f),
-                "crate"          => new Color(0.56f, 0.40f, 0.22f),
-                "repair_bench"   => new Color(0.62f, 0.22f, 0.16f),
-                "windmill"       => new Color(0.75f, 0.78f, 0.80f),
-                "solar_panel"    => new Color(0.14f, 0.24f, 0.48f),
-                "battery"        => new Color(0.24f, 0.48f, 0.26f),
-                "auto_turret"    => new Color(0.32f, 0.36f, 0.30f),
-                "planter_tarp"   => new Color(0.28f, 0.34f, 0.20f),
-                "water_pump"     => new Color(0.22f, 0.48f, 0.72f),
-                "water_purifier" => new Color(0.34f, 0.58f, 0.78f),
-                "sprinkler"      => new Color(0.62f, 0.78f, 0.88f),
-                _                => new Color(0.45f, 0.48f, 0.52f)
+                "windmill"       => "Models/Real3D/elec_windmill",
+                "solar_panel"    => "Models/Real3D/elec_solar",
+                "battery"        => "Models/Real3D/elec_battery",
+                "ceiling_light"  => "Models/Real3D/elec_lamp",
+                "auto_turret"    => "Models/Real3D/elec_turret",
+                "wb1" or "wb2" or "wb3" or "eng_wb" => "Models/Real3D/prop_workbench",
+                "furnace"        => "Models/Real3D/prop_furnace",
+                "campfire"       => "Models/Real3D/prop_campfire",
+                "tc"             => "Models/Real3D/prop_cupboard",
+                "repair_bench"   => "PolyHaven/Props/metal_tool_chest/metal_tool_chest",
+                "crate"          => "Models/Real3D/prop_wood_crate",
+                "bag"            => "Models/Real3D/prop_sleep_bag",
+                "planter_tarp"   => "Models/Real3D/prop_planter",
+                "water_pump" or "water_purifier" => "Models/Real3D/prop_water_pump",
+                _                => null
             };
 
-            var body = MakeSubBox(go.transform, Vector3.zero, dim);
-            var mat = UltraPBRTexturesAndMeshes.NewLitMaterial();
-            mat.color = colTint;
-            body.GetComponent<Renderer>().sharedMaterial = mat;
+            GameObject visualRoot = null;
+            if (!string.IsNullOrEmpty(glbRes))
+            {
+                float targetSz = def.Id switch
+                {
+                    "windmill"      => 10.5f,
+                    "solar_panel"   => 2.15f,
+                    "battery"       => 0.90f,
+                    "ceiling_light" => 0.85f,
+                    "auto_turret"   => 1.50f,
+                    "furnace"       => 1.85f,
+                    "campfire"      => 1.15f,
+                    "tc"            => 1.95f,
+                    "planter_tarp"  => 2.60f,
+                    "bag"           => 1.85f,
+                    "crate"         => 1.15f,
+                    "repair_bench"  => 1.45f,
+                    "water_pump" or "water_purifier" => 1.30f,
+                    _               => 1.95f
+                };
+                FitAxis fit = (def.Id == "windmill" || def.Id == "furnace" || def.Id == "tc" || def.Id == "auto_turret" || def.Id == "repair_bench" || def.Id == "ceiling_light")
+                    ? FitAxis.HeightY : FitAxis.MaxDim;
+                visualRoot = Real3DModelSpawner.SpawnNormalized(glbRes, "Model3D_" + def.Id, go.transform, groundPos, rot, targetSz, fit, 0f, true);
+            }
+            else
+            {
+                // Detailed electrical junction switch / splitter / sprinkler hardware
+                Material boxMat = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", new Color(0.28f, 0.34f, 0.38f), 0.45f, 0.65f, 1f);
+                Material accMat = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", new Color(0.90f, 0.62f, 0.12f), 0.35f, 0.45f, 1f);
+                var b = MakeSubBox(go.transform, new Vector3(0f, 0.45f, 0f), new Vector3(0.55f, 0.72f, 0.28f));
+                b.GetComponent<Renderer>().sharedMaterial = boxMat;
+                var knob = MakeSubBox(go.transform, new Vector3(0f, 0.52f, 0.16f), new Vector3(0.14f, 0.24f, 0.12f));
+                knob.GetComponent<Renderer>().sharedMaterial = accMat;
+            }
 
             switch (def.Id)
             {
@@ -524,13 +757,13 @@ namespace RustIsland.Building
                     {
                         var l = new GameObject("CeilingLampLight").AddComponent<Light>();
                         l.transform.SetParent(go.transform, false);
-                        l.type = LightType.Point; l.color = new Color(1f, 0.92f, 0.72f); l.range = 18f; l.intensity = 6f; l.enabled = false;
+                        l.transform.localPosition = new Vector3(0f, 0.35f, 0f);
+                        l.type = LightType.Point; l.color = new Color(1f, 0.90f, 0.68f); l.range = 24f; l.intensity = 12f; l.enabled = false;
                         en.LampLight = l;
                     }
                     else if (en.DeviceType == ElectricDeviceType.AutoTurret)
                     {
-                        var head = MakeSubBox(go.transform, new Vector3(0f, 0.75f, 0f), new Vector3(0.45f, 0.35f, 0.95f));
-                        en.TurretHead = head.transform;
+                        en.TurretHead = visualRoot != null ? visualRoot.transform : go.transform;
                     }
                     ElectricityAndTurretSystem.Instance?.Register(en);
                     break;

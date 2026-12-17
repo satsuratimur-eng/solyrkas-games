@@ -230,36 +230,21 @@ namespace RustIsland.Core
 
         private static void BuildGeodesicDome(Transform root, Material conc, Material steel, Material rust)
         {
-            for (int i = 0; i < 12; i++)
-            {
-                float a = i * Mathf.PI * 2f / 12f;
-                MakeCyl(root, $"DomePillar_{i}", new Vector3(Mathf.Cos(a) * 16.5f, 3.2f, Mathf.Sin(a) * 16.5f), new Vector3(1.1f, 3.2f, 1.1f), conc);
-            }
-            for (int r = 0; r < 6; r++)
-            {
-                var arch = new GameObject($"DomeArch_{r}").transform;
-                arch.SetParent(root, false);
-                arch.localRotation = Quaternion.Euler(0f, r * 30f, 0f);
-                for (int s = 0; s < 14; s++)
-                {
-                    float t = -Mathf.PI * 0.45f + (s / 13f) * Mathf.PI * 0.90f;
-                    Vector3 p = new Vector3(Mathf.Sin(t) * 17.5f, 16.5f + Mathf.Cos(t) * 16.5f, 0f);
-                    var strut = MakeBox(arch, $"Strut_{s}", p, new Vector3(0.65f, 3.9f, 0.65f), rust);
-                    strut.transform.localRotation = Quaternion.Euler(0f, 0f, -t * Mathf.Rad2Deg);
-                }
-            }
-            MakeSphere(root, "InnerOilSphere", new Vector3(0f, 16.5f, 0f), new Vector3(26f, 24f, 26f), steel);
-            MakeCyl(root, "TopPlatform", new Vector3(0f, 31.2f, 0f), new Vector3(11.5f, 0.5f, 11.5f), steel);
-            for (int st = 0; st < 28; st++)
-            {
-                float ang = st * 0.34f;
-                float r = 17.2f - st * 0.25f;
-                var cat = MakeBox(root, $"Catwalk_{st}", new Vector3(Mathf.Cos(ang) * r, 2.2f + st * 1.04f, Mathf.Sin(ang) * r), new Vector3(3.2f, 0.28f, 3.8f), steel);
-                cat.transform.localRotation = Quaternion.Euler(14f, -ang * Mathf.Rad2Deg, 0f);
-            }
-            // Real 3D Industrial Oil Refinery Complex beside the Dome!
+            // Real 19.4K-tri 3D Dome Complex + Twin Industrial Fuel Silos + Oil Refinery Plant (ZERO primitive spheres!)
+            Real3DModelSpawner.SpawnNormalized("Models/Real3D/rt_dome_building", "RealDomeMain_GLB", root,
+                root.TransformPoint(new Vector3(0f, 0.12f, 0f)), Quaternion.identity, 34f, FitAxis.MaxDim, 0f, true);
+            Real3DModelSpawner.SpawnNormalized("Models/Real3D/rt_grain_silo", "DomeFuelSilo_L", root,
+                root.TransformPoint(new Vector3(22f, 0.12f, -12f)), Quaternion.identity, 17f, FitAxis.HeightY, 0f, true);
+            Real3DModelSpawner.SpawnNormalized("Models/Real3D/rt_grain_silo", "DomeFuelSilo_R", root,
+                root.TransformPoint(new Vector3(22f, 0.12f,  10f)), Quaternion.Euler(0f, 90f, 0f), 17f, FitAxis.HeightY, 0f, true);
             Real3DModelSpawner.SpawnNormalized("Models/Real3D/rt_refinery", "DomeRefineryPlant_GLB", root,
-                root.TransformPoint(new Vector3(-24f, 0.12f, 14f)), Quaternion.Euler(0f, 20f, 0f), 20f, FitAxis.MaxDim, 0f, true);
+                root.TransformPoint(new Vector3(-24f, 0.12f, 14f)), Quaternion.Euler(0f, 20f, 0f), 22f, FitAxis.MaxDim, 0f, true);
+
+            // Illuminated Red Aviation Beacon on Dome apex
+            var lt = new GameObject("DomeApexBeacon").AddComponent<Light>();
+            lt.transform.SetParent(root, false);
+            lt.transform.localPosition = new Vector3(0f, 25f, 0f);
+            lt.type = LightType.Point; lt.color = new Color(1f, 0.22f, 0.12f); lt.range = 42f; lt.intensity = 10f;
         }
 
         private static void BuildGasStation(Transform root, Material conc, Material steel, Material red, Material blue, Material glass)
@@ -398,18 +383,24 @@ namespace RustIsland.Core
 
         private static void BuildHarbor(Transform root, Material conc, Material steel, Material red, Material glass)
         {
-            MakeBox(root, "ConcretePier", new Vector3(45f, 2.2f, 0f), new Vector3(72f, 4.4f, 52f), conc);
-            // Real 19K-tri Port Cranes + Real Container Port Terminal Building!
+            // Harbor root.y = 3.0m -> ConcretePier top sits at EXACT World Y = 4.40m (bottom at Y = -2.0m under water!)
+            // Spans World X = [3749 .. 3821], Z = [-26 .. +26] so Cargo docked at X = 3831 connects flush with gangways!
+            MakeBox(root, "ConcretePier", new Vector3(45f, -1.8f, 0f), new Vector3(72f, 6.4f, 52f), conc);
+            // Yellow safety pier curb along eastern waterfront edge (X = 3821)
+            Material curbMat = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", new Color(0.88f, 0.66f, 0.14f), 0.25f, 0.30f, 4f);
+            MakeBox(root, "PierSafetyCurb", new Vector3(80.6f, 1.52f, 0f), new Vector3(0.8f, 0.28f, 52f), curbMat);
+
+            // Real 19K-tri Port Cranes + Real Container Port Terminal Building grounded flush at local Y = 1.40m (World 4.40m)!
             Real3DModelSpawner.SpawnNormalized("Models/Real3D/rt_crane", "HarborCrane_1", root,
-                root.TransformPoint(new Vector3(56f, 4.4f, -15f)), Quaternion.Euler(0f, 90f, 0f), 22f, FitAxis.HeightY, 0f, true);
+                root.TransformPoint(new Vector3(56f, 1.40f, -16f)), Quaternion.Euler(0f, 90f, 0f), 22f, FitAxis.HeightY, 0f, true);
             Real3DModelSpawner.SpawnNormalized("Models/Real3D/rt_crane", "HarborCrane_2", root,
-                root.TransformPoint(new Vector3(56f, 4.4f,  15f)), Quaternion.Euler(0f, 90f, 0f), 22f, FitAxis.HeightY, 0f, true);
+                root.TransformPoint(new Vector3(56f, 1.40f,  16f)), Quaternion.Euler(0f, 90f, 0f), 22f, FitAxis.HeightY, 0f, true);
             Real3DModelSpawner.SpawnNormalized("Models/Real3D/rt_port_terminal", "HarborTerminal_GLB", root,
                 root.TransformPoint(new Vector3(-18f, 0.12f, -14f)), Quaternion.identity, 28f, FitAxis.MaxDim, 0f, true);
             for (int s = 0; s < 4; s++)
             {
                 Real3DModelSpawner.SpawnNormalized("Models/Real3D/prop_container", $"HarborContainer_{s}", root,
-                    root.TransformPoint(new Vector3(22f + (s % 2) * 11f, 4.4f, -14f + (s / 2) * 26f)),
+                    root.TransformPoint(new Vector3(22f + (s % 2) * 11f, 1.40f, -15f + (s / 2) * 28f)),
                     Quaternion.identity, 10.5f, FitAxis.LengthZ);
             }
         }
@@ -505,6 +496,47 @@ namespace RustIsland.Core
             Real3DModelSpawner.SpawnNormalized("Models/Real3D/prop_water_tower", "OutpostWaterTower", root.transform,
                 root.transform.TransformPoint(new Vector3(-34f, 0.12f, -34f)), Quaternion.identity, 16f, FitAxis.HeightY);
 
+            // Bright Authentic Rust Outpost Lighting: 8 Real 3D Double-Arm Street Lamps + Gate Arch Floodlights + Watchtower Spotlights!
+            Material bulbMat = UltraPBRTexturesAndMeshes.NewLitMaterial();
+            bulbMat.color = new Color(1f, 0.94f, 0.78f);
+            if (bulbMat.HasProperty("_EmissionColor")) { bulbMat.EnableKeyword("_EMISSION"); bulbMat.SetColor("_EmissionColor", new Color(4.8f, 3.8f, 2.0f)); }
+
+            Vector3[] lampPositions = {
+                new Vector3(-11f, 0.12f,  10f), new Vector3( 11f, 0.12f,  10f),
+                new Vector3(-11f, 0.12f,  -4f), new Vector3( 11f, 0.12f,  -4f),
+                new Vector3(-11f, 0.12f, -24f), new Vector3( 11f, 0.12f, -24f),
+                new Vector3( -7f, 0.12f,  36f), new Vector3(  7f, 0.12f,  36f)
+            };
+            for (int li = 0; li < lampPositions.Length; li++)
+            {
+                Vector3 lp = lampPositions[li];
+                Real3DModelSpawner.SpawnNormalized("Models/Real3D/prop_street_lamp", $"OutpostStreetLamp_{li}", root.transform,
+                    root.transform.TransformPoint(lp), Quaternion.Euler(0f, li >= 6 ? 90f : 0f, 0f), 7.8f, FitAxis.HeightY, 0f, true);
+
+                var bulb = MakeSphere(root.transform, $"OutpostLampBulb_{li}", lp + new Vector3(0f, 7.1f, 0f), new Vector3(0.55f, 0.35f, 0.55f), bulbMat);
+                Object.Destroy(bulb.GetComponent<Collider>());
+
+                var ptLt = new GameObject($"OutpostWarmLight_{li}").AddComponent<Light>();
+                ptLt.transform.SetParent(root.transform, false);
+                ptLt.transform.localPosition = lp + new Vector3(0f, 6.8f, 0f);
+                ptLt.type = LightType.Point;
+                ptLt.color = new Color(1f, 0.86f, 0.62f);
+                ptLt.range = 38f;
+                ptLt.intensity = 18f;
+            }
+
+            // Gate Overhead Security Lamps (North & South Entry Gates)
+            for (int gz = -1; gz <= 1; gz += 2)
+            {
+                var gateLt = new GameObject($"OutpostGateLight_{gz}").AddComponent<Light>();
+                gateLt.transform.SetParent(root.transform, false);
+                gateLt.transform.localPosition = new Vector3(0f, 5.8f, gz * 44.5f);
+                gateLt.type = LightType.Point;
+                gateLt.color = new Color(1f, 0.90f, 0.68f);
+                gateLt.range = 36f;
+                gateLt.intensity = 22f;
+            }
+
             UltraPBRTexturesAndMeshes.ForceAllShadows(root);
             return root;
         }
@@ -516,27 +548,34 @@ namespace RustIsland.Core
             root.transform.SetParent(parent, false);
             root.transform.position = new Vector3(c.x, 0f, c.z);
 
-            for (int lx = -1; lx <= 1; lx += 2)
-            for (int lz = -1; lz <= 1; lz += 2)
-                MakeCyl(root.transform, "RigLeg", new Vector3(lx * 19f, 5f, lz * 19f), new Vector3(3.8f, 16f, 3.8f), red);
+            // Real 19,092-tri 3D Offshore Oil Rig Platform (derrick, helipad, cranes, living quarters, steel legs submerged into ocean!)
+            Real3DModelSpawner.SpawnNormalized("Models/Real3D/rt_oil_rig", "RealOffshoreOilRig_GLB", root.transform,
+                root.transform.TransformPoint(new Vector3(0f, -1.6f, 0f)), Quaternion.identity, 64f, FitAxis.MaxDim, 0f, false);
 
-            MakeBox(root.transform, "PierDock",     new Vector3(-24f, 1.4f, 0f), new Vector3(12f, 1.2f, 22f), steel);
-            MakeBox(root.transform, "MainDeck",     new Vector3(0f, 10.5f, 0f), new Vector3(46f, 1.6f, 46f), steel);
-            MakeBox(root.transform, "OpsDeck",      new Vector3(4f, 17.5f, -4f), new Vector3(32f, 1.2f, 30f), steel);
-            MakeBox(root.transform, "HelipadDeck",  new Vector3(-8f, 24.5f, 8f), new Vector3(22f, 1.0f, 22f), conc);
+            // Clean matte dark-slate marine steel landing dock (boat pier at y=1.2m) + solid walkable main ops deck (y=11.0m)
+            Material deckMat = UltraPBRTexturesAndMeshes.GetPBRMaterial("concrete", new Color(0.24f, 0.27f, 0.30f), 0.18f, 0.25f, 6f);
+            MakeBox(root.transform, "PierDock", new Vector3(-24f, 1.2f, 0f), new Vector3(12f, 1.0f, 22f), deckMat);
+            MakeBox(root.transform, "MainWalkableDeck", new Vector3(0f, 10.6f, 0f), new Vector3(44f, 0.9f, 44f), deckMat);
 
-            for (int lv = 0; lv < 7; lv++)
+            // Bright Offshore Rig Deck Floodlights so Oil Rig glows across the ocean at night!
+            Vector3[] rigLights = {
+                new Vector3(-16f, 16f, -14f), new Vector3(16f, 16f, -14f),
+                new Vector3(-16f, 16f,  14f), new Vector3(16f, 16f,  14f),
+                new Vector3(-24f,  6f,   0f)
+            };
+            for (int i = 0; i < rigLights.Length; i++)
             {
-                float w = Mathf.Lerp(9.5f, 3.2f, lv / 6f);
-                float y = 11.5f + lv * 4.6f;
-                MakeBox(root.transform, $"DerrickRing_{lv}", new Vector3(12f, y, 12f), new Vector3(w, 0.35f, w), red);
-                for (int dx = -1; dx <= 1; dx += 2)
-                for (int dz = -1; dz <= 1; dz += 2)
-                    MakeBox(root.transform, "DerrickPost", new Vector3(12f + dx * w * 0.45f, y + 2.3f, 12f + dz * w * 0.45f), new Vector3(0.45f, 4.6f, 0.45f), red);
+                var lt = new GameObject($"OilRigFloodlight_{i}").AddComponent<Light>();
+                lt.transform.SetParent(root.transform, false);
+                lt.transform.localPosition = rigLights[i];
+                lt.type = LightType.Point;
+                lt.color = i == 4 ? new Color(1f, 0.72f, 0.30f) : new Color(0.95f, 0.96f, 1f);
+                lt.range = 42f;
+                lt.intensity = 18f;
             }
 
             Real3DModelSpawner.SpawnNormalized("Models/Real3D/prop_container", "RigContainer_1", root.transform,
-                root.transform.TransformPoint(new Vector3(-12f, 11.3f, -14f)), Quaternion.Euler(0f, 90f, 0f), 9.2f, FitAxis.LengthZ);
+                root.transform.TransformPoint(new Vector3(-12f, 11.05f, -14f)), Quaternion.Euler(0f, 90f, 0f), 9.2f, FitAxis.LengthZ);
 
             UltraPBRTexturesAndMeshes.ForceAllShadows(root);
             return root;
