@@ -22,7 +22,13 @@ namespace RustIsland.Core
             if (_baseLitTemplate == null)
                 _baseLitTemplate = Resources.Load<Material>("BaseURPLit");
             if (_baseLitTemplate != null)
-                return new Material(_baseLitTemplate);
+            {
+                var m = new Material(_baseLitTemplate);
+                if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", null);
+                if (m.HasProperty("_BumpMap")) m.SetTexture("_BumpMap", null);
+                m.DisableKeyword("_NORMALMAP");
+                return m;
+            }
             Shader sh = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
             return new Material(sh);
         }

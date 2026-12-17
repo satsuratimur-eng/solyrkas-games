@@ -30,6 +30,7 @@ namespace RustIsland.Combat
         public bool IsReloading => _reloading;
         public bool IsAiming => _isAiming;
         public bool IsScopedAiming => _isAiming && _activeIsScoped;
+        public bool IsUsingMedical => _medAnimTimer > 0f;
         public string ActiveEmoteName => _activeEmoteTimer > 0f ? _activeEmoteLabel : "";
 
         private float _fireCooldown;
@@ -42,6 +43,19 @@ namespace RustIsland.Combat
         private string _vmItemId = "";
         private float _vmKick;
         private Vector2 _swayOffset;
+
+        // First-Person Rust Medical Animation Rig (Bandage Forearm Wrap & Medical Syringe Forearm Injection!)
+        private GameObject _medRig;
+        private Transform _medLeftForearm;
+        private Transform _medBandageWrapBand;
+        private Transform _medBandageRoll;
+        private Transform _medSyringeGroup;
+        private Transform _medSyringePlunger;
+        private Transform _medSyringeFluid;
+        private string _activeMedId = "";
+        private float _medAnimTimer;
+        private float _medAnimDuration = 1.6f;
+        private bool _medJabSfxPlayed;
 
         // First-Person Player Emote Rig
         private GameObject _emoteRig;
@@ -100,6 +114,223 @@ namespace RustIsland.Combat
             }
             BuildHarvestWeakspotMarkers();
             BuildEmoteRig();
+            BuildMedicalAnimRig();
+        }
+
+        private void BuildMedicalAnimRig()
+        {
+            if (PlayerCamera == null) return;
+            _medRig = new GameObject("FirstPersonMedicalRig");
+            _medRig.transform.SetParent(PlayerCamera.transform, false);
+
+            Material skinMat = UltraPBRTexturesAndMeshes.NewLitMaterial(); skinMat.color = new Color(0.82f, 0.65f, 0.52f);
+            if (skinMat.HasProperty("_Smoothness")) skinMat.SetFloat("_Smoothness", 0.12f);
+            Material clothMat = UltraPBRTexturesAndMeshes.NewLitMaterial(); clothMat.color = new Color(0.92f, 0.90f, 0.84f);
+            if (clothMat.HasProperty("_Smoothness")) clothMat.SetFloat("_Smoothness", 0.08f);
+            Material glassMat = UltraPBRTexturesAndMeshes.NewLitMaterial(); glassMat.color = new Color(0.76f, 0.88f, 0.90f);
+            if (glassMat.HasProperty("_Smoothness")) glassMat.SetFloat("_Smoothness", 0.72f);
+            Material metalMat = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", new Color(0.75f, 0.78f, 0.82f), 0.65f, 0.85f, 1f);
+            Material redPlunger = UltraPBRTexturesAndMeshes.NewLitMaterial(); redPlunger.color = new Color(0.84f, 0.18f, 0.14f);
+            Material greenFluid = UltraPBRTexturesAndMeshes.NewLitMaterial(); greenFluid.color = new Color(0.18f, 0.92f, 0.42f);
+            if (greenFluid.HasProperty("_EmissionColor")) { greenFluid.EnableKeyword("_EMISSION"); greenFluid.SetColor("_EmissionColor", new Color(0.25f, 2.2f, 0.65f)); }
+
+            // 1. Left Forearm raised diagonally in front of camera
+            _medLeftForearm = new GameObject("MedLeftForearm").transform;
+            _medLeftForearm.SetParent(_medRig.transform, false);
+            var arm = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            Destroy(arm.GetComponent<Collider>());
+            arm.transform.SetParent(_medLeftForearm, false);
+            arm.transform.localScale = new Vector3(0.085f, 0.24f, 0.085f);
+            arm.transform.localRotation = Quaternion.Euler(0f, 0f, -66f);
+            arm.GetComponent<Renderer>().sharedMaterial = skinMat;
+
+            var hand = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            Destroy(hand.GetComponent<Collider>());
+            hand.transform.SetParent(_medLeftForearm, false);
+            hand.transform.localPosition = new Vector3(0.22f, 0.09f, 0f);
+            hand.transform.localScale = new Vector3(0.085f, 0.072f, 0.062f);
+            hand.GetComponent<Renderer>().sharedMaterial = skinMat;
+
+            // Bandage wrap ring around forearm (grows thicker during wrap!)
+            _medBandageWrapBand = GameObject.CreatePrimitive(PrimitiveType.Cylinder).transform;
+            Destroy(_medBandageWrapBand.GetComponent<Collider>());
+            _medBandageWrapBand.SetParent(_medLeftForearm, false);
+            _medBandageWrapBand.localPosition = new Vector3(0.03f, 0.01f, 0f);
+            _medBandageWrapBand.localRotation = Quaternion.Euler(0f, 0f, -66f);
+            _medBandageWrapBand.localScale = new Vector3(0.098f, 0.075f, 0.098f);
+            _medBandageWrapBand.GetComponent<Renderer>().sharedMaterial = clothMat;
+
+            // 2. Orbiting Cloth Bandage Roll held in Right Hand
+            _medBandageRoll = new GameObject("MedBandageRoll").transform;
+            _medBandageRoll.SetParent(_medRig.transform, false);
+            var roll = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Destroy(roll.GetComponent<Collider>());
+            roll.transform.SetParent(_medBandageRoll, false);
+            roll.transform.localScale = new Vector3(0.068f, 0.048f, 0.068f);
+            roll.GetComponent<Renderer>().sharedMaterial = clothMat;
+            var rPalm = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            Destroy(rPalm.GetComponent<Collider>());
+            rPalm.transform.SetParent(_medBandageRoll, false);
+            rPalm.transform.localPosition = new Vector3(0.045f, -0.02f, -0.02f);
+            rPalm.transform.localScale = new Vector3(0.078f, 0.065f, 0.078f);
+            rPalm.GetComponent<Renderer>().sharedMaterial = skinMat;
+
+            // 3. Detailed 3D Rust Medical Syringe held in Right Hand
+            _medSyringeGroup = new GameObject("MedSyringe3D").transform;
+            _medSyringeGroup.SetParent(_medRig.transform, false);
+            var barrel = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Destroy(barrel.GetComponent<Collider>());
+            barrel.transform.SetParent(_medSyringeGroup, false);
+            barrel.transform.localScale = new Vector3(0.034f, 0.085f, 0.034f);
+            barrel.GetComponent<Renderer>().sharedMaterial = glassMat;
+
+            _medSyringeFluid = GameObject.CreatePrimitive(PrimitiveType.Cylinder).transform;
+            Destroy(_medSyringeFluid.GetComponent<Collider>());
+            _medSyringeFluid.SetParent(_medSyringeGroup, false);
+            _medSyringeFluid.localPosition = new Vector3(0f, -0.01f, 0f);
+            _medSyringeFluid.localScale = new Vector3(0.026f, 0.062f, 0.026f);
+            _medSyringeFluid.GetComponent<Renderer>().sharedMaterial = greenFluid;
+
+            var needle = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Destroy(needle.GetComponent<Collider>());
+            needle.transform.SetParent(_medSyringeGroup, false);
+            needle.transform.localPosition = new Vector3(0f, -0.115f, 0f);
+            needle.transform.localScale = new Vector3(0.007f, 0.045f, 0.007f);
+            needle.GetComponent<Renderer>().sharedMaterial = metalMat;
+
+            _medSyringePlunger = new GameObject("SyringePlunger").transform;
+            _medSyringePlunger.SetParent(_medSyringeGroup, false);
+            var stem = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Destroy(stem.GetComponent<Collider>());
+            stem.transform.SetParent(_medSyringePlunger, false);
+            stem.transform.localPosition = new Vector3(0f, 0.06f, 0f);
+            stem.transform.localScale = new Vector3(0.012f, 0.065f, 0.012f);
+            stem.GetComponent<Renderer>().sharedMaterial = metalMat;
+            var cap = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Destroy(cap.GetComponent<Collider>());
+            cap.transform.SetParent(_medSyringePlunger, false);
+            cap.transform.localPosition = new Vector3(0f, 0.125f, 0f);
+            cap.transform.localScale = new Vector3(0.042f, 0.010f, 0.042f);
+            cap.GetComponent<Renderer>().sharedMaterial = redPlunger;
+
+            var syrHand = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            Destroy(syrHand.GetComponent<Collider>());
+            syrHand.transform.SetParent(_medSyringeGroup, false);
+            syrHand.transform.localPosition = new Vector3(0.048f, 0.02f, -0.01f);
+            syrHand.transform.localScale = new Vector3(0.082f, 0.070f, 0.082f);
+            syrHand.GetComponent<Renderer>().sharedMaterial = skinMat;
+
+            _medRig.SetActive(false);
+        }
+
+        public bool StartMedicalAnimation(string itemId)
+        {
+            if (IsUsingMedical || Inventory == null || Vitals == null) return false;
+            if (itemId != "bandage" && itemId != "syringe") return false;
+            if (Inventory.CountItem(itemId) <= 0) return false;
+
+            _activeMedId = itemId;
+            _medAnimDuration = itemId == "syringe" ? 1.50f : 1.85f;
+            _medAnimTimer = _medAnimDuration;
+            _medJabSfxPlayed = false;
+            RealisticAudioManager.Instance?.Play2D("clipout", 0.55f, 1.15f, 1.30f);
+            Hud?.ShowToast(itemId == "syringe" ? "Ввод медицинского шприца..." : "Перевязка бинтом...", _medAnimDuration);
+            return true;
+        }
+
+        private void UpdateMedicalAnimation()
+        {
+            if (_medRig == null) return;
+            if (_medAnimTimer <= 0f)
+            {
+                if (_medRig.activeSelf) _medRig.SetActive(false);
+                return;
+            }
+
+            _medAnimTimer -= Time.deltaTime;
+            float p = Mathf.Clamp01(1f - (_medAnimTimer / _medAnimDuration)); // 0 -> 1
+            if (!_medRig.activeSelf) _medRig.SetActive(true);
+
+            // Smooth enter/exit vertical slide for left forearm
+            float enter = Mathf.Clamp01(p / 0.18f);
+            float exit  = Mathf.Clamp01((1f - p) / 0.16f);
+            float lift  = Mathf.Min(enter, exit);
+            _medLeftForearm.localPosition = Vector3.Lerp(new Vector3(-0.22f, -0.45f, 0.44f), new Vector3(-0.08f, -0.17f, 0.46f), lift);
+            _medLeftForearm.localRotation = Quaternion.Euler(8f, 18f, 0f);
+
+            if (_activeMedId == "bandage")
+            {
+                _medBandageRoll.gameObject.SetActive(true);
+                _medBandageWrapBand.gameObject.SetActive(true);
+                _medSyringeGroup.gameObject.SetActive(false);
+
+                // Cloth roll orbits 3 full wraps around left forearm while wrap band thickens!
+                float angle = p * Mathf.PI * 6.0f;
+                Vector3 armCenter = _medLeftForearm.localPosition + new Vector3(0.03f, 0.01f, 0f);
+                _medBandageRoll.localPosition = armCenter + new Vector3(Mathf.Cos(angle) * 0.04f, Mathf.Sin(angle) * 0.105f, Mathf.Cos(angle) * 0.095f);
+                _medBandageRoll.localRotation = Quaternion.Euler(angle * Mathf.Rad2Deg, 0f, 24f);
+                float thick = Mathf.Lerp(0.088f, 0.112f, p);
+                _medBandageWrapBand.localScale = new Vector3(thick, Mathf.Lerp(0.03f, 0.095f, p), thick);
+            }
+            else
+            {
+                // Authentic Rust Syringe: raise above forearm -> jab down into vein -> depress plunger & drain green fluid -> pull out!
+                _medBandageRoll.gameObject.SetActive(false);
+                _medBandageWrapBand.gameObject.SetActive(false);
+                _medSyringeGroup.gameObject.SetActive(true);
+
+                Vector3 armTarget = _medLeftForearm.localPosition + new Vector3(0.02f, 0.04f, 0.02f);
+                Vector3 hoverPos  = armTarget + new Vector3(0.14f, 0.16f, -0.02f);
+                Vector3 jabPos    = armTarget + new Vector3(0.03f, 0.075f, 0.0f);
+
+                if (p < 0.28f)
+                {
+                    float u = p / 0.28f;
+                    _medSyringeGroup.localPosition = Vector3.Lerp(new Vector3(0.28f, -0.34f, 0.42f), hoverPos, u);
+                    _medSyringeGroup.localRotation = Quaternion.Euler(14f, 0f, 36f);
+                    _medSyringePlunger.localPosition = new Vector3(0f, 0.03f, 0f);
+                    _medSyringeFluid.localScale = new Vector3(0.026f, 0.062f, 0.026f);
+                }
+                else if (p < 0.44f)
+                {
+                    float u = (p - 0.28f) / 0.16f;
+                    _medSyringeGroup.localPosition = Vector3.Lerp(hoverPos, jabPos, u);
+                    _medSyringeGroup.localRotation = Quaternion.Euler(16f, 0f, 22f);
+                    if (!_medJabSfxPlayed && u > 0.65f)
+                    {
+                        _medJabSfxPlayed = true;
+                        RealisticAudioManager.Instance?.Play2D("zoom", 0.65f, 1.2f, 1.35f);
+                    }
+                }
+                else if (p < 0.82f)
+                {
+                    float u = (p - 0.44f) / 0.38f;
+                    _medSyringeGroup.localPosition = jabPos + new Vector3(0f, -0.008f * u, 0f);
+                    _medSyringeGroup.localRotation = Quaternion.Euler(16f, 0f, 22f);
+                    _medSyringePlunger.localPosition = new Vector3(0f, Mathf.Lerp(0.03f, -0.055f, u), 0f);
+                    _medSyringeFluid.localScale = new Vector3(0.026f, Mathf.Lerp(0.062f, 0.004f, u), 0.026f);
+                }
+                else
+                {
+                    float u = (p - 0.82f) / 0.18f;
+                    _medSyringeGroup.localPosition = Vector3.Lerp(jabPos, new Vector3(0.28f, -0.38f, 0.40f), u);
+                    _medSyringePlunger.localPosition = new Vector3(0f, -0.055f, 0f);
+                    _medSyringeFluid.localScale = new Vector3(0.026f, 0.004f, 0.026f);
+                }
+            }
+
+            if (_medAnimTimer <= 0f)
+            {
+                _medRig.SetActive(false);
+                if (Inventory != null && Vitals != null && Inventory.ConsumeItem(_activeMedId, 1))
+                {
+                    float heal = _activeMedId == "syringe" ? 45f : 18f;
+                    Vitals.Health = Mathf.Min(Vitals.MaxHealth, Vitals.Health + heal);
+                    RealisticAudioManager.Instance?.Play2D("eat", 0.65f, 1.15f, 1.30f);
+                    Hud?.ShowToast(_activeMedId == "syringe" ? $"Шприц использован! +{Mathf.RoundToInt(heal)} HP" : $"Перевязка завершена! +{Mathf.RoundToInt(heal)} HP", 2.4f);
+                }
+                _activeMedId = "";
+            }
         }
 
         private void BuildEmoteRig()
@@ -346,7 +577,7 @@ namespace RustIsland.Combat
                 baseAds = spec.AdsOffset;
             }
 
-            bool hideVm = IsScopedAiming || _activeEmoteTimer > 0f;
+            bool hideVm = IsScopedAiming || _activeEmoteTimer > 0f || IsUsingMedical;
             if (_vmRoot.gameObject.activeSelf != !hideVm) _vmRoot.gameObject.SetActive(!hideVm);
             if (hideVm) return;
 
@@ -592,8 +823,9 @@ namespace RustIsland.Combat
             SyncViewmodel(slot, def);
             UpdateHarvestMarkers(def);
             UpdateEmoteAnimation();
+            UpdateMedicalAnimation();
             if (_fireCooldown > 0f) _fireCooldown -= Time.deltaTime;
-            if (blocked) return;
+            if (blocked || IsUsingMedical) return;
 
             if (_reloading)
             {
@@ -615,9 +847,14 @@ namespace RustIsland.Combat
             bool primaryDown = useMob ? mob.FireDown : Input.GetMouseButtonDown(0);
             bool primaryHeld = useMob ? (mob.FireHeld || mob.FireDown) : Input.GetMouseButton(0);
 
-            // Quick-consume Medical / Food items held in hotbar on LMB / Mobile Fire
+            // Quick-consume Medical (animated Rust Bandage / Syringe!) & Food items held in hotbar on LMB / Mobile Fire
             if ((def.Category == ItemCategory.Medical || def.Id == "corn" || def.Id == "millet" || def.Id == "pumpkin") && primaryDown)
             {
+                if (def.Id == "bandage" || def.Id == "syringe")
+                {
+                    StartMedicalAnimation(def.Id);
+                    return;
+                }
                 if (Inventory.TryConsumeItem(Inventory.Hotbar, Inventory.ActiveHotbarIndex, Vitals))
                     Hud?.ShowToast($"Использовано: {def.DisplayName}");
                 return;
@@ -750,6 +987,8 @@ namespace RustIsland.Combat
             else if (!def.IsMelee)
             {
                 RealisticAudioManager.Instance?.PlayGunshot(def.Id, PlayerCamera.transform.position, true);
+                if (FpsController != null && WorldConfigAndMonuments.IsInSafeZone(FpsController.transform.position))
+                    WorldGameplayDirector.Instance?.TriggerOutpostHostility(60f);
             }
             else if (def.IsChainsaw) RealisticAudioManager.Instance?.Play2D("chainsaw", 0.52f);
             else if (def.IsJackhammer) RealisticAudioManager.Instance?.Play2D("jackhammer", 0.52f);
@@ -777,11 +1016,13 @@ namespace RustIsland.Combat
                 Vector3 dir = PlayerCamera.transform.forward + Random.insideUnitSphere * spr;
                 if (!Physics.Raycast(PlayerCamera.transform.position, dir.normalized, out RaycastHit hit, range)) continue;
 
-                // A. Barrel Smashing
+                // A. Barrel Smashing (with live Rust top-center HP bar!)
                 var lc = hit.collider.GetComponentInParent<LootContainer>();
                 if (lc != null && (lc.Tier == LootTier.BarrelScrap || lc.Tier == LootTier.BarrelFuel) && p == 0)
                 {
-                    if (lc.DamageBarrel(Mathf.Max(18f, def.Damage), Inventory))
+                    bool broke = lc.DamageBarrel(Mathf.Max(18f, def.Damage), Inventory);
+                    Hud?.ShowTargetHealth(lc.DisplayName, Mathf.Max(0f, lc.BarrelHp), lc.BarrelMaxHp, broke ? "Разбита!" : "Бочка с лутом");
+                    if (broke)
                         Hud?.ShowToast("Бочка разбита! Лут собран в инвентарь!");
                     continue;
                 }
@@ -791,6 +1032,7 @@ namespace RustIsland.Combat
                 if (wreck != null && def.IsMelee && p == 0)
                 {
                     wreck.MineWreck(Inventory, def);
+                    Hud?.ShowTargetHealth("Обломки вертолёта (МВК)", Mathf.Max(0f, wreck.WreckHp), 600f, "Добыча МВК");
                     Inventory.WearDurability(slot, 2f);
                     continue;
                 }
@@ -839,6 +1081,7 @@ namespace RustIsland.Combat
                         }
                         if (!def.IsChainsaw) RealisticAudioManager.Instance?.Play3D("chop_wood", hit.point, 0.85f, 45f);
                         _treeHp[tid]--;
+                        Hud?.ShowTargetHealth("Дерево", Mathf.Max(0, _treeHp[tid]), 8f, weakspot ? "КРЕСТИК! x2 добыча" : "Рубка дерева");
                         if (_treeHp[tid] <= 0)
                         {
                             RealisticAudioManager.Instance?.Play3D("tree_fall", treeRoot.position, 0.9f, 75f);
@@ -866,27 +1109,31 @@ namespace RustIsland.Combat
                         Inventory.WearDurability(slot, def.IsJackhammer ? 1f : 2.5f);
                         if (!def.IsJackhammer) RealisticAudioManager.Instance?.Play3D("mine_rock", hit.point, 0.85f, 45f);
                         _rockHp[rid]--;
+                        Hud?.ShowTargetHealth("Рудный камень", Mathf.Max(0, _rockHp[rid]), 7f, sparkHit ? "ИСКРА! +МВК" : "Добыча камня и руды");
                         if (_rockHp[rid] <= 0 && hit.collider.name.StartsWith("ResourceRock_"))
                             Destroy(hit.collider.gameObject);
                         continue;
                     }
                 }
 
-                // F. Hostile Scientists (Regular, Roadside, Heavy Oil Rig & Heavy Cargo)
+                // F. Hostile Scientists & Outpost Guards
                 var sci = hit.collider.GetComponentInParent<ScientistAI>();
                 if (sci != null)
                 {
                     bool head = hit.point.y > sci.transform.position.y + 1.48f;
                     sci.TakeDamage(def.Damage * dmgMult * (head ? 1.85f : 1f), head);
+                    string sLabel = sci.IsPeacefulGuard ? "Охранник Аванпоста" : (sci.IsHeavy ? "Тяжёлый Учёный" : "Учёный");
+                    Hud?.ShowTargetHealth(sLabel, Mathf.Max(0f, sci.Health), sci.MaxHealth, head ? "В ГОЛОВУ!" : "");
                     RealisticAudioManager.Instance?.Play2D(head ? "headshot" : "hit", 0.82f);
                     continue;
                 }
 
-                // G. Building Pieces (Explosive Ammo OR Soft-Side / Hard-Side Wall Picking!)
+                // G. Building Pieces (Explosive Ammo OR Soft-Side / Hard-Side Wall Picking with Rust HP Bar!)
                 var bp = hit.collider.GetComponentInParent<BuildingPiece>();
                 if (bp != null && p == 0)
                 {
                     float wallDmg = 0f;
+                    bool soft = bp.IsHittingSoftSide(PlayerCamera.transform.position);
                     if (ammoDef != null && ammoDef.RaidDamage > 0f)
                     {
                         wallDmg = ammoDef.RaidDamage;
@@ -895,7 +1142,6 @@ namespace RustIsland.Combat
                     }
                     else if (def.IsMelee)
                     {
-                        bool soft = bp.IsHittingSoftSide(PlayerCamera.transform.position);
                         bool isWood = bp.Tier == BuildTier.Wood || bp.Kind == "ext_wall_wood" || bp.Kind == "ext_gate_wood";
                         bool isStone = bp.Tier == BuildTier.Stone || bp.Kind == "ext_wall_stone" || bp.Kind == "ext_gate_stone";
                         float pick = Mathf.Max(7f, def.SoftSidePickDamage);
@@ -910,7 +1156,12 @@ namespace RustIsland.Combat
                         Inventory.WearDurability(slot, (def.IsJackhammer || def.IsChainsaw) ? 2f : 4f);
                         RealisticAudioManager.Instance?.Play3D(isWood ? "chop_wood" : "mine_rock", hit.point, 0.75f, 35f);
                     }
-                    if (wallDmg > 0f) bp.ApplyDamage(wallDmg);
+                    if (wallDmg > 0f)
+                    {
+                        float nextHp = Mathf.Max(0f, bp.Hp - wallDmg);
+                        Hud?.ShowTargetHealth($"{bp.Kind} ({bp.Tier})", nextHp, bp.MaxHp, soft ? "Мягкая сторона (выдалбливание)" : "Твёрдая сторона");
+                        bp.ApplyDamage(wallDmg);
+                    }
                 }
             }
         }

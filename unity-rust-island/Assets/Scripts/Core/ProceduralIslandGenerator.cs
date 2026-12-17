@@ -692,11 +692,11 @@ namespace RustIsland.Core
                 AttachToSector(go, go.transform.position);
             }
 
-            // 2. Island-Wide Biome-Aware Photorealistic Forest
-            for (int i = 0; i < 900; i++)
+            // 2. Dense Island-Wide Biome-Aware Photorealistic Forest (2,600 Trees -> Lush Inland Vegetation!)
+            for (int i = 0; i < 2600; i++)
             {
                 float x, z;
-                if (i < 150)
+                if (i < 160)
                 {
                     float a = (float)(rng.NextDouble() * Mathf.PI * 2.0);
                     float d = 34f + (float)rng.NextDouble() * 380f;
@@ -707,19 +707,22 @@ namespace RustIsland.Core
                 }
                 else
                 {
-                    x = (float)(rng.NextDouble() * 7200.0 - 3600.0);
-                    z = (float)(rng.NextDouble() * 7200.0 - 3600.0);
+                    // Dense inland forests, hills, snow pines & desert oases across the entire island!
+                    float rad = 180f + Mathf.Sqrt((float)rng.NextDouble()) * 3420f;
+                    float ang = (float)(rng.NextDouble() * Mathf.PI * 2.0);
+                    x = Mathf.Cos(ang) * rad;
+                    z = Mathf.Sin(ang) * rad;
                 }
 
                 float y = WorldConfigAndMonuments.GetTerrainHeight(x, z);
-                if (y < 2.2f || WorldConfigAndMonuments.DistToRoadNetwork(x, z) < 13f) continue;
+                if (y < 2.2f || WorldConfigAndMonuments.DistToRoadNetwork(x, z) < 13f || WorldConfigAndMonuments.IsInSafeZone(new Vector3(x, y, z))) continue;
                 var biome = WorldConfigAndMonuments.GetBiomeAt(x, z);
-                if (biome == BiomeType.Desert && (i % 5 != 0)) continue; // Sparse arid trees in Desert
+                if (biome == BiomeType.Desert && (i % 4 != 0)) continue; // Desert scrub/pines
 
                 TreeSpecies sp = biome == BiomeType.Snow
                     ? TreeSpecies.DouglasFir
-                    : (biome == BiomeType.Desert ? TreeSpecies.CoastalPine : ((i % 5 == 0) ? TreeSpecies.CoastalLeafy : ((i % 2 == 0) ? TreeSpecies.DouglasFir : TreeSpecies.CoastalPine)));
-                float sc = 0.78f + (float)rng.NextDouble() * 0.45f;
+                    : (biome == BiomeType.Desert ? TreeSpecies.CoastalPine : ((i % 4 == 0) ? TreeSpecies.CoastalLeafy : ((i % 2 == 0) ? TreeSpecies.DouglasFir : TreeSpecies.CoastalPine)));
+                float sc = 0.78f + (float)rng.NextDouble() * 0.48f;
                 var go = PhotorealisticTreeBuilder.SpawnTree(
                     root, sp, i % 2, $"PineTree_{i}",
                     new Vector3(x, y - 0.25f, z), (float)rng.NextDouble() * 360f, sc
@@ -727,14 +730,14 @@ namespace RustIsland.Core
                 AttachToSector(go, go.transform.position);
             }
 
-            // 3. Real Photoscanned Coastal Boulders & Ore Nodes (normal 1.5-2.5m Rust boulders, clear 45m spawn bluff!)
-            for (int i = 0; i < 360; i++)
+            // 3. Abundant Inland & Coastal Boulders / Ore Nodes (650 rocks!)
+            for (int i = 0; i < 650; i++)
             {
-                float x = i < 45 ? (float)(rng.NextDouble() * 420.0 - 210.0) : (float)(rng.NextDouble() * 7000.0 - 3500.0);
-                float z = i < 45 ? 3110f + (float)(rng.NextDouble() * 420.0 - 210.0) : (float)(rng.NextDouble() * 7000.0 - 3500.0);
+                float x = i < 45 ? (float)(rng.NextDouble() * 420.0 - 210.0) : (float)(rng.NextDouble() * 6800.0 - 3400.0);
+                float z = i < 45 ? 3110f + (float)(rng.NextDouble() * 420.0 - 210.0) : (float)(rng.NextDouble() * 6800.0 - 3400.0);
                 if ((x * x + (z - 3145f) * (z - 3145f)) < 45f * 45f) continue;
                 float y = WorldConfigAndMonuments.GetTerrainHeight(x, z);
-                if (y < 1.2f || WorldConfigAndMonuments.DistToRoadNetwork(x, z) < 10f) continue;
+                if (y < 1.2f || WorldConfigAndMonuments.DistToRoadNetwork(x, z) < 10f || WorldConfigAndMonuments.IsInSafeZone(new Vector3(x, y, z))) continue;
 
                 if (boulderPrefabs.Count > 0)
                 {

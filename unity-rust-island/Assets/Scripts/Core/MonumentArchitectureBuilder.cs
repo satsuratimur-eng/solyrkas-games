@@ -419,8 +419,9 @@ namespace RustIsland.Core
         }
 
         /// <summary>
-        /// Full Peaceful Outpost Safe Zone with TWO-STORY Walkable Buildings, Balconies, Stairs,
-        /// Interiors, Guard Watchtowers, Sandbags & Water Tower!
+        /// Full Peaceful Outpost Safe Zone with 4 Distinctly Colored/Materialized Walkable Buildings,
+        /// High External Security Perimeter Wall with Barbed Wire & North/South Entry Gates,
+        /// Guard Watchtowers, Peacekeeper Turret Pedestals, Sandbags & Water Tower!
         /// </summary>
         public static GameObject BuildDetailedOutpost(Transform parent, Material conc, Material steel, Material safeMat, Material glass)
         {
@@ -432,11 +433,72 @@ namespace RustIsland.Core
 
             MakeBox(root.transform, "OutpostPlaza", new Vector3(0f, -0.65f, 0f), new Vector3(92f, 1.55f, 92f), conc);
 
-            // 2-Story Trading Hall (West) + 2-Story Workshop & Refinery (East) + 2-Story Guard HQ (South) — ALL walkable with stairs & interiors!
-            BuildFurnishedRoom(root.transform, "Outpost_2Story_TradingHall", new Vector3(-20f, 0.12f, 14f), 14f, 4.2f, 12f, safeMat, steel, steel, glass, true, true);
-            BuildFurnishedRoom(root.transform, "Outpost_2Story_Workshop",    new Vector3( 20f, 0.12f, 14f), 14f, 4.2f, 12f, safeMat, steel, steel, glass, true, true);
-            BuildFurnishedRoom(root.transform, "Outpost_2Story_GuardHQ",     new Vector3(-18f, 0.12f,-18f), 13f, 4.2f, 11f, safeMat, steel, steel, glass, true, true);
-            BuildFurnishedRoom(root.transform, "Outpost_RefineryShed",       new Vector3( 18f, 0.12f,-18f), 12f, 4.2f, 10f, safeMat, steel, steel, glass, true, false);
+            // Distinct materials & colors for every Outpost building so the compound looks rich and authentic!
+            Material tradingWall  = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel",    new Color(0.18f, 0.44f, 0.52f), 0.32f, 0.58f, 3f); // Teal-Blue Corrugated Steel
+            Material tradingRoof  = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel",    new Color(0.20f, 0.23f, 0.28f), 0.36f, 0.65f, 3f);
+            Material tradingTrim  = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel",    new Color(0.84f, 0.64f, 0.16f), 0.28f, 0.42f, 2f); // Gold-Yellow Accent Trim
+
+            Material workshopWall = UltraPBRTexturesAndMeshes.GetPBRMaterial("concrete", new Color(0.58f, 0.24f, 0.19f), 0.16f, 0.04f, 3f); // Brick-Red Industrial Concrete
+            Material workshopRoof = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel",    new Color(0.46f, 0.48f, 0.50f), 0.38f, 0.62f, 3f); // Galvanized Zinc Roof
+            Material workshopTrim = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel",    new Color(0.18f, 0.19f, 0.21f), 0.30f, 0.55f, 2f);
+
+            Material guardHqWall  = UltraPBRTexturesAndMeshes.GetPBRMaterial("concrete", new Color(0.36f, 0.42f, 0.29f), 0.14f, 0.05f, 3f); // Olive-Khaki Military Concrete
+            Material guardHqRoof  = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel",    new Color(0.22f, 0.26f, 0.20f), 0.30f, 0.50f, 3f);
+            Material guardHqTrim  = UltraPBRTexturesAndMeshes.GetPBRMaterial("concrete", new Color(0.72f, 0.65f, 0.50f), 0.15f, 0.04f, 2f); // Desert Sand Trim
+
+            Material refineryWall = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel",    new Color(0.68f, 0.36f, 0.16f), 0.26f, 0.48f, 3f); // Rust-Orange Sheet Metal
+            Material refineryRoof = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel",    new Color(0.24f, 0.22f, 0.20f), 0.32f, 0.58f, 3f);
+
+            // 4 Distinct Walkable Outpost Buildings (2-Story Trading Hall, 2-Story Workshop, 2-Story Guard HQ, Rust-Orange Refinery)
+            BuildFurnishedRoom(root.transform, "Outpost_2Story_TradingHall", new Vector3(-20f, 0.12f, 14f), 14f, 4.2f, 12f, tradingWall,  tradingRoof,  tradingTrim,  glass, true, true);
+            BuildFurnishedRoom(root.transform, "Outpost_2Story_Workshop",    new Vector3( 20f, 0.12f, 14f), 14f, 4.2f, 12f, workshopWall, workshopRoof, workshopTrim, glass, true, true);
+            BuildFurnishedRoom(root.transform, "Outpost_2Story_GuardHQ",     new Vector3(-18f, 0.12f,-18f), 13f, 4.2f, 11f, guardHqWall,  guardHqRoof,  guardHqTrim,  glass, true, true);
+            BuildFurnishedRoom(root.transform, "Outpost_RefineryShed",       new Vector3( 18f, 0.12f,-18f), 12f, 4.2f, 10f, refineryWall, refineryRoof, steel,        glass, true, false);
+
+            // Continuous High External Compound Security Wall enclosing the ENTIRE 92m x 92m Outpost perimeter
+            // with North (z=+45.5) and South (z=-45.5) 12m-wide Arched Drive-Through Gates!
+            Material wallMat = UltraPBRTexturesAndMeshes.GetPBRMaterial("concrete", new Color(0.56f, 0.55f, 0.51f), 0.14f, 0.04f, 6f);
+            Material wireMat = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel",    new Color(0.18f, 0.20f, 0.22f), 0.40f, 0.72f, 4f);
+            Material gateMat = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel",    new Color(0.78f, 0.56f, 0.14f), 0.32f, 0.55f, 2f);
+
+            void BuildWallRun(string wName, Vector3 center, float len, bool alongX)
+            {
+                Vector3 sz = alongX ? new Vector3(len, 4.8f, 0.95f) : new Vector3(0.95f, 4.8f, len);
+                MakeBox(root.transform, wName, center + new Vector3(0f, 2.35f, 0f), sz, wallMat);
+                // Top concrete coping + dark barbed-wire security rail
+                Vector3 capSz = alongX ? new Vector3(len + 0.2f, 0.34f, 1.25f) : new Vector3(1.25f, 0.34f, len + 0.2f);
+                MakeBox(root.transform, wName + "_Cap", center + new Vector3(0f, 4.85f, 0f), capSz, wireMat);
+                Vector3 wireSz = alongX ? new Vector3(len, 0.22f, 0.22f) : new Vector3(0.22f, 0.22f, len);
+                MakeBox(root.transform, wName + "_BarbWire1", center + new Vector3(0f, 5.45f, 0f), wireSz, wireMat);
+                MakeBox(root.transform, wName + "_BarbWire2", center + new Vector3(0f, 5.85f, 0f), wireSz, wireMat);
+
+                int posts = Mathf.Max(2, Mathf.RoundToInt(len / 9.5f));
+                for (int pi = 0; pi <= posts; pi++)
+                {
+                    float offset = -len * 0.5f + (pi / (float)posts) * len;
+                    Vector3 pp = center + (alongX ? new Vector3(offset, 3.0f, 0f) : new Vector3(0f, 3.0f, offset));
+                    MakeBox(root.transform, wName + "_Pilaster_" + pi, pp, new Vector3(1.35f, 6.0f, 1.35f), wireMat);
+                }
+            }
+
+            // West & East continuous full-length 92m perimeter walls
+            BuildWallRun("OutpostWall_West", new Vector3(-45.5f, 0.10f, 0f), 92f, false);
+            BuildWallRun("OutpostWall_East", new Vector3( 45.5f, 0.10f, 0f), 92f, false);
+            // North & South perimeter walls with centered 12m-wide open Entry Gates (x in [-6, +6])
+            BuildWallRun("OutpostWall_NorthL", new Vector3(-25.75f, 0.10f,  45.5f), 39.5f, true);
+            BuildWallRun("OutpostWall_NorthR", new Vector3( 25.75f, 0.10f,  45.5f), 39.5f, true);
+            BuildWallRun("OutpostWall_SouthL", new Vector3(-25.75f, 0.10f, -45.5f), 39.5f, true);
+            BuildWallRun("OutpostWall_SouthR", new Vector3( 25.75f, 0.10f, -45.5f), 39.5f, true);
+
+            // Overhead Steel Security Gate Arches on North & South Entrances
+            for (int gz = -1; gz <= 1; gz += 2)
+            {
+                float z = gz * 45.5f;
+                MakeBox(root.transform, $"OutpostGatePillarL_{gz}", new Vector3(-6.4f, 3.4f, z), new Vector3(1.4f, 6.8f, 1.6f), gateMat);
+                MakeBox(root.transform, $"OutpostGatePillarR_{gz}", new Vector3( 6.4f, 3.4f, z), new Vector3(1.4f, 6.8f, 1.6f), gateMat);
+                MakeBox(root.transform, $"OutpostGateHeader_{gz}",  new Vector3(0f, 6.5f, z), new Vector3(14.4f, 1.1f, 1.8f), wireMat);
+                MakeBox(root.transform, $"OutpostGateSign_{gz}",    new Vector3(0f, 6.5f, z + gz * 0.95f), new Vector3(9.6f, 0.72f, 0.18f), gateMat);
+            }
 
             // 4 Corner Guard Watchtowers + Perimeter Sandbag Barricades + Water Tower
             for (int wx = -1; wx <= 1; wx += 2)
@@ -444,7 +506,7 @@ namespace RustIsland.Core
             {
                 Vector3 tp = new Vector3(wx * 38f, 0.12f, wz * 38f);
                 MakeBox(root.transform, "WatchDeck", tp + new Vector3(0f, 7.2f, 0f), new Vector3(4.8f, 0.4f, 4.8f), steel);
-                MakeBox(root.transform, "WatchRoof", tp + new Vector3(0f, 10.6f, 0f), new Vector3(5.4f, 0.35f, 5.4f), steel);
+                MakeBox(root.transform, "WatchRoof", tp + new Vector3(0f, 10.6f, 0f), new Vector3(5.4f, 0.35f, 5.4f), gateMat);
                 for (int px = -1; px <= 1; px += 2)
                 for (int pz = -1; pz <= 1; pz += 2)
                     MakeBox(root.transform, "WatchPost", tp + new Vector3(px * 2.1f, 5.3f, pz * 2.1f), new Vector3(0.32f, 10.6f, 0.32f), steel);

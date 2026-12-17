@@ -56,6 +56,11 @@ namespace RustIsland.UI
         private string _adminCodeInput = "";
         private string _toastText = "";
         private float _toastTimer;
+        private string _targetHpTitle = "";
+        private string _targetHpSub = "";
+        private float _targetHpVal;
+        private float _targetHpMax = 100f;
+        private float _targetHpTimer;
         private Vector2 _craftScroll;
         private Vector2 _shopScroll;
         private Vector2 _adminScroll;
@@ -337,6 +342,15 @@ namespace RustIsland.UI
             _toastTimer = sec;
         }
 
+        public void ShowTargetHealth(string title, float hp, float maxHp, string subtitle = "")
+        {
+            _targetHpTitle = title;
+            _targetHpSub = subtitle;
+            _targetHpVal = Mathf.Max(0f, hp);
+            _targetHpMax = Mathf.Max(1f, maxHp);
+            _targetHpTimer = 2.4f;
+        }
+
         // ==================== PUBLIC MODAL OPENERS ====================
 
         public void CloseAllModals()
@@ -407,6 +421,7 @@ namespace RustIsland.UI
             if (Time.unscaledDeltaTime > 0.0001f)
                 _fpsSmooth = Mathf.Lerp(_fpsSmooth, 1f / Time.unscaledDeltaTime, 0.08f);
             if (_toastTimer > 0f) _toastTimer -= Time.deltaTime;
+            if (_targetHpTimer > 0f) _targetHpTimer -= Time.deltaTime;
 
             if (_showDeathScreen || _showMainMenu) return;
 
@@ -458,8 +473,8 @@ namespace RustIsland.UI
             }
         }
 
-        private float UiW => MobileTouchControls.IsMobileActive ? MobileTouchControls.VirtualW : UiW;
-        private float UiH => MobileTouchControls.IsMobileActive ? MobileTouchControls.VirtualH : UiH;
+        private float UiW => MobileTouchControls.IsMobileActive ? MobileTouchControls.VirtualW : Screen.width;
+        private float UiH => MobileTouchControls.IsMobileActive ? MobileTouchControls.VirtualH : Screen.height;
 
         private void OnGUI()
         {
@@ -489,6 +504,7 @@ namespace RustIsland.UI
             if (!AnyMenuOpen)
             {
                 DrawCrosshair();
+                DrawTargetHealthBar();
                 DrawCenterPrompts();
             }
             if (_toastTimer > 0f && !string.IsNullOrEmpty(_toastText)) DrawToast();
@@ -575,12 +591,43 @@ namespace RustIsland.UI
                 DrawRect(r, new Color(0.80f, 0.62f, 0.08f, 0.86f));
                 GUI.Label(r, $"РАДИАЦИЯ: {Mathf.RoundToInt(Vitals.Radiation)} RAD", _centerLabel);
             }
-            if (FpsController != null && WorldConfigAndMonuments.IsInSafeZone(FpsController.transform.position))
+            float hostileT = WorldGameplayDirector.Instance != null ? WorldGameplayDirector.Instance.OutpostHostileTimer : 0f;
+            if (hostileT > 0f)
+            {
+                Rect r = new Rect(UiW - 255f, 12f, 243f, 26f);
+                DrawRect(r, new Color(0.84f, 0.12f, 0.10f, 0.92f));
+                GUI.Label(r, $"ВРАЖДЕБЕН АВАНПОСТУ ({Mathf.CeilToInt(hostileT)}с)", _centerLabel);
+            }
+            else if (FpsController != null && WorldConfigAndMonuments.IsInSafeZone(FpsController.transform.position))
             {
                 Rect r = new Rect(UiW - 210f, 12f, 198f, 24f);
                 DrawRect(r, new Color(0.14f, 0.56f, 0.24f, 0.86f));
                 GUI.Label(r, "МИРНАЯ ЗОНА: АВАНПОСТ", _centerLabel);
             }
+        }
+
+        private void DrawTargetHealthBar()
+        {
+            if (_targetHpTimer <= 0f || string.IsNullOrEmpty(_targetHpTitle)) return;
+            float w = 360f, h = 44f;
+            float x = (UiW - w) * 0.5f;
+            float y = 42f;
+            float pct = Mathf.Clamp01(_targetHpVal / _targetHpMax);
+            Color fillCol = pct > 0.55f ? new Color(0.36f, 0.78f, 0.28f, 0.96f)
+                          : (pct > 0.25f ? new Color(0.90f, 0.64f, 0.14f, 0.96f)
+                                         : new Color(0.86f, 0.22f, 0.16f, 0.96f));
+
+            DrawRect(new Rect(x, y, w, h), new Color(0.06f, 0.08f, 0.10f, 0.82f));
+            DrawRect(new Rect(x, y, w, 2f), new Color(0.85f, 0.88f, 0.92f, 0.35f));
+
+            string headText = string.IsNullOrEmpty(_targetHpSub)
+                ? $"{_targetHpTitle}   {Mathf.CeilToInt(_targetHpVal)} / {Mathf.CeilToInt(_targetHpMax)} HP"
+                : $"{_targetHpTitle}  •  {_targetHpSub}   ({Mathf.CeilToInt(_targetHpVal)} / {Mathf.CeilToInt(_targetHpMax)})";
+            GUI.Label(new Rect(x + 6f, y + 3f, w - 12f, 20f), headText, _centerLabel);
+
+            Rect barBg = new Rect(x + 10f, y + 25f, w - 20f, 12f);
+            DrawRect(barBg, new Color(0.14f, 0.16f, 0.18f, 0.92f));
+            DrawRect(new Rect(barBg.x + 1f, barBg.y + 1f, (barBg.width - 2f) * pct, barBg.height - 2f), fillCol);
         }
 
         private void DrawRustCompass()
@@ -736,7 +783,8 @@ namespace RustIsland.UI
         private void DrawToast()
         {
             float w = 520f;
-            Rect r = new Rect((UiW - w) * 0.5f, 46f, w, 30f);
+            float y = (_targetHpTimer > 0f && !AnyMenuOpen) ? 92f : 46f;
+            Rect r = new Rect((UiW - w) * 0.5f, y, w, 30f);
             DrawRect(r, new Color(0.75f, 0.24f, 0.14f, 0.92f));
             GUI.Label(r, _toastText, _centerLabel);
         }
@@ -946,6 +994,11 @@ namespace RustIsland.UI
                         {
                             Inventory.TryEquipArmor(Inventory.Backpack, i);
                             ShowToast($"Надето: {def.DisplayName}");
+                        }
+                        else if (def != null && (def.Id == "bandage" || def.Id == "syringe") && WeaponController != null)
+                        {
+                            CloseAllModals();
+                            WeaponController.StartMedicalAnimation(def.Id);
                         }
                         else if (!Inventory.TryConsumeItem(Inventory.Backpack, i, Vitals))
                         {

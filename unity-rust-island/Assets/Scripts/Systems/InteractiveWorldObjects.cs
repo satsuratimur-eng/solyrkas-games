@@ -34,6 +34,7 @@ namespace RustIsland.Systems
         public float HackTimeRemaining;
         public float RespawnSeconds = 600f;
         public float BarrelHp = 45f;
+        public float BarrelMaxHp = 45f;
 
         private bool _populated;
         private float _respawnTimer;

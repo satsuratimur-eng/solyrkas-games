@@ -17,10 +17,13 @@ namespace RustIsland.Systems
         public List<ElectricNode> ConnectedOutputs = new List<ElectricNode>();
         public List<ulong> AuthorizedTeamIds = new List<ulong>();
         public Light LampLight;
+        public Light StatusLight;
         public Transform TurretHead;
         public string LoadedWeaponId = "ak47";
+        public bool IsOutpostPeacekeeper = false;
 
         private float _turretFireCd;
+        private float _idleScanPhase;
 
         public void TickPower(float dt, bool isDaytime)
         {
@@ -54,7 +57,7 @@ namespace RustIsland.Systems
             }
             else if (DeviceType == ElectricDeviceType.AutoTurret)
             {
-                TickAutoTurret(dt, PowerIn >= 10f);
+                TickAutoTurret(dt, IsOutpostPeacekeeper || PowerIn >= 10f);
             }
 
             if (ConnectedOutputs.Count > 0 && PowerOut > 0f)
@@ -68,12 +71,69 @@ namespace RustIsland.Systems
         {
             if (!powered || TurretHead == null) return;
             _turretFireCd -= dt;
+
+            if (IsOutpostPeacekeeper)
+            {
+                bool playerHostile = WorldGameplayDirector.Instance != null && WorldGameplayDirector.Instance.OutpostHostileTimer > 0f;
+                if (StatusLight != null)
+                    StatusLight.color = playerHostile ? new Color(1f, 0.14f, 0.10f) : new Color(0.18f, 0.96f, 0.36f);
+
+                // 1. Target hostile player if they attacked Outpost guards or fired in Safe Zone!
+                if (playerHostile)
+                {
+                    var player = FindFirstObjectByType<Player.PlayerVitals>();
+                    if (player != null && player.Health > 0f)
+                    {
+                        float d = Vector3.Distance(TurretHead.position, player.transform.position);
+                        Vector3 aimPt = player.transform.position + Vector3.up * 1.25f;
+                        if (d < 54f && !Physics.Linecast(TurretHead.position, aimPt, ~LayerMask.GetMask("Ignore Raycast")))
+                        {
+                            TurretHead.LookAt(aimPt);
+                            if (_turretFireCd <= 0f)
+                            {
+                                _turretFireCd = 0.14f;
+                                RealisticAudioManager.Instance?.PlayGunshot(LoadedWeaponId, TurretHead.position, false);
+                                player.TakeDamage(15f, "Мирная турель Аванпоста", true);
+                            }
+                            return;
+                        }
+                    }
+                }
+
+                // 2. Always defend Outpost perimeter from wandering bears & boars
+                var wilds = FindObjectsByType<AI.WildlifeAI>(FindObjectsSortMode.None);
+                AI.WildlifeAI bestW = null;
+                float bestWd = 44f;
+                foreach (var w in wilds)
+                {
+                    if (w.IsCorpse) continue;
+                    float d = Vector3.Distance(TurretHead.position, w.transform.position);
+                    if (d < bestWd) { bestWd = d; bestW = w; }
+                }
+                if (bestW != null)
+                {
+                    TurretHead.LookAt(bestW.transform.position + Vector3.up * 0.7f);
+                    if (_turretFireCd <= 0f)
+                    {
+                        _turretFireCd = 0.22f;
+                        RealisticAudioManager.Instance?.PlayGunshot(LoadedWeaponId, TurretHead.position, false);
+                        bestW.TakeDamage(38f);
+                    }
+                    return;
+                }
+
+                // 3. Smooth peaceful radar sweep when idle
+                _idleScanPhase += dt * 0.85f;
+                TurretHead.localRotation = Quaternion.Euler(4f, Mathf.Sin(_idleScanPhase) * 58f, 0f);
+                return;
+            }
+
             var scis = FindObjectsByType<AI.ScientistAI>(FindObjectsSortMode.None);
             Transform best = null;
             float bestD = 34f;
             foreach (var s in scis)
             {
-                if (!s.IsAlive) continue;
+                if (!s.IsAlive || s.IsPeacefulGuard) continue;
                 float d = Vector3.Distance(transform.position, s.transform.position);
                 if (d < bestD && !Physics.Linecast(TurretHead.position, s.transform.position + Vector3.up * 1.2f))
                 {

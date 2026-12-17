@@ -61,11 +61,36 @@ namespace RustIsland.Player
             _avatarPivot = new GameObject("AvatarPivot").transform;
             _avatarPivot.SetParent(studioRoot.transform, false);
 
-            // 1. Default Naked Survivor in Underwear/Trunks (19,882 tris!)
+            // 1. Default Average-Build Naked Survivor in Underwear (slim-male-base-mesh + realistic warm skin + cloth underwear trunks!)
             _nakedBody = Real3DModelSpawner.SpawnNormalized(
                 "Models/Real3D/char_naked_player", "NakedSurvivor_Underwear", _avatarPivot,
-                origin, Quaternion.identity, 1.82f, FitAxis.HeightY, 0f, false
+                origin, Quaternion.identity, 1.80f, FitAxis.HeightY, 0f, false
             );
+            var skinMat = UltraPBRTexturesAndMeshes.NewLitMaterial();
+            skinMat.color = new Color(0.86f, 0.69f, 0.56f);
+            if (skinMat.HasProperty("_Smoothness")) skinMat.SetFloat("_Smoothness", 0.20f);
+            foreach (var r in _nakedBody.GetComponentsInChildren<Renderer>(true))
+                if (r != null) r.sharedMaterial = skinMat;
+
+            // Clean fitted dark charcoal survivor underwear shorts smoothly hugging the hips
+            var underwearMat = UltraPBRTexturesAndMeshes.NewLitMaterial();
+            underwearMat.color = new Color(0.16f, 0.17f, 0.19f);
+            if (underwearMat.HasProperty("_Smoothness")) underwearMat.SetFloat("_Smoothness", 0.08f);
+            var waist = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Destroy(waist.GetComponent<Collider>());
+            waist.transform.SetParent(_nakedBody.transform, false);
+            waist.transform.localPosition = new Vector3(0f, 0.89f, 0f);
+            waist.transform.localScale = new Vector3(0.365f, 0.115f, 0.265f);
+            waist.GetComponent<Renderer>().sharedMaterial = underwearMat;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                var leg = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                Destroy(leg.GetComponent<Collider>());
+                leg.transform.SetParent(_nakedBody.transform, false);
+                leg.transform.localPosition = new Vector3(side * 0.096f, 0.78f, 0f);
+                leg.transform.localScale = new Vector3(0.185f, 0.095f, 0.185f);
+                leg.GetComponent<Renderer>().sharedMaterial = underwearMat;
+            }
 
             // 2. Full Hazmat NBC Suit swap (ZERO clipping!)
             _hazmatBody = Real3DModelSpawner.SpawnNormalized(

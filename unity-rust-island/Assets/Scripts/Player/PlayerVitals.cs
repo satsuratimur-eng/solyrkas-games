@@ -49,7 +49,8 @@ namespace RustIsland.Player
         public void TakeDamage(float rawDamage, string sourceName, bool isBullet = true)
         {
             if (GodMode || Health <= 0f) return;
-            if (WorldConfigAndMonuments.IsInSafeZone(transform.position) && isBullet) return;
+            bool hostileToOutpost = WorldGameplayDirector.Instance != null && WorldGameplayDirector.Instance.OutpostHostileTimer > 0f;
+            if (WorldConfigAndMonuments.IsInSafeZone(transform.position) && isBullet && !hostileToOutpost) return;
 
             float prot = Inventory != null ? (isBullet ? Inventory.GetTotalBulletProtection() : Inventory.GetTotalMeleeProtection()) : 0f;
             float reduced = rawDamage * (1f - Mathf.Clamp(prot, 0f, 82f) / 100f);

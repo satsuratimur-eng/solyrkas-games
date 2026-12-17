@@ -51,7 +51,20 @@ namespace RustIsland.AI
 
         public void TakeDamage(float rawDmg, bool isHeadshot)
         {
-            if (!IsAlive || IsPeacefulGuard) return; // Peaceful Outpost Guards are protected Safe Zone NPCs
+            if (!IsAlive) return;
+            if (IsPeacefulGuard)
+            {
+                // Attacking a Peaceful Outpost Guard immediately turns the ENTIRE Outpost (guards + peacekeeper turrets) hostile!
+                WorldGameplayDirector.Instance?.TriggerOutpostHostility(60f);
+                Health -= rawDmg * (isHeadshot ? 0.85f : 0.60f);
+                if (Health <= 0f)
+                {
+                    IsAlive = false;
+                    _respawnTimer = 95f;
+                    SetVisualsVisible(false);
+                }
+                return;
+            }
             float dmg = (IsHeavy && !isHeadshot) ? rawDmg * 0.85f : rawDmg;
             Health -= dmg;
             if (Health <= 0f)
@@ -197,7 +210,54 @@ namespace RustIsland.AI
 
         private void UpdatePeacefulOutpostPatrol()
         {
-            // Calmly patrols the Outpost Safe Zone plaza and shoots any hostile wildlife wandering near the fence!
+            // 1. If the player provoked the Outpost (hit a guard or fired inside Safe Zone), retaliate aggressively!
+            bool hostile = WorldGameplayDirector.Instance != null && WorldGameplayDirector.Instance.OutpostHostileTimer > 0f;
+            if (hostile)
+            {
+                var player = FindFirstObjectByType<PlayerVitals>();
+                if (player != null && player.Health > 0f)
+                {
+                    float dist = Vector3.Distance(transform.position, player.transform.position);
+                    Vector3 eye = transform.position + Vector3.up * 1.52f;
+                    Vector3 targetEye = player.transform.position + Vector3.up * 1.35f;
+                    bool hasLos = dist < 58f && !Physics.Linecast(eye, targetEye, ~LayerMask.GetMask("Ignore Raycast"));
+
+                    if (hasLos)
+                    {
+                        Vector3 lookDir = player.transform.position - transform.position;
+                        lookDir.y = 0f;
+                        if (lookDir.sqrMagnitude > 0.01f)
+                            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(lookDir), Time.deltaTime * 10f);
+
+                        bool moved = false;
+                        if (dist > 14f)
+                        {
+                            Vector3 step = lookDir.normalized * (4.1f * Time.deltaTime);
+                            if (!Physics.Raycast(transform.position + Vector3.up * 0.9f, lookDir.normalized, 1.4f))
+                            {
+                                transform.position += step;
+                                SnapGrounded();
+                                moved = true;
+                            }
+                        }
+                        AnimateStride(moved, 4.1f);
+
+                        _shootCd -= Time.deltaTime;
+                        if (_shootCd <= 0f)
+                        {
+                            _shootCd = _burstLeft > 0 ? 0.14f : Random.Range(0.75f, 1.15f);
+                            _burstLeft = _burstLeft > 0 ? _burstLeft - 1 : 3;
+                            RealisticAudioManager.Instance?.PlayGunshot("m4", transform.position + Vector3.up * 1.4f, false);
+                            float hitProb = Mathf.Max(0.35f, 0.80f - dist * 0.010f);
+                            if (Random.value < hitProb)
+                                player.TakeDamage(16f, "Охранник Аванпоста", true);
+                        }
+                        return;
+                    }
+                }
+            }
+
+            // 2. Otherwise calmly patrol the Outpost Safe Zone plaza and shoot any hostile wildlife near the wall!
             PatrolSmooth();
             _shootCd -= Time.deltaTime;
             if (_shootCd > 0f) return;

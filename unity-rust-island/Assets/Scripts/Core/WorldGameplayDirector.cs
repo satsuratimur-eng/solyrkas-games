@@ -34,6 +34,7 @@ namespace RustIsland.Core
         public int NearbyWorkbenchTier = 0;
         public bool NearEngineeringBench = false;
         public bool NearRepairBench = false;
+        public float OutpostHostileTimer = 0f;
 
         public RustModularCar ActiveCar;
         public RhibMotorboat ActiveBoat;
@@ -81,8 +82,20 @@ namespace RustIsland.Core
             SpawnRoadsidePatrolScientists();
         }
 
+        public void TriggerOutpostHostility(float duration = 60f)
+        {
+            bool wasCalm = OutpostHostileTimer <= 0f;
+            OutpostHostileTimer = Mathf.Max(OutpostHostileTimer, duration);
+            if (wasCalm)
+            {
+                RealisticAudioManager.Instance?.Play2D("c4_beep", 0.85f, 0.75f, 0.85f);
+                Hud?.ShowToast("ТРЕВОГА АВАНПОСТА! Охранники и турели открыли огонь (60с)!", 4.5f);
+            }
+        }
+
         private void HandlePlayerDeath(string killer)
         {
+            OutpostHostileTimer = 0f;
             RealisticAudioManager.Instance?.Play2D("death", 0.9f);
             Hud?.ShowToast($"Вы погибли ({killer})! Весь лут остался в рюкзаке. Нажмите Respawn.", 6f);
             if (Hud != null) Hud.OpenDeathScreen(killer);
@@ -91,6 +104,7 @@ namespace RustIsland.Core
         public void RespawnPlayer()
         {
             if (FpsController == null || Vitals == null || Inventory == null) return;
+            OutpostHostileTimer = 0f;
             Inventory.RespawnStarterKit();
             Vitals.Health = Vitals.MaxHealth;
             Vitals.Hunger = 100f;
@@ -108,6 +122,7 @@ namespace RustIsland.Core
         private void Update()
         {
             if (FpsController == null) return;
+            if (OutpostHostileTimer > 0f) OutpostHostileTimer = Mathf.Max(0f, OutpostHostileTimer - Time.deltaTime);
             Vector3 p = FpsController.transform.position;
 
             // 1. Coastal Ambient & Radiation Geiger & Surface Footsteps
@@ -269,6 +284,7 @@ namespace RustIsland.Core
                     || col.GetComponentInParent<RustModularCar>() != null
                     || col.GetComponentInParent<RhibMotorboat>() != null
                     || col.GetComponentInParent<ElectricNode>() != null
+                    || col.GetComponentInParent<HelicopterCrashWreck>() != null
                     || col.GetComponentInParent<TarpPlanterBox>() != null
                     || col.GetComponentInParent<WildCropNode>() != null)
                 {
@@ -305,13 +321,14 @@ namespace RustIsland.Core
                 return;
             }
 
-            // 1. Loot Container / Hackable Crate
+            // 1. Loot Container / Hackable Crate / Barrels (shows Rust top HP bar!)
             var lc = hit.collider.GetComponentInParent<LootContainer>();
             if (lc != null)
             {
                 if (lc.Tier == LootTier.BarrelScrap || lc.Tier == LootTier.BarrelFuel)
                 {
                     CurrentPromptText = $"[ЛКМ] Разбить бочку ({lc.DisplayName})";
+                    Hud?.ShowTargetHealth(lc.DisplayName, lc.BarrelHp, lc.BarrelMaxHp, "Бочка с лутом");
                     return;
                 }
                 if (lc.IsHackableLocked)
@@ -380,20 +397,35 @@ namespace RustIsland.Core
                 return;
             }
 
-            // 7. Building Door / Gate / Code Lock
+            // 7. Building Piece HP Bar (walls, floors, foundations, fences, doors) + Door / Gate / Code Lock
             var bp = hit.collider.GetComponentInParent<BuildingPiece>();
-            if (bp != null && (bp.Kind.Contains("door") || bp.Kind.Contains("gate")))
+            if (bp != null)
             {
-                CurrentPromptText = bp.HasCodeLock ? "[E] Кодовый замок / Открыть" : "[E] Открыть/Закрыть дверь/ворота";
-                if (interact)
+                bool soft = bp.IsHittingSoftSide(PlayerCamera.transform.position);
+                Hud?.ShowTargetHealth($"{FormatPieceDisplayName(bp.Kind)} ({bp.Tier})", bp.Hp, bp.MaxHp, soft ? "Мягкая сторона" : "Твёрдая сторона");
+                if (bp.Kind.Contains("door") || bp.Kind.Contains("gate"))
                 {
-                    if (bp.HasCodeLock) Hud?.OpenCodeLock(bp);
-                    else
+                    CurrentPromptText = bp.HasCodeLock ? "[E] Кодовый замок / Открыть" : "[E] Открыть/Закрыть дверь/ворота";
+                    if (interact)
                     {
-                        bp.ToggleGateOrDoor();
-                        RealisticAudioManager.Instance?.Play3D(bp.Kind.Contains("wood") ? "door_wood" : "door_metal", bp.transform.position, 0.8f, 35f);
+                        if (bp.HasCodeLock) Hud?.OpenCodeLock(bp);
+                        else
+                        {
+                            bp.ToggleGateOrDoor();
+                            RealisticAudioManager.Instance?.Play3D(bp.Kind.Contains("wood") ? "door_wood" : "door_metal", bp.transform.position, 0.8f, 35f);
+                        }
                     }
+                    return;
                 }
+                return;
+            }
+
+            // 7b. Crashed Helicopter Wreck HP Bar
+            var wreck = hit.collider.GetComponentInParent<HelicopterCrashWreck>();
+            if (wreck != null)
+            {
+                CurrentPromptText = "[ЛКМ] Добыть МВК с обломков вертолёта";
+                Hud?.ShowTargetHealth("Обломки вертолёта (МВК)", wreck.WreckHp, 600f, "Добывайте буром или киркой");
                 return;
             }
 
@@ -428,10 +460,17 @@ namespace RustIsland.Core
                 return;
             }
 
-            // 10. Auto-Turret (install any weapon!)
+            // 10. Auto-Turret (Peacekeeper vs Player-owned)
             var elec = hit.collider.GetComponentInParent<ElectricNode>();
             if (elec != null && elec.DeviceType == ElectricDeviceType.AutoTurret)
             {
+                if (elec.IsOutpostPeacekeeper)
+                {
+                    CurrentPromptText = OutpostHostileTimer > 0f
+                        ? "Мирная турель Аванпоста — ВРАЖДЕБНА!"
+                        : "Мирная турель Аванпоста (Охрана мирной зоны)";
+                    return;
+                }
                 CurrentPromptText = $"[E] Настроить турель (оружие: {RustItemDatabase.Get(elec.LoadedWeaponId)?.DisplayName ?? elec.LoadedWeaponId})";
                 if (interact) Hud?.OpenTurretConfig(elec);
                 return;
@@ -692,6 +731,117 @@ namespace RustIsland.Core
                 ai.PatrolRadius = 9f;
                 ProceduralIslandGenerator.AttachToSector(guard, gPos);
             }
+
+            // 4. 4 Peaceful Outpost Auto-Turrets on Concrete Pedestals (guarding Central Plaza & North/South Gates!)
+            Vector3[] turretOffsets = {
+                new Vector3(-9.5f, 0f, -12f),
+                new Vector3( 9.5f, 0f, -12f),
+                new Vector3(-9.5f, 0f,  28f),
+                new Vector3( 9.5f, 0f,  28f)
+            };
+            Material pedMat   = UltraPBRTexturesAndMeshes.GetPBRMaterial("concrete", new Color(0.46f, 0.47f, 0.44f), 0.16f, 0.05f, 2f);
+            Material turMat   = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel",    new Color(0.22f, 0.25f, 0.28f), 0.42f, 0.72f, 2f);
+            Material accentM  = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel",    new Color(0.84f, 0.62f, 0.14f), 0.35f, 0.55f, 2f);
+
+            for (int ti = 0; ti < turretOffsets.Length; ti++)
+            {
+                Vector3 tp = new Vector3(c.x + turretOffsets[ti].x, y, c.z + turretOffsets[ti].z);
+                var tRoot = new GameObject($"Outpost_PeacekeeperTurret_{ti}");
+                tRoot.transform.SetParent(root, false);
+                tRoot.transform.position = tp;
+
+                // Armored Concrete Pedestal + Steel Tripod Collar
+                var ped = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                ped.transform.SetParent(tRoot.transform, false);
+                ped.transform.localPosition = new Vector3(0f, 1.05f, 0f);
+                ped.transform.localScale = new Vector3(1.85f, 2.1f, 1.85f);
+                ped.GetComponent<Renderer>().sharedMaterial = pedMat;
+
+                var collar = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                collar.transform.SetParent(tRoot.transform, false);
+                collar.transform.localPosition = new Vector3(0f, 2.28f, 0f);
+                collar.transform.localScale = new Vector3(0.95f, 0.25f, 0.95f);
+                collar.GetComponent<Renderer>().sharedMaterial = accentM;
+
+                // Rotating Turret Head with Receiver, Ammo Drum, Dual Barrels & Laser Sensor!
+                var head = new GameObject("TurretHead").transform;
+                head.SetParent(tRoot.transform, false);
+                head.localPosition = new Vector3(0f, 2.75f, 0f);
+
+                var housing = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                housing.transform.SetParent(head, false);
+                housing.transform.localScale = new Vector3(0.75f, 0.52f, 0.96f);
+                housing.GetComponent<Renderer>().sharedMaterial = turMat;
+
+                var drum = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                drum.transform.SetParent(head, false);
+                drum.transform.localPosition = new Vector3(0.45f, -0.04f, 0.05f);
+                drum.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+                drum.transform.localScale = new Vector3(0.32f, 0.16f, 0.32f);
+                drum.GetComponent<Renderer>().sharedMaterial = accentM;
+
+                for (int b = -1; b <= 1; b += 2)
+                {
+                    var barrel = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                    barrel.transform.SetParent(head, false);
+                    barrel.transform.localPosition = new Vector3(b * 0.14f, 0.04f, 0.85f);
+                    barrel.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                    barrel.transform.localScale = new Vector3(0.08f, 0.56f, 0.08f);
+                    barrel.GetComponent<Renderer>().sharedMaterial = turMat;
+                }
+
+                var sensorObj = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                Destroy(sensorObj.GetComponent<Collider>());
+                sensorObj.transform.SetParent(head, false);
+                sensorObj.transform.localPosition = new Vector3(0f, 0.34f, 0.26f);
+                sensorObj.transform.localScale = Vector3.one * 0.18f;
+                var sMat = UltraPBRTexturesAndMeshes.NewLitMaterial();
+                sMat.color = new Color(0.2f, 0.95f, 0.35f);
+                if (sMat.HasProperty("_EmissionColor")) { sMat.EnableKeyword("_EMISSION"); sMat.SetColor("_EmissionColor", new Color(0.4f, 3.0f, 0.6f)); }
+                sensorObj.GetComponent<Renderer>().sharedMaterial = sMat;
+
+                var lt = new GameObject("TurretStatusLight").AddComponent<Light>();
+                lt.transform.SetParent(head, false);
+                lt.transform.localPosition = new Vector3(0f, 0.45f, 0.35f);
+                lt.type = LightType.Point;
+                lt.color = new Color(0.18f, 0.96f, 0.36f);
+                lt.range = 12f;
+                lt.intensity = 4.5f;
+
+                var node = tRoot.AddComponent<ElectricNode>();
+                node.DeviceType = ElectricDeviceType.AutoTurret;
+                node.IsOutpostPeacekeeper = true;
+                node.LoadedWeaponId = "m4";
+                node.TurretHead = head;
+                node.StatusLight = lt;
+                ElectricityAndTurretSystem.Instance?.Register(node);
+                UltraPBRTexturesAndMeshes.ForceAllShadows(tRoot);
+                ProceduralIslandGenerator.AttachToSector(tRoot, tp);
+            }
+        }
+
+        private static string FormatPieceDisplayName(string kind)
+        {
+            return kind switch
+            {
+                "foundation"     => "Фундамент",
+                "tri_foundation" => "Треуг. фундамент",
+                "wall"           => "Стена",
+                "doorway"        => "Дверной проём",
+                "window"         => "Оконный проём",
+                "floor"          => "Потолок / Пол",
+                "tri_floor"      => "Треуг. потолок",
+                "stairs"         => "Лестница",
+                "ext_wall_wood"  => "Деревянный забор",
+                "ext_gate_wood"  => "Деревянные ворота",
+                "ext_wall_stone" => "Каменный забор",
+                "ext_gate_stone" => "Каменные ворота",
+                "door_wood"      => "Деревянная дверь",
+                "door_metal"     => "Железная дверь",
+                "door_hqm"       => "МВК дверь",
+                "door_garage"    => "Гаражная дверь",
+                _                => "Постройка"
+            };
         }
 
         private void BuildMonumentLootAndKeycardRooms()
