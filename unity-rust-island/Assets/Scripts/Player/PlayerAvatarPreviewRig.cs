@@ -92,6 +92,80 @@ namespace RustIsland.Player
                 leg.GetComponent<Renderer>().sharedMaterial = underwearMat;
             }
 
+            // Realistic 3D Eyes (sclera, blue-grey iris, dark pupil, glossy highlight) + natural eyebrows on the survivor's face!
+            var scleraMat = UltraPBRTexturesAndMeshes.NewLitMaterial();
+            scleraMat.color = new Color(0.95f, 0.94f, 0.92f);
+            if (scleraMat.HasProperty("_Smoothness")) scleraMat.SetFloat("_Smoothness", 0.65f);
+
+            var irisMat = UltraPBRTexturesAndMeshes.NewLitMaterial();
+            irisMat.color = new Color(0.24f, 0.42f, 0.50f);
+            if (irisMat.HasProperty("_Smoothness")) irisMat.SetFloat("_Smoothness", 0.85f);
+
+            var pupilMat = UltraPBRTexturesAndMeshes.NewLitMaterial();
+            pupilMat.color = new Color(0.04f, 0.04f, 0.05f);
+            if (pupilMat.HasProperty("_Smoothness")) pupilMat.SetFloat("_Smoothness", 0.90f);
+
+            var browMat = UltraPBRTexturesAndMeshes.NewLitMaterial();
+            browMat.color = new Color(0.22f, 0.17f, 0.13f);
+            if (browMat.HasProperty("_Smoothness")) browMat.SetFloat("_Smoothness", 0.10f);
+
+            var eyelidMat = UltraPBRTexturesAndMeshes.NewLitMaterial();
+            eyelidMat.color = new Color(0.18f, 0.14f, 0.11f);
+            if (eyelidMat.HasProperty("_Smoothness")) eyelidMat.SetFloat("_Smoothness", 0.10f);
+
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float ex = side * 0.033f;
+                float ey = 1.668f;
+                float ez = 0.096f;
+                Quaternion eyeRot = Quaternion.Euler(0f, side * 14f, 0f);
+
+                var sclera = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                Destroy(sclera.GetComponent<Collider>());
+                sclera.name = side < 0 ? "LeftEye_Sclera" : "RightEye_Sclera";
+                sclera.transform.SetParent(_nakedBody.transform, false);
+                sclera.transform.localPosition = new Vector3(ex, ey, ez);
+                sclera.transform.localRotation = eyeRot;
+                sclera.transform.localScale = new Vector3(0.029f, 0.018f, 0.016f);
+                sclera.GetComponent<Renderer>().sharedMaterial = scleraMat;
+
+                var iris = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                Destroy(iris.GetComponent<Collider>());
+                iris.name = side < 0 ? "LeftEye_Iris" : "RightEye_Iris";
+                iris.transform.SetParent(_nakedBody.transform, false);
+                iris.transform.localPosition = new Vector3(ex + side * 0.001f, ey, ez + 0.0065f);
+                iris.transform.localRotation = eyeRot;
+                iris.transform.localScale = new Vector3(0.0155f, 0.0155f, 0.008f);
+                iris.GetComponent<Renderer>().sharedMaterial = irisMat;
+
+                var pupil = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                Destroy(pupil.GetComponent<Collider>());
+                pupil.name = side < 0 ? "LeftEye_Pupil" : "RightEye_Pupil";
+                pupil.transform.SetParent(_nakedBody.transform, false);
+                pupil.transform.localPosition = new Vector3(ex + side * 0.001f, ey, ez + 0.0095f);
+                pupil.transform.localRotation = eyeRot;
+                pupil.transform.localScale = new Vector3(0.0085f, 0.0085f, 0.005f);
+                pupil.GetComponent<Renderer>().sharedMaterial = pupilMat;
+
+                var lid = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                Destroy(lid.GetComponent<Collider>());
+                lid.name = side < 0 ? "LeftEyelid" : "RightEyelid";
+                lid.transform.SetParent(_nakedBody.transform, false);
+                lid.transform.localPosition = new Vector3(ex, ey + 0.009f, ez + 0.0045f);
+                lid.transform.localRotation = Quaternion.Euler(0f, side * 14f, side * -4f);
+                lid.transform.localScale = new Vector3(0.030f, 0.0038f, 0.010f);
+                lid.GetComponent<Renderer>().sharedMaterial = eyelidMat;
+
+                var brow = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                Destroy(brow.GetComponent<Collider>());
+                brow.name = side < 0 ? "LeftEyebrow" : "RightEyebrow";
+                brow.transform.SetParent(_nakedBody.transform, false);
+                brow.transform.localPosition = new Vector3(ex, ey + 0.022f, ez + 0.004f);
+                brow.transform.localRotation = Quaternion.Euler(0f, side * 14f, side * -5f);
+                brow.transform.localScale = new Vector3(0.034f, 0.0055f, 0.008f);
+                brow.GetComponent<Renderer>().sharedMaterial = browMat;
+            }
+
             // 2. Full Hazmat NBC Suit swap (ZERO clipping!)
             _hazmatBody = Real3DModelSpawner.SpawnNormalized(
                 "Models/Real3D/char_scientist", "Equipped_HazmatSuit", _avatarPivot,

@@ -81,9 +81,10 @@ namespace RustIsland.UI
         private BuildingPiece _activeHammerTarget;
         private bool _showDeathScreen;
         private string _deathKiller = "";
-        private int _adminTab = 0; // 0 = Quick Kits & Events, 1 = Full Any-Item Catalog!
+        private int _adminTab = 0; // 0 = Quick Kits & Events, 1 = Full Any-Item Catalog, 2 = Teleport to ANY RT!
         private string _adminSearch = "";
         private Vector2 _adminItemScroll;
+        private Vector2 _adminTpScroll;
         private Texture2D _sniperScopeTex;
 
         // Team Roster (synced to Map & Auto-Turrets)
@@ -1830,9 +1831,63 @@ namespace RustIsland.UI
                 return;
             }
 
-            // Admin Mode Tabs: Quick Kits/Events/Teleports OR Full Any-Item Spawner!
-            if (GUI.Button(new Rect(r.x + 16, r.y + 44, 278, 30), _adminTab == 0 ? "[Наборы, Ивенты и Телепорты]" : "Наборы, Ивенты и Телепорты")) _adminTab = 0;
-            if (GUI.Button(new Rect(r.x + 304, r.y + 44, 280, 30), _adminTab == 1 ? "[ВЫДАТЬ ЛЮБОЙ ПРЕДМЕТ (ВСЕ)]" : "ВЫДАТЬ ЛЮБОЙ ПРЕДМЕТ (ВСЕ)")) _adminTab = 1;
+            // Admin Mode Tabs: Quick Kits/Events, Full Any-Item Spawner, and Teleport to ANY RT!
+            if (GUI.Button(new Rect(r.x + 16,  r.y + 44, 184, 30), _adminTab == 0 ? "[Наборы и Ивенты]" : "Наборы и Ивенты")) _adminTab = 0;
+            if (GUI.Button(new Rect(r.x + 206, r.y + 44, 188, 30), _adminTab == 1 ? "[Выдать предмет]" : "Выдать предмет")) _adminTab = 1;
+            if (GUI.Button(new Rect(r.x + 400, r.y + 44, 184, 30), _adminTab == 2 ? "[ТЕЛЕПОРТ НА РТ]" : "ТЕЛЕПОРТ НА РТ")) _adminTab = 2;
+
+            if (_adminTab == 2)
+            {
+                var dir = WorldGameplayDirector.Instance;
+                var ev  = dir != null ? dir.EventsManager : null;
+                int totalRows = WorldConfigAndMonuments.Monuments.Length + 5;
+                _adminTpScroll = GUI.BeginScrollView(new Rect(r.x + 14, r.y + 82, r.width - 28, r.height - 96), _adminTpScroll, new Rect(0, 0, r.width - 48, totalRows * 40));
+                int ty = 0;
+
+                void TpRow(string title, string info, float tx, float tz, float overrideY = -999f)
+                {
+                    Rect row = new Rect(0, ty, r.width - 52, 36);
+                    DrawRect(row, new Color(0.10f, 0.14f, 0.19f, 0.95f));
+                    GUI.Label(new Rect(10, row.y + 7, 360, 22), $"{title}  —  {info}", _smallLabel);
+                    if (GUI.Button(new Rect(row.width - 134, row.y + 4, 126, 28), "Телепорт"))
+                        TeleportTo(tx, tz, overrideY, title);
+                    ty += 40;
+                }
+
+                // Special Key Locations
+                TpRow("Аванпост (Мирный город)", "Сектор E2 • Лес", WorldConfigAndMonuments.OutpostCenter.x, WorldConfigAndMonuments.OutpostCenter.z - 22f);
+                TpRow("Нефтяная вышка (Oil Rig)", "RED • Океан (палуба)", WorldConfigAndMonuments.OilRigCenter.x - 16f, WorldConfigAndMonuments.OilRigCenter.z, 12.6f);
+                TpRow("Стартовый берег (Spawn)", "Сектор E1 • Северный пляж", 0f, 3145f);
+
+                // All 13 Land Monuments & Quarries from WorldConfigAndMonuments!
+                foreach (var m in WorldConfigAndMonuments.Monuments)
+                {
+                    string sec = WorldConfigAndMonuments.GetSectorNameAt(m.X, m.Z);
+                    var b = WorldConfigAndMonuments.GetBiomeAt(m.X, m.Z);
+                    string bRu = b == BiomeType.Snow ? "Снег" : (b == BiomeType.Desert ? "Пустыня" : "Лес");
+                    float approachX = m.X;
+                    float approachZ = m.Z - Mathf.Max(26f, m.Radius * 0.75f);
+                    if (m.Id == "harbor") { approachX = m.X - 30f; approachZ = m.Z; }
+                    else if (m.Id == "launch_site") { approachZ = m.Z - 44f; }
+                    else if (m.Id == "airfield") { approachZ = m.Z - 48f; }
+                    TpRow(m.Name, $"Сектор {sec} • {bRu} • [{m.CardTag}]", approachX, approachZ);
+                }
+
+                // Live Dynamic Events (Cargo Ship & Airdrop)
+                if (ev != null && ev.CargoStatus != CargoState.Inactive && ev.CargoShipTransform != null)
+                {
+                    Vector3 cp = ev.CargoShipTransform.position;
+                    TpRow("КАРГО (Корабль — активен!)", "Палуба корабля", cp.x, cp.z, cp.y + 8.6f);
+                }
+                if (dir != null && dir.ActiveAirdropCrate != null)
+                {
+                    Vector3 ap = dir.ActiveAirdropCrate.position;
+                    TpRow("АИРДРОП (Груз — активен!)", "Точка сброса", ap.x + 4f, ap.z + 4f);
+                }
+
+                GUI.EndScrollView();
+                return;
+            }
 
             if (_adminTab == 1)
             {
@@ -1928,15 +1983,21 @@ namespace RustIsland.UI
             GUI.EndScrollView();
         }
 
-        private void TeleportTo(float x, float z, float overrideY = -999f)
+        private void TeleportTo(float x, float z, float overrideY = -999f, string locationName = "")
         {
             if (FpsController == null) return;
+            if (FpsController.IsInVehicle) WorldGameplayDirector.Instance?.ExitVehicle();
             float y = overrideY > -500f ? overrideY : WorldConfigAndMonuments.GetTerrainHeight(x, z) + 2f;
             var cc = FpsController.GetComponent<CharacterController>();
             if (cc != null) cc.enabled = false;
             FpsController.transform.position = new Vector3(x, y, z);
             if (cc != null) cc.enabled = true;
             CloseAllModals();
+            if (!string.IsNullOrEmpty(locationName))
+            {
+                ShowToast($"Телепорт: {locationName}");
+                AddChatMessage("АДМИН", $"Телепорт на {locationName} (X:{Mathf.RoundToInt(x)} Z:{Mathf.RoundToInt(z)})", new Color(1f, 0.85f, 0.35f));
+            }
         }
     }
 }
