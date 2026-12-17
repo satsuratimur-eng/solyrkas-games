@@ -23,6 +23,8 @@ namespace RustIsland.Core
             bool previewOutpost = false;
             bool previewLaunch = false;
             bool previewQuarry = false;
+            bool previewDesert = false;
+            bool previewInland = false;
             for (int i = 0; i < args.Length; i++)
             {
                 if (i < args.Length - 1 && string.Equals(args[i], "-capture-preview", StringComparison.OrdinalIgnoreCase))
@@ -41,6 +43,10 @@ namespace RustIsland.Core
                     previewLaunch = true;
                 else if (string.Equals(args[i], "-preview-quarry", StringComparison.OrdinalIgnoreCase))
                     previewQuarry = true;
+                else if (string.Equals(args[i], "-preview-desert", StringComparison.OrdinalIgnoreCase))
+                    previewDesert = true;
+                else if (string.Equals(args[i], "-preview-inland", StringComparison.OrdinalIgnoreCase))
+                    previewInland = true;
             }
             if (string.IsNullOrEmpty(outPath)) yield break;
 
@@ -58,9 +64,11 @@ namespace RustIsland.Core
                 if (cc != null) cc.enabled = true;
             }
 
-            if (previewOutpost) { Tp(120f, 1790f, 6f); yield return new WaitForSeconds(0.8f); }
+            if (previewOutpost) { Tp(120f, 1786f, 4f); yield return new WaitForSeconds(0.8f); }
             if (previewLaunch)  { Tp(1420f, -2362f, 0f); yield return new WaitForSeconds(0.8f); }
             if (previewQuarry)  { Tp(-620f, -1452f, 0f); yield return new WaitForSeconds(0.8f); }
+            if (previewDesert)  { Tp(2050f, 1630f, -12f); yield return new WaitForSeconds(0.9f); }
+            if (previewInland)  { Tp(-280f, 2180f, 35f); yield return new WaitForSeconds(0.9f); }
 
             if (previewRoad)
             {

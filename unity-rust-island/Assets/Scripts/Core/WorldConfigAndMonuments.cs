@@ -145,18 +145,18 @@ namespace RustIsland.Core
         }
 
         /// <summary>
-        /// Distinct, organic 3-Biome Rust Island Layout:
-        /// - Snow / Alpine Tundra: Southern high-altitude mountains & Launch/Powerplant belt
-        /// - Arid Golden Desert: Eastern & mid-eastern sandstone plateau (Airfield, Supermarket, Harbor approach)
-        /// - Temperate Pine Forest: Northern coastal bluff (Spawn!), Outpost, Dome, Train Yard, Oxum & Lighthouse coast
+        /// Distinct, balanced 3-Biome Rust Island Layout (Forest / Golden Desert / Alpine Snow):
+        /// - Alpine Snow & Tundra: Southern third + high mountain peaks (Launch Site, Powerplant, HQM Quarry)
+        /// - Golden Arid Desert: Eastern & Mid-Eastern third (Airfield, Supermarket, Sulfur Quarry, Harbor) with Cacti & Palms
+        /// - Temperate Forest & Open Grassy Meadows: Northern coast (Spawn!), Outpost, Dome, Train Yard, Oxum, Lighthouse
         /// </summary>
         public static BiomeType GetBiomeAt(float x, float z)
         {
-            float snowEdge = -820f + Mathf.Sin(x * 0.0013f + 0.6f) * 340f + Mathf.Cos(x * 0.0031f) * 140f;
+            float snowEdge = -180f + Mathf.Sin(x * 0.0014f + 0.5f) * 360f + Mathf.Cos(x * 0.0030f) * 140f;
             if (z < snowEdge) return BiomeType.Snow;
 
-            float desertWestEdge = 540f + Mathf.Sin(z * 0.0015f - 0.5f) * 360f + Mathf.Cos(z * 0.0036f) * 140f;
-            float desertNorthEdge = 2360f + Mathf.Sin(x * 0.0018f) * 240f;
+            float desertWestEdge = 240f + Mathf.Sin(z * 0.0015f - 0.45f) * 280f + Mathf.Cos(z * 0.0034f) * 120f;
+            float desertNorthEdge = 2820f + Mathf.Sin(x * 0.0018f) * 240f;
             if (x > desertWestEdge && z < desertNorthEdge) return BiomeType.Desert;
 
             return BiomeType.Forest;

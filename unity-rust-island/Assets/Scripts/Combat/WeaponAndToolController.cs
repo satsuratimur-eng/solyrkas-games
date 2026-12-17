@@ -842,7 +842,7 @@ namespace RustIsland.Combat
                 return;
 
             if (Input.GetKeyDown(KeyCode.R) || (useMob && mob.ReloadDown)) TryStartReload();
-            if (Input.GetKeyDown(KeyCode.T) || (useMob && mob.AmmoCycleDown)) CycleAmmoVariant(slot, def);
+            if (Input.GetKeyDown(KeyCode.Y) || (useMob && mob.AmmoCycleDown)) CycleAmmoVariant(slot, def);
 
             bool primaryDown = useMob ? mob.FireDown : Input.GetMouseButtonDown(0);
             bool primaryHeld = useMob ? (mob.FireHeld || mob.FireDown) : Input.GetMouseButton(0);

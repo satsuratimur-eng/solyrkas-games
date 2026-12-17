@@ -459,15 +459,18 @@ namespace RustIsland.EditorTools
                 CreatePolyHavenTerrainLayer("sparse_grass",    "Layer0_CoastalOliveGrass", 10f, 0.0f, 0.55f, new Color(0.58f, 0.72f, 0.34f, 1f)),
                 CreatePolyHavenTerrainLayer("brown_mud_02",    "Layer1_BrownDirtTrails",    8f, 0.0f, 0.65f, new Color(0.56f, 0.45f, 0.34f, 1f)),
                 CreatePolyHavenTerrainLayer("aerial_rocks_02", "Layer2_CoastalCliffRock",  16f, 0.0f, 0.90f, new Color(0.58f, 0.56f, 0.53f, 1f)),
-                CreatePolyHavenTerrainLayer("aerial_sand",     "Layer3_DesertAndSand",     12f, 0.0f, 0.55f, new Color(0.84f, 0.72f, 0.48f, 1f)),
-                CreatePolyHavenTerrainLayer("aerial_sand",     "Layer4_AlpineSnow",        14f, 0.0f, 0.30f, new Color(0.92f, 0.96f, 1.00f, 1f))
+                CreatePolyHavenTerrainLayer("aerial_sand",     "Layer3_DesertAndSand",     12f, 0.0f, 0.55f, new Color(0.95f, 0.82f, 0.55f, 1f)),
+                CreatePolyHavenTerrainLayer("snow_02",         "Layer4_AlpineSnow",        14f, 0.0f, 0.35f, new Color(0.96f, 0.98f, 1.00f, 1f))
             };
-            ProceduralIslandGenerator.Paint5LayerPhotorealisticSplatmap(terrain.terrainData);
 
             string tdPath = "Assets/Settings/RustIslandTerrainData.asset";
             if (AssetDatabase.LoadAssetAtPath<TerrainData>(tdPath) != null)
                 AssetDatabase.DeleteAsset(tdPath);
             AssetDatabase.CreateAsset(terrain.terrainData, tdPath);
+            AssetDatabase.SaveAssets();
+            ProceduralIslandGenerator.Paint5LayerPhotorealisticSplatmap(terrain.terrainData);
+            EditorUtility.SetDirty(terrain.terrainData);
+            AssetDatabase.SaveAssets();
 
             var gen = worldRoot.AddComponent<ProceduralIslandGenerator>();
             gen.AssetCatalog = catalog;

@@ -265,13 +265,14 @@ namespace RustIsland.Player
             DrawCircle(jCenter + new Vector2(MoveAxis.x, -MoveAxis.y) * 52f, 34f,
                 SprintHeld ? new Color(0.28f, 0.88f, 0.42f, 0.82f) : new Color(0.88f, 0.92f, 0.96f, 0.72f));
 
-            // 2. Top-Right Finger-Friendly Mobile Menu Strip (Inventory / Map / Emotes / Admin / Pause)
-            float mx = VirtualW - 392f;
-            if (GUI.Button(new Rect(mx,        44f, 74f, 40f), "РЮКЗАК", _btnStyle)) hud?.MobileToggleInventory();
-            if (GUI.Button(new Rect(mx + 78f,  44f, 70f, 40f), "КАРТА",  _btnStyle)) hud?.MobileToggleMap();
-            if (GUI.Button(new Rect(mx + 152f, 44f, 76f, 40f), "ЭМОЦИИ", _btnStyle)) hud?.MobileToggleEmotes();
-            if (GUI.Button(new Rect(mx + 232f, 44f, 72f, 40f), "АДМИН",  _btnStyle)) hud?.MobileToggleAdmin();
-            if (GUI.Button(new Rect(mx + 308f, 44f, 70f, 40f), "МЕНЮ",   _btnStyle)) hud?.MobileTogglePause();
+            // 2. Top-Right Finger-Friendly Mobile Menu Strip (Chat / Inventory / Map / Emotes / Admin / Pause)
+            float mx = VirtualW - 458f;
+            if (GUI.Button(new Rect(mx,        44f, 62f, 40f), "ЧАТ",    _btnStyle)) hud?.MobileToggleChat();
+            if (GUI.Button(new Rect(mx + 66f,  44f, 74f, 40f), "РЮКЗАК", _btnStyle)) hud?.MobileToggleInventory();
+            if (GUI.Button(new Rect(mx + 144f, 44f, 70f, 40f), "КАРТА",  _btnStyle)) hud?.MobileToggleMap();
+            if (GUI.Button(new Rect(mx + 218f, 44f, 76f, 40f), "ЭМОЦИИ", _btnStyle)) hud?.MobileToggleEmotes();
+            if (GUI.Button(new Rect(mx + 298f, 44f, 72f, 40f), "АДМИН",  _btnStyle)) hud?.MobileToggleAdmin();
+            if (GUI.Button(new Rect(mx + 374f, 44f, 70f, 40f), "МЕНЮ",   _btnStyle)) hud?.MobileTogglePause();
 
             // 3. Contextual Big Green [E] Action Button whenever looking at Crate / Door / Car / Boat / Quarry / Shop / Crop!
             string prompt = dir != null ? dir.CurrentPromptText : "";

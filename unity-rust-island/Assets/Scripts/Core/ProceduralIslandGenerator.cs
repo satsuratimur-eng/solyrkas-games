@@ -98,6 +98,14 @@ namespace RustIsland.Core
         private void Start()
         {
             EnsureSectorGrid();
+            // Always repaint live 5-layer biome splatmap (Grass / Dirt / Rock / Golden Desert Sand / White Snow) at startup
+            // so Desert & Snow biomes are 100% vivid regardless of editor asset serialization order!
+            var terr = GetComponentInChildren<Terrain>();
+            if (terr != null && terr.terrainData != null && terr.terrainData.alphamapLayers >= 5)
+            {
+                Paint5LayerPhotorealisticSplatmap(terr.terrainData);
+                terr.Flush();
+            }
             BuildConnectedHighways();
             BuildLandMonumentsAndHarbor();
             BuildAbandonedRoadsideCars();
@@ -194,7 +202,7 @@ namespace RustIsland.Core
                 _lastFoliageOrigin = new Vector3(1e9f, 0, 1e9f);
             }
 
-            if ((new Vector2(p.x - _lastFoliageOrigin.x, p.z - _lastFoliageOrigin.z)).sqrMagnitude > 18f * 18f)
+            if ((new Vector2(p.x - _lastFoliageOrigin.x, p.z - _lastFoliageOrigin.z)).sqrMagnitude > 11f * 11f)
             {
                 _lastFoliageOrigin = p;
                 RebuildPhotorealisticGrassCarpet(p);
@@ -222,14 +230,14 @@ namespace RustIsland.Core
             var buckets = new Dictionary<string, List<Matrix4x4>>();
             foreach (var l in _foliageLayers) buckets[l.Name] = new List<Matrix4x4>(4096);
 
-            float cellStep = Application.isMobilePlatform ? 1.45f : 1.05f;
-            int gridRange  = Application.isMobilePlatform ? 22 : 58;
-            float maxDistSq = Application.isMobilePlatform ? (30f * 30f) : (64f * 64f);
+            float cellStep = Application.isMobilePlatform ? 1.45f : 1.18f;
+            int gridRange  = Application.isMobilePlatform ? 34 : 74;
+            float maxDistSq = Application.isMobilePlatform ? (50f * 50f) : (92f * 92f);
 
             int baseIx = Mathf.FloorToInt(center.x / cellStep);
             int baseIz = Mathf.FloorToInt(center.z / cellStep);
 
-            // Lush, ZERO-GRID coastal meadow carpet (mobile-optimized density on Android for smooth 60 FPS!)
+            // Continuous, lush island-wide 3D grass, fern, shrub & wildflower carpet across ALL hills, meadows & inland biomes!
             for (int gx = -gridRange; gx <= gridRange; gx++)
             {
                 int ix = baseIx + gx;
@@ -240,27 +248,27 @@ namespace RustIsland.Core
                     h = (h ^ (h >> 13)) * 1274126177u;
                     h ^= (h >> 16);
 
-                    float jx = ((h & 255u) / 255f - 0.5f) * 1.15f;
-                    float jz = (((h >> 8) & 255u) / 255f - 0.5f) * 1.15f;
+                    float jx = ((h & 255u) / 255f - 0.5f) * 1.25f;
+                    float jz = (((h >> 8) & 255u) / 255f - 0.5f) * 1.25f;
                     float wx = ix * cellStep + jx;
                     float wz = iz * cellStep + jz;
 
                     float distSq = (wx - center.x) * (wx - center.x) + (wz - center.z) * (wz - center.z);
-                    if (distSq > maxDistSq || distSq < 2.2f * 2.2f) continue;
+                    if (distSq > maxDistSq || distSq < 1.8f * 1.8f) continue;
 
                     float y = WorldConfigAndMonuments.GetTerrainHeight(wx, wz);
-                    if (y < 1.0f) continue;
-                    WorldConfigAndMonuments.GetSectorCoords(wx, wz, out int gc, out int gr);
-                    if (gc != ActiveSectorCol || gr != ActiveSectorRow) continue;
+                    if (y < 0.85f) continue;
+                    // Never clip grass at sector boundaries or inside inland hills! Keep roads & concrete pads clean.
                     var biome = WorldConfigAndMonuments.GetBiomeAt(wx, wz);
-                    if (biome == BiomeType.Snow) continue; // Alpine snow peaks have no green meadow grass
-                    if (biome == BiomeType.Desert && (h & 7u) != 0u) continue; // Desert has sparse arid scrub only
-                    if (WorldConfigAndMonuments.DistToRoadNetwork(wx, wz) < 7.8f) continue;
+                    if (biome == BiomeType.Snow) continue; // Alpine snowfields stay crisp white
+                    if (biome == BiomeType.Desert && (h & 3u) != 0u) continue; // Dry desert scrub tufts
+                    if (WorldConfigAndMonuments.DistToRoadNetwork(wx, wz) < 7.4f) continue;
+                    if (WorldConfigAndMonuments.IsInSafeZone(new Vector3(wx, y, wz))) continue; // Clean Outpost concrete plaza
 
-                    // Natural patchy brown dirt trails on the right side let earthy mud peek through organically (matching photo!)
-                    float dirtPatch = Mathf.PerlinNoise(wx * 0.052f + 36.7f, wz * 0.052f - 21.4f);
+                    // Keep lush green carpet across inland meadows; only small organic dirt patches show through!
+                    float dirtPatch = Mathf.PerlinNoise(wx * 0.048f + 36.7f, wz * 0.048f - 21.4f);
                     uint rSel = (h >> 16) & 255u;
-                    if (dirtPatch > 0.65f && (rSel % 3 != 0)) continue;
+                    if (dirtPatch > 0.77f && (rSel % 2 == 0)) continue;
 
                     float hx = WorldConfigAndMonuments.GetTerrainHeight(wx + 0.6f, wz) - WorldConfigAndMonuments.GetTerrainHeight(wx - 0.6f, wz);
                     float hz = WorldConfigAndMonuments.GetTerrainHeight(wx, wz + 0.6f) - WorldConfigAndMonuments.GetTerrainHeight(wx, wz - 0.6f);
@@ -366,12 +374,12 @@ namespace RustIsland.Core
                     var biome = WorldConfigAndMonuments.GetBiomeAt(wx, wz);
                     float roadD = WorldConfigAndMonuments.DistToRoadNetwork(wx, wz);
 
-                    float dirtNoise = Mathf.PerlinNoise(wx * 0.052f + 36.7f, wz * 0.052f - 21.4f) * 0.7f
+                    float dirtNoise = Mathf.PerlinNoise(wx * 0.048f + 36.7f, wz * 0.048f - 21.4f) * 0.7f
                                     + Mathf.PerlinNoise(wx * 0.14f - 4.1f, wz * 0.14f + 9.2f) * 0.3f;
-                    float wDirt = Mathf.Clamp01((dirtNoise - 0.56f) / 0.24f) * 0.85f;
-                    if (roadD < 13f) wDirt = Mathf.Max(wDirt, Mathf.Clamp01((13f - roadD) / 5f) * 0.90f);
+                    float wDirt = Mathf.Clamp01((dirtNoise - 0.64f) / 0.24f) * 0.78f;
+                    if (roadD < 12f) wDirt = Mathf.Max(wDirt, Mathf.Clamp01((12f - roadD) / 5f) * 0.88f);
 
-                    float wRock = Mathf.Clamp01((steep - 19f) / 16f);
+                    float wRock = Mathf.Clamp01((steep - 26f) / 14f);
                     float wBeachSand = Mathf.Clamp01((1.2f - h) / 1.4f);
 
                     float wGrass = 0f, wSand = wBeachSand, wSnow = 0f;
@@ -692,36 +700,68 @@ namespace RustIsland.Core
                 AttachToSector(go, go.transform.position);
             }
 
-            // 2. Dense Island-Wide Biome-Aware Photorealistic Forest (2,600 Trees -> Lush Inland Vegetation!)
-            for (int i = 0; i < 2600; i++)
+            // 2. Diverse Biome-Aware Nature:
+            //    - Forest: Natural groves alternating with wide sunlit grassy meadows & clearings (NOT monotonous solid forest!)
+            //    - Desert: Real 3D Saguaro Cacti & Desert Palms (Models/Real3D/plant_cactus & plant_palm!)
+            //    - Snow: Alpine evergreen spruce clusters + open snowy ridges
+            for (int i = 0; i < 2400; i++)
             {
                 float x, z;
-                if (i < 160)
+                if (i < 130)
                 {
                     float a = (float)(rng.NextDouble() * Mathf.PI * 2.0);
                     float d = 34f + (float)rng.NextDouble() * 380f;
                     x = Mathf.Cos(a) * d;
                     z = 3080f + Mathf.Sin(a) * d;
-                    // Keep open ocean bay view on the left of spawn clear!
                     if (z > 3168f && x > -40f && x < 85f) continue;
                 }
                 else
                 {
-                    // Dense inland forests, hills, snow pines & desert oases across the entire island!
-                    float rad = 180f + Mathf.Sqrt((float)rng.NextDouble()) * 3420f;
+                    float rad = 160f + Mathf.Sqrt((float)rng.NextDouble()) * 3450f;
                     float ang = (float)(rng.NextDouble() * Mathf.PI * 2.0);
                     x = Mathf.Cos(ang) * rad;
                     z = Mathf.Sin(ang) * rad;
                 }
 
                 float y = WorldConfigAndMonuments.GetTerrainHeight(x, z);
-                if (y < 2.2f || WorldConfigAndMonuments.DistToRoadNetwork(x, z) < 13f || WorldConfigAndMonuments.IsInSafeZone(new Vector3(x, y, z))) continue;
+                if (y < 2.0f || WorldConfigAndMonuments.DistToRoadNetwork(x, z) < 14f || WorldConfigAndMonuments.IsInSafeZone(new Vector3(x, y, z))) continue;
+
+                // Keep monument plazas clear of trees
+                bool nearMon = false;
+                for (int mi = 0; mi < WorldConfigAndMonuments.Monuments.Length; mi++)
+                {
+                    var m = WorldConfigAndMonuments.Monuments[mi];
+                    float md = (x - m.X) * (x - m.X) + (z - m.Z) * (z - m.Z);
+                    if (md < (m.Radius + 24f) * (m.Radius + 24f)) { nearMon = true; break; }
+                }
+                if (nearMon) continue;
+
                 var biome = WorldConfigAndMonuments.GetBiomeAt(x, z);
-                if (biome == BiomeType.Desert && (i % 4 != 0)) continue; // Desert scrub/pines
+
+                if (biome == BiomeType.Desert)
+                {
+                    // Real 3D Desert Cacti & Oases Palms instead of pine trees!
+                    if (i % 2 != 0) continue;
+                    bool isPalm = (y < 6.5f) || (i % 6 == 0);
+                    string resPath = isPalm ? "Models/Real3D/plant_palm" : "Models/Real3D/plant_cactus";
+                    float targetH = isPalm ? (7.5f + (float)rng.NextDouble() * 4.5f) : (2.6f + (float)rng.NextDouble() * 2.8f);
+                    var dp = Real3DModelSpawner.SpawnNormalized(
+                        resPath, isPalm ? $"PineTree_DesertPalm_{i}" : $"PineTree_Cactus_{i}", root,
+                        new Vector3(x, y - 0.12f, z), Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f),
+                        targetH, FitAxis.HeightY, 0f, true
+                    );
+                    AttachToSector(dp, dp.transform.position);
+                    continue;
+                }
+
+                // Organic forest clearings & open grassy plains so the island has meadows, glades, hills & groves (not one uniform forest!)
+                float groveMask = Mathf.PerlinNoise(x * 0.0024f + 11.4f, z * 0.0024f - 7.1f);
+                if (biome == BiomeType.Forest && i >= 130 && groveMask < 0.44f) continue; // Open sunlit grassy meadow!
+                if (biome == BiomeType.Snow && groveMask < 0.54f) continue;               // Open alpine snowfield!
 
                 TreeSpecies sp = biome == BiomeType.Snow
                     ? TreeSpecies.DouglasFir
-                    : (biome == BiomeType.Desert ? TreeSpecies.CoastalPine : ((i % 4 == 0) ? TreeSpecies.CoastalLeafy : ((i % 2 == 0) ? TreeSpecies.DouglasFir : TreeSpecies.CoastalPine)));
+                    : ((i % 3 == 0) ? TreeSpecies.CoastalLeafy : ((i % 2 == 0) ? TreeSpecies.DouglasFir : TreeSpecies.CoastalPine));
                 float sc = 0.78f + (float)rng.NextDouble() * 0.48f;
                 var go = PhotorealisticTreeBuilder.SpawnTree(
                     root, sp, i % 2, $"PineTree_{i}",

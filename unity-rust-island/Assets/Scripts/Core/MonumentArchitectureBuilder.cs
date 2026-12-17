@@ -219,8 +219,9 @@ namespace RustIsland.Core
             bLt.type = LightType.Point; bLt.color = new Color(1f, 0.62f, 0.12f); bLt.range = 24f; bLt.intensity = 8f; bLt.enabled = false;
             q.BeaconLight = bLt;
 
-            // Quarry Operator Hut (Furnished Interior!)
-            BuildFurnishedRoom(root, "QuarryOperatorHut", new Vector3(-12f, 0.35f, 10f), 7.5f, 3.8f, 6.5f, conc, steel, red, steel, true, false);
+            // Quarry Operator Office Container (Real 3D GLB — zero boxy cubes!)
+            Real3DModelSpawner.SpawnNormalized("Models/Real3D/rt_office_container", $"QuarryOffice_{kind}", root,
+                root.TransformPoint(new Vector3(-12f, 0.35f, 10f)), Quaternion.Euler(0f, 32f, 0f), 9.5f, FitAxis.LengthZ, 0f, true);
             // Color-coded Ore Stockpile Mound
             Color oreTint = kind == QuarryKind.HQM ? new Color(0.32f, 0.46f, 0.58f) : (kind == QuarryKind.Sulfur ? new Color(0.86f, 0.78f, 0.20f) : new Color(0.56f, 0.34f, 0.24f));
             var oreMat = UltraPBRTexturesAndMeshes.GetPBRMaterial("rock", oreTint, 0.22f, 0.35f, 2f);
@@ -256,77 +257,62 @@ namespace RustIsland.Core
                 var cat = MakeBox(root, $"Catwalk_{st}", new Vector3(Mathf.Cos(ang) * r, 2.2f + st * 1.04f, Mathf.Sin(ang) * r), new Vector3(3.2f, 0.28f, 3.8f), steel);
                 cat.transform.localRotation = Quaternion.Euler(14f, -ang * Mathf.Rad2Deg, 0f);
             }
-            // Furnished Pump Control Room at Dome base!
-            BuildFurnishedRoom(root, "DomeControlRoom", new Vector3(-20f, 0.1f, 12f), 9f, 4.0f, 7.5f, conc, steel, rust, steel, true, false);
+            // Real 3D Industrial Oil Refinery Complex beside the Dome!
+            Real3DModelSpawner.SpawnNormalized("Models/Real3D/rt_refinery", "DomeRefineryPlant_GLB", root,
+                root.TransformPoint(new Vector3(-24f, 0.12f, 14f)), Quaternion.Euler(0f, 20f, 0f), 20f, FitAxis.MaxDim, 0f, true);
         }
 
         private static void BuildGasStation(Transform root, Material conc, Material steel, Material red, Material blue, Material glass)
         {
-            // Watertight Furnished Convenience Store (ZERO wall-roof gap!) + Garage Bay
-            BuildFurnishedRoom(root, "OxumStore", new Vector3(-8f, 0.1f, -2f), 15f, 4.4f, 11f, conc, steel, red, glass, true, false);
-
-            // Forecourt Fuel Canopy on 4 Steel Columns + 4 Red Fuel Pumps + Sign Tower
-            MakeBox(root, "FuelCanopy", new Vector3(10f, 5.4f, 3f), new Vector3(14f, 0.85f, 16f), red);
-            for (int px = -1; px <= 1; px += 2)
-            for (int pz = -1; pz <= 1; pz += 2)
-            {
-                MakeCyl(root, "CanopyCol", new Vector3(10f + px * 5.2f, 2.7f, 3f + pz * 5.8f), new Vector3(0.55f, 2.7f, 0.55f), steel);
-                MakeBox(root, "FuelPump",  new Vector3(10f + px * 3.2f, 1.1f, 3f + pz * 4.0f), new Vector3(0.95f, 2.1f, 0.75f), red);
-            }
-            MakeCyl(root, "SignPole", new Vector3(19f, 6.5f, 14f), new Vector3(0.42f, 6.5f, 0.42f), steel);
-            MakeBox(root, "SignBoard", new Vector3(19f, 12.2f, 14f), new Vector3(4.2f, 2.4f, 0.45f), red);
+            // Real 18.8K-tri 3D Abandoned Gas Station (detailed canopy, pumps, store, roof, signage — ZERO square boxes!)
+            Real3DModelSpawner.SpawnNormalized("Models/Real3D/rt_gas_station", "OxumGasStation_GLB", root,
+                root.TransformPoint(new Vector3(0f, 0.12f, 0f)), Quaternion.identity, 26f, FitAxis.MaxDim, 0f, true);
+            Real3DModelSpawner.SpawnNormalized("Models/Real3D/rt_office_container", "OxumGarageOffice_GLB", root,
+                root.TransformPoint(new Vector3(-16f, 0.12f, -12f)), Quaternion.Euler(0f, 90f, 0f), 8.5f, FitAxis.LengthZ, 0f, true);
         }
 
         private static void BuildSupermarket(Transform root, Material conc, Material steel, Material blue, Material glass)
         {
-            // Full Furnished Retail Hall (ZERO gaps!) + Entrance Awning + Rooftop HVAC
-            BuildFurnishedRoom(root, "SupermarketHall", new Vector3(0f, 0.1f, 0f), 22f, 5.2f, 16f, conc, steel, blue, glass, false, false);
-            MakeBox(root, "EntranceAwning", new Vector3(0f, 4.2f, 9.6f), new Vector3(23f, 0.9f, 3.2f), blue);
-            MakeBox(root, "HVAC_1", new Vector3(-5f, 6.2f, -3f), new Vector3(3.2f, 1.4f, 2.8f), steel);
-            MakeBox(root, "HVAC_2", new Vector3(6f, 6.2f, 2f),   new Vector3(2.8f, 1.2f, 2.4f), steel);
+            // Real 19.7K-tri 3D Supermarket Building with detailed facade, awning, glass & parking bay!
+            Real3DModelSpawner.SpawnNormalized("Models/Real3D/rt_supermarket", "SupermarketBuilding_GLB", root,
+                root.TransformPoint(new Vector3(0f, 0.12f, 0f)), Quaternion.identity, 28f, FitAxis.MaxDim, 0f, true);
+            Real3DModelSpawner.SpawnNormalized("Models/Real3D/rt_office_container", "SupermarketStorage_GLB", root,
+                root.TransformPoint(new Vector3(17f, 0.12f, -8f)), Quaternion.Euler(0f, 180f, 0f), 8.2f, FitAxis.LengthZ, 0f, true);
         }
 
         private static void BuildSatelliteArray(Transform root, Material conc, Material steel, Material red, Material glass)
         {
-            Vector3[] dishPts = { new Vector3(-16f, 0.12f, -10f), new Vector3(15f, 0.12f, -12f), new Vector3(0f, 0.12f, 16f) };
+            Vector3[] dishPts = { new Vector3(-17f, 0.12f, -11f), new Vector3(16f, 0.12f, -12f), new Vector3(0f, 0.12f, 17f) };
             for (int i = 0; i < dishPts.Length; i++)
                 Real3DModelSpawner.SpawnNormalized("Models/Real3D/prop_satellite", $"SatDish_{i}", root,
-                    root.TransformPoint(dishPts[i]), Quaternion.Euler(0f, i * 115f + 25f, 0f), 15.5f, FitAxis.HeightY);
+                    root.TransformPoint(dishPts[i]), Quaternion.Euler(0f, i * 115f + 25f, 0f), 16f, FitAxis.HeightY);
 
-            BuildFurnishedRoom(root, "SatelliteServerBunker", new Vector3(0f, 0.1f, -1f), 11f, 4.2f, 8.5f, conc, steel, red, glass, false, false);
-            MakeCyl(root, "RadioMast", new Vector3(5.2f, 9.5f, -1f), new Vector3(0.35f, 9.5f, 0.35f), red);
+            // Real 19.7K-tri Concrete Military Bunker + Electrical Substation!
+            Real3DModelSpawner.SpawnNormalized("Models/Real3D/rt_bunker", "SatelliteConcreteBunker_GLB", root,
+                root.TransformPoint(new Vector3(0f, 0.12f, -2f)), Quaternion.Euler(0f, 15f, 0f), 14.5f, FitAxis.MaxDim, 0f, true);
+            Real3DModelSpawner.SpawnNormalized("Models/Real3D/rt_substation", "SatelliteSubstation_GLB", root,
+                root.TransformPoint(new Vector3(13f, 0.12f, 8f)), Quaternion.identity, 11f, FitAxis.MaxDim, 0f, true);
         }
 
         private static void BuildAirfield(Transform root, Material conc, Material steel, Material red, Material glass)
         {
-            MakeBox(root, "RunwayStrip", new Vector3(0f, 0.16f, -26f), new Vector3(136f, 0.32f, 18f), steel);
+            Material runwayMat = UltraPBRTexturesAndMeshes.GetPBRMaterial("concrete", new Color(0.22f, 0.23f, 0.25f), 0.08f, 0f, 10f);
+            MakeBox(root, "RunwayStrip", new Vector3(0f, 0.16f, -26f), new Vector3(136f, 0.32f, 18f), runwayMat);
             for (int i = -4; i <= 4; i++)
                 MakeBox(root, $"RunwayDash_{i}", new Vector3(i * 14f, 0.34f, -26f), new Vector3(7.5f, 0.06f, 0.65f), conc);
 
-            // 3 Sealed Arched Aircraft Hangars (overlapping arch panels + back gable wall so ZERO gaps!)
+            // 3 Real 19.9K-tri 3D Aircraft Hangars (curved arched steel truss architecture!)
             for (int h = -1; h <= 1; h++)
             {
-                var hang = new GameObject($"ArchedHangar_{h}").transform;
-                hang.SetParent(root, false);
-                hang.localPosition = new Vector3(h * 26f, 0.1f, 14f);
-                MakeBox(hang, "WallL", new Vector3(-9.4f, 4.4f, 0f), new Vector3(0.65f, 8.8f, 22f), steel);
-                MakeBox(hang, "WallR", new Vector3(9.4f, 4.4f, 0f),  new Vector3(0.65f, 8.8f, 22f), steel);
-                MakeBox(hang, "WallB", new Vector3(0f, 5.4f, 10.8f), new Vector3(19.6f, 10.8f, 0.65f), steel);
-                for (int seg = 0; seg < 9; seg++)
-                {
-                    float a = -64f + seg * 16f;
-                    float rad = a * Mathf.Deg2Rad;
-                    var panel = MakeBox(hang, $"Arch_{seg}", new Vector3(Mathf.Sin(rad) * 10.4f, 7.6f + Mathf.Cos(rad) * 3.6f, 0f), new Vector3(3.8f, 0.55f, 22.6f), red);
-                    panel.transform.localRotation = Quaternion.Euler(0f, 0f, -a * 0.45f);
-                }
-                Real3DModelSpawner.SpawnNormalized("Models/Real3D/prop_shelf", $"HangarShelf_{h}", hang,
-                    hang.TransformPoint(new Vector3(-7f, 0.15f, 5f)), Quaternion.identity, 2.4f, FitAxis.HeightY);
+                Real3DModelSpawner.SpawnNormalized("Models/Real3D/rt_hangar", $"RealAircraftHangar_{h}", root,
+                    root.TransformPoint(new Vector3(h * 28f, 0.12f, 14f)), Quaternion.identity, 24f, FitAxis.MaxDim, 0f, true);
             }
 
-            // 2-Story Furnished ATC Control Tower + Real Water Tower!
-            BuildFurnishedRoom(root, "ATC_Tower", new Vector3(-38f, 0.1f, 14f), 9.5f, 4.4f, 9.5f, conc, steel, red, glass, false, true);
+            // Real 19.2K-tri 3D Airport ATC Control Tower + Water Tower + Military Barracks!
+            Real3DModelSpawner.SpawnNormalized("Models/Real3D/rt_atc_tower", "RealATCTower_GLB", root,
+                root.TransformPoint(new Vector3(-42f, 0.12f, 12f)), Quaternion.Euler(0f, 25f, 0f), 22f, FitAxis.HeightY, 0f, true);
             Real3DModelSpawner.SpawnNormalized("Models/Real3D/prop_water_tower", "AirfieldWaterTower", root,
-                root.TransformPoint(new Vector3(42f, 0.12f, 16f)), Quaternion.identity, 18f, FitAxis.HeightY);
+                root.TransformPoint(new Vector3(44f, 0.12f, 16f)), Quaternion.identity, 18f, FitAxis.HeightY);
         }
 
         private static void BuildPowerPlant(Transform root, Material conc, Material steel, Material red, Material glass)
@@ -335,7 +321,7 @@ namespace RustIsland.Core
             {
                 var tower = new GameObject($"CoolingTower_{t}").transform;
                 tower.SetParent(root, false);
-                tower.localPosition = new Vector3(t * 22f, 0.12f, -14f);
+                tower.localPosition = new Vector3(t * 25f, 0.12f, -16f);
                 for (int ring = 0; ring < 9; ring++)
                 {
                     float f = ring / 8f;
@@ -343,15 +329,18 @@ namespace RustIsland.Core
                     MakeCyl(tower, $"Ring_{ring}", new Vector3(0f, 1.8f + ring * 3.5f, 0f), new Vector3(radius * 2f, 2.0f, radius * 2f), conc);
                 }
             }
-            // Furnished 2-Story Turbine Control Hall!
-            BuildFurnishedRoom(root, "TurbineControlHall", new Vector3(0f, 0.1f, 16f), 20f, 4.8f, 14f, conc, steel, red, glass, false, true);
-            for (int i = 0; i < 4; i++)
-                MakeCyl(root, $"Transformer_{i}", new Vector3(-14f + i * 9f, 2.6f, 2f), new Vector3(2.8f, 2.6f, 2.8f), red);
+            // Real 19.5K-tri Coal/Industrial Power Plant Complex + Dual High-Voltage Substations!
+            Real3DModelSpawner.SpawnNormalized("Models/Real3D/rt_power_plant", "RealPowerPlant_GLB", root,
+                root.TransformPoint(new Vector3(0f, 0.12f, 16f)), Quaternion.identity, 36f, FitAxis.MaxDim, 0f, true);
+            Real3DModelSpawner.SpawnNormalized("Models/Real3D/rt_substation", "PowerSubstation_L", root,
+                root.TransformPoint(new Vector3(-24f, 0.12f, 14f)), Quaternion.identity, 14f, FitAxis.MaxDim, 0f, true);
+            Real3DModelSpawner.SpawnNormalized("Models/Real3D/rt_substation", "PowerSubstation_R", root,
+                root.TransformPoint(new Vector3(24f, 0.12f, 14f)), Quaternion.Euler(0f, 90f, 0f), 14f, FitAxis.MaxDim, 0f, true);
         }
 
         private static void BuildLaunchSite(Transform root, Material conc, Material steel, Material red, Material glass)
         {
-            // Launch Pad + VERTICAL 22m Multistage Space Rocket (100% upright!) + Steel Gantry Lattice Tower
+            // Launch Pad + VERTICAL 22m Multistage Space Rocket + Steel Gantry Lattice Tower
             MakeBox(root, "BlastPad", new Vector3(0f, 1.2f, 0f), new Vector3(24f, 2.6f, 24f), conc);
             Real3DModelSpawner.SpawnNormalized("Models/Real3D/prop_space_rocket", "LaunchRocket_Vertical", root,
                 root.TransformPoint(new Vector3(0f, 2.5f, 0f)), Quaternion.identity, 22.0f, FitAxis.HeightY, 0f, true);
@@ -364,8 +353,11 @@ namespace RustIsland.Core
                 for (int cz = -1; cz <= 1; cz += 2)
                     MakeBox(root, "GantryCol", new Vector3(8.5f + cx * 2.5f, y + 1.8f, cz * 2.5f), new Vector3(0.42f, 3.6f, 0.42f), red);
             }
-            // Furnished 2-Story Cobalt Assembly & Red Card Office!
-            BuildFurnishedRoom(root, "Cobalt_VAB_Hall", new Vector3(-30f, 0.1f, -10f), 18f, 4.8f, 16f, conc, steel, red, glass, false, true);
+            // Real 19.3K-tri Industrial Rocket Assembly Factory + Concrete Launch Control Bunker!
+            Real3DModelSpawner.SpawnNormalized("Models/Real3D/rt_factory", "CobaltFactoryHall_GLB", root,
+                root.TransformPoint(new Vector3(-34f, 0.12f, -8f)), Quaternion.Euler(0f, 90f, 0f), 34f, FitAxis.MaxDim, 0f, true);
+            Real3DModelSpawner.SpawnNormalized("Models/Real3D/rt_bunker", "LaunchControlBunker_GLB", root,
+                root.TransformPoint(new Vector3(26f, 0.12f, -20f)), Quaternion.Euler(0f, -35f, 0f), 15f, FitAxis.MaxDim, 0f, true);
         }
 
         private static void BuildTrainYard(Transform root, Material conc, Material steel, Material red, Material blue, Material glass)
@@ -375,22 +367,28 @@ namespace RustIsland.Core
                 MakeBox(root, $"RailL_{tr}", new Vector3(tr * 9f - 1.2f, 0.24f, 0f), new Vector3(0.22f, 0.22f, 68f), steel);
                 MakeBox(root, $"RailR_{tr}", new Vector3(tr * 9f + 1.2f, 0.24f, 0f), new Vector3(0.22f, 0.22f, 68f), steel);
             }
-            MakeBox(root, "Locomotive", new Vector3(-9f, 2.2f, 12f), new Vector3(3.4f, 4.0f, 14f), red);
-            MakeBox(root, "Boxcar_1",   new Vector3(0f, 2.0f, -10f), new Vector3(3.3f, 3.6f, 12f), blue);
-            MakeBox(root, "Boxcar_2",   new Vector3(9f, 2.0f, 4f),   new Vector3(3.3f, 3.6f, 12f), steel);
+            // Real 19.5K-tri Diesel Shunter Locomotives on the tracks (NO colored boxcars!)
+            Real3DModelSpawner.SpawnNormalized("Models/Real3D/rt_locomotive", "TrainYard_Locomotive_1", root,
+                root.TransformPoint(new Vector3(-9f, 0.28f, 10f)), Quaternion.identity, 16f, FitAxis.LengthZ, 0f, true);
+            Real3DModelSpawner.SpawnNormalized("Models/Real3D/rt_locomotive", "TrainYard_Locomotive_2", root,
+                root.TransformPoint(new Vector3(9f, 0.28f, -12f)), Quaternion.Euler(0f, 180f, 0f), 16f, FitAxis.LengthZ, 0f, true);
 
-            // Furnished 2-Story Switchyard Office + Water Tower!
-            BuildFurnishedRoom(root, "TrainYardOffice", new Vector3(22f, 0.1f, 8f), 12f, 4.2f, 10f, conc, steel, red, glass, true, true);
+            // Real 18.8K-tri Abandoned Train Station Depot + Metal Freight Warehouse + Water Tower!
+            Real3DModelSpawner.SpawnNormalized("Models/Real3D/rt_train_station", "TrainStationDepot_GLB", root,
+                root.TransformPoint(new Vector3(26f, 0.12f, 8f)), Quaternion.Euler(0f, -90f, 0f), 28f, FitAxis.MaxDim, 0f, true);
+            Real3DModelSpawner.SpawnNormalized("Models/Real3D/rt_warehouse", "TrainFreightWarehouse_GLB", root,
+                root.TransformPoint(new Vector3(-26f, 0.12f, -6f)), Quaternion.Euler(0f, 90f, 0f), 22f, FitAxis.MaxDim, 0f, true);
             Real3DModelSpawner.SpawnNormalized("Models/Real3D/prop_water_tower", "TrainYardWaterTower", root,
-                root.TransformPoint(new Vector3(22f, 0.12f, -16f)), Quaternion.identity, 17f, FitAxis.HeightY);
+                root.TransformPoint(new Vector3(22f, 0.12f, -20f)), Quaternion.identity, 17f, FitAxis.HeightY);
         }
 
         private static void BuildLighthouse(Transform root, Material conc, Material steel, Material red, Material glass)
         {
             Real3DModelSpawner.SpawnNormalized("Models/Real3D/prop_lighthouse", "RealLighthouse_GLB", root,
                 root.TransformPoint(new Vector3(0f, 0.1f, 0f)), Quaternion.identity, 28f, FitAxis.HeightY);
-            // Furnished Keeper Cottage beside Lighthouse!
-            BuildFurnishedRoom(root, "KeeperCottage", new Vector3(-11f, 0.1f, 4f), 9.5f, 3.9f, 7.5f, conc, steel, red, glass, true, false);
+            // Real 19.1K-tri 3D Coastal Keeper House beside Lighthouse!
+            Real3DModelSpawner.SpawnNormalized("Models/Real3D/rt_container_home", "LighthouseKeeperHouse_GLB", root,
+                root.TransformPoint(new Vector3(-13f, 0.12f, 5f)), Quaternion.Euler(0f, 25f, 0f), 11f, FitAxis.MaxDim, 0f, true);
 
             var beacon = new GameObject("LighthouseBeaconLight").AddComponent<Light>();
             beacon.transform.SetParent(root, false);
@@ -401,15 +399,13 @@ namespace RustIsland.Core
         private static void BuildHarbor(Transform root, Material conc, Material steel, Material red, Material glass)
         {
             MakeBox(root, "ConcretePier", new Vector3(45f, 2.2f, 0f), new Vector3(72f, 4.4f, 52f), conc);
-            for (int ci = -1; ci <= 1; ci += 2)
-            {
-                MakeBox(root, "CraneLeg1", new Vector3(52f, 13f, ci * 15f), new Vector3(2.4f, 22f, 2.4f), red);
-                MakeBox(root, "CraneLeg2", new Vector3(64f, 13f, ci * 15f), new Vector3(2.4f, 22f, 2.4f), red);
-                MakeBox(root, "CraneCross", new Vector3(58f, 17f, ci * 15f), new Vector3(14f, 1.8f, 2.6f), red);
-                MakeBox(root, "CraneBoom", new Vector3(72f, 23.5f, ci * 15f), new Vector3(44f, 2.2f, 3.2f), red);
-            }
-            // Furnished Harbor Customs Warehouse!
-            BuildFurnishedRoom(root, "HarborCustomsHall", new Vector3(-16f, 0.1f, -14f), 16f, 4.6f, 12f, conc, steel, red, glass, true, false);
+            // Real 19K-tri Port Cranes + Real Container Port Terminal Building!
+            Real3DModelSpawner.SpawnNormalized("Models/Real3D/rt_crane", "HarborCrane_1", root,
+                root.TransformPoint(new Vector3(56f, 4.4f, -15f)), Quaternion.Euler(0f, 90f, 0f), 22f, FitAxis.HeightY, 0f, true);
+            Real3DModelSpawner.SpawnNormalized("Models/Real3D/rt_crane", "HarborCrane_2", root,
+                root.TransformPoint(new Vector3(56f, 4.4f,  15f)), Quaternion.Euler(0f, 90f, 0f), 22f, FitAxis.HeightY, 0f, true);
+            Real3DModelSpawner.SpawnNormalized("Models/Real3D/rt_port_terminal", "HarborTerminal_GLB", root,
+                root.TransformPoint(new Vector3(-18f, 0.12f, -14f)), Quaternion.identity, 28f, FitAxis.MaxDim, 0f, true);
             for (int s = 0; s < 4; s++)
             {
                 Real3DModelSpawner.SpawnNormalized("Models/Real3D/prop_container", $"HarborContainer_{s}", root,
@@ -419,9 +415,10 @@ namespace RustIsland.Core
         }
 
         /// <summary>
-        /// Full Peaceful Outpost Safe Zone with 4 Distinctly Colored/Materialized Walkable Buildings,
+        /// Full Peaceful Outpost Safe Zone with 4 COMPLETELY DIFFERENT REAL 3D BUILDINGS (Warehouse, Military Barracks,
+        /// 2-Story Container Home, Industrial Refinery — ZERO square boxes!),
         /// High External Security Perimeter Wall with Barbed Wire & North/South Entry Gates,
-        /// Guard Watchtowers, Peacekeeper Turret Pedestals, Sandbags & Water Tower!
+        /// Guard Watchtowers, Sandbags & Water Tower!
         /// </summary>
         public static GameObject BuildDetailedOutpost(Transform parent, Material conc, Material steel, Material safeMat, Material glass)
         {
@@ -433,27 +430,17 @@ namespace RustIsland.Core
 
             MakeBox(root.transform, "OutpostPlaza", new Vector3(0f, -0.65f, 0f), new Vector3(92f, 1.55f, 92f), conc);
 
-            // Distinct materials & colors for every Outpost building so the compound looks rich and authentic!
-            Material tradingWall  = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel",    new Color(0.18f, 0.44f, 0.52f), 0.32f, 0.58f, 3f); // Teal-Blue Corrugated Steel
-            Material tradingRoof  = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel",    new Color(0.20f, 0.23f, 0.28f), 0.36f, 0.65f, 3f);
-            Material tradingTrim  = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel",    new Color(0.84f, 0.64f, 0.16f), 0.28f, 0.42f, 2f); // Gold-Yellow Accent Trim
-
-            Material workshopWall = UltraPBRTexturesAndMeshes.GetPBRMaterial("concrete", new Color(0.58f, 0.24f, 0.19f), 0.16f, 0.04f, 3f); // Brick-Red Industrial Concrete
-            Material workshopRoof = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel",    new Color(0.46f, 0.48f, 0.50f), 0.38f, 0.62f, 3f); // Galvanized Zinc Roof
-            Material workshopTrim = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel",    new Color(0.18f, 0.19f, 0.21f), 0.30f, 0.55f, 2f);
-
-            Material guardHqWall  = UltraPBRTexturesAndMeshes.GetPBRMaterial("concrete", new Color(0.36f, 0.42f, 0.29f), 0.14f, 0.05f, 3f); // Olive-Khaki Military Concrete
-            Material guardHqRoof  = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel",    new Color(0.22f, 0.26f, 0.20f), 0.30f, 0.50f, 3f);
-            Material guardHqTrim  = UltraPBRTexturesAndMeshes.GetPBRMaterial("concrete", new Color(0.72f, 0.65f, 0.50f), 0.15f, 0.04f, 2f); // Desert Sand Trim
-
-            Material refineryWall = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel",    new Color(0.68f, 0.36f, 0.16f), 0.26f, 0.48f, 3f); // Rust-Orange Sheet Metal
-            Material refineryRoof = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel",    new Color(0.24f, 0.22f, 0.20f), 0.32f, 0.58f, 3f);
-
-            // 4 Distinct Walkable Outpost Buildings (2-Story Trading Hall, 2-Story Workshop, 2-Story Guard HQ, Rust-Orange Refinery)
-            BuildFurnishedRoom(root.transform, "Outpost_2Story_TradingHall", new Vector3(-20f, 0.12f, 14f), 14f, 4.2f, 12f, tradingWall,  tradingRoof,  tradingTrim,  glass, true, true);
-            BuildFurnishedRoom(root.transform, "Outpost_2Story_Workshop",    new Vector3( 20f, 0.12f, 14f), 14f, 4.2f, 12f, workshopWall, workshopRoof, workshopTrim, glass, true, true);
-            BuildFurnishedRoom(root.transform, "Outpost_2Story_GuardHQ",     new Vector3(-18f, 0.12f,-18f), 13f, 4.2f, 11f, guardHqWall,  guardHqRoof,  guardHqTrim,  glass, true, true);
-            BuildFurnishedRoom(root.transform, "Outpost_RefineryShed",       new Vector3( 18f, 0.12f,-18f), 12f, 4.2f, 10f, refineryWall, refineryRoof, steel,        glass, true, false);
+            // 4 Completely Distinct Real ~19K-tri 3D Buildings (different shapes, roofs, colors & materials!)
+            Real3DModelSpawner.SpawnNormalized("Models/Real3D/rt_warehouse", "Outpost_TradingWarehouse_GLB", root.transform,
+                root.transform.TransformPoint(new Vector3(-23f, 0.12f, 18f)), Quaternion.Euler(0f, 90f, 0f), 21f, FitAxis.MaxDim, 0f, true);
+            Real3DModelSpawner.SpawnNormalized("Models/Real3D/rt_barracks", "Outpost_MilitaryGuardHQ_GLB", root.transform,
+                root.transform.TransformPoint(new Vector3( 23f, 0.12f, 18f)), Quaternion.Euler(0f, -90f, 0f), 20f, FitAxis.MaxDim, 0f, true);
+            Real3DModelSpawner.SpawnNormalized("Models/Real3D/rt_container_home", "Outpost_WorkshopComplex_GLB", root.transform,
+                root.transform.TransformPoint(new Vector3(-22f, 0.12f,-18f)), Quaternion.Euler(0f, 180f, 0f), 17f, FitAxis.MaxDim, 0f, true);
+            Real3DModelSpawner.SpawnNormalized("Models/Real3D/rt_refinery", "Outpost_RefineryFacility_GLB", root.transform,
+                root.transform.TransformPoint(new Vector3( 22f, 0.12f,-18f)), Quaternion.identity, 17f, FitAxis.MaxDim, 0f, true);
+            Real3DModelSpawner.SpawnNormalized("Models/Real3D/rt_office_container", "Outpost_GateCheckpoint_GLB", root.transform,
+                root.transform.TransformPoint(new Vector3(-13f, 0.12f, 36f)), Quaternion.identity, 7.5f, FitAxis.LengthZ, 0f, true);
 
             // Continuous High External Compound Security Wall enclosing the ENTIRE 92m x 92m Outpost perimeter
             // with North (z=+45.5) and South (z=-45.5) 12m-wide Arched Drive-Through Gates!
@@ -516,7 +503,7 @@ namespace RustIsland.Core
             }
 
             Real3DModelSpawner.SpawnNormalized("Models/Real3D/prop_water_tower", "OutpostWaterTower", root.transform,
-                root.transform.TransformPoint(new Vector3(0f, 0.12f, -34f)), Quaternion.identity, 16f, FitAxis.HeightY);
+                root.transform.TransformPoint(new Vector3(-34f, 0.12f, -34f)), Quaternion.identity, 16f, FitAxis.HeightY);
 
             UltraPBRTexturesAndMeshes.ForceAllShadows(root);
             return root;

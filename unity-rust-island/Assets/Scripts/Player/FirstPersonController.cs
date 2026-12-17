@@ -39,23 +39,26 @@ namespace RustIsland.Player
 
         private void Update()
         {
-            if (ControlsLocked || IsInVehicle) return;
+            if (ControlsLocked) return;
 
             var mob = MobileTouchControls.Instance;
             bool useMob = MobileTouchControls.IsMobileActive && mob != null;
 
+            // Free 360-degree camera look works BOTH on foot AND while driving cars or motorboats!
             float mx = useMob ? mob.LookDelta.x * MouseSensitivity : Input.GetAxis("Mouse X") * MouseSensitivity;
             float my = useMob ? mob.LookDelta.y * MouseSensitivity : Input.GetAxis("Mouse Y") * MouseSensitivity;
             transform.Rotate(Vector3.up * mx);
-            _pitch = Mathf.Clamp(_pitch - my, -85f, 85f);
+            _pitch = Mathf.Clamp(_pitch - my, IsInVehicle ? -58f : -85f, IsInVehicle ? 72f : 85f);
             if (CameraPivot != null)
             {
                 CameraPivot.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
-                float targetY = _crouching ? CrouchEyeHeight : StandEyeHeight;
+                float targetY = IsInVehicle ? (StandEyeHeight + 0.18f) : (_crouching ? CrouchEyeHeight : StandEyeHeight);
                 Vector3 lp = CameraPivot.localPosition;
                 lp.y = Mathf.Lerp(lp.y, targetY, Time.deltaTime * 12f);
                 CameraPivot.localPosition = lp;
             }
+
+            if (IsInVehicle) return;
 
             _crouching = useMob ? mob.CrouchToggled : Input.GetKey(KeyCode.LeftControl);
             float moveX = useMob ? mob.MoveAxis.x : Input.GetAxisRaw("Horizontal");

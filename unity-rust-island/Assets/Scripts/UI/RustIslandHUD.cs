@@ -90,6 +90,22 @@ namespace RustIsland.UI
         public readonly List<string> TeamMembers = new List<string>();
         private string _newMateName = "";
 
+        // Rust In-Game Chat ([T] key: Global & Team channels + commands /pos /online /kill /help)
+        private struct ChatEntry
+        {
+            public string Sender;
+            public string Text;
+            public Color SenderColor;
+            public float TimePosted;
+            public bool IsTeam;
+        }
+        private readonly List<ChatEntry> _chatMessages = new List<ChatEntry>();
+        private bool _chatInputOpen;
+        private bool _chatFocusPending;
+        private bool _chatTeamMode;
+        private string _chatInputText = "";
+        private string _playerDisplayName = "Выживший";
+
         private Texture2D _whiteTex;
         private Texture2D _islandMapTex;
         private Texture2D _iconHeli;
@@ -342,6 +358,28 @@ namespace RustIsland.UI
             _toastTimer = sec;
         }
 
+        public void AddChatMessage(string sender, string text, Color color, bool isTeam = false)
+        {
+            _chatMessages.Add(new ChatEntry
+            {
+                Sender = sender,
+                Text = text,
+                SenderColor = color,
+                TimePosted = Time.unscaledTime,
+                IsTeam = isTeam
+            });
+            if (_chatMessages.Count > 24) _chatMessages.RemoveAt(0);
+        }
+
+        public void OpenChat()
+        {
+            CloseAllModals();
+            _chatInputOpen = true;
+            _chatFocusPending = true;
+            _chatInputText = "";
+            SyncCursor();
+        }
+
         public void ShowTargetHealth(string title, float hp, float maxHp, string subtitle = "")
         {
             _targetHpTitle = title;
@@ -355,7 +393,7 @@ namespace RustIsland.UI
 
         public void CloseAllModals()
         {
-            _showMainMenu = _showSettings = _showInventory = _showMap = _showPause = _showAdmin = _showTeam = _showRepairBench = _showEmotes = false;
+            _showMainMenu = _showSettings = _showInventory = _showMap = _showPause = _showAdmin = _showTeam = _showRepairBench = _showEmotes = _chatInputOpen = false;
             _activeLoot = null;
             _activeQuarry = null;
             _activeFurnace = null;
@@ -394,9 +432,10 @@ namespace RustIsland.UI
         public void MobileToggleEmotes()    { bool n = !_showEmotes;    CloseAllModals(); _showEmotes = n;    SyncCursor(); }
         public void MobileToggleAdmin()     { bool n = !_showAdmin;     CloseAllModals(); _showAdmin = n;     SyncCursor(); }
         public void MobileTogglePause()     { bool n = !_showPause;     CloseAllModals(); _showPause = n;     SyncCursor(); }
+        public void MobileToggleChat()      { if (_chatInputOpen) CloseAllModals(); else OpenChat(); }
 
         private bool AnyMenuOpen =>
-            _showMainMenu || _showSettings || _showInventory || _showMap || _showPause || _showAdmin || _showTeam || _showRepairBench || _showEmotes || _showDeathScreen
+            _showMainMenu || _showSettings || _showInventory || _showMap || _showPause || _showAdmin || _showTeam || _showRepairBench || _showEmotes || _showDeathScreen || _chatInputOpen
             || _activeLoot != null || _activeQuarry != null || _activeFurnace != null || _activeRecycler != null || _activeShop != null
             || _activeCodeLock != null || _activeCarHood != null || _activeTurret != null || _activeHammerTarget != null;
 
@@ -424,6 +463,18 @@ namespace RustIsland.UI
             if (_targetHpTimer > 0f) _targetHpTimer -= Time.deltaTime;
 
             if (_showDeathScreen || _showMainMenu) return;
+
+            if (_chatInputOpen)
+            {
+                if (Input.GetKeyDown(KeyCode.Escape)) CloseAllModals();
+                return;
+            }
+
+            if (!AnyMenuOpen && Input.GetKeyDown(KeyCode.T))
+            {
+                OpenChat();
+                return;
+            }
 
             if (Input.GetKeyDown(KeyCode.Tab))
             {
@@ -499,6 +550,7 @@ namespace RustIsland.UI
             DrawRustCompass();
             DrawTopEventIcons();
             DrawRustHotbarAndVitals();
+            DrawChatOverlay();
             DrawFpsAndInfo();
 
             if (!AnyMenuOpen)
@@ -762,9 +814,134 @@ namespace RustIsland.UI
                     DrawRect(ar, new Color(0.06f, 0.08f, 0.10f, 0.68f));
                     string line1 = (WeaponController != null && WeaponController.IsReloading) ? "ПЕРЕЗАРЯДКА..." : $"{cur.LoadedAmmo} / {def.MagazineSize}  (запас: {reserve})";
                     GUI.Label(new Rect(ar.x + 10, ar.y + 4, 220, 20), line1, _titleStyle);
-                    GUI.Label(new Rect(ar.x + 10, ar.y + 24, 220, 18), $"[T] {ammoName}", _smallLabel);
+                    GUI.Label(new Rect(ar.x + 10, ar.y + 24, 220, 18), $"[Y] {ammoName}", _smallLabel);
                 }
             }
+        }
+
+        private void DrawChatOverlay()
+        {
+            float chatW = 430f;
+            float chatX = 14f;
+            float baseBottomY = MobileTouchControls.IsMobileActive ? (UiH - 285f) : (UiH - 54f);
+            float now = Time.unscaledTime;
+
+            // Collect visible messages (all recent < 14s, or last 8 whenever chat input is open)
+            var visible = new List<ChatEntry>();
+            for (int i = Mathf.Max(0, _chatMessages.Count - 8); i < _chatMessages.Count; i++)
+            {
+                var m = _chatMessages[i];
+                if (_chatInputOpen || (now - m.TimePosted) < 14f)
+                    visible.Add(m);
+            }
+
+            float lineH = 22f;
+            float inputH = _chatInputOpen ? 34f : 0f;
+            float msgY = baseBottomY - inputH - visible.Count * lineH - (visible.Count > 0 ? 8f : 0f);
+
+            if (visible.Count > 0)
+            {
+                DrawRect(new Rect(chatX, msgY, chatW, visible.Count * lineH + 6f), new Color(0.04f, 0.06f, 0.08f, _chatInputOpen ? 0.72f : 0.46f));
+                for (int i = 0; i < visible.Count; i++)
+                {
+                    var m = visible[i];
+                    float alpha = _chatInputOpen ? 1f : Mathf.Clamp01((14f - (now - m.TimePosted)) / 2.5f);
+                    Color prev = GUI.color;
+                    GUI.color = new Color(m.SenderColor.r, m.SenderColor.g, m.SenderColor.b, alpha);
+                    string tag = m.IsTeam ? "[КОМАНДА] " : "";
+                    GUI.Label(new Rect(chatX + 8f, msgY + 3f + i * lineH, chatW - 16f, lineH), $"{tag}{m.Sender}: {m.Text}", _smallLabel);
+                    GUI.color = prev;
+                }
+            }
+
+            if (_chatInputOpen)
+            {
+                float iy = baseBottomY - 32f;
+                DrawRect(new Rect(chatX, iy - 2f, chatW, 34f), new Color(0.05f, 0.08f, 0.11f, 0.92f));
+                DrawRect(new Rect(chatX, iy - 2f, 3f, 34f), _chatTeamMode ? new Color(0.24f, 0.92f, 0.42f) : new Color(0.95f, 0.72f, 0.22f));
+
+                if (GUI.Button(new Rect(chatX + 6f, iy + 2f, 78f, 26f), _chatTeamMode ? "Команда" : "Глоб."))
+                    _chatTeamMode = !_chatTeamMode;
+
+                // Handle Enter / Tab / Escape inside IMGUI TextField cleanly
+                Event e = Event.current;
+                if (e.type == EventType.KeyDown)
+                {
+                    if (e.keyCode == KeyCode.Tab)
+                    {
+                        _chatTeamMode = !_chatTeamMode;
+                        e.Use();
+                    }
+                    else if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter)
+                    {
+                        SubmitChatInput();
+                        e.Use();
+                        return;
+                    }
+                    else if (e.keyCode == KeyCode.Escape)
+                    {
+                        CloseAllModals();
+                        e.Use();
+                        return;
+                    }
+                }
+
+                GUI.SetNextControlName("RustChatInput");
+                _chatInputText = GUI.TextField(new Rect(chatX + 88f, iy + 3f, chatW - 160f, 24f), _chatInputText, 120);
+                if (_chatFocusPending)
+                {
+                    GUI.FocusControl("RustChatInput");
+                    _chatFocusPending = false;
+                }
+
+                if (GUI.Button(new Rect(chatX + chatW - 68f, iy + 2f, 62f, 26f), "Отпр."))
+                    SubmitChatInput();
+            }
+        }
+
+        private void SubmitChatInput()
+        {
+            string msg = _chatInputText != null ? _chatInputText.Trim() : "";
+            CloseAllModals();
+            if (string.IsNullOrEmpty(msg)) return;
+
+            if (msg.StartsWith("/"))
+            {
+                string low = msg.ToLowerInvariant();
+                if (low == "/help")
+                {
+                    AddChatMessage("СИСТЕМА", "Команды: /pos (сектор и биом), /online (сервер), /kill (респавн), /team <текст>", new Color(1f, 0.85f, 0.35f));
+                }
+                else if (low == "/pos" && FpsController != null)
+                {
+                    Vector3 p = FpsController.transform.position;
+                    string sec = WorldConfigAndMonuments.GetSectorNameAt(p.x, p.z);
+                    var b = WorldConfigAndMonuments.GetBiomeAt(p.x, p.z);
+                    string bRu = b == BiomeType.Snow ? "Снег" : (b == BiomeType.Desert ? "Пустыня" : "Лес");
+                    AddChatMessage("СИСТЕМА", $"Сектор {sec} ({bRu}) • X:{Mathf.RoundToInt(p.x)} Y:{Mathf.RoundToInt(p.y)} Z:{Mathf.RoundToInt(p.z)}", new Color(0.45f, 0.88f, 1f));
+                }
+                else if (low == "/online")
+                {
+                    AddChatMessage("СИСТЕМА", $"Сервер: {_connectedServerName} • Онлайн: 1/15 (реальные игроки, без ботов)", new Color(0.45f, 0.96f, 0.45f));
+                }
+                else if (low == "/kill" && Vitals != null)
+                {
+                    Vitals.TakeDamage(999f, "Самоубийство (/kill)", true);
+                }
+                else if (low.StartsWith("/team ") && msg.Length > 6)
+                {
+                    AddChatMessage(_playerDisplayName, msg.Substring(6).Trim(), new Color(0.32f, 0.96f, 0.45f), true);
+                }
+                else
+                {
+                    AddChatMessage("СИСТЕМА", "Неизвестная команда. Введите /help для списка команд.", new Color(1f, 0.48f, 0.36f));
+                }
+                return;
+            }
+
+            Color col = _chatTeamMode ? new Color(0.32f, 0.96f, 0.45f) : new Color(0.96f, 0.96f, 0.98f);
+            AddChatMessage(_playerDisplayName, msg, col, _chatTeamMode);
+            RealisticAudioManager.Instance?.Play2D("clipin", 0.35f, 1.3f, 1.4f);
         }
 
         private void DrawVitalStrip(Rect r, float pct, Color col)
@@ -776,8 +953,8 @@ namespace RustIsland.UI
         private void DrawFpsAndInfo()
         {
             GUI.Label(new Rect(UiW - 130f, UiH - 30f, 118f, 22f), $"{Mathf.RoundToInt(_fpsSmooth)} FPS", _fpsStyle);
-            GUI.Label(new Rect(12f, UiH - 26f, 650f, 20f),
-                "Tab Инвентарь • E Действие • B Эмоции • M Карта • P Команда • R Перезарядка • T Патроны • F8 Админ", _smallLabel);
+            GUI.Label(new Rect(12f, UiH - 26f, 700f, 20f),
+                "T Чат • Tab Инвентарь • E Действие • B Эмоции • M Карта • P Команда • R Перезарядка • Y Патроны • F8 Админ", _smallLabel);
         }
 
         private void DrawToast()
@@ -859,6 +1036,7 @@ namespace RustIsland.UI
             _showSettings = false;
             SyncCursor();
             ShowToast($"Подключено: {_connectedServerName}");
+            AddChatMessage("СЕРВЕР", $"Вы вошли на {_connectedServerName}. Нажмите [T] для чата (/help — команды).", new Color(0.45f, 0.92f, 1f));
         }
 
         private void DrawSettingsModal(bool returnToMainMenu)
