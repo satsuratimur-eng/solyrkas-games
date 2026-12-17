@@ -384,24 +384,57 @@ namespace RustIsland.Core
         private static void BuildHarbor(Transform root, Material conc, Material steel, Material red, Material glass)
         {
             // Harbor root.y = 3.0m -> ConcretePier top sits at EXACT World Y = 4.40m (bottom at Y = -2.0m under water!)
-            // Spans World X = [3749 .. 3821], Z = [-26 .. +26] so Cargo docked at X = 3831 connects flush with gangways!
-            MakeBox(root, "ConcretePier", new Vector3(45f, -1.8f, 0f), new Vector3(72f, 6.4f, 52f), conc);
-            // Yellow safety pier curb along eastern waterfront edge (X = 3821)
-            Material curbMat = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", new Color(0.88f, 0.66f, 0.14f), 0.25f, 0.30f, 4f);
-            MakeBox(root, "PierSafetyCurb", new Vector3(80.6f, 1.52f, 0f), new Vector3(0.8f, 0.28f, 52f), curbMat);
+            // Spans World X = [3749 .. 3821], Z = [-32 .. +32] (64m long quay!) so Cargo docked at X = 3830.6 aligns flush with pier!
+            MakeBox(root, "ConcretePier", new Vector3(45f, -1.8f, 0f), new Vector3(72f, 6.4f, 64f), conc);
 
-            // Real 19K-tri Port Cranes + Real Container Port Terminal Building grounded flush at local Y = 1.40m (World 4.40m)!
-            Real3DModelSpawner.SpawnNormalized("Models/Real3D/rt_crane", "HarborCrane_1", root,
-                root.TransformPoint(new Vector3(56f, 1.40f, -16f)), Quaternion.Euler(0f, 90f, 0f), 22f, FitAxis.HeightY, 0f, true);
-            Real3DModelSpawner.SpawnNormalized("Models/Real3D/rt_crane", "HarborCrane_2", root,
-                root.TransformPoint(new Vector3(56f, 1.40f,  16f)), Quaternion.Euler(0f, 90f, 0f), 22f, FitAxis.HeightY, 0f, true);
+            // Yellow safety waterfront curb + Heavy Steel Crane Rails right along the water's edge!
+            Material curbMat = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", new Color(0.88f, 0.66f, 0.14f), 0.25f, 0.30f, 4f);
+            Material darkSteel = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", new Color(0.18f, 0.20f, 0.23f), 0.35f, 0.68f, 4f);
+            MakeBox(root, "PierSafetyCurb", new Vector3(80.6f, 1.52f, 0f), new Vector3(0.8f, 0.28f, 64f), curbMat);
+            MakeBox(root, "CraneRail_Water", new Vector3(78.2f, 1.46f, 0f), new Vector3(0.42f, 0.18f, 62f), darkSteel);
+            MakeBox(root, "CraneRail_Land",  new Vector3(66.2f, 1.46f, 0f), new Vector3(0.42f, 0.18f, 62f), darkSteel);
+
+            // Cast-iron mooring bollards along the quay edge
+            for (int bi = -3; bi <= 3; bi++)
+                MakeCyl(root, $"Bollard_{bi}", new Vector3(79.8f, 1.85f, bi * 9.5f), new Vector3(0.55f, 0.45f, 0.55f), darkSteel);
+
+            // 2 MASSIVE 36m-TALL REAL 19.5K-TRI QUAYSIDE SHIP-TO-SHORE GANTRY CONTAINER CRANES RIGHT AT THE WATER'S EDGE!
+            // Boom overhangs 24m directly out over the water & Cargo Ship deck! (addBoxCollider=false so player walks freely under portal!)
+            for (int ci = -1; ci <= 1; ci += 2)
+            {
+                float cz = ci * 20f;
+                Real3DModelSpawner.SpawnNormalized("Models/Real3D/rt_port_crane", $"HarborGantryCrane_{ci}", root,
+                    root.TransformPoint(new Vector3(76f, 1.40f, cz)), Quaternion.Euler(0f, 90f, 0f), 36f, FitAxis.HeightY, 0f, false);
+
+                // Bright floodlight mounted on gantry crane beam illuminating the waterfront pier & Cargo gangways!
+                var cLt = new GameObject($"HarborCraneFloodlight_{ci}").AddComponent<Light>();
+                cLt.transform.SetParent(root, false);
+                cLt.transform.localPosition = new Vector3(79f, 22f, cz);
+                cLt.type = LightType.Point; cLt.color = new Color(1f, 0.92f, 0.76f); cLt.range = 52f; cLt.intensity = 24f;
+            }
+
+            // 4 Harbor Waterfront Street Lamps lighting up the concrete pier at night
+            for (int li = -1; li <= 1; li += 2)
+            {
+                Real3DModelSpawner.SpawnNormalized("Models/Real3D/prop_street_lamp", $"HarborPierLamp_{li}", root,
+                    root.TransformPoint(new Vector3(52f, 1.40f, li * 25f)), Quaternion.identity, 8.2f, FitAxis.HeightY, 0f, true);
+                var pLt = new GameObject($"HarborPierWarmLight_{li}").AddComponent<Light>();
+                pLt.transform.SetParent(root, false);
+                pLt.transform.localPosition = new Vector3(52f, 8.5f, li * 25f);
+                pLt.type = LightType.Point; pLt.color = new Color(1f, 0.86f, 0.62f); pLt.range = 38f; pLt.intensity = 18f;
+            }
+
+            // Real Container Port Terminal Building + 2-Story Stacked Shipping Containers on Pier (leaving wide clear path to Cargo gangways!)
             Real3DModelSpawner.SpawnNormalized("Models/Real3D/rt_port_terminal", "HarborTerminal_GLB", root,
                 root.TransformPoint(new Vector3(-18f, 0.12f, -14f)), Quaternion.identity, 28f, FitAxis.MaxDim, 0f, true);
-            for (int s = 0; s < 4; s++)
+            Vector3[] contSpots = {
+                new Vector3(24f, 1.40f, -24f), new Vector3(36f, 1.40f, -24f), new Vector3(24f, 4.55f, -24f),
+                new Vector3(24f, 1.40f,  24f), new Vector3(36f, 1.40f,  24f), new Vector3(36f, 4.55f,  24f)
+            };
+            for (int s = 0; s < contSpots.Length; s++)
             {
                 Real3DModelSpawner.SpawnNormalized("Models/Real3D/prop_container", $"HarborContainer_{s}", root,
-                    root.TransformPoint(new Vector3(22f + (s % 2) * 11f, 1.40f, -15f + (s / 2) * 28f)),
-                    Quaternion.identity, 10.5f, FitAxis.LengthZ);
+                    root.TransformPoint(contSpots[s]), Quaternion.Euler(0f, 90f, 0f), 10.5f, FitAxis.LengthZ, 0f, true);
             }
         }
 

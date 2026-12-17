@@ -920,37 +920,118 @@ namespace RustIsland.Core
         private void BuildDetailedCargoShipAndWireEvents()
         {
             if (EventsManager == null) return;
-            // Real 78m 19K-tri Cargo Container Ship GLB — submerge keel -2.4m into ocean so hull sits realistically at waterline!
-            var ship = Real3DModelSpawner.SpawnNormalized(
-                "Models/Real3D/veh_cargo_ship", "CargoShip_COBALT07", null,
-                Vector3.zero, Quaternion.identity, 78.0f, FitAxis.LengthZ, 0f, true
-            );
-            Transform shipVisual = ship.transform.Find("ModelVisual");
-            if (shipVisual != null) shipVisual.localPosition += new Vector3(0f, -2.4f, 0f);
 
-            // Walkable Deck Collider (at y = 5.6m) + 4x 3:00 Chinook Hackable Locked Crates + 4x Heavy SWAT Scientists!
-            var deckCol = new GameObject("CargoWalkableDeck");
-            deckCol.transform.SetParent(ship.transform, false);
-            deckCol.transform.localPosition = new Vector3(0f, 5.2f, 0f);
-            var dBox = deckCol.AddComponent<BoxCollider>();
-            dBox.size = new Vector3(17f, 0.8f, 70f);
+            // CRISP, 100% WALKABLE 84m RUST CARGO CONTAINER SHIP (ZERO blurry plasticine mesh, ZERO invisible blocking BoxCollider!)
+            var ship = new GameObject("CargoShip_COBALT07");
 
+            Material hullLowerMat = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel",    new Color(0.46f, 0.14f, 0.12f), 0.18f, 0.35f, 8f);  // Antifouling Red Lower Hull
+            Material hullUpperMat = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel",    new Color(0.14f, 0.17f, 0.21f), 0.24f, 0.55f, 10f); // Dark Naval Steel Upper Hull
+            Material deckMat      = UltraPBRTexturesAndMeshes.GetPBRMaterial("concrete", new Color(0.32f, 0.34f, 0.36f), 0.16f, 0.22f, 12f); // Crisp Matte Steel Deck
+            Material bridgeMat    = UltraPBRTexturesAndMeshes.GetPBRMaterial("concrete", new Color(0.84f, 0.85f, 0.84f), 0.18f, 0.08f, 4f);  // White Superstructure Bridge
+            Material trimYellow   = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel",    new Color(0.90f, 0.68f, 0.12f), 0.28f, 0.40f, 2f);  // Safety Yellow Railings
+            Material funnelRed    = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel",    new Color(0.76f, 0.20f, 0.15f), 0.25f, 0.45f, 2f);  // Smokestack Red
+            Material glassMat     = UltraPBRTexturesAndMeshes.NewLitMaterial();
+            glassMat.color = new Color(0.18f, 0.34f, 0.46f);
+            if (glassMat.HasProperty("_Smoothness")) glassMat.SetFloat("_Smoothness", 0.92f);
+
+            GameObject ShipBox(Transform p, string n, Vector3 lp, Vector3 sc, Material m, bool collider = true)
+            {
+                var b = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                b.name = n; b.transform.SetParent(p, false); b.transform.localPosition = lp; b.transform.localScale = sc;
+                b.GetComponent<Renderer>().sharedMaterial = m;
+                if (!collider) Destroy(b.GetComponent<Collider>());
+                return b;
+            }
+
+            // 1. Heavy Steel Hull sitting realistically in the ocean (Lower red waterline + Dark upper freeboard + Walkable Main Deck at Y = 5.40m!)
+            ShipBox(ship.transform, "Hull_LowerRed",   new Vector3(0f, 0.50f, -2f), new Vector3(18.0f, 4.2f, 68f), hullLowerMat, false);
+            ShipBox(ship.transform, "Hull_UpperSteel", new Vector3(0f, 3.85f, -2f), new Vector3(18.4f, 2.5f, 70f), hullUpperMat, false);
+            ShipBox(ship.transform, "MainWalkableDeck",new Vector3(0f, 5.15f, -2f), new Vector3(18.4f, 0.50f, 72f), deckMat, true); // Top surface EXACTLY at Y = 5.40m!
+
+            // Tapered Forward Bow (z = +34 .. +44) with Anchor Winch & Forecastle Mast
+            for (int bi = 0; bi < 4; bi++)
+            {
+                float w = Mathf.Lerp(16.4f, 3.6f, bi / 3f);
+                float bz = 35.5f + bi * 2.4f;
+                ShipBox(ship.transform, $"BowLower_{bi}", new Vector3(0f, 0.7f, bz), new Vector3(w * 0.94f, 4.2f, 2.6f), hullLowerMat, false);
+                ShipBox(ship.transform, $"BowUpper_{bi}", new Vector3(0f, 4.0f, bz), new Vector3(w, 2.8f, 2.6f), hullUpperMat, true);
+            }
+            ShipBox(ship.transform, "BowDeck", new Vector3(0f, 5.55f, 37.5f), new Vector3(11.5f, 0.45f, 7.5f), deckMat, true);
+            ShipBox(ship.transform, "BowMast", new Vector3(0f, 10.5f, 41.5f), new Vector3(0.45f, 10.0f, 0.45f), bridgeMat, false);
+
+            // 2. Perimeter Steel Bulwark Railings WITH TWO WIDE 5.2m OPEN GANGWAY GATES ON PORT SIDE (x = -9.0, z = -12 and z = +12)!
+            // Starboard (+X) continuous bulwark
+            ShipBox(ship.transform, "Bulwark_Starboard", new Vector3(9.05f, 6.02f, -2f), new Vector3(0.32f, 1.25f, 71f), hullUpperMat, true);
+            // Port (-X) segmented bulwark leaving CLEAN WALKABLE 5.2m OPENINGS at z = -12 [-14.6..-9.4] and z = +12 [+9.4..+14.6]!
+            ShipBox(ship.transform, "Bulwark_Port_Stern",  new Vector3(-9.05f, 6.02f, -26.3f), new Vector3(0.32f, 1.25f, 23.4f), hullUpperMat, true);
+            ShipBox(ship.transform, "Bulwark_Port_Center", new Vector3(-9.05f, 6.02f,   0.0f), new Vector3(0.32f, 1.25f, 18.8f), hullUpperMat, true);
+            ShipBox(ship.transform, "Bulwark_Port_Bow",    new Vector3(-9.05f, 6.02f,  24.3f), new Vector3(0.32f, 1.25f, 19.4f), hullUpperMat, true);
+            // Yellow Gate Frame Posts marking both Boarding Openings!
+            foreach (float gz in new[] { -14.6f, -9.4f, 9.4f, 14.6f })
+                ShipBox(ship.transform, $"GatePost_{gz}", new Vector3(-9.05f, 6.35f, gz), new Vector3(0.45f, 1.90f, 0.45f), trimYellow, false);
+
+            // 3. 10 CRISP REAL 3D PBR SHIPPING CONTAINERS ON DECK (clear 5m central combat lane + cross alleys — authentic Rust Cargo layout!)
+            Vector3[] cargoConts = {
+                new Vector3(-5.2f, 5.40f,  22f), new Vector3( 5.2f, 5.40f,  22f),
+                new Vector3(-5.2f, 5.40f,   2f), new Vector3( 5.2f, 5.40f,   2f),
+                new Vector3(-5.2f, 5.40f, -18f), new Vector3( 5.2f, 5.40f, -18f),
+                new Vector3( 5.2f, 5.40f,  12f), new Vector3( 5.2f, 5.40f,  -8f),
+                // 2nd-story stacked containers on starboard side for vertical cover
+                new Vector3( 5.2f, 8.45f,  22f), new Vector3( 5.2f, 8.45f, -18f)
+            };
+            for (int ci = 0; ci < cargoConts.Length; ci++)
+            {
+                var cObj = Real3DModelSpawner.SpawnNormalized("Models/Real3D/prop_container", $"CargoDeckContainer_{ci}", ship.transform,
+                    Vector3.zero, Quaternion.identity, 9.2f, FitAxis.LengthZ, 0f, true);
+                cObj.transform.localPosition = cargoConts[ci];
+            }
+
+            // 4. Multi-Story Walkable White Captain's Bridge Superstructure at Stern (z = -31) + Exterior Steel Stairs + Smokestack + Radar!
+            ShipBox(ship.transform, "Bridge_Floor1",   new Vector3(0f, 7.6f, -31.5f), new Vector3(14.8f, 4.4f, 11.5f), bridgeMat, true);
+            ShipBox(ship.transform, "Bridge_Floor2",   new Vector3(0f, 11.4f,-31.5f), new Vector3(13.2f, 3.4f, 9.6f),  bridgeMat, true);
+            ShipBox(ship.transform, "Bridge_Cab",      new Vector3(0f, 14.8f,-30.8f), new Vector3(15.6f, 3.4f, 6.2f),  bridgeMat, true); // Wide bridge wings!
+            ShipBox(ship.transform, "Bridge_Windows",  new Vector3(0f, 15.1f,-27.6f), new Vector3(14.6f, 1.55f, 0.25f), glassMat, false);
+            ShipBox(ship.transform, "Bridge_Roof",     new Vector3(0f, 16.7f,-30.8f), new Vector3(16.0f, 0.45f, 6.8f), bridgeMat, true);
+            // Red/Black Smokestack Funnel + Radar Mast
+            ShipBox(ship.transform, "Smokestack_Red",  new Vector3(0f, 18.8f,-34.8f), new Vector3(3.4f, 5.2f, 3.8f), funnelRed, false);
+            ShipBox(ship.transform, "Smokestack_Top",  new Vector3(0f, 21.8f,-34.8f), new Vector3(3.5f, 1.1f, 3.9f), hullUpperMat, false);
+            ShipBox(ship.transform, "RadarMast",       new Vector3(0f, 20.5f,-30.5f), new Vector3(0.45f, 7.4f, 0.45f), bridgeMat, false);
+            ShipBox(ship.transform, "RadarBar",        new Vector3(0f, 23.4f,-30.5f), new Vector3(4.2f, 0.35f, 0.35f), trimYellow, false);
+
+            // Walkable Exterior Stairs on front of Bridge (from Main Deck Y=5.4 up to Floor 2 Y=9.8)
+            for (int st = 0; st < 11; st++)
+                ShipBox(ship.transform, $"BridgeStair_{st}", new Vector3(-6.2f + st * 0.55f, 5.65f + st * 0.40f, -25.1f), new Vector3(0.62f, 0.20f, 1.5f), deckMat, true);
+
+            // Bright Deck Floodlights so Cargo glows dramatically across the sea!
+            foreach (float lz in new[] { 24f, 0f, -24f })
+            {
+                var lt = new GameObject($"CargoDeckLight_{lz}").AddComponent<Light>();
+                lt.transform.SetParent(ship.transform, false);
+                lt.transform.localPosition = new Vector3(0f, 12.5f, lz);
+                lt.type = LightType.Point; lt.color = new Color(1f, 0.90f, 0.72f); lt.range = 42f; lt.intensity = 18f;
+            }
+
+            // 5. 4x 3:00 Chinook Hackable Locked Crates + 4x Heavy SWAT Scientists cleanly positioned in open deck lanes!
+            Vector3[] crateSpots = {
+                new Vector3( 0.0f, 5.42f,  22f),
+                new Vector3( 0.0f, 5.42f,   2f),
+                new Vector3( 0.0f, 5.42f, -12f),
+                new Vector3( 0.0f, 5.42f, -22f)
+            };
             for (int k = 0; k < 4; k++)
             {
-                SpawnCrateObject(ship.transform, new Vector3((k % 2 == 0 ? -3.4f : 3.4f), 5.62f, -14f + k * 11f), $"Закрытый Чинूक-крейт Карго #{k + 1}", LootTier.LockedCargo, true, true);
+                SpawnCrateObject(ship.transform, crateSpots[k], $"Закрытый Чинूक-крейт Карго #{k + 1}", LootTier.LockedCargo, true, true);
                 var guard = Real3DModelSpawner.SpawnNormalized(
                     "Models/Real3D/char_heavy_sci", $"CargoHeavySci_{k}", ship.transform,
                     Vector3.zero, Quaternion.identity, 1.92f, FitAxis.HeightY, 0f, true
                 );
-                guard.transform.localPosition = new Vector3((k % 2 == 0 ? 4.5f : -4.5f), 5.62f, -10f + k * 10f);
+                guard.transform.localPosition = crateSpots[k] + new Vector3(k % 2 == 0 ? 2.2f : -2.2f, 0f, 3.2f);
                 var gai = guard.AddComponent<ScientistAI>();
                 gai.Tier = ScientistTier.HeavyCargo;
                 gai.MonumentName = "Карго";
             }
 
-            // Lowered Walkable Harbor Gangways connecting Cargo Deck (local x=-7.6, y=5.65) FLUSH onto Concrete Pier (local x=-16.4, y=4.42 -> World X=3814.6 ON solid pier)!
-            var hullMat = UltraPBRTexturesAndMeshes.GetPBRMaterial("concrete", new Color(0.26f, 0.28f, 0.31f), 0.16f, 0.25f, 3f);
-            var railMat = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", new Color(0.90f, 0.66f, 0.12f), 0.30f, 0.45f, 2f);
+            // 6. Wide Gentle Walkable Harbor Gangways connecting OPEN Port Bulwark Gates (x=-9.0, y=5.40) FLUSH onto Concrete Pier (x=-16.6, y=4.40 -> World X=3814)!
             var gangways = new GameObject("CargoGangways");
             gangways.transform.SetParent(ship.transform, false);
             for (int g = -1; g <= 1; g += 2)
@@ -958,25 +1039,15 @@ namespace RustIsland.Core
                 float gz = g * 12f;
                 var rampHolder = new GameObject($"CargoGangway_{g}").transform;
                 rampHolder.SetParent(gangways.transform, false);
-                rampHolder.localPosition = new Vector3(-12.0f, 5.02f, gz);
-                rampHolder.localRotation = Quaternion.Euler(0f, 0f, 8.2f); // Gentle 8-deg ramp landing 6.4m ONTO solid Concrete Pier!
+                rampHolder.localPosition = new Vector3(-12.6f, 4.92f, gz);
+                rampHolder.localRotation = Quaternion.Euler(0f, 0f, 7.6f); // Gentle 7.6-deg ramp — effortless walking directly onto open deck!
 
-                var ramp = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                ramp.transform.SetParent(rampHolder, false);
-                ramp.transform.localScale = new Vector3(9.2f, 0.28f, 3.8f);
-                ramp.GetComponent<Renderer>().sharedMaterial = hullMat;
-
-                for (int side = -1; side <= 1; side += 2)
-                {
-                    var rail = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                    Destroy(rail.GetComponent<Collider>());
-                    rail.transform.SetParent(rampHolder, false);
-                    rail.transform.localPosition = new Vector3(0f, 0.65f, side * 1.82f);
-                    rail.transform.localScale = new Vector3(9.2f, 0.14f, 0.12f);
-                    rail.GetComponent<Renderer>().sharedMaterial = railMat;
-                }
+                ShipBox(rampHolder, "RampDeck",  Vector3.zero, new Vector3(8.4f, 0.24f, 4.4f), deckMat, true);
+                ShipBox(rampHolder, "RailLeft",  new Vector3(0f, 0.65f, -2.12f), new Vector3(8.4f, 0.14f, 0.12f), trimYellow, false);
+                ShipBox(rampHolder, "RailRight", new Vector3(0f, 0.65f,  2.12f), new Vector3(8.4f, 0.14f, 0.12f), trimYellow, false);
             }
 
+            UltraPBRTexturesAndMeshes.ForceAllShadows(ship);
             ship.SetActive(false);
             EventsManager.CargoShipTransform = ship.transform;
             EventsManager.CargoGangwaysRoot = gangways;

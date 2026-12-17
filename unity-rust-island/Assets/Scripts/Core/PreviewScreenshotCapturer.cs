@@ -28,6 +28,7 @@ namespace RustIsland.Core
             bool previewDome = false;
             bool previewOilRig = false;
             bool previewCargoHarbor = false;
+            bool previewCargoDeck = false;
             for (int i = 0; i < args.Length; i++)
             {
                 if (i < args.Length - 1 && string.Equals(args[i], "-capture-preview", StringComparison.OrdinalIgnoreCase))
@@ -56,6 +57,8 @@ namespace RustIsland.Core
                     previewOilRig = true;
                 else if (string.Equals(args[i], "-preview-cargo-harbor", StringComparison.OrdinalIgnoreCase))
                     previewCargoHarbor = true;
+                else if (string.Equals(args[i], "-preview-cargo-deck", StringComparison.OrdinalIgnoreCase))
+                    previewCargoDeck = true;
             }
             if (string.IsNullOrEmpty(outPath)) yield break;
 
@@ -98,11 +101,36 @@ namespace RustIsland.Core
                 if (fps != null)
                 {
                     var cc = fps.GetComponent<CharacterController>(); if (cc != null) cc.enabled = false;
-                    fps.transform.position = new Vector3(3804f, 5.2f, -6f);
-                    fps.transform.rotation = Quaternion.Euler(0f, 95f, 0f);
+                    fps.transform.position = new Vector3(3782f, 5.4f, -14f);
+                    fps.transform.rotation = Quaternion.Euler(0f, 76f, 0f);
                     if (cc != null) cc.enabled = true;
                 }
                 yield return new WaitForSeconds(0.9f);
+            }
+            if (previewCargoDeck)
+            {
+                WorldGameplayDirector.Instance?.TriggerCargoEvent(true);
+                var fps = FindFirstObjectByType<Player.FirstPersonController>();
+                if (fps != null)
+                {
+                    var cc = fps.GetComponent<CharacterController>();
+                    if (cc != null) cc.enabled = false;
+                    // Start on Harbor Concrete Pier right at bottom of South Gangway (X=3812, Z=-12) and physically WALK up the ramp onto the Cargo Deck!
+                    fps.transform.position = new Vector3(3812.5f, 4.8f, -12f);
+                    fps.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
+                    if (cc != null) cc.enabled = true;
+                    yield return new WaitForSeconds(0.25f);
+                    // Simulate walking straight forward (+X) across the gangway through the open bulwark gate onto Cargo deck!
+                    for (int step = 0; step < 55; step++)
+                    {
+                        if (cc != null) cc.Move(new Vector3(0.32f, -0.05f, 0f));
+                        yield return null;
+                    }
+                    // Turn toward stern/deck center so screenshot proves player physically walked ONTO the Cargo deck!
+                    fps.transform.rotation = Quaternion.Euler(0f, 12f, 0f);
+                    Debug.Log($"[CARGO_WALK_TEST] Final Player Pos after walking gangway: {fps.transform.position}");
+                }
+                yield return new WaitForSeconds(0.5f);
             }
 
             if (previewRoad)
