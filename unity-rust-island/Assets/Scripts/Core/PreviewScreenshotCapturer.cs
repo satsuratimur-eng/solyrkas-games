@@ -29,6 +29,7 @@ namespace RustIsland.Core
             bool previewOilRig = false;
             bool previewCargoHarbor = false;
             bool previewCargoDeck = false;
+            bool previewBuildShowcase = false;
             for (int i = 0; i < args.Length; i++)
             {
                 if (i < args.Length - 1 && string.Equals(args[i], "-capture-preview", StringComparison.OrdinalIgnoreCase))
@@ -59,6 +60,8 @@ namespace RustIsland.Core
                     previewCargoHarbor = true;
                 else if (string.Equals(args[i], "-preview-cargo-deck", StringComparison.OrdinalIgnoreCase))
                     previewCargoDeck = true;
+                else if (string.Equals(args[i], "-preview-build-showcase", StringComparison.OrdinalIgnoreCase))
+                    previewBuildShowcase = true;
             }
             if (string.IsNullOrEmpty(outPath)) yield break;
 
@@ -142,11 +145,50 @@ namespace RustIsland.Core
             }
             if (previewGun)
             {
+                // Rotate to exact worst-case diagonal 135 deg BEFORE equipping AK-47 to prove zero upward drift/scale bug!
+                var fps = FindFirstObjectByType<Player.FirstPersonController>();
+                if (fps != null) fps.transform.rotation = Quaternion.Euler(0f, 135f, 0f);
+                yield return null;
                 var inv = FindFirstObjectByType<Player.InventoryAndDurability>();
                 if (inv != null) { inv.Hotbar[2] = ItemSlot.Create("ak47", 1); inv.ActiveHotbarIndex = 2; }
                 WorldGameplayDirector.Instance?.TriggerCargoEvent(true);
                 WorldGameplayDirector.Instance?.TriggerPatrolHeliEvent();
-                yield return new WaitForSeconds(0.6f);
+                yield return new WaitForSeconds(0.7f);
+            }
+            if (previewBuildShowcase)
+            {
+                Tp(-260f, 2160f, 18f);
+                yield return new WaitForSeconds(0.5f);
+                var fps = FindFirstObjectByType<Player.FirstPersonController>();
+                var inv = FindFirstObjectByType<Player.InventoryAndDurability>();
+                var ibc = FindFirstObjectByType<Building.InteractiveBuildingController>();
+                if (inv != null) { inv.Hotbar[2] = ItemSlot.Create("hatchet", 1); inv.ActiveHotbarIndex = 2; }
+                if (fps != null && ibc != null)
+                {
+                    Vector3 fwd = fps.transform.forward; fwd.y = 0f; fwd.Normalize();
+                    Vector3 right = fps.transform.right; right.y = 0f; right.Normalize();
+                    Vector3 c = fps.transform.position + fwd * 12f;
+                    float gy = WorldConfigAndMonuments.GetTerrainHeight(c.x, c.z);
+                    Quaternion face = Quaternion.LookRotation(-fwd, Vector3.up);
+                    // Mini Player Base: 2 Foundations + Wall + Doorway + Real 3D Door + Window + Grill + Stairs + Real 3D Deployables & Drops!
+                    ibc.SpawnStructurePiece("foundation", new Vector3(c.x, gy + 0.45f, c.z), face, Building.BuildTier.Wood);
+                    ibc.SpawnStructurePiece("foundation", new Vector3(c.x, gy + 0.45f, c.z) + right * 3.2f, face, Building.BuildTier.Stone);
+                    ibc.SpawnStructurePiece("doorway", new Vector3(c.x, gy + 2.30f, c.z) - fwd * 1.6f, face, Building.BuildTier.Wood);
+                    ibc.SpawnStructurePiece("window", new Vector3(c.x, gy + 2.30f, c.z) + right * 3.2f - fwd * 1.6f, face, Building.BuildTier.Stone);
+                    ibc.SpawnStructurePiece("stairs", new Vector3(c.x, gy + 2.20f, c.z) - right * 3.2f, face, Building.BuildTier.Wood);
+                    ibc.SpawnDeployable(RustItemDatabase.Get("door_wood"), new Vector3(c.x, gy + 2.08f, c.z) - fwd * 1.6f, face, new Vector3(1.42f, 2.52f, 0.14f), true);
+                    ibc.SpawnDeployable(RustItemDatabase.Get("window_metal"), new Vector3(c.x, gy + 2.38f, c.z) + right * 3.2f - fwd * 1.6f, face, new Vector3(1.62f, 1.42f, 0.14f), true);
+                    ibc.SpawnDeployable(RustItemDatabase.Get("ext_wall_wood"), new Vector3(c.x, gy, c.z) - right * 6.5f, face, new Vector3(5.6f, 4.2f, 0.45f), false);
+                    ibc.SpawnDeployable(RustItemDatabase.Get("windmill"), new Vector3(c.x, gy, c.z) + right * 7.2f + fwd * 3f, face, new Vector3(2.6f, 10.5f, 2.6f), false);
+                    ibc.SpawnDeployable(RustItemDatabase.Get("solar_panel"), new Vector3(c.x, gy, c.z) + right * 5.8f - fwd * 2.2f, face, new Vector3(2.2f, 1.4f, 1.4f), false);
+                    ibc.SpawnDeployable(RustItemDatabase.Get("battery"), new Vector3(c.x, gy, c.z) + right * 4.0f - fwd * 3.8f, face, new Vector3(0.95f, 0.75f, 0.65f), false);
+                    ibc.SpawnDeployable(RustItemDatabase.Get("splitter"), new Vector3(c.x, gy, c.z) + right * 2.5f - fwd * 3.8f, face, new Vector3(0.8f, 1.0f, 0.4f), false);
+                    ibc.SpawnDeployable(RustItemDatabase.Get("furnace"), new Vector3(c.x, gy, c.z) - right * 1.5f - fwd * 3.8f, face, new Vector3(1.5f, 1.9f, 1.5f), false);
+                    ibc.SpawnDeployable(RustItemDatabase.Get("wb1"), new Vector3(c.x, gy, c.z) - right * 3.8f - fwd * 3.8f, face, new Vector3(1.8f, 1.3f, 1.1f), false);
+                    Systems.DroppedItemPickup.Spawn("ak47", 1, c - fwd * 5.5f + right * 1.2f);
+                    Systems.DroppedItemPickup.Spawn("syringe", 2, c - fwd * 5.5f - right * 0.8f);
+                }
+                yield return new WaitForSeconds(0.8f);
             }
             if (previewMap)
             {

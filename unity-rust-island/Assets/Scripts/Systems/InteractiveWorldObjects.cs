@@ -423,27 +423,35 @@ namespace RustIsland.Systems
                 gy = Mathf.Max(gy, hit.point.y);
 
             var root = new GameObject($"Drop_{itemId}");
-            root.transform.position = new Vector3(dropPos.x, gy + 0.16f, dropPos.z);
+            root.transform.position = new Vector3(dropPos.x, gy + 0.02f, dropPos.z);
 
-            // Burlap Rust loot sack + tied top knot + subtle amber highlight!
-            Material sackMat = UltraPBRTexturesAndMeshes.GetPBRMaterial("bark", new Color(0.68f, 0.54f, 0.36f), 0.12f, 0f, 1f);
-            Material ropeMat = UltraPBRTexturesAndMeshes.NewLitMaterial(); ropeMat.color = new Color(0.28f, 0.22f, 0.14f);
-
-            var pouch = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            pouch.transform.SetParent(root.transform, false);
-            pouch.transform.localScale = new Vector3(0.36f, 0.28f, 0.32f);
-            pouch.GetComponent<Renderer>().sharedMaterial = sackMat;
-
-            var knot = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            UnityEngine.Object.Destroy(knot.GetComponent<Collider>());
-            knot.transform.SetParent(root.transform, false);
-            knot.transform.localPosition = new Vector3(0f, 0.15f, 0f);
-            knot.transform.localScale = new Vector3(0.11f, 0.06f, 0.11f);
-            knot.GetComponent<Renderer>().sharedMaterial = ropeMat;
+            // Real 3D World Model of the EXACT dropped item (or realistic leather duffel pouch — ZERO plain spheres!)
+            string dropRes = "Models/Real3D/item_drop_sack";
+            Color dropTint = Color.white;
+            if (RustIsland.Combat.WeaponAndToolController.ResolveItemModel(itemId, out string resolved, out _, out _, out _, out _, out Color rTint) && !string.IsNullOrEmpty(resolved))
+            {
+                dropRes = resolved;
+                dropTint = rTint;
+            }
+            var vis = Real3DModelSpawner.SpawnNormalized(dropRes, "DropModel3D_" + itemId, root.transform, root.transform.position, Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f), 0.52f, FitAxis.MaxDim, 0f, false);
+            if (vis != null && dropTint != Color.white)
+            {
+                foreach (var r in vis.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (r == null) continue;
+                    var m = new Material(r.sharedMaterial);
+                    m.color = dropTint;
+                    if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", dropTint);
+                    r.sharedMaterial = m;
+                }
+            }
+            var pickCol = root.AddComponent<BoxCollider>();
+            pickCol.center = new Vector3(0f, 0.22f, 0f);
+            pickCol.size = new Vector3(0.55f, 0.45f, 0.55f);
 
             var lt = new GameObject("DropGlow").AddComponent<Light>();
             lt.transform.SetParent(root.transform, false);
-            lt.transform.localPosition = new Vector3(0f, 0.32f, 0f);
+            lt.transform.localPosition = new Vector3(0f, 0.36f, 0f);
             lt.type = LightType.Point; lt.color = new Color(1f, 0.85f, 0.45f); lt.range = 3.2f; lt.intensity = 2.2f;
 
             var pick = root.AddComponent<DroppedItemPickup>();

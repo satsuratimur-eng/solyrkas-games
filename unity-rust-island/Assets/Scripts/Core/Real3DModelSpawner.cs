@@ -3,12 +3,12 @@ using UnityEngine;
 
 namespace RustIsland.Core
 {
-    public enum FitAxis { HeightY, LengthZ, MaxDim }
+    public enum FitAxis { HeightY, LengthZ, WidthX, MaxDim }
 
     /// <summary>
     /// Instantiates real downloaded CC0 PBR .glb / .gltf models from Resources,
-    /// automatically normalizes physical real-world dimensions, grounds the model flush at y = 0,
-    /// attaches crisp fitted BoxColliders, and enforces 4K URP shadows.
+    /// automatically normalizes physical real-world dimensions at World Origin (100% rotation-invariant!),
+    /// grounds the model flush at y = 0, attaches crisp fitted BoxColliders, and enforces 4K URP shadows.
     /// </summary>
     public static class Real3DModelSpawner
     {
@@ -36,14 +36,17 @@ namespace RustIsland.Core
             bool centerPivotY = false)
         {
             var pf = LoadPrefab(resourcePath);
+            // Build & normalize at WORLD ORIGIN (identity rotation, scale 1) BEFORE parenting/rotating!
             var root = new GameObject(instanceName);
-            if (parent != null) root.transform.SetParent(parent, false);
-            root.transform.position = worldPos;
-            root.transform.rotation = worldRot;
+            root.transform.position = Vector3.zero;
+            root.transform.rotation = Quaternion.identity;
+            root.transform.localScale = Vector3.one;
 
             if (pf == null)
             {
-                // Safe fallback only if a resource wasn't imported
+                if (parent != null) root.transform.SetParent(parent, false);
+                root.transform.position = worldPos;
+                root.transform.rotation = worldRot;
                 var fb = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 fb.transform.SetParent(root.transform, false);
                 fb.transform.localScale = Vector3.one * Mathf.Clamp(targetMeters * 0.5f, 0.6f, 4f);
@@ -62,38 +65,51 @@ namespace RustIsland.Core
             foreach (var c in visual.GetComponentsInChildren<Collider>(true))
                 Object.Destroy(c);
 
-            // Compute exact local bounds inside root space
-            Bounds b = default;
+            // Exact 8-corner mesh bounds in root local space (immune to world rotation & renderer cache!)
+            Bounds b = new Bounds(Vector3.zero, Vector3.zero);
             bool hasBounds = false;
-            var renderers = visual.GetComponentsInChildren<Renderer>(true);
-            for (int i = 0; i < renderers.Length; i++)
+            Matrix4x4 rootInv = root.transform.worldToLocalMatrix;
+            foreach (var mf in visual.GetComponentsInChildren<MeshFilter>(true))
             {
-                var r = renderers[i];
-                if (r == null) continue;
-                if (!hasBounds) { b = r.bounds; hasBounds = true; }
-                else b.Encapsulate(r.bounds);
+                if (mf == null || mf.sharedMesh == null) continue;
+                Bounds mb = mf.sharedMesh.bounds;
+                Matrix4x4 m = rootInv * mf.transform.localToWorldMatrix;
+                Vector3 c = mb.center, e = mb.extents;
+                for (int ix = -1; ix <= 1; ix += 2)
+                for (int iy = -1; iy <= 1; iy += 2)
+                for (int iz = -1; iz <= 1; iz += 2)
+                {
+                    Vector3 pt = m.MultiplyPoint3x4(new Vector3(c.x + e.x * ix, c.y + e.y * iy, c.z + e.z * iz));
+                    if (!hasBounds) { b = new Bounds(pt, Vector3.zero); hasBounds = true; }
+                    else b.Encapsulate(pt);
+                }
+            }
+            if (!hasBounds)
+            {
+                foreach (var r in visual.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (r == null) continue;
+                    if (!hasBounds) { b = r.bounds; hasBounds = true; }
+                    else b.Encapsulate(r.bounds);
+                }
             }
 
             Vector3 finalSize = Vector3.one * targetMeters;
             if (hasBounds)
             {
-                Vector3 lMin = root.transform.InverseTransformPoint(b.min);
-                Vector3 lMax = root.transform.InverseTransformPoint(b.max);
-                Vector3 mn = Vector3.Min(lMin, lMax);
-                Vector3 mx = Vector3.Max(lMin, lMax);
-                Vector3 rawSize = mx - mn;
-
+                Vector3 rawSize = b.size;
                 float refDim = axis switch
                 {
                     FitAxis.HeightY => Mathf.Max(0.05f, rawSize.y),
+                    FitAxis.WidthX  => Mathf.Max(0.05f, rawSize.x),
                     FitAxis.LengthZ => Mathf.Max(0.05f, Mathf.Max(rawSize.z, rawSize.x)),
                     _               => Mathf.Max(0.05f, Mathf.Max(rawSize.x, Mathf.Max(rawSize.y, rawSize.z)))
                 };
                 float scale = targetMeters / refDim;
                 visual.transform.localScale = Vector3.one * scale;
 
-                Vector3 sMin = mn * scale;
-                Vector3 sMax = mx * scale;
+                Vector3 sMin = b.min * scale;
+                Vector3 sMax = b.max * scale;
                 finalSize = sMax - sMin;
                 float cx = (sMin.x + sMax.x) * 0.5f;
                 float cz = (sMin.z + sMax.z) * 0.5f;
@@ -111,6 +127,11 @@ namespace RustIsland.Core
                 );
                 bc.center = centerPivotY ? Vector3.zero : new Vector3(0f, bc.size.y * 0.5f, 0f);
             }
+
+            // Now apply parent, world position, and world rotation cleanly!
+            if (parent != null) root.transform.SetParent(parent, true);
+            root.transform.position = worldPos;
+            root.transform.rotation = worldRot;
 
             UltraPBRTexturesAndMeshes.ForceAllShadows(root);
             return root;

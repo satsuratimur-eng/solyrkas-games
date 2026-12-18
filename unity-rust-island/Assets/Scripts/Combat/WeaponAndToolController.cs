@@ -554,23 +554,29 @@ namespace RustIsland.Combat
             if (id != _vmItemId)
             {
                 _vmItemId = id;
+                _vmKick = 0f;
+                _meleeSwingTimer = 0f;
                 for (int i = _vmRoot.childCount - 1; i >= 0; i--) Destroy(_vmRoot.GetChild(i).gameObject);
                 if (!string.IsNullOrEmpty(id)) BuildHeldVisual(id);
+                // Snap cleanly into ready pose on equip so viewmodel never floats in from an old offset
+                Vector3 snapHip = GetHipOffsetForItem(id);
+                _vmRoot.localPosition = snapHip;
+                _vmRoot.localRotation = Quaternion.identity;
             }
 
-            _vmKick = Mathf.Lerp(_vmKick, 0f, Time.deltaTime * 12f);
+            _vmKick = Mathf.MoveTowards(_vmKick, 0f, Time.deltaTime * 6.5f);
             bool blocked = FpsController != null && (FpsController.ControlsLocked || FpsController.IsInVehicle);
-            float mx = blocked ? 0f : Mathf.Clamp(Input.GetAxis("Mouse X"), -3f, 3f);
-            float my = blocked ? 0f : Mathf.Clamp(Input.GetAxis("Mouse Y"), -3f, 3f);
-            float swayMult = _isAiming ? 0.002f : 0.008f;
-            _swayOffset = Vector2.Lerp(_swayOffset, new Vector2(-mx * swayMult, -my * swayMult), Time.deltaTime * 10f);
+            float mx = blocked ? 0f : Mathf.Clamp(Input.GetAxis("Mouse X"), -2.5f, 2.5f);
+            float my = blocked ? 0f : Mathf.Clamp(Input.GetAxis("Mouse Y"), -2.5f, 2.5f);
+            float swayMult = _isAiming ? 0.0018f : 0.006f;
+            _swayOffset = Vector2.Lerp(_swayOffset, new Vector2(-mx * swayMult, -my * swayMult), Time.deltaTime * 12f);
 
             float walkBob = (Mathf.Abs(Input.GetAxisRaw("Horizontal")) + Mathf.Abs(Input.GetAxisRaw("Vertical"))) > 0.1f
-                ? Mathf.Sin(Time.time * 9.5f) * (_isAiming ? 0.002f : 0.010f)
-                : Mathf.Sin(Time.time * 2.0f) * (_isAiming ? 0.0008f : 0.003f);
+                ? Mathf.Sin(Time.time * 9.5f) * (_isAiming ? 0.0018f : 0.0085f)
+                : Mathf.Sin(Time.time * 2.0f) * (_isAiming ? 0.0006f : 0.0024f);
 
-            Vector3 baseHip = id == "rock" ? new Vector3(0.06f, -0.22f, 0.42f) : new Vector3(0.30f, -0.26f, 0.44f);
-            Vector3 baseAds = new Vector3(0.0f, -0.14f, 0.34f);
+            Vector3 baseHip = GetHipOffsetForItem(id);
+            Vector3 baseAds = new Vector3(0.0f, -0.165f, 0.35f);
             if (WeaponGlbMap.TryGetValue(id, out var spec))
             {
                 baseHip = spec.HipOffset;
@@ -609,13 +615,26 @@ namespace RustIsland.Combat
             }
 
             Vector3 targetPos = (_isAiming && def != null && def.MagazineSize > 0 ? baseAds : baseHip)
-                + swingOffset + new Vector3(_swayOffset.x, walkBob + _swayOffset.y, -_vmKick * (_isAiming ? 0.045f : 0.09f));
-            _vmRoot.localPosition = Vector3.Lerp(_vmRoot.localPosition, targetPos, Time.deltaTime * (_meleeSwingTimer > 0f ? 28f : 14f));
+                + swingOffset + new Vector3(_swayOffset.x, walkBob + _swayOffset.y, -_vmKick * (_isAiming ? 0.025f : 0.055f));
+            _vmRoot.localPosition = Vector3.Lerp(_vmRoot.localPosition, targetPos, Time.deltaTime * (_meleeSwingTimer > 0f ? 28f : 16f));
 
-            float reloadPitch = _reloading ? 26f : 0f;
-            float reloadRoll  = _reloading ? -18f : 0f;
-            Quaternion targetRot = Quaternion.Euler(-_vmKick * (_isAiming ? 6f : 14f) + reloadPitch + swingEuler.x, swingEuler.y, reloadRoll + swingEuler.z);
-            _vmRoot.localRotation = Quaternion.Slerp(_vmRoot.localRotation, targetRot, Time.deltaTime * (_meleeSwingTimer > 0f ? 28f : 14f));
+            float reloadPitch = _reloading ? 24f : 0f;
+            float reloadRoll  = _reloading ? -16f : 0f;
+            // Controlled, crisp recoil kick that NEVER climbs upward during sustained automatic fire!
+            float kickPitch = -_vmKick * (_isAiming ? 2.4f : 5.2f);
+            Quaternion targetRot = Quaternion.Euler(kickPitch + reloadPitch + swingEuler.x, swingEuler.y, reloadRoll + swingEuler.z);
+            _vmRoot.localRotation = Quaternion.Slerp(_vmRoot.localRotation, targetRot, Time.deltaTime * (_meleeSwingTimer > 0f ? 28f : 18f));
+        }
+
+        private Vector3 GetHipOffsetForItem(string id)
+        {
+            if (WeaponGlbMap.TryGetValue(id, out var spec)) return spec.HipOffset;
+            if (id == "rock") return new Vector3(0.08f, -0.22f, 0.42f);
+            if (id == "bow") return new Vector3(0.16f, -0.16f, 0.46f);
+            if (id == "rocket_launcher") return new Vector3(0.26f, -0.18f, 0.44f);
+            if (id == "chainsaw" || id == "jackhammer") return new Vector3(0.24f, -0.23f, 0.46f);
+            if (id == "torch") return new Vector3(0.26f, -0.26f, 0.44f);
+            return new Vector3(0.25f, -0.23f, 0.44f);
         }
 
         private void AttachFirstPersonHands(Transform parent, bool twoHanded, Vector3 rightHandPos, Vector3 leftHandPos)
@@ -687,119 +706,344 @@ namespace RustIsland.Combat
             wrist.GetComponent<Renderer>().sharedMaterial = skinMat;
         }
 
+        /// <summary>
+        /// Universal 3D Model Resolver for EVERY item in RustItemDatabase (ZERO fallback cylinders/cubes!).
+        /// Shared by First-Person Viewmodel AND Dropped World Items.
+        /// </summary>
+        public static bool ResolveItemModel(string id, out string resPath, out Vector3 heldEuler, out float heldSize, out bool fitByZ, out bool twoHanded, out Color tint)
+        {
+            tint = Color.white;
+            fitByZ = false;
+            twoHanded = false;
+            heldEuler = new Vector3(0f, 15f, 0f);
+            heldSize = 0.28f;
+            resPath = null;
+            if (string.IsNullOrEmpty(id)) return false;
+
+            if (WeaponGlbMap.TryGetValue(id, out var wSpec))
+            {
+                resPath = wSpec.ResourcePath;
+                heldEuler = new Vector3(0f, wSpec.YawDeg, 0f);
+                heldSize = wSpec.TargetLength;
+                fitByZ = true;
+                twoHanded = wSpec.TwoHanded;
+                return true;
+            }
+
+            switch (id)
+            {
+                // Tools & Melee
+                case "rock":           resPath = "Models/Real3D/item_rock_ore";    heldEuler = new Vector3(12f, 25f, -10f);  heldSize = 0.20f; return true;
+                case "torch":          resPath = "Models/Real3D/item_torch";       heldEuler = new Vector3(18f, 0f, -10f);   heldSize = 0.46f; return true;
+                case "hatchet":        resPath = "Models/Real3D/item_hatchet";     heldEuler = new Vector3(14f, 180f, -8f);  heldSize = 0.46f; return true;
+                case "pickaxe":        resPath = "Models/Real3D/item_pickaxe";     heldEuler = new Vector3(14f, 180f, -8f);  heldSize = 0.54f; return true;
+                case "chainsaw":       resPath = "Models/Real3D/item_chainsaw";    heldEuler = new Vector3(0f, 90f, 0f);     heldSize = 0.62f; fitByZ = true; twoHanded = true; return true;
+                case "jackhammer":     resPath = "Models/Real3D/item_jackhammer";  heldEuler = new Vector3(8f, 90f, 0f);     heldSize = 0.46f; twoHanded = true; return true;
+                case "hammer":         resPath = "Models/Real3D/item_hammer";      heldEuler = new Vector3(14f, 180f, -8f);  heldSize = 0.42f; return true;
+                case "plan":           resPath = "Models/Real3D/item_blueprint";   heldEuler = new Vector3(24f, -20f, 45f);  heldSize = 0.36f; tint = new Color(0.75f, 0.88f, 1.0f); return true;
+                case "wire_tool":      resPath = "Models/Real3D/item_wire_tool";   heldEuler = new Vector3(20f, 80f, -12f);  heldSize = 0.34f; return true;
+                case "hose_tool":      resPath = "Models/Real3D/item_hose_tool";   heldEuler = new Vector3(12f, 90f, 0f);    heldSize = 0.34f; return true;
+                case "codelock":       resPath = "Models/Real3D/item_codelock";    heldEuler = new Vector3(0f, 180f, 0f);    heldSize = 0.24f; return true;
+
+                // Bows & Explosives
+                case "bow":            resPath = "Models/Real3D/item_bow";         heldEuler = new Vector3(0f, 90f, -12f);   heldSize = 0.72f; twoHanded = true; return true;
+                case "c4raid":         resPath = "Models/Real3D/item_c4";          heldEuler = new Vector3(10f, 180f, 0f);   heldSize = 0.28f; return true;
+                case "dynamite":       resPath = "Models/Real3D/item_rocket";      heldEuler = new Vector3(25f, 0f, -15f);   heldSize = 0.34f; tint = new Color(1.0f, 0.38f, 0.28f); return true;
+
+                // Medical, Food & Crops
+                case "bandage":        resPath = "Models/Real3D/item_bandage";     heldEuler = new Vector3(12f, 20f, 0f);    heldSize = 0.22f; return true;
+                case "syringe":        resPath = "Models/Real3D/item_syringe";     heldEuler = new Vector3(32f, 0f, -24f);   heldSize = 0.26f; return true;
+                case "canned_food":    resPath = "Models/Real3D/item_canned_food"; heldEuler = new Vector3(8f, 180f, 0f);    heldSize = 0.20f; return true;
+                case "water_bottle":   resPath = "Models/Real3D/item_water_bottle";heldEuler = new Vector3(8f, 0f, -8f);     heldSize = 0.26f; return true;
+                case "raw_meat":       resPath = "Models/Real3D/item_meat";        heldEuler = new Vector3(30f, 0f, 0f);     heldSize = 0.24f; tint = new Color(0.95f, 0.55f, 0.55f); return true;
+                case "cooked_meat":    resPath = "Models/Real3D/item_meat";        heldEuler = new Vector3(30f, 0f, 0f);     heldSize = 0.24f; return true;
+                case "corn":           resPath = "Models/Real3D/prop_corn";        heldEuler = new Vector3(16f, 0f, -10f);   heldSize = 0.30f; return true;
+                case "pumpkin":        resPath = "Models/Real3D/prop_pumpkin";     heldEuler = new Vector3(0f, 0f, 0f);      heldSize = 0.28f; twoHanded = true; return true;
+                case "millet":
+                case "seed_corn":
+                case "seed_millet":
+                case "seed_pumpkin":
+                case "gunpowder":      resPath = "Models/Real3D/item_seed_pouch";  heldEuler = new Vector3(10f, 180f, 0f);   heldSize = 0.24f; return true;
+
+                // Keycards (color-coded!)
+                case "card_green":     resPath = "Models/Real3D/item_keycard";     heldEuler = new Vector3(20f, 180f, 0f);   heldSize = 0.20f; tint = new Color(0.20f, 0.95f, 0.35f); return true;
+                case "card_blue":      resPath = "Models/Real3D/item_keycard";     heldEuler = new Vector3(20f, 180f, 0f);   heldSize = 0.20f; tint = new Color(0.22f, 0.60f, 1.00f); return true;
+                case "card_red":       resPath = "Models/Real3D/item_keycard";     heldEuler = new Vector3(20f, 180f, 0f);   heldSize = 0.20f; tint = new Color(1.00f, 0.22f, 0.20f); return true;
+
+                // Resources, Fuel & Components
+                case "wood":           resPath = "Models/Real3D/item_lumber";      heldEuler = new Vector3(12f, 25f, 0f);    heldSize = 0.32f; return true;
+                case "lowgrade":
+                case "diesel_fuel":    resPath = "Models/Real3D/item_fuel_can";    heldEuler = new Vector3(4f, 90f, 0f);     heldSize = 0.32f; return true;
+                case "car_part_t1":
+                case "car_part_t2":
+                case "car_part_t3":    resPath = "Models/Real3D/item_engine_part"; heldEuler = new Vector3(10f, 20f, 0f);    heldSize = 0.28f; return true;
+                case "tech_trash":     resPath = "Models/Real3D/item_circuit";     heldEuler = new Vector3(32f, 180f, 0f);   heldSize = 0.26f; return true;
+                case "gears":
+                case "scrap":          resPath = "Models/Real3D/item_gear";        heldEuler = new Vector3(20f, 15f, 0f);    heldSize = 0.24f; return true;
+                case "spring":         resPath = "Models/Real3D/item_spring";      heldEuler = new Vector3(18f, 0f, -12f);   heldSize = 0.24f; return true;
+                case "stone":          resPath = "Models/Real3D/item_rock_ore";    heldEuler = new Vector3(10f, 15f, 0f);    heldSize = 0.22f; return true;
+                case "metal_ore":
+                case "metal":          resPath = "Models/Real3D/item_rock_ore";    heldEuler = new Vector3(10f, 15f, 0f);    heldSize = 0.22f; tint = new Color(0.68f, 0.72f, 0.78f); return true;
+                case "sulfur_ore":
+                case "sulfur":         resPath = "Models/Real3D/item_rock_ore";    heldEuler = new Vector3(10f, 15f, 0f);    heldSize = 0.22f; tint = new Color(0.96f, 0.88f, 0.28f); return true;
+                case "hqm_ore":
+                case "hqm":            resPath = "Models/Real3D/item_rock_ore";    heldEuler = new Vector3(10f, 15f, 0f);    heldSize = 0.22f; tint = new Color(0.42f, 0.56f, 0.70f); return true;
+                case "charcoal":       resPath = "Models/Real3D/item_rock_ore";    heldEuler = new Vector3(10f, 15f, 0f);    heldSize = 0.22f; tint = new Color(0.22f, 0.22f, 0.24f); return true;
+                case "cloth":
+                case "leather":        resPath = "Models/Real3D/item_drop_sack";   heldEuler = new Vector3(10f, 15f, 0f);    heldSize = 0.28f; return true;
+
+                // Deployables, Doors, Windows, Fences & Electrical held in hands before placement!
+                case "windmill":       resPath = "Models/Real3D/elec_windmill";    heldEuler = new Vector3(0f, 30f, 0f);     heldSize = 0.36f; twoHanded = true; return true;
+                case "solar_panel":    resPath = "Models/Real3D/elec_solar";       heldEuler = new Vector3(0f, 30f, 0f);     heldSize = 0.34f; twoHanded = true; return true;
+                case "battery":        resPath = "Models/Real3D/elec_battery";     heldEuler = new Vector3(0f, 20f, 0f);     heldSize = 0.30f; twoHanded = true; return true;
+                case "ceiling_light":  resPath = "Models/Real3D/elec_lamp";        heldEuler = new Vector3(0f, 0f, 0f);      heldSize = 0.28f; return true;
+                case "auto_turret":    resPath = "Models/Real3D/elec_turret";      heldEuler = new Vector3(0f, 180f, 0f);    heldSize = 0.34f; twoHanded = true; return true;
+                case "elec_switch":    resPath = "Models/Real3D/elec_switch";      heldEuler = new Vector3(0f, 180f, 0f);    heldSize = 0.24f; return true;
+                case "splitter":       resPath = "Models/Real3D/elec_splitter";    heldEuler = new Vector3(0f, 180f, 0f);    heldSize = 0.28f; return true;
+                case "wb1": case "wb2": case "wb3": case "eng_wb":
+                                       resPath = "Models/Real3D/prop_workbench";   heldEuler = new Vector3(0f, 25f, 0f);     heldSize = 0.34f; twoHanded = true; return true;
+                case "repair_bench":   resPath = "PolyHaven/Props/metal_tool_chest/metal_tool_chest"; heldEuler = new Vector3(0f, 25f, 0f); heldSize = 0.32f; twoHanded = true; return true;
+                case "furnace":        resPath = "Models/Real3D/prop_furnace";     heldEuler = new Vector3(0f, 20f, 0f);     heldSize = 0.34f; twoHanded = true; return true;
+                case "campfire":       resPath = "Models/Real3D/prop_campfire";    heldEuler = new Vector3(0f, 0f, 0f);      heldSize = 0.30f; twoHanded = true; return true;
+                case "tc":             resPath = "Models/Real3D/prop_cupboard";    heldEuler = new Vector3(0f, 180f, 0f);    heldSize = 0.34f; twoHanded = true; return true;
+                case "crate":          resPath = "Models/Real3D/prop_wood_crate";  heldEuler = new Vector3(0f, 20f, 0f);     heldSize = 0.30f; twoHanded = true; return true;
+                case "bag":            resPath = "Models/Real3D/prop_sleep_bag";   heldEuler = new Vector3(0f, 20f, 0f);     heldSize = 0.34f; twoHanded = true; return true;
+                case "planter_tarp":   resPath = "Models/Real3D/prop_planter";     heldEuler = new Vector3(0f, 20f, 0f);     heldSize = 0.34f; twoHanded = true; return true;
+                case "water_pump":     resPath = "Models/Real3D/prop_water_pump";  heldEuler = new Vector3(0f, 20f, 0f);     heldSize = 0.32f; twoHanded = true; return true;
+                case "water_purifier": resPath = "Models/Real3D/prop_purifier";    heldEuler = new Vector3(0f, 20f, 0f);     heldSize = 0.34f; twoHanded = true; return true;
+                case "sprinkler":      resPath = "Models/Real3D/prop_sprinkler";   heldEuler = new Vector3(0f, 20f, 0f);     heldSize = 0.28f; return true;
+                case "door_wood":      resPath = "Models/Real3D/build_door_wood";  heldEuler = new Vector3(0f, 180f, 0f);    heldSize = 0.34f; twoHanded = true; return true;
+                case "door_metal":
+                case "door_hqm":       resPath = "Models/Real3D/build_door_wood";  heldEuler = new Vector3(0f, 180f, 0f);    heldSize = 0.34f; twoHanded = true; tint = new Color(0.45f, 0.52f, 0.60f); return true;
+                case "door_garage":    resPath = "Models/Real3D/build_door_garage";heldEuler = new Vector3(0f, 180f, 0f);    heldSize = 0.34f; twoHanded = true; return true;
+                case "window_wood":    resPath = "Models/Real3D/build_window_wood";heldEuler = new Vector3(0f, 180f, 0f);    heldSize = 0.32f; twoHanded = true; return true;
+                case "window_metal":
+                case "window_hqm":     resPath = "Models/Real3D/build_window_grill";heldEuler = new Vector3(0f, 180f, 0f);   heldSize = 0.32f; twoHanded = true; return true;
+                case "ext_wall_wood":  resPath = "Models/Real3D/build_fence_wood"; heldEuler = new Vector3(0f, 180f, 0f);    heldSize = 0.36f; twoHanded = true; return true;
+                case "ext_wall_stone": resPath = "Models/Real3D/build_wall_brick"; heldEuler = new Vector3(0f, 180f, 0f);    heldSize = 0.36f; twoHanded = true; return true;
+                case "ext_gate_wood":  resPath = "Models/Real3D/build_gate_wood";  heldEuler = new Vector3(0f, 180f, 0f);    heldSize = 0.36f; twoHanded = true; return true;
+                case "ext_gate_stone": resPath = "Models/Real3D/build_gate_iron";  heldEuler = new Vector3(0f, 180f, 0f);    heldSize = 0.36f; twoHanded = true; return true;
+            }
+
+            if (id.StartsWith("ammo_rocket")) { resPath = "Models/Real3D/item_rocket"; heldEuler = new Vector3(70f, 0f, 0f); heldSize = 0.38f; return true; }
+            if (id.StartsWith("ammo_"))       { resPath = "Models/Real3D/item_ammo_box"; heldEuler = new Vector3(8f, 20f, 0f); heldSize = 0.26f; tint = new Color(0.45f, 0.52f, 0.36f); return true; }
+            if (id.Contains("helmet") || id.Contains("facemask")) { resPath = "Models/Real3D/armor_helmet"; heldSize = 0.28f; return true; }
+            if (id.Contains("vest") || id.Contains("chest"))      { resPath = "Models/Real3D/armor_vest"; heldSize = 0.32f; twoHanded = true; return true; }
+            if (id == "hazmat")                                   { resPath = "Models/Real3D/armor_gasmask"; heldSize = 0.28f; return true; }
+
+            // Clean realistic fallback (leather duffel pouch — NEVER a primitive cylinder!)
+            resPath = "Models/Real3D/item_drop_sack";
+            heldSize = 0.28f;
+            return true;
+        }
+
+        /// <summary>
+        /// Computes exact local-space mesh bounds at World Origin (Quaternion.identity) BEFORE parenting to camera,
+        /// so weapon scale and height are 100% deterministic regardless of camera yaw/pitch!
+        /// </summary>
+        private static Bounds ComputeExactLocalMeshBounds(GameObject root)
+        {
+            Bounds total = new Bounds(Vector3.zero, Vector3.zero);
+            bool hasAny = false;
+            Matrix4x4 rootInv = root.transform.worldToLocalMatrix;
+            foreach (var mf in root.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (mf == null || mf.sharedMesh == null) continue;
+                Bounds mb = mf.sharedMesh.bounds;
+                Matrix4x4 m = rootInv * mf.transform.localToWorldMatrix;
+                Vector3 c = mb.center;
+                Vector3 e = mb.extents;
+                for (int ix = -1; ix <= 1; ix += 2)
+                for (int iy = -1; iy <= 1; iy += 2)
+                for (int iz = -1; iz <= 1; iz += 2)
+                {
+                    Vector3 pt = m.MultiplyPoint3x4(new Vector3(c.x + e.x * ix, c.y + e.y * iy, c.z + e.z * iz));
+                    if (!hasAny) { total = new Bounds(pt, Vector3.zero); hasAny = true; }
+                    else total.Encapsulate(pt);
+                }
+            }
+            if (!hasAny)
+            {
+                foreach (var smr in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                {
+                    if (smr == null) continue;
+                    Bounds lb = smr.localBounds;
+                    Matrix4x4 m = rootInv * smr.transform.localToWorldMatrix;
+                    Vector3 c = lb.center;
+                    Vector3 e = lb.extents;
+                    for (int ix = -1; ix <= 1; ix += 2)
+                    for (int iy = -1; iy <= 1; iy += 2)
+                    for (int iz = -1; iz <= 1; iz += 2)
+                    {
+                        Vector3 pt = m.MultiplyPoint3x4(new Vector3(c.x + e.x * ix, c.y + e.y * iy, c.z + e.z * iz));
+                        if (!hasAny) { total = new Bounds(pt, Vector3.zero); hasAny = true; }
+                        else total.Encapsulate(pt);
+                    }
+                }
+            }
+            return total;
+        }
+
         private void BuildHeldVisual(string id)
         {
-            if (WeaponGlbMap.TryGetValue(id, out var spec))
+            // Special detailed multi-part 3D RPG-7 Launcher with real 3D rocket warhead in muzzle!
+            if (id == "rocket_launcher")
             {
-                var prefab = Resources.Load<GameObject>(spec.ResourcePath);
+                var holder = new GameObject("RPG7_Rig");
+                holder.transform.position = Vector3.zero;
+                holder.transform.rotation = Quaternion.identity;
+
+                Material steelMat = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", new Color(0.24f, 0.28f, 0.22f), 0.45f, 0.78f, 1f);
+                Material woodMat  = UltraPBRTexturesAndMeshes.GetPBRMaterial("bark", new Color(0.55f, 0.34f, 0.18f), 0.18f, 0f, 1f);
+                Material darkMat  = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", new Color(0.14f, 0.15f, 0.16f), 0.38f, 0.65f, 1f);
+
+                // Main launch tube + flared rear exhaust cone
+                var tube = GameObject.CreatePrimitive(PrimitiveType.Cylinder); Destroy(tube.GetComponent<Collider>());
+                tube.transform.SetParent(holder.transform, false);
+                tube.transform.localPosition = new Vector3(0f, 0.02f, 0.08f);
+                tube.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                tube.transform.localScale = new Vector3(0.085f, 0.46f, 0.085f);
+                tube.GetComponent<Renderer>().sharedMaterial = steelMat;
+
+                var heatShield = GameObject.CreatePrimitive(PrimitiveType.Cylinder); Destroy(heatShield.GetComponent<Collider>());
+                heatShield.transform.SetParent(holder.transform, false);
+                heatShield.transform.localPosition = new Vector3(0f, 0.02f, 0.02f);
+                heatShield.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                heatShield.transform.localScale = new Vector3(0.105f, 0.19f, 0.105f);
+                heatShield.GetComponent<Renderer>().sharedMaterial = woodMat;
+
+                var rearCone = GameObject.CreatePrimitive(PrimitiveType.Cylinder); Destroy(rearCone.GetComponent<Collider>());
+                rearCone.transform.SetParent(holder.transform, false);
+                rearCone.transform.localPosition = new Vector3(0f, 0.02f, -0.38f);
+                rearCone.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                rearCone.transform.localScale = new Vector3(0.125f, 0.07f, 0.125f);
+                rearCone.GetComponent<Renderer>().sharedMaterial = darkMat;
+
+                // Dual pistol grips + iron sight + PGO optic housing
+                for (int g = 0; g < 2; g++)
+                {
+                    var grip = GameObject.CreatePrimitive(PrimitiveType.Cube); Destroy(grip.GetComponent<Collider>());
+                    grip.transform.SetParent(holder.transform, false);
+                    grip.transform.localPosition = new Vector3(0f, -0.08f, g == 0 ? 0.06f : 0.28f);
+                    grip.transform.localRotation = Quaternion.Euler(14f, 0f, 0f);
+                    grip.transform.localScale = new Vector3(0.042f, 0.13f, 0.052f);
+                    grip.GetComponent<Renderer>().sharedMaterial = darkMat;
+                }
+                var sight = GameObject.CreatePrimitive(PrimitiveType.Cube); Destroy(sight.GetComponent<Collider>());
+                sight.transform.SetParent(holder.transform, false);
+                sight.transform.localPosition = new Vector3(-0.055f, 0.09f, 0.24f);
+                sight.transform.localScale = new Vector3(0.025f, 0.095f, 0.09f);
+                sight.GetComponent<Renderer>().sharedMaterial = darkMat;
+
+                // Real 3D warhead loaded in front muzzle!
+                var rocketPrefab = Resources.Load<GameObject>("Models/Real3D/item_rocket");
+                if (rocketPrefab != null)
+                {
+                    var warhead = Instantiate(rocketPrefab, holder.transform);
+                    warhead.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                    warhead.transform.localPosition = new Vector3(0f, 0.02f, 0.62f);
+                    foreach (var c in warhead.GetComponentsInChildren<Collider>(true)) Destroy(c);
+                    Bounds wb = ComputeExactLocalMeshBounds(warhead);
+                    float wMax = Mathf.Max(0.05f, Mathf.Max(wb.size.x, Mathf.Max(wb.size.y, wb.size.z)));
+                    warhead.transform.localScale = Vector3.one * (0.34f / wMax);
+                }
+
+                AttachFirstPersonHands(holder.transform, true, new Vector3(0.01f, -0.09f, 0.05f), new Vector3(-0.01f, -0.09f, 0.27f));
+                holder.transform.SetParent(_vmRoot, false);
+                holder.transform.localPosition = Vector3.zero;
+                holder.transform.localRotation = Quaternion.identity;
+                holder.transform.localScale = Vector3.one;
+                UltraPBRTexturesAndMeshes.ForceAllShadows(holder);
+                return;
+            }
+
+            // Universal Real 3D .glb Held Rig for EVERY firearm, tool, consumable, deployable & item!
+            if (ResolveItemModel(id, out string resPath, out Vector3 heldEuler, out float heldSize, out bool fitByZ, out bool twoHanded, out Color tint))
+            {
+                var prefab = Resources.Load<GameObject>(resPath);
                 if (prefab != null)
                 {
-                    var holder = new GameObject("GunRig_" + id);
-                    holder.transform.SetParent(_vmRoot, false);
+                    // CRITICAL FIX: Build & normalize at WORLD ORIGIN (Quaternion.identity) BEFORE parenting to _vmRoot!
+                    // Previously parenting to rotated PlayerCamera first corrupted World-AABB bounds and shot weapons UPWARD!
+                    var holder = new GameObject("HeldRig_" + id);
+                    holder.transform.position = Vector3.zero;
+                    holder.transform.rotation = Quaternion.identity;
+                    holder.transform.localScale = Vector3.one;
 
                     var inst = Instantiate(prefab, holder.transform);
                     inst.transform.localPosition = Vector3.zero;
-                    inst.transform.localRotation = Quaternion.Euler(0f, spec.YawDeg, 0f);
+                    inst.transform.localRotation = Quaternion.Euler(heldEuler);
                     inst.transform.localScale = Vector3.one;
                     foreach (var c in inst.GetComponentsInChildren<Collider>(true)) Destroy(c);
 
-                    // Measure exact world-aligned bounds in holder space to normalize length & seat grip right in the palms!
-                    Bounds b = new Bounds(Vector3.zero, Vector3.zero);
-                    bool hasB = false;
-                    foreach (var r in inst.GetComponentsInChildren<Renderer>(true))
+                    Bounds b = ComputeExactLocalMeshBounds(holder);
+                    if (b.size.sqrMagnitude > 0.00001f)
                     {
-                        if (!hasB) { b = r.bounds; hasB = true; }
-                        else b.Encapsulate(r.bounds);
-                    }
-                    if (hasB)
-                    {
-                        Vector3 localMin = holder.transform.InverseTransformPoint(b.min);
-                        Vector3 localMax = holder.transform.InverseTransformPoint(b.max);
-                        Vector3 mn = Vector3.Min(localMin, localMax);
-                        Vector3 mx = Vector3.Max(localMin, localMax);
-                        Vector3 size = mx - mn;
-                        float rawLen = Mathf.Max(0.05f, size.z);
-                        float scale = spec.TargetLength / rawLen;
+                        float rawDim = fitByZ
+                            ? Mathf.Max(0.05f, b.size.z)
+                            : Mathf.Max(0.05f, Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z)));
+                        float scale = heldSize / rawDim;
                         inst.transform.localScale = Vector3.one * scale;
 
-                        // Re-center so the pistol grip sits directly in the Right Hand (0, -0.02, 0.04) and muzzle aims straight +Z!
-                        Vector3 scaledMin = mn * scale;
-                        Vector3 scaledMax = mx * scale;
+                        Vector3 scaledMin = b.min * scale;
+                        Vector3 scaledMax = b.max * scale;
                         float cx = (scaledMin.x + scaledMax.x) * 0.5f;
-                        float cy = scaledMin.y + (scaledMax.y - scaledMin.y) * 0.42f;
-                        float gripZ = scaledMin.z + (scaledMax.z - scaledMin.z) * (spec.TwoHanded ? 0.34f : 0.22f);
-                        inst.transform.localPosition = new Vector3(-cx, -cy, -gripZ);
+                        bool isFirearm = WeaponGlbMap.ContainsKey(id);
+                        float cyFrac = isFirearm ? 0.42f : ((id == "hatchet" || id == "pickaxe" || id == "hammer" || id == "torch") ? 0.34f : 0.45f);
+                        float czFrac = isFirearm ? (twoHanded ? 0.34f : 0.22f) : 0.45f;
+                        float cy = scaledMin.y + (scaledMax.y - scaledMin.y) * cyFrac;
+                        float cz = scaledMin.z + (scaledMax.z - scaledMin.z) * czFrac;
+                        inst.transform.localPosition = new Vector3(-cx, -cy, -cz);
                     }
 
-                    Vector3 rightGrip = new Vector3(0.010f, -0.078f, -0.020f);
-                    Vector3 leftFore  = new Vector3(-0.010f, -0.022f, spec.TargetLength * 0.34f);
-                    AttachFirstPersonHands(holder.transform, spec.TwoHanded, rightGrip, leftFore);
+                    if (tint != Color.white)
+                    {
+                        foreach (var r in inst.GetComponentsInChildren<Renderer>(true))
+                        {
+                            if (r == null) continue;
+                            var mat = new Material(r.sharedMaterial);
+                            mat.color = tint;
+                            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", tint);
+                            r.sharedMaterial = mat;
+                        }
+                    }
+
+                    // Add warm torch flame light on real 3D burning torch!
+                    if (id == "torch")
+                    {
+                        var fl = new GameObject("TorchLight");
+                        fl.transform.SetParent(holder.transform, false);
+                        fl.transform.localPosition = new Vector3(0f, 0.32f, 0.08f);
+                        var lt = fl.AddComponent<Light>();
+                        lt.type = LightType.Point;
+                        lt.color = new Color(1f, 0.58f, 0.18f);
+                        lt.range = 18f;
+                        lt.intensity = 4.6f;
+                        lt.shadows = LightShadows.Soft;
+                    }
+                    else if (id == "c4raid")
+                    {
+                        var led = new GameObject("C4Led").AddComponent<Light>();
+                        led.transform.SetParent(holder.transform, false);
+                        led.transform.localPosition = new Vector3(0f, 0.08f, 0.05f);
+                        led.color = Color.red; led.range = 2.5f; led.intensity = 2.5f;
+                    }
+
+                    Vector3 rightGrip = WeaponGlbMap.ContainsKey(id)
+                        ? new Vector3(0.008f, -0.048f, -0.015f)
+                        : new Vector3(0.015f, -0.025f, -0.010f);
+                    Vector3 leftFore = WeaponGlbMap.ContainsKey(id)
+                        ? new Vector3(-0.010f, -0.022f, heldSize * 0.34f)
+                        : new Vector3(-0.065f, -0.045f, 0.06f);
+                    AttachFirstPersonHands(holder.transform, twoHanded, rightGrip, leftFore);
+
+                    // Parent cleanly AFTER exact local normalization!
+                    holder.transform.SetParent(_vmRoot, false);
+                    holder.transform.localPosition = Vector3.zero;
+                    holder.transform.localRotation = Quaternion.identity;
+                    holder.transform.localScale = Vector3.one;
                     UltraPBRTexturesAndMeshes.ForceAllShadows(holder);
-                    return;
                 }
-            }
-
-            if (id == "rock")
-            {
-                // Substantial Rust Starter Flint Rock held prominently in lower-center hands!
-                var holder = new GameObject("SculptedFlintRockRig");
-                holder.transform.SetParent(_vmRoot, false);
-                var rock = new GameObject("SculptedFlintRock");
-                rock.transform.SetParent(holder.transform, false);
-                rock.transform.localPosition = new Vector3(0f, 0.02f, 0.05f);
-                rock.transform.localScale = new Vector3(0.135f, 0.105f, 0.145f);
-                rock.transform.localRotation = Quaternion.Euler(16f, 32f, -12f);
-                rock.AddComponent<MeshFilter>().sharedMesh = UltraPBRTexturesAndMeshes.GetSculptedBoulderMesh(7);
-                var r = rock.AddComponent<MeshRenderer>();
-                r.sharedMaterial = UltraPBRTexturesAndMeshes.GetPBRMaterial("rock", new Color(0.84f, 0.82f, 0.79f), 0.18f, 0.04f, 2f);
-                AttachFirstPersonHands(holder.transform, false, new Vector3(0.03f, -0.05f, 0.02f), Vector3.zero);
-                UltraPBRTexturesAndMeshes.ForceAllShadows(holder);
-            }
-            else if (id == "torch")
-            {
-                var torch = new GameObject("SculptedTorch");
-                torch.transform.SetParent(_vmRoot, false);
-                torch.transform.localRotation = Quaternion.Euler(22f, 0f, -12f);
-
-                var handle = new GameObject("Handle");
-                handle.transform.SetParent(torch.transform, false);
-                handle.transform.localScale = new Vector3(0.06f, 0.036f, 0.06f);
-                handle.AddComponent<MeshFilter>().sharedMesh = UltraPBRTexturesAndMeshes.GetSculptedConiferTrunkMesh();
-                handle.AddComponent<MeshRenderer>().sharedMaterial = UltraPBRTexturesAndMeshes.GetPBRMaterial("bark", Color.white, 0.12f, 0f, 1f);
-
-                var head = new GameObject("CharredHead");
-                head.transform.SetParent(torch.transform, false);
-                head.transform.localPosition = new Vector3(0f, 0.42f, 0f);
-                head.transform.localScale = new Vector3(0.055f, 0.07f, 0.055f);
-                head.AddComponent<MeshFilter>().sharedMesh = UltraPBRTexturesAndMeshes.GetSculptedBoulderMesh(3);
-                var headMat = UltraPBRTexturesAndMeshes.NewLitMaterial();
-                headMat.color = new Color(1f, 0.46f, 0.10f);
-                if (headMat.HasProperty("_EmissionColor")) { headMat.EnableKeyword("_EMISSION"); headMat.SetColor("_EmissionColor", new Color(4.5f, 1.6f, 0.25f)); }
-                head.AddComponent<MeshRenderer>().sharedMaterial = headMat;
-
-                var fl = new GameObject("TorchLight");
-                fl.transform.SetParent(head.transform, false);
-                fl.transform.localPosition = new Vector3(0f, 0.8f, 0f);
-                var lt = fl.AddComponent<Light>();
-                lt.type = LightType.Point;
-                lt.color = new Color(1f, 0.58f, 0.18f);
-                lt.range = 16f;
-                lt.intensity = 4.2f;
-                lt.shadows = LightShadows.Soft;
-            }
-            else
-            {
-                var gun = new GameObject("ToolMesh");
-                gun.transform.SetParent(_vmRoot, false);
-                var body = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                Destroy(body.GetComponent<Collider>());
-                body.transform.SetParent(gun.transform, false);
-                body.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                body.transform.localScale = id == "rocket_launcher" ? new Vector3(0.11f, 0.45f, 0.11f) : new Vector3(0.055f, 0.26f, 0.055f);
-                var mat = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", id == "chainsaw" ? new Color(0.86f, 0.35f, 0.12f) : Color.white, 0.65f, 0.72f, 2f);
-                body.GetComponent<Renderer>().sharedMaterial = mat;
-                AttachFirstPersonHands(gun.transform, id == "rocket_launcher" || id == "chainsaw" || id == "jackhammer", new Vector3(0.01f, -0.05f, -0.06f), new Vector3(-0.02f, -0.04f, 0.16f));
-                UltraPBRTexturesAndMeshes.ForceAllShadows(gun);
             }
         }
 
@@ -1186,17 +1430,20 @@ namespace RustIsland.Combat
 
         private System.Collections.IEnumerator DetonateVisualCharge(Vector3 pos, Vector3 normal, float fuse, float raidDmg, float splash, bool isC4)
         {
-            var obj = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            Destroy(obj.GetComponent<Collider>());
-            obj.transform.position = pos + normal * 0.08f;
-            obj.transform.localScale = isC4 ? new Vector3(0.32f, 0.22f, 0.14f) : new Vector3(0.18f, 0.36f, 0.18f);
-            var m = UltraPBRTexturesAndMeshes.NewLitMaterial();
-            m.color = isC4 ? new Color(0.28f, 0.34f, 0.26f) : new Color(0.76f, 0.18f, 0.14f);
-            obj.GetComponent<Renderer>().sharedMaterial = m;
+            string res = isC4 ? "Models/Real3D/item_c4" : "Models/Real3D/item_rocket";
+            GameObject obj = Real3DModelSpawner.SpawnNormalized(res, isC4 ? "PlantedC4_3D" : "PlantedDynamite_3D", null, pos + normal * 0.08f, Quaternion.LookRotation(normal), 0.36f, FitAxis.MaxDim, 0f, false);
+            if (obj == null)
+            {
+                obj = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                Destroy(obj.GetComponent<Collider>());
+                obj.transform.position = pos + normal * 0.08f;
+                obj.transform.localScale = new Vector3(0.28f, 0.20f, 0.12f);
+            }
 
             var led = new GameObject("ChargeLight").AddComponent<Light>();
             led.transform.SetParent(obj.transform, false);
-            led.color = Color.red; led.range = 6f; led.intensity = 4f;
+            led.transform.localPosition = new Vector3(0f, 0.16f, 0.08f);
+            led.color = Color.red; led.range = 6f; led.intensity = 4.5f;
 
             float elapsed = 0f;
             while (elapsed < fuse)

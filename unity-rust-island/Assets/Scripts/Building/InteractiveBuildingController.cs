@@ -341,15 +341,21 @@ namespace RustIsland.Building
             if (Inventory.ConsumeItem("codelock", 1))
             {
                 bp.HasCodeLock = true;
-                var pad = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                pad.name = "CodeLockPad";
-                Destroy(pad.GetComponent<Collider>());
-                pad.transform.SetParent(bp.transform, false);
-                pad.transform.localPosition = new Vector3(0.42f, 0.1f, 0.14f);
-                pad.transform.localScale = new Vector3(0.18f, 0.24f, 0.08f);
-                var m = UltraPBRTexturesAndMeshes.NewLitMaterial();
-                m.color = new Color(0.18f, 0.85f, 0.26f);
-                pad.GetComponent<Renderer>().sharedMaterial = m;
+                Vector3 lockPos = bp.transform.TransformPoint(new Vector3(0.42f, 0.08f, 0.15f));
+                var pad = Real3DModelSpawner.SpawnNormalized("Models/Real3D/item_codelock", "CodeLock3D", bp.transform, lockPos, bp.transform.rotation, 0.26f, FitAxis.MaxDim, 0f, false);
+                if (pad == null)
+                {
+                    pad = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    pad.name = "CodeLockPad";
+                    Destroy(pad.GetComponent<Collider>());
+                    pad.transform.SetParent(bp.transform, false);
+                    pad.transform.localPosition = new Vector3(0.42f, 0.1f, 0.14f);
+                    pad.transform.localScale = new Vector3(0.18f, 0.24f, 0.08f);
+                }
+                var led = new GameObject("CodeLockLED").AddComponent<Light>();
+                led.transform.SetParent(pad.transform, false);
+                led.transform.localPosition = new Vector3(0f, 0.14f, 0.06f);
+                led.color = new Color(0.15f, 0.95f, 0.25f); led.range = 2.2f; led.intensity = 2.0f;
                 RealisticAudioManager.Instance?.Play2D("c4_beep", 0.75f);
                 Hud?.OpenCodeLock(bp);
             }
@@ -516,26 +522,36 @@ namespace RustIsland.Building
             if (kind == "foundation" || kind == "tri_foundation")
             {
                 float d = kind == "tri_foundation" ? 2.75f : 3.2f;
-                // Top Deck Slab + Perimeter Rim Beams + 4 Deep Grounded Support Stilts (-2.4m into slopes so NEVER floats!)
-                MakeSubBox(root.transform, new Vector3(0f, 0.12f, 0f), new Vector3(3.22f, 0.46f, d + 0.02f));
-                MakeSubBox(root.transform, new Vector3(0f, -0.22f, 0f), new Vector3(3.04f, 0.24f, d - 0.16f));
+                // Detailed Rust Foundation: Top Deck Planks + Trim Rim + 4 Deep Grounded Support Stilts (-2.4m into slopes so NEVER floats!)
+                MakeSubBox(root.transform, new Vector3(0f, 0.12f, 0f), new Vector3(3.22f, 0.44f, d + 0.02f));
+                MakeSubBox(root.transform, new Vector3(0f, -0.22f, 0f), new Vector3(3.04f, 0.24f, d - 0.16f), "TrimBase");
+                for (int p = -2; p <= 2; p++)
+                {
+                    var plank = MakeSubBox(root.transform, new Vector3(p * 0.62f, 0.355f, 0f), new Vector3(0.56f, 0.05f, d - 0.04f), "TrimPlank");
+                    Destroy(plank.GetComponent<Collider>());
+                }
                 for (int cx = -1; cx <= 1; cx += 2)
                 for (int cz = -1; cz <= 1; cz += 2)
-                    MakeSubBox(root.transform, new Vector3(cx * 1.42f, -1.25f, cz * (d * 0.44f)), new Vector3(0.30f, 2.50f, 0.30f));
+                    MakeSubBox(root.transform, new Vector3(cx * 1.42f, -1.25f, cz * (d * 0.44f)), new Vector3(0.32f, 2.50f, 0.32f), "TrimPillar");
             }
             else if (kind == "wall")
             {
-                // Main Wall Panel + Left/Right Timber/Steel Corner Pillars + Top/Bottom Headers + Visible Soft-Side (+Z) X-Bracing!
+                // Detailed Rust Wall: Main Panel + Corner Trim Pillars + Horizontal Battens + Top/Bottom Headers + Visible Soft-Side (+Z) X-Bracing!
                 MakeSubBox(root.transform, Vector3.zero, new Vector3(3.20f, 3.00f, 0.18f));
-                MakeSubBox(root.transform, new Vector3(-1.50f, 0f, 0f), new Vector3(0.24f, 3.04f, 0.28f));
-                MakeSubBox(root.transform, new Vector3( 1.50f, 0f, 0f), new Vector3(0.24f, 3.04f, 0.28f));
-                MakeSubBox(root.transform, new Vector3(0f,  1.42f, 0f), new Vector3(3.24f, 0.20f, 0.28f));
-                MakeSubBox(root.transform, new Vector3(0f, -1.42f, 0f), new Vector3(3.24f, 0.20f, 0.28f));
+                MakeSubBox(root.transform, new Vector3(-1.50f, 0f, 0f), new Vector3(0.24f, 3.04f, 0.30f), "TrimPillarL");
+                MakeSubBox(root.transform, new Vector3( 1.50f, 0f, 0f), new Vector3(0.24f, 3.04f, 0.30f), "TrimPillarR");
+                MakeSubBox(root.transform, new Vector3(0f,  1.42f, 0f), new Vector3(3.24f, 0.22f, 0.30f), "TrimHeader");
+                MakeSubBox(root.transform, new Vector3(0f, -1.42f, 0f), new Vector3(3.24f, 0.22f, 0.30f), "TrimFooter");
+                for (int b = -1; b <= 1; b++)
+                {
+                    var rib = MakeSubBox(root.transform, new Vector3(b * 0.85f, 0f, -0.10f), new Vector3(0.10f, 2.75f, 0.06f), "TrimRib");
+                    Destroy(rib.GetComponent<Collider>());
+                }
                 // Soft-side interior cross-braces on +Z so player immediately sees Soft Side vs Hard Side like real Rust!
-                var br1 = MakeSubBox(root.transform, new Vector3(0f, 0f, 0.11f), new Vector3(3.65f, 0.14f, 0.08f));
+                var br1 = MakeSubBox(root.transform, new Vector3(0f, 0f, 0.11f), new Vector3(3.65f, 0.14f, 0.08f), "TrimBrace1");
                 br1.transform.localRotation = Quaternion.Euler(0f, 0f, 42f);
                 Destroy(br1.GetComponent<Collider>());
-                var br2 = MakeSubBox(root.transform, new Vector3(0f, 0f, 0.11f), new Vector3(3.65f, 0.14f, 0.08f));
+                var br2 = MakeSubBox(root.transform, new Vector3(0f, 0f, 0.11f), new Vector3(3.65f, 0.14f, 0.08f), "TrimBrace2");
                 br2.transform.localRotation = Quaternion.Euler(0f, 0f, -42f);
                 Destroy(br2.GetComponent<Collider>());
             }
@@ -544,9 +560,10 @@ namespace RustIsland.Building
                 MakeSubBox(root.transform, new Vector3(-1.16f, 0f, 0f), new Vector3(0.90f, 3.02f, 0.24f));
                 MakeSubBox(root.transform, new Vector3( 1.16f, 0f, 0f), new Vector3(0.90f, 3.02f, 0.24f));
                 MakeSubBox(root.transform, new Vector3(0f, 1.28f, 0f),  new Vector3(1.50f, 0.46f, 0.26f));
-                // Door jamb trim posts
-                MakeSubBox(root.transform, new Vector3(-0.72f, -0.18f, 0f), new Vector3(0.12f, 2.66f, 0.30f));
-                MakeSubBox(root.transform, new Vector3( 0.72f, -0.18f, 0f), new Vector3(0.12f, 2.66f, 0.30f));
+                // Door jamb trim posts & lintel
+                MakeSubBox(root.transform, new Vector3(-0.72f, -0.18f, 0f), new Vector3(0.14f, 2.66f, 0.32f), "TrimJambL");
+                MakeSubBox(root.transform, new Vector3( 0.72f, -0.18f, 0f), new Vector3(0.14f, 2.66f, 0.32f), "TrimJambR");
+                MakeSubBox(root.transform, new Vector3(0f, 1.04f, 0f), new Vector3(1.58f, 0.14f, 0.32f), "TrimLintel");
             }
             else if (kind == "window")
             {
@@ -555,25 +572,32 @@ namespace RustIsland.Building
                 MakeSubBox(root.transform, new Vector3(-1.20f, 0.08f, 0f), new Vector3(0.82f, 1.48f, 0.24f));
                 MakeSubBox(root.transform, new Vector3( 1.20f, 0.08f, 0f), new Vector3(0.82f, 1.48f, 0.24f));
                 // Window sill & header trim
-                MakeSubBox(root.transform, new Vector3(0f, -0.57f, 0f), new Vector3(1.74f, 0.10f, 0.34f));
+                MakeSubBox(root.transform, new Vector3(0f, -0.57f, 0f), new Vector3(1.78f, 0.12f, 0.36f), "TrimSill");
+                MakeSubBox(root.transform, new Vector3(0f,  0.80f, 0f), new Vector3(1.78f, 0.12f, 0.36f), "TrimHeader");
             }
             else if (kind == "floor" || kind == "tri_floor")
             {
                 float d = kind == "tri_floor" ? 2.75f : 3.2f;
                 MakeSubBox(root.transform, Vector3.zero, new Vector3(3.22f, 0.22f, d + 0.02f));
                 for (int r = -1; r <= 1; r++)
-                    MakeSubBox(root.transform, new Vector3(r * 1.05f, -0.14f, 0f), new Vector3(0.16f, 0.14f, d));
+                    MakeSubBox(root.transform, new Vector3(r * 1.05f, -0.14f, 0f), new Vector3(0.18f, 0.16f, d), "TrimJoist");
             }
             else if (kind == "stairs")
             {
-                for (int s = 0; s < 8; s++)
-                    MakeSubBox(root.transform, new Vector3(0f, -1.32f + s * 0.38f, -1.35f + s * 0.38f), new Vector3(2.96f, 0.22f, 0.44f));
-                // Side stringer rails
-                for (int side = -1; side <= 1; side += 2)
+                // Real 19K-tri 3D Wooden / Concrete Staircase with smooth walkable ramp collider!
+                string stairRes = tier <= BuildTier.Wood ? "Models/Real3D/build_stairs_wood" : "Models/Real3D/build_stairs_concrete";
+                var vis = Real3DModelSpawner.SpawnNormalized(stairRes, "Model3D_Stairs", root.transform, pos + Vector3.down * 1.40f, rot, 3.0f, FitAxis.HeightY, 0f, false);
+                if (vis == null)
                 {
-                    var rail = MakeSubBox(root.transform, new Vector3(side * 1.48f, 0.0f, 0f), new Vector3(0.14f, 0.30f, 4.15f));
-                    rail.transform.localRotation = Quaternion.Euler(-43f, 0f, 0f);
+                    for (int s = 0; s < 8; s++)
+                        MakeSubBox(root.transform, new Vector3(0f, -1.32f + s * 0.38f, -1.35f + s * 0.38f), new Vector3(2.96f, 0.22f, 0.44f));
                 }
+                var ramp = new GameObject("StairWalkCollider");
+                ramp.transform.SetParent(root.transform, false);
+                ramp.transform.localPosition = new Vector3(0f, -0.05f, 0f);
+                ramp.transform.localRotation = Quaternion.Euler(-42f, 0f, 0f);
+                var bc = ramp.AddComponent<BoxCollider>();
+                bc.size = new Vector3(2.8f, 0.22f, 4.15f);
             }
             else
             {
@@ -588,7 +612,7 @@ namespace RustIsland.Building
 
         // ==================== REAL 3D DEPLOYABLES, ELECTRICITY & STATIONS (ZERO CUBES!) ====================
 
-        private void SpawnDeployable(ItemDef def, Vector3 groundPos, Quaternion rot, Vector3 dim, bool snappedFrame)
+        public void SpawnDeployable(ItemDef def, Vector3 groundPos, Quaternion rot, Vector3 dim, bool snappedFrame)
         {
             var go = new GameObject($"Deploy_{def.Id}");
             go.transform.position = snappedFrame ? groundPos : groundPos;
@@ -609,17 +633,18 @@ namespace RustIsland.Building
 
                 if (def.Id.Contains("gate"))
                 {
+                    string gateRes = def.Id.Contains("stone") ? "Models/Real3D/build_gate_iron" : "Models/Real3D/build_gate_wood";
                     var leftPivot = new GameObject("LeftGateLeaf").transform;
                     leftPivot.SetParent(go.transform, false);
                     leftPivot.localPosition = new Vector3(-dim.x * 0.5f, 0f, 0f);
-                    MakeSubBox(leftPivot, new Vector3(dim.x * 0.25f, 0f, 0f), new Vector3(dim.x * 0.48f, dim.y, dim.z));
-                    MakeSubBox(leftPivot, new Vector3(dim.x * 0.25f, dim.y * 0.35f, 0f), new Vector3(dim.x * 0.50f, 0.22f, dim.z + 0.12f));
+                    Vector3 lPos = leftPivot.TransformPoint(new Vector3(dim.x * 0.25f, -dim.y * 0.5f, 0f));
+                    Real3DModelSpawner.SpawnNormalized(gateRes, "Model3D_GateL", leftPivot, lPos, rot, dim.y, FitAxis.HeightY, 0f, false);
 
                     var rightPivot = new GameObject("RightGateLeaf").transform;
                     rightPivot.SetParent(go.transform, false);
                     rightPivot.localPosition = new Vector3(dim.x * 0.5f, 0f, 0f);
-                    MakeSubBox(rightPivot, new Vector3(-dim.x * 0.25f, 0f, 0f), new Vector3(dim.x * 0.48f, dim.y, dim.z));
-                    MakeSubBox(rightPivot, new Vector3(-dim.x * 0.25f, dim.y * 0.35f, 0f), new Vector3(dim.x * 0.50f, 0.22f, dim.z + 0.12f));
+                    Vector3 rPos = rightPivot.TransformPoint(new Vector3(-dim.x * 0.25f, -dim.y * 0.5f, 0f));
+                    Real3DModelSpawner.SpawnNormalized(gateRes, "Model3D_GateR", rightPivot, rPos, rot, dim.y, FitAxis.HeightY, 0f, false);
 
                     bp.LeftGateLeaf = leftPivot;
                     bp.RightGateLeaf = rightPivot;
@@ -630,29 +655,39 @@ namespace RustIsland.Building
                     var pivot = new GameObject("DoorLeaf").transform;
                     pivot.SetParent(go.transform, false);
                     pivot.localPosition = new Vector3(-dim.x * 0.5f, 0f, 0f);
-                    MakeSubBox(pivot, new Vector3(dim.x * 0.5f, 0f, 0f), dim);
-                    // Cross reinforcement bars + door handle
-                    MakeSubBox(pivot, new Vector3(dim.x * 0.5f,  dim.y * 0.30f, 0f), new Vector3(dim.x * 0.92f, 0.16f, dim.z + 0.08f));
-                    MakeSubBox(pivot, new Vector3(dim.x * 0.5f, -dim.y * 0.30f, 0f), new Vector3(dim.x * 0.92f, 0.16f, dim.z + 0.08f));
-                    MakeSubBox(pivot, new Vector3(dim.x * 0.86f, 0f, 0f), new Vector3(0.08f, 0.22f, dim.z + 0.14f));
+                    string doorRes = def.Id == "door_garage" ? "Models/Real3D/build_door_garage" : "Models/Real3D/build_door_wood";
+                    Vector3 leafBottom = pivot.TransformPoint(new Vector3(dim.x * 0.5f, -dim.y * 0.5f, 0f));
+                    var doorModel = Real3DModelSpawner.SpawnNormalized(doorRes, "Model3D_" + def.Id, pivot, leafBottom, rot, dim.y, FitAxis.HeightY, 0f, false);
+                    if (doorModel != null && (def.Id == "door_metal" || def.Id == "door_hqm"))
+                    {
+                        Color dTint = def.Id == "door_hqm" ? new Color(0.28f, 0.34f, 0.42f) : new Color(0.55f, 0.60f, 0.65f);
+                        foreach (var r in doorModel.GetComponentsInChildren<Renderer>(true))
+                        {
+                            var m = new Material(r.sharedMaterial);
+                            m.color = dTint;
+                            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", dTint);
+                            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", def.Id == "door_hqm" ? 0.85f : 0.65f);
+                            r.sharedMaterial = m;
+                        }
+                    }
                     bp.LeftGateLeaf = pivot;
                     var col = go.AddComponent<BoxCollider>(); col.size = dim; bp.CenterGateCollider = col;
                 }
                 else if (def.Id.StartsWith("ext_wall"))
                 {
-                    // High External Compound Wall with Buttresses & Top Barbed Wire Rail!
-                    MakeSubBox(go.transform, Vector3.zero, dim);
-                    MakeSubBox(go.transform, new Vector3(-dim.x * 0.46f, 0.2f, 0f), new Vector3(0.45f, dim.y + 0.6f, dim.z + 0.25f));
-                    MakeSubBox(go.transform, new Vector3( dim.x * 0.46f, 0.2f, 0f), new Vector3(0.45f, dim.y + 0.6f, dim.z + 0.25f));
-                    MakeSubBox(go.transform, new Vector3(0f, dim.y * 0.5f + 0.35f, 0f), new Vector3(dim.x, 0.22f, 0.22f));
+                    // Real 19K-tri 3D High External Wooden Palisade Fence / Stone Brick Compound Wall!
+                    string wallRes = def.Id.Contains("stone") ? "Models/Real3D/build_wall_brick" : "Models/Real3D/build_fence_wood";
+                    Vector3 bottom = go.transform.position + Vector3.down * (dim.y * 0.5f);
+                    Real3DModelSpawner.SpawnNormalized(wallRes, "Model3D_" + def.Id, go.transform, bottom, rot, dim.x, FitAxis.WidthX, 0f, false);
+                    var col = go.AddComponent<BoxCollider>(); col.size = dim;
                 }
                 else
                 {
-                    // Security Window Bars / Reinforced Shutters
-                    MakeSubBox(go.transform, new Vector3(0f,  dim.y * 0.46f, 0f), new Vector3(dim.x, 0.10f, dim.z));
-                    MakeSubBox(go.transform, new Vector3(0f, -dim.y * 0.46f, 0f), new Vector3(dim.x, 0.10f, dim.z));
-                    for (int b = -2; b <= 2; b++)
-                        MakeSubBox(go.transform, new Vector3(b * (dim.x * 0.20f), 0f, 0f), new Vector3(0.08f, dim.y, dim.z));
+                    // Real 19K-tri 3D Wooden Window / Security Iron Grill Window!
+                    string winRes = def.Id == "window_wood" ? "Models/Real3D/build_window_wood" : "Models/Real3D/build_window_grill";
+                    Vector3 bottom = go.transform.position + Vector3.down * (dim.y * 0.5f);
+                    Real3DModelSpawner.SpawnNormalized(winRes, "Model3D_" + def.Id, go.transform, bottom, rot, dim.y, FitAxis.HeightY, 0f, false);
+                    var col = go.AddComponent<BoxCollider>(); col.size = dim;
                 }
                 bp.ApplyTierVisual();
                 UltraPBRTexturesAndMeshes.ForceAllShadows(go);
@@ -668,6 +703,8 @@ namespace RustIsland.Building
                 "battery"        => "Models/Real3D/elec_battery",
                 "ceiling_light"  => "Models/Real3D/elec_lamp",
                 "auto_turret"    => "Models/Real3D/elec_turret",
+                "elec_switch"    => "Models/Real3D/elec_switch",
+                "splitter"       => "Models/Real3D/elec_splitter",
                 "wb1" or "wb2" or "wb3" or "eng_wb" => "Models/Real3D/prop_workbench",
                 "furnace"        => "Models/Real3D/prop_furnace",
                 "campfire"       => "Models/Real3D/prop_campfire",
@@ -676,8 +713,10 @@ namespace RustIsland.Building
                 "crate"          => "Models/Real3D/prop_wood_crate",
                 "bag"            => "Models/Real3D/prop_sleep_bag",
                 "planter_tarp"   => "Models/Real3D/prop_planter",
-                "water_pump" or "water_purifier" => "Models/Real3D/prop_water_pump",
-                _                => null
+                "water_pump"     => "Models/Real3D/prop_water_pump",
+                "water_purifier" => "Models/Real3D/prop_purifier",
+                "sprinkler"      => "Models/Real3D/prop_sprinkler",
+                _                => "Models/Real3D/prop_wood_crate"
             };
 
             GameObject visualRoot = null;
@@ -685,34 +724,28 @@ namespace RustIsland.Building
             {
                 float targetSz = def.Id switch
                 {
-                    "windmill"      => 10.5f,
-                    "solar_panel"   => 2.15f,
-                    "battery"       => 0.90f,
-                    "ceiling_light" => 0.85f,
-                    "auto_turret"   => 1.50f,
-                    "furnace"       => 1.85f,
-                    "campfire"      => 1.15f,
-                    "tc"            => 1.95f,
-                    "planter_tarp"  => 2.60f,
-                    "bag"           => 1.85f,
-                    "crate"         => 1.15f,
-                    "repair_bench"  => 1.45f,
-                    "water_pump" or "water_purifier" => 1.30f,
-                    _               => 1.95f
+                    "windmill"       => 10.5f,
+                    "solar_panel"    => 2.15f,
+                    "battery"        => 0.90f,
+                    "ceiling_light"  => 0.85f,
+                    "auto_turret"    => 1.50f,
+                    "elec_switch"    => 0.55f,
+                    "splitter"       => 0.95f,
+                    "furnace"        => 1.85f,
+                    "campfire"       => 1.15f,
+                    "tc"             => 1.95f,
+                    "planter_tarp"   => 2.60f,
+                    "bag"            => 1.85f,
+                    "crate"          => 1.15f,
+                    "repair_bench"   => 1.45f,
+                    "water_pump"     => 1.30f,
+                    "water_purifier" => 1.75f,
+                    "sprinkler"      => 0.65f,
+                    _                => 1.50f
                 };
-                FitAxis fit = (def.Id == "windmill" || def.Id == "furnace" || def.Id == "tc" || def.Id == "auto_turret" || def.Id == "repair_bench" || def.Id == "ceiling_light")
+                FitAxis fit = (def.Id == "windmill" || def.Id == "furnace" || def.Id == "tc" || def.Id == "auto_turret" || def.Id == "repair_bench" || def.Id == "ceiling_light" || def.Id == "splitter" || def.Id == "water_purifier")
                     ? FitAxis.HeightY : FitAxis.MaxDim;
                 visualRoot = Real3DModelSpawner.SpawnNormalized(glbRes, "Model3D_" + def.Id, go.transform, groundPos, rot, targetSz, fit, 0f, true);
-            }
-            else
-            {
-                // Detailed electrical junction switch / splitter / sprinkler hardware
-                Material boxMat = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", new Color(0.28f, 0.34f, 0.38f), 0.45f, 0.65f, 1f);
-                Material accMat = UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", new Color(0.90f, 0.62f, 0.12f), 0.35f, 0.45f, 1f);
-                var b = MakeSubBox(go.transform, new Vector3(0f, 0.45f, 0f), new Vector3(0.55f, 0.72f, 0.28f));
-                b.GetComponent<Renderer>().sharedMaterial = boxMat;
-                var knob = MakeSubBox(go.transform, new Vector3(0f, 0.52f, 0.16f), new Vector3(0.14f, 0.24f, 0.12f));
-                knob.GetComponent<Renderer>().sharedMaterial = accMat;
             }
 
             switch (def.Id)
@@ -779,9 +812,10 @@ namespace RustIsland.Building
             UltraPBRTexturesAndMeshes.ForceAllShadows(go);
         }
 
-        private GameObject MakeSubBox(Transform parent, Vector3 localPos, Vector3 scale)
+        private GameObject MakeSubBox(Transform parent, Vector3 localPos, Vector3 scale, string customName = "BuildPart")
         {
             var box = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            box.name = customName;
             box.transform.SetParent(parent, false);
             box.transform.localPosition = localPos;
             box.transform.localScale = scale;

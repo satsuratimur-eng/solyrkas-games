@@ -65,15 +65,38 @@ namespace RustIsland.Building
         {
             Material mat = Tier switch
             {
-                BuildTier.Twig  => UltraPBRTexturesAndMeshes.GetPBRMaterial("bark", new Color(0.76f, 0.58f, 0.36f), 0.10f, 0f, 2f),
-                BuildTier.Wood  => UltraPBRTexturesAndMeshes.GetPBRMaterial("bark", new Color(0.62f, 0.44f, 0.25f), 0.16f, 0f, 2f),
-                BuildTier.Stone => UltraPBRTexturesAndMeshes.GetPBRMaterial("concrete", new Color(0.76f, 0.75f, 0.72f), 0.15f, 0f, 2f),
-                BuildTier.Metal => UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", new Color(0.55f, 0.58f, 0.62f), 0.45f, 0.65f, 2f),
-                BuildTier.HQM   => UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", new Color(0.30f, 0.36f, 0.44f), 0.62f, 0.85f, 2f),
+                BuildTier.Twig  => UltraPBRTexturesAndMeshes.GetPBRMaterial("bark", new Color(1.00f, 0.88f, 0.68f), 0.10f, 0f, 2f),
+                BuildTier.Wood  => UltraPBRTexturesAndMeshes.GetPBRMaterial("bark", new Color(0.95f, 0.78f, 0.56f), 0.16f, 0f, 2f),
+                BuildTier.Stone => UltraPBRTexturesAndMeshes.GetPBRMaterial("concrete", new Color(0.84f, 0.83f, 0.80f), 0.15f, 0f, 2f),
+                BuildTier.Metal => UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", new Color(0.62f, 0.65f, 0.70f), 0.45f, 0.65f, 2f),
+                BuildTier.HQM   => UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", new Color(0.36f, 0.42f, 0.50f), 0.62f, 0.85f, 2f),
                 _               => UltraPBRTexturesAndMeshes.GetPBRMaterial("bark", Color.white, 0.15f, 0f, 2f)
             };
-            foreach (var r in GetComponentsInChildren<Renderer>())
-                if (r != null && !r.name.Contains("CodeLock")) r.sharedMaterial = mat;
+            Material trimMat = Tier switch
+            {
+                BuildTier.Twig  => UltraPBRTexturesAndMeshes.GetPBRMaterial("bark", new Color(0.76f, 0.62f, 0.42f), 0.12f, 0f, 2f),
+                BuildTier.Wood  => UltraPBRTexturesAndMeshes.GetPBRMaterial("bark", new Color(0.66f, 0.50f, 0.32f), 0.18f, 0f, 2f),
+                BuildTier.Stone => UltraPBRTexturesAndMeshes.GetPBRMaterial("concrete", new Color(0.62f, 0.61f, 0.58f), 0.18f, 0f, 2f),
+                BuildTier.Metal => UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", new Color(0.38f, 0.42f, 0.46f), 0.55f, 0.78f, 2f),
+                BuildTier.HQM   => UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", new Color(0.22f, 0.26f, 0.34f), 0.72f, 0.90f, 2f),
+                _               => UltraPBRTexturesAndMeshes.GetPBRMaterial("steel", Color.gray, 0.4f, 0.5f, 2f)
+            };
+            foreach (var r in GetComponentsInChildren<Renderer>(true))
+            {
+                if (r == null) continue;
+                if (HasAncestorNamed(r.transform, "CodeLock") || HasAncestorNamed(r.transform, "Model3D_")) continue;
+                r.sharedMaterial = r.name.Contains("Trim") ? trimMat : mat;
+            }
+        }
+
+        private static bool HasAncestorNamed(Transform t, string token)
+        {
+            while (t != null)
+            {
+                if (t.name.Contains(token)) return true;
+                t = t.parent;
+            }
+            return false;
         }
     }
 
